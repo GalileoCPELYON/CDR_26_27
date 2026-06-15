@@ -1,0 +1,149 @@
+(footprint "EB2011P"
+	(version 20240108)
+	(generator "pcbnew")
+	(generator_version "8.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0 -3.75 0)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "0976e78e-e8cc-4aff-855e-c90288eca67f")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Value" "EB2011P"
+		(at 0 3.75 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(uuid "4de75ff1-347e-42fb-85eb-c7b98759b3a5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Footprint" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b5b8081c-902a-4e98-89ab-79e0ec135705")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ad94ea2b-5e87-4d8d-b749-bcfbccf8be47")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "819096d8-32f1-42a8-9877-1384d5fbce61")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(fp_rect
+		(start -5.55 -3.3)
+		(end 5.55 3.3)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill none)
+		(layer "F.SilkS")
+		(uuid "192dda4a-5161-4ec5-b84b-4923850bf5a5")
+	)
+	(fp_poly
+		(pts
+			(xy 4.7 -3.775) (xy 6.025 -3.775) (xy 6.025 -1.025) (xy 7.225 -1.025) (xy 7.225 1.025) (xy 6.025 1.025)
+			(xy 6.025 3.775) (xy 4.7 3.775) (xy 4.525 3.975) (xy 4.45 4.075) (xy 4.1 4.425) (xy 3.725 4.75) (xy 3.425 4.975)
+			(xy 3.125 5.175) (xy 2.35 5.575) (xy 1.375 5.875) (xy 0.325 6.05) (xy -0.825 6) (xy -2.8 5.45) (xy -3.875 4.625)
+			(xy -4.7 3.775) (xy -6.025 3.775) (xy -6.025 -3.775) (xy -4.7 -3.775) (xy -4.225 -4.325) (xy -3.775 -4.7)
+			(xy -3.325 -5.025) (xy -2.975 -5.25) (xy -2.525 -5.475) (xy -1.75 -5.775) (xy -0.875 -5.975) (xy -0.275 -6.05)
+			(xy 0 -6.05) (xy 0.675 -6) (xy 0.85 -5.975) (xy 1.275 -5.9) (xy 2.3 -5.6) (xy 3 -5.25) (xy 3.5 -4.9)
+			(xy 3.975 -4.525)
+		)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill none)
+		(layer "F.CrtYd")
+		(uuid "f7b8316c-2702-4686-b97f-5cb6a35227db")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 6 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(uuid "a901177f-7884-4e93-b801-ca18777aee2c")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" thru_hole oval
+		(at 3.9 0)
+		(size 2 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(solder_mask_margin 0.102)
+		(uuid "4c9e9b77-a993-4591-bb7d-dce448e33776")
+	)
+	(pad "2" thru_hole oval
+		(at 0 0)
+		(size 2 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(solder_mask_margin 0.102)
+		(uuid "1bf92c88-fcd4-4843-9aa0-5265f084b8b9")
+	)
+	(pad "3" thru_hole oval
+		(at -3.9 0)
+		(size 2 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(solder_mask_margin 0.102)
+		(uuid "56093b03-8fcd-48fa-9b5a-0d5c34655188")
+	)
+	(model "${KIPRJMOD}/Model3D/EB2011P-BC.stp"
+		(offset
+			(xyz 0 0 9.5)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz -90 0 90)
+		)
+	)
+)
