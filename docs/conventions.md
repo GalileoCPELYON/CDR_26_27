@@ -1,0 +1,48 @@
+# Conventions & discipline anti-rechute
+
+Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret de l'ancien repo (cf. `lessons_old_repo.md`). Claude Code doit les respecter et refuser de les contourner sans discussion explicite.
+
+## Code & branches
+
+- **Zéro code mort dans `main`.** Pas de nœud commenté dans un launch, pas de config non référencée, pas de doublon. Le travail non terminé ou dormant vit sur une **branche**, jamais en commentaire dans la ligne principale.
+- **Pas de doublon de logique** (ex. ancien : filtre arène en C++ *et* en Python). Une implémentation, une seule.
+- **Pas de dérive commentaire ↔ valeur.** Les valeurs vivent dans le YAML ; on ne laisse pas un commentaire dire « 0.5 » quand la valeur est `1.0`. Si une explication est nécessaire, elle doit rester vraie ou être supprimée.
+
+## Source unique de vérité
+
+- **Constantes partagées** (dimensions table, poses de départ jaune/bleu, axe de symétrie, entraxe, diamètre roue) → **un seul** fichier `galileo_bringup/config/field.yaml`, consommé par tous. (Ancien défaut : deux poses de départ divergentes dans deux nœuds.)
+- **Protocole CAN** → un seul fichier source (`firmware/can_catalog/`) générant firmware + pont.
+
+## Topics & autorité
+
+- **Une seule autorité par topic.** Un capteur publie son état ; une commande IHM passe par un **service** dédié, jamais en réémettant le topic capteur. (Ancien défaut : dashboard et GPIO publiant tous deux `/switch_*`.)
+- Les couches métier communiquent par **interfaces** (actions/services/topics), pas par import de paquet.
+
+## Manifestes & build
+
+- Chaque `package.xml` a un **vrai** `description`, `license`, `maintainer` (jamais `TODO`) et déclare **toutes** ses dépendances (`exec_depend` inclus). (Ancien défaut : manifestes incomplets/incohérents.)
+- Build en `Release`. Surveiller l'OOM sur Pi (limiter les workers si besoin).
+- Pas de fichier au nom contenant une espace (ancien défaut réel).
+
+## Tests & CI
+
+- **Tests unitaires** sur la logique pure : symétrie couleur, maths de pose, encode/decode CAN, conditions des feuilles BT, machine d'états du match.
+- CI : `colcon build` + `colcon test` + lint **obligatoires** avant merge. (Ancien repo : aucun test custom.)
+
+## Robustesse opérationnelle
+
+- **Watchdog actif** (pas seulement un affichage). Un nœud surveille la liveness (HAL, localisation, heartbeats CAN) et **agit** (arrêt sûr). (Ancien défaut : le dashboard *affichait* seulement, et surveillait un topic inexistant.)
+- **Démarrage tolérant aux pannes** : une carte CAN absente dégrade sa fonction, ne bloque pas toute la pile. (Ancien défaut : `oneshot` + `Requires` bloquant.)
+- **Indicateurs corrects** : surveiller les topics qui existent réellement (ancien défaut : santé sur `/odom` inexistant).
+
+## Documentation
+
+- Toute décision d'architecture → entrée dans `docs/decisions.md` (ADR), avec alternatives rejetées.
+- Tout changement du contrat HAL → mis à jour dans `docs/hal_contract.md` **et** répercuté sim + can.
+- Garder `CLAUDE.md` à jour comme point d'entrée.
+
+## Style ROS 2
+
+- Préfixe paquets : `galileo_`.
+- Noms de frames documentés (`map`=table, `base_link`, `laser`, …) dans un futur `docs/frames.md`.
+- Python : `ament_python` + docstrings (l'ancien code Python était clair, à conserver comme standard). C++ là où le temps-réel/perf le justifie (perception LiDAR, feuilles BT).

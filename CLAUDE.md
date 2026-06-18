@@ -1,0 +1,88 @@
+# Projet — Robot principal, Coupe de France de Robotique 2027
+
+> Équipe **Galileo, CPE Lyon** — Eurobot / CDR 2027. **Robot principal uniquement** (les PAMI sont gérés par une autre sous-équipe, hors périmètre de ce dépôt).
+>
+> Ce dépôt démarre **de zéro**, en repartant sur une base propre après analyse d'un ancien repo (voir `docs/lessons_old_repo.md`). Ce fichier oriente Claude Code : lis-le en entier, puis consulte `docs/` avant de coder.
+
+---
+
+## 1. Contexte en une page
+
+- **Compétition** : robots **autonomes** sur une table **3000 × 2000 mm**, deux robots adverses **simultanément** sur la table (détection/évitement obligatoires). Match court (~90–100 s). Homologation stricte, arrêt d'urgence, départ par **tirette** (jack), adaptation **couleur/côté** (jaune/bleu) par symétrie.
+- **Thème 2027 : NON connu** au moment de la conception (publication ~sept./oct. 2026). Conséquence directe : **la couche stratégie doit être remplaçable sans toucher au reste.**
+- **Objectif logiciel** : commencer le soft **avant que la mécanique soit prête**, grâce à une **simulation Gazebo** (URDF temporaire), puis brancher le **vrai matériel** via une seule frontière d'abstraction (HAL), sans rien changer au-dessus.
+
+## 2. État actuel du projet
+
+- **Conception architecturale : faite** (cf. `docs/`). 
+- **Code : pas encore écrit.** La prochaine étape est le **scaffolding** du workspace `ros2_ws/` (11 paquets) selon `docs/architecture.md` §Structure et `docs/roadmap.md` Phase 0–1.
+- ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
+
+## 3. Comment aider sur ce dépôt (instructions Claude Code)
+
+1. **Contrats d'abord.** Rien ne se code avant que les types concernés existent dans `galileo_interfaces`. Toutes les couches communiquent par actions/topics/services, **jamais** par import direct d'un autre paquet métier.
+2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel se fait en remplaçant `galileo_hal_sim` par `galileo_hal_can`, point.
+3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Si tu ajoutes une primitive HAL, implémente-la des **deux** côtés (sim + can).
+4. **Ne réintroduis JAMAIS les anti-patterns de l'ancien repo** (cf. `docs/conventions.md` et `docs/lessons_old_repo.md`) : pas de code mort/commenté dans `main`, une seule source de vérité pour les constantes, pas de dérive commentaire↔valeur, une seule autorité par topic, manifestes complets, tests + CI.
+5. **Complexité justifiée seulement.** On accepte une complexité si elle simplifie le futur ; sinon on s'en passe. En cas de doute, propose l'option la plus simple d'abord.
+6. **Pas de Nav2, pas de `ros2_control` complet, pas de micro-ROS** (décisions verrouillées, cf. `docs/decisions.md`). Si tu penses qu'il faut y revenir, ouvre la discussion explicitement, ne le fais pas en douce.
+
+## 4. Décisions clés verrouillées (détail + raisons : `docs/decisions.md`)
+
+| # | Décision |
+|---|---|
+| ADR-001 | Communication Pi↔cartes via **pont SocketCAN** sur le Pi. **Pas de micro-ROS.** Cartes = esclaves CAN « bruts ». |
+| ADR-002 | MCU : **STM32G474** (carte moteurs), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
+| ADR-003 | **Pas de Nav2, pas de `ros2_control` complet.** Navigation/contrôle maison, légers. |
+| ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`, `Recalibrate`). **Pas** de flux `cmd_vel`. |
+| ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
+| ADR-006 | Stratégie = **Behavior Tree** (BehaviorTree.CPP). Primitives agnostiques + arbres XML par thème. |
+| ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les murs de 5 cm). |
+| ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL. |
+| ADR-009 | **Monorepo**, contracts-first, préfixe `galileo_`, dépendances qui pointent vers le bas, **pas de paquet-dieu**. |
+
+## 5. Stack & matériel (détail : `docs/hardware.md`)
+
+- **Cerveau** : Raspberry Pi 5, ROS 2 Lyrical Luth, **physiquement sur le bus CAN** (HAT/USB-CAN, SocketCAN).
+- **Base** : différentiel 2 roues, **moteurs pas-à-pas**, 2 roues folles d'odométrie.
+- **Capteurs** : encodeurs (8000 t/tr), **IMU/gyro**, **LiDAR** en hauteur.
+- **Bus** : **CAN classique** aujourd'hui, **FDCAN-ready** (G4/G0 le permettent). NB : classique et FD ne se mélangent pas sur un même bus → si un jour FD, tous les nœuds doivent être FDCAN, Pi compris.
+- **Cartes CAN** : moteurs (G474 ; 2 steppers+drivers, 2 encodeurs, IMU, PID 3 temps + EKF local), actionneurs (G0B1 ; servos, pompes), match I/O (G0B1 ; tirette, LEDs).
+
+## 6. Structure cible du dépôt (détail : `docs/architecture.md`)
+
+```
+.
+├── CLAUDE.md
+├── docs/                       # CE bundle de contexte
+├── ros2_ws/src/
+│   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
+│   ├── galileo_description/    # URDF/xacro + meshes
+│   ├── galileo_hal_can/        # pont SocketCAN (réel)      ┐ même contrat
+│   ├── galileo_hal_sim/        # pont Gazebo (sim)          ┘ un seul actif
+│   ├── galileo_localization/   # /odom → pose table + recalage mur
+│   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
+│   ├── galileo_navigation/     # pose cible → waypoints
+│   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
+│   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
+│   ├── galileo_simulation/     # mondes Gazebo (table 3×2), launch sim
+│   └── galileo_bringup/        # launch composés + params globaux (sim:=true/false)
+├── firmware/                   # projets STM32 (hors colcon)
+│   ├── motors_g474/  actuators_g0b1/  match_io_g0b1/
+│   └── can_catalog/            # source unique → génère structs firmware + mapping pont
+└── tools/                      # route_editor, calibration odo/gyro
+```
+
+## 7. Index des documents
+
+- `docs/architecture.md` — couches logicielles, topologie CAN, structure des paquets, flux de données.
+- `docs/hardware.md` — Pi, base, capteurs, MCU, cartes, bus.
+- `docs/decisions.md` — journal ADR (décisions + raisons + alternatives rejetées).
+- `docs/hal_contract.md` — **brouillon** du contrat HAL (actions/services/topics) à raffiner.
+- `docs/can_catalog.md` — principe + gabarit du catalogue CAN (source unique → codegen).
+- `docs/conventions.md` — discipline anti-rechute + conventions de code/dépôt.
+- `docs/roadmap.md` — ordre de construction par phases (sim-first) + récup/jeter de l'ancien.
+- `docs/lessons_old_repo.md` — défauts précis de l'ancien repo → règles.
+- `docs/architecture_robot_cdr2027.svg` — schéma système complet.
+
+> **Avertissement de fraîcheur** : ce contexte a été figé en **juin 2026**. Le **règlement 2027 n'était pas publié**. Vérifier les règles officielles dès leur sortie et mettre à jour `docs/decisions.md` + la couche stratégie en conséquence.

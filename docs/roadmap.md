@@ -1,0 +1,63 @@
+# Roadmap & ordre de construction
+
+Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entièrement en simulation **avant** que la mécanique existe, puis bascule au réel sans toucher aux couches hautes.
+
+## Phases
+
+### Phase 0 — Fondations
+- Monorepo, `ros2_ws/`, CI (`colcon build`/`test`/lint), `CLAUDE.md` + `docs/`.
+- **`galileo_interfaces`** : les actions/services/topics du contrat HAL (cf. `hal_contract.md`).
+- `field.yaml` (constantes partagées, valeurs provisoires).
+- *Jalon* : `galileo_interfaces` compile ; le contrat est figé (v0).
+
+### Phase 1 — Le robot bouge en simulation
+- `galileo_description` : URDF minimal (boîte englobante + 2 roues + frame LiDAR), raffiné ensuite.
+- `galileo_simulation` : monde Gazebo = table 3×2.
+- `galileo_hal_sim` : implémente `GoToPose`/`Rotate`/`Translate`/`Recalibrate` en **imitant le 3 temps**.
+- *Jalon* : un `GoToPose` envoyé → le modèle se déplace en sim.
+
+### Phase 2 — Navigation de base
+- `galileo_localization` : pose en repère table (en sim, depuis l'odométrie sim) + logique de recalage.
+- `galileo_navigation` : pose cible → waypoints (trivial : ligne droite d'abord).
+- *Jalon* : le robot enchaîne une routine de waypoints en sim.
+
+### Phase 3 — Stratégie & match
+- `galileo_strategy` : moteur BT + primitives agnostiques + un arbre XML « bidon » (waypoints).
+- `galileo_match` : cycle de match (tirette **simulée**, couleur/symétrie, timer, freeze).
+- `galileo_perception` : adversaire **simulé** (LiDAR sim) + préemption sécurité.
+- *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
+
+### Phase 4 — Bascule au réel
+- `firmware/` : firmware G474 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
+- `galileo_hal_can` : pont SocketCAN implémentant **le même contrat**.
+- *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
+- Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `tools/`).
+- *Jalon* : le robot réel exécute la routine de waypoints.
+
+### Phase 5 — Actionneurs & thème 2027
+- Cartes actionneurs (G0B1) + match I/O (G0B1) ; interface actionneurs générique.
+- **À la sortie du règlement 2027** : écrire les primitives BT nouvelles + l'arbre XML du thème ; câbler les actionneurs réels.
+- *Jalon* : le robot marque des points selon le thème.
+
+## À récupérer de l'ancien repo
+
+- Logique du **filtre arène** (C++) pour ignorer le hors-table.
+- **Déploiement systemd + AP WiFi** (démarrage au boot, services ordonnés).
+- Concept de **dashboard** — mais **réécrit en souscripteur ROS propre** (pas de `ros2 topic echo`/`pub` relancé à chaque poll).
+- **`route_editor`** (édition des waypoints), **symétrie couleur**, **machine à états tirette**.
+- Bonnes pratiques temps-réel : **watchdog cmd_vel**, isolation cœur CPU, tuning sysctl.
+
+## À jeter
+
+- Config **Nav2** lourde (params morts, inflation surdimensionnée, bloc AMCL inutilisé).
+- Couplage **`ros2_control` / micro-ROS-série**.
+- Tous les **fichiers morts** : `scan_arena_filter.py` (doublon), `nav2_odom_only.yaml`, `cyclone_localhost.xml`, interfaces inutilisées.
+- Les **dérives doc/valeur** et les manifestes `TODO`.
+
+## Risques connus à traiter tôt (hérités de l'analyse)
+
+- Pose de départ : **une seule source**, sémantique validée sur cible.
+- Détection « bloqué » : rapide + recovery sûre (pas 30 s d'attente).
+- Démarrage robuste aux cartes manquantes.
+- Dérive de localisation : calibration figée + recalage mur en début de routine.
+- **E-stop matériel** : à ajouter (absent de l'ancien repo).
