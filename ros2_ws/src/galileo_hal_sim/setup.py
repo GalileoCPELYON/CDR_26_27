@@ -25,6 +25,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'hal_sim = galileo_hal_sim.hal_sim_node:main',
         ],
     },
 )
