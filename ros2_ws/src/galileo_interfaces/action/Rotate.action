@@ -1,0 +1,10 @@
+# Rotation sur place.
+# Goal
+float32 angle                # rad, relatif au cap courant
+---
+# Result
+bool success
+float32 final_angle_error    # rad
+---
+# Feedback
+float32 angle_remaining      # rad

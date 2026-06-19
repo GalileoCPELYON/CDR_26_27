@@ -104,3 +104,21 @@ Chaque entrée : la décision, son contexte, ses raisons, et les **alternatives 
 **Décision.** Un dépôt unique : `ros2_ws/` (paquets), `firmware/`, `docs/`, `tools/`. Préfixe `galileo_`. Dépendances qui pointent vers `galileo_interfaces`. **Pas de paquet-dieu.**
 
 **Raisons.** L'ancien repo concentrait l'intégration dans un seul paquet/launch (`my_robot_pi`, 8 dépendances). On compose par launch, pas par couplage de code. Voir `lessons_old_repo.md`.
+
+---
+
+## ADR-010 — Type `galileo_interfaces/Pose2D` maison (au lieu de `geometry_msgs/Pose2D`)
+
+**Décision.** Le contrat de mouvement (`GoToPose`, `Recalibrate`) utilise un message **`galileo_interfaces/Pose2D`** (`float64 x, y, theta`) défini dans `galileo_interfaces`, et **non** `geometry_msgs/Pose2D`.
+
+**Raisons.** `geometry_msgs/Pose2D` a été **retiré** de ROS 2 (absent sur Lyrical Luth ; vérifié à l'install — `ros2 interface show geometry_msgs/msg/Pose2D` échoue). Le robot est strictement **planaire** (repère table), donc un type 2D dédié est plus juste qu'un `Pose` 3D et supprime toute dépendance à un type déprécié. Mis à jour dans `hal_contract.md`.
+
+**Alternative rejetée.** `geometry_msgs/Pose` (3D) : surdimensionné pour un mouvement plan, et oblige à manipuler quaternions là où un cap `theta` suffit.
+
+---
+
+## ADR-011 — Arrêt d'urgence logiciel = service `EmergencyStop`
+
+**Décision.** L'e-stop logiciel du contrat HAL est un **service** `galileo_interfaces/EmergencyStop` (`bool engage` → `bool active`) qui court-circuite toute action de mouvement en cours. Complète (ne remplace pas) l'**e-stop matériel** câblé côté électronique.
+
+**Raisons.** `hal_contract.md` laissait le choix « service et/ou topic latché » ouvert. Le service set/clear est le plus simple et suffit pour la préemption ; on pourra ajouter un topic latché de diffusion d'état plus tard si un consommateur l'exige. L'e-stop était un manque connu de l'ancien repo (cf. `roadmap.md`, risques).

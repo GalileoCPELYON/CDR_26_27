@@ -1,0 +1,10 @@
+# Translation en ligne droite.
+# Goal
+float32 distance                # m, signé (+ avant / - arrière)
+---
+# Result
+bool success
+float32 final_distance_error    # m
+---
+# Feedback
+float32 distance_remaining      # m

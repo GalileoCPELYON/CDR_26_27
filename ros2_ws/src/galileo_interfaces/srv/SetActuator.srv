@@ -1,0 +1,5 @@
+# Commande générique d'actionneur (le détail dépend du thème 2027).
+uint16 actuator_id
+float32 value            # angle servo, ou 0/1 pour pompe, etc.
+---
+bool ok

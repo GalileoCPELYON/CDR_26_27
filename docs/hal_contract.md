@@ -12,12 +12,12 @@ Principe : ce contrat est la **seule** dépendance « dure » du système. Tant 
 Déplacement point-à-point en **3 temps** (rotation initiale → translation → rotation finale).
 ```
 # Goal
-geometry_msgs/Pose2D target      # x (m), y (m), theta (rad) en repère table
+galileo_interfaces/Pose2D target      # x (m), y (m), theta (rad) en repère table
 uint8 mode 0                     # 0 = 3 temps standard (réservé pour variantes)
 ---
 # Result
 bool success
-geometry_msgs/Pose2D final_pose
+galileo_interfaces/Pose2D final_pose
 uint8 outcome                    # SUCCEEDED | ABORTED | BLOCKED
 ---
 # Feedback
@@ -56,7 +56,7 @@ uint8 wall                       # quel bord (NORTH/SOUTH/EAST/WEST ou identifia
 float32 approach_speed
 ---
 bool contact_detected
-geometry_msgs/Pose2D corrected_pose
+galileo_interfaces/Pose2D corrected_pose
 ---
 float32 elapsed
 ```
@@ -82,7 +82,7 @@ bool ok
 ```
 
 ### Arrêt d'urgence
-À décider : **service** `EmergencyStop` (set/clear) **et/ou** topic latché. Doit court-circuiter toute action de mouvement en cours. (Prévoir aussi l'**e-stop matériel** côté électronique.)
+**Tranché (ADR-011)** : service `EmergencyStop` (`bool engage` → `bool active`), qui court-circuite toute action de mouvement en cours. Un topic latché de diffusion d'état pourra être ajouté plus tard si besoin. Prévoir aussi l'**e-stop matériel** côté électronique.
 
 ---
 

@@ -1,0 +1,20 @@
+# Déplacement point-à-point en 3 temps : rotation initiale -> translation -> rotation finale.
+# Goal
+galileo_interfaces/Pose2D target   # cible en repère table
+uint8 mode 0                       # 0 = 3 temps standard (réservé pour variantes futures)
+---
+# Result
+uint8 OUTCOME_SUCCEEDED=0
+uint8 OUTCOME_ABORTED=1
+uint8 OUTCOME_BLOCKED=2
+bool success
+galileo_interfaces/Pose2D final_pose
+uint8 outcome
+---
+# Feedback
+uint8 PHASE_ROTATE_INIT=0
+uint8 PHASE_TRANSLATE=1
+uint8 PHASE_ROTATE_FINAL=2
+uint8 phase
+float32 distance_remaining   # m
+float32 angle_remaining      # rad

@@ -1,0 +1,5 @@
+# Arrêt d'urgence logiciel : court-circuite toute action de mouvement en cours.
+# (Complète l'e-stop matériel câblé côté électronique ; voir hal_contract.md.)
+bool engage              # true = déclenche l'arrêt ; false = réarme
+---
+bool active              # état d'arrêt résultant
