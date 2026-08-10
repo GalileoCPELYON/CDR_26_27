@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>galileo_hal_sim</name>
-  <version>0.0.0</version>
+  <version>0.1.0</version>
   <description>HAL simulation : pont Gazebo imitant le mouvement 3 temps.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
@@ -10,7 +10,10 @@
   <depend>rclpy</depend>
   <depend>galileo_interfaces</depend>
   <depend>geometry_msgs</depend>
+  <depend>diagnostic_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_ros</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

@@ -1,0 +1,73 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Tests for authoritative configuration loading and generated symmetry."""
+
+import math
+from pathlib import Path
+
+from galileo_config import installed_config_paths, load_project_config
+import pytest
+import yaml  # type: ignore[import-untyped]
+
+
+def test_installed_configuration_is_valid_and_blue_is_generated() -> None:
+    field_path, robot_path = installed_config_paths()
+    config = load_project_config(field_path, robot_path)
+    yellow = config.field.start_pose('yellow')
+    blue = config.field.start_pose('blue')
+
+    assert math.isclose(yellow.x + blue.x, 2.0 * config.field.symmetry_axis_x)
+    assert blue.y == yellow.y
+    assert math.isclose(blue.theta, math.pi)
+
+
+def test_hal_parameters_contain_only_backend_neutral_values() -> None:
+    config = load_project_config(*installed_config_paths())
+    parameters = config.hal_parameters('yellow')
+
+    assert parameters['field.length_x'] == 3.0
+    assert parameters['robot.footprint.length_x'] == 0.25
+    assert parameters['start_pose.x'] == 0.25
+
+
+def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
+    config = load_project_config(*installed_config_paths())
+    mappings = config.robot_xacro_mappings()
+
+    assert float(mappings['wheel_separation']) == config.robot.drive[
+        'wheel_separation'
+    ]
+    assert config.robot.odometry['wheel_separation'] != config.robot.drive[
+        'wheel_separation'
+    ]
+    assert set(config.world_xacro_mappings()) == {
+        'field_length_x',
+        'field_width_y',
+        'headless',
+    }
+    assert config.world_xacro_mappings()['headless'] == 'false'
+    assert config.world_xacro_mappings(headless=True)['headless'] == 'true'
+
+
+def test_nonfinite_yaml_value_is_rejected(tmp_path: Path) -> None:
+    field_path, robot_path = installed_config_paths()
+    with open(field_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    document['field']['length_x'] = math.nan
+    invalid_path = tmp_path / 'invalid_field.yaml'
+    invalid_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='must be finite'):
+        load_project_config(str(invalid_path), robot_path)

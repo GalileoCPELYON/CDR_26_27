@@ -3,31 +3,56 @@
   Modèle URDF minimal du robot Galileo (Phase 1, sim-first).
   Volontairement grossier : boîte englobante + 2 roues motrices + 2 roulettes
   + un mât portant le repère LiDAR. À raffiner quand la mécanique sera figée.
-  Dimensions PROVISOIRES (sim) — ne pas confondre avec les constantes du
-  contrat (field.yaml). Repères : base_link (axe des roues), laser (LiDAR haut).
+  Les dimensions géométriques sont injectées depuis robot.yaml par le launch.
+  Repères : base_footprint (sol), base_link (axe des roues), laser (LiDAR haut).
 -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="galileo">
 
-  <!-- ============ Paramètres (provisoires, sim) ============ -->
-  <xacro:property name="base_x" value="0.25"/>
-  <xacro:property name="base_y" value="0.22"/>
-  <xacro:property name="base_z" value="0.10"/>
-  <xacro:property name="base_mass" value="5.0"/>
+  <!-- ============ Paramètres injectés depuis la source de vérité ============ -->
+  <!-- Zero defaults are intentionally invalid: supported launches inject robot.yaml. -->
+  <xacro:arg name="base_x" default="0.0"/>
+  <xacro:arg name="base_y" default="0.0"/>
+  <xacro:arg name="base_z" default="0.0"/>
+  <xacro:arg name="base_mass" default="0.0"/>
+  <xacro:arg name="wheel_radius" default="0.0"/>
+  <xacro:arg name="wheel_width" default="0.0"/>
+  <xacro:arg name="wheel_separation" default="0.0"/>
+  <xacro:arg name="wheel_mass" default="0.0"/>
+  <xacro:arg name="caster_radius" default="0.0"/>
+  <xacro:arg name="caster_x" default="0.0"/>
+  <xacro:arg name="caster_mass" default="0.0"/>
+  <xacro:arg name="lidar_mass" default="0.0"/>
+  <xacro:arg name="lidar_x" default="0.0"/>
+  <xacro:arg name="lidar_y" default="0.0"/>
+  <xacro:arg name="lidar_z" default="0.0"/>
+  <xacro:arg name="lidar_roll" default="0.0"/>
+  <xacro:arg name="lidar_pitch" default="0.0"/>
+  <xacro:arg name="lidar_yaw" default="0.0"/>
+  <xacro:arg name="lidar_visual_radius" default="0.0"/>
+  <xacro:arg name="lidar_visual_length" default="0.0"/>
 
-  <xacro:property name="wheel_radius" value="0.035"/>
-  <xacro:property name="wheel_width" value="0.02"/>
-  <xacro:property name="wheel_mass" value="0.2"/>
-  <xacro:property name="wheel_separation" value="0.22"/>
+  <xacro:property name="base_x" value="$(arg base_x)"/>
+  <xacro:property name="base_y" value="$(arg base_y)"/>
+  <xacro:property name="base_z" value="$(arg base_z)"/>
+  <xacro:property name="base_mass" value="$(arg base_mass)"/>
 
-  <xacro:property name="caster_radius" value="${wheel_radius}"/>
-  <xacro:property name="caster_x" value="0.09"/>
-  <xacro:property name="caster_mass" value="0.05"/>
+  <xacro:property name="wheel_radius" value="$(arg wheel_radius)"/>
+  <xacro:property name="wheel_width" value="$(arg wheel_width)"/>
+  <xacro:property name="wheel_mass" value="$(arg wheel_mass)"/>
+  <xacro:property name="wheel_separation" value="$(arg wheel_separation)"/>
 
-  <xacro:property name="lidar_height" value="0.30"/>
+  <xacro:property name="caster_radius" value="$(arg caster_radius)"/>
+  <xacro:property name="caster_x" value="$(arg caster_x)"/>
+  <xacro:property name="caster_mass" value="$(arg caster_mass)"/>
+
+  <xacro:property name="lidar_mass" value="$(arg lidar_mass)"/>
+  <xacro:property name="lidar_visual_radius" value="$(arg lidar_visual_radius)"/>
+  <xacro:property name="lidar_visual_length" value="$(arg lidar_visual_length)"/>
 
   <!-- ============ Macros ============ -->
   <xacro:macro name="box_inertia" params="m x y z">
     <inertial>
+      <origin xyz="0 0 ${z/2.0}" rpy="0 0 0"/>
       <mass value="${m}"/>
       <inertia
         ixx="${m*(y*y+z*z)/12.0}" ixy="0.0" ixz="0.0"
@@ -87,6 +112,9 @@
   </xacro:macro>
 
   <!-- ============ Corps ============ -->
+  <!-- Root sans inertie pour KDL ; origine au sol sous l'axe des roues. -->
+  <link name="base_footprint"/>
+
   <!-- base_link : origine à la hauteur de l'axe des roues. -->
   <link name="base_link">
     <visual>
@@ -101,6 +129,12 @@
     <xacro:box_inertia m="${base_mass}" x="${base_x}" y="${base_y}" z="${base_z}"/>
   </link>
 
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
   <xacro:wheel prefix="left" reflect="1"/>
   <xacro:wheel prefix="right" reflect="-1"/>
   <xacro:caster prefix="front" x="${caster_x}"/>
@@ -109,18 +143,20 @@
   <!-- Mât + repère LiDAR (monté haut, ADR-007) -->
   <link name="laser">
     <visual>
-      <geometry><cylinder radius="0.03" length="0.04"/></geometry>
+      <geometry><cylinder radius="${lidar_visual_radius}" length="${lidar_visual_length}"/></geometry>
       <material name="laser_mat"><color rgba="0.8 0.1 0.1 1"/></material>
     </visual>
     <inertial>
-      <mass value="0.1"/>
+      <mass value="${lidar_mass}"/>
       <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
     </inertial>
   </link>
   <joint name="laser_joint" type="fixed">
     <parent link="base_link"/>
     <child link="laser"/>
-    <origin xyz="0 0 ${lidar_height}" rpy="0 0 0"/>
+    <origin
+      xyz="$(arg lidar_x) $(arg lidar_y) $(arg lidar_z)"
+      rpy="$(arg lidar_roll) $(arg lidar_pitch) $(arg lidar_yaw)"/>
   </joint>
 
   <!-- ============ Gazebo : entraînement différentiel ============ -->
@@ -135,14 +171,21 @@
       <right_joint>right_wheel_joint</right_joint>
       <wheel_separation>${wheel_separation}</wheel_separation>
       <wheel_radius>${wheel_radius}</wheel_radius>
-      <topic>cmd_vel</topic>
-      <odom_topic>odom</odom_topic>
-      <tf_topic>tf</tf_topic>
-      <frame_id>odom</frame_id>
-      <child_frame_id>base_link</child_frame_id>
-      <odom_publish_frequency>30</odom_publish_frequency>
+      <topic>/sim/cmd_vel</topic>
       <max_linear_acceleration>2.0</max_linear_acceleration>
       <max_angular_acceleration>4.0</max_angular_acceleration>
+    </plugin>
+    <!-- Ground-truth chassis motion makes contacts observable to HAL stall logic. -->
+    <plugin
+      filename="gz-sim-odometry-publisher-system"
+      name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>sim_odom</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <odom_topic>/sim/odom_raw</odom_topic>
+      <dimensions>2</dimensions>
+      <!-- Publish every 50 Hz physics step so wall-time freshness remains
+           below 250 ms even when headless simulation runs below real time. -->
+      <odom_publish_frequency>50</odom_publish_frequency>
     </plugin>
   </gazebo>
 

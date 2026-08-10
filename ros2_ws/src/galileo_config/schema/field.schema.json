@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://galileo.local/schema/field-v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "field", "start_pose"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length_x", "width_y", "symmetry_axis_x"],
+      "properties": {
+        "length_x": {"type": "number", "exclusiveMinimum": 0},
+        "width_y": {"type": "number", "exclusiveMinimum": 0},
+        "symmetry_axis_x": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "start_pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yellow"],
+      "properties": {
+        "yellow": {"$ref": "#/definitions/pose"}
+      }
+    }
+  },
+  "definitions": {
+    "pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "theta"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "theta": {"type": "number"}
+      }
+    }
+  }
+}

@@ -10,8 +10,15 @@ Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret de
 
 ## Source unique de vérité
 
-- **Constantes partagées** (dimensions table, poses de départ jaune/bleu, axe de symétrie, entraxe, diamètre roue) → **un seul** fichier `galileo_bringup/config/field.yaml`, consommé par tous. (Ancien défaut : deux poses de départ divergentes dans deux nœuds.)
+- **Configuration de domaine partagée** → un seul paquet `galileo_config`, avec
+  `field.yaml` pour la table/pose canonique et `robot.yaml` pour la mécanique.
+  La pose bleue et les entrées Xacro sont générées par la bibliothèque validée,
+  jamais recopiées dans un launch ou un test.
+- Les gains et timings du contrôleur simulé restent dans `hal_sim.yaml` : ils ne
+  sont ni la configuration mécanique, ni les gains du PID réel sur STM32.
 - **Protocole CAN** → un seul fichier source (`firmware/can_catalog/`) générant firmware + pont.
+- Les topics `/sim/*` sont privés au backend simulation. Aucun paquet métier ne
+  doit les consommer ; le remplacement réel reste limité au HAL.
 
 ## Topics & autorité
 
@@ -32,7 +39,9 @@ Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret de
 ## Robustesse opérationnelle
 
 - **Watchdog actif** (pas seulement un affichage). Un nœud surveille la liveness (HAL, localisation, heartbeats CAN) et **agit** (arrêt sûr). (Ancien défaut : le dashboard *affichait* seulement, et surveillait un topic inexistant.)
-- **Démarrage tolérant aux pannes** : une carte CAN absente dégrade sa fonction, ne bloque pas toute la pile. (Ancien défaut : `oneshot` + `Requires` bloquant.)
+- **Démarrage selon criticité** : moteur, e-stop et watchdog manquants empêchent
+  l’activation. Une carte réellement optionnelle peut dégrader uniquement sa
+  fonction. Ne jamais masquer l’absence d’un composant de sûreté.
 - **Indicateurs corrects** : surveiller les topics qui existent réellement (ancien défaut : santé sur `/odom` inexistant).
 
 ## Documentation
@@ -44,5 +53,5 @@ Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret de
 ## Style ROS 2
 
 - Préfixe paquets : `galileo_`.
-- Noms de frames documentés (`map`=table, `base_link`, `laser`, …) dans un futur `docs/frames.md`.
+- Noms, sémantique et autorités de frames documentés dans `docs/frames.md`.
 - Python : `ament_python` + docstrings (l'ancien code Python était clair, à conserver comme standard). C++ là où le temps-réel/perf le justifie (perception LiDAR, feuilles BT).

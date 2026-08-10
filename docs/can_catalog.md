@@ -2,6 +2,10 @@
 
 > **Statut : gabarit.** Les IDs et layouts exacts seront définis avec l'électronique. Ce document fige le **principe** et donne une trame de départ.
 
+> **Important POC :** aucun tableau ci-dessous n'est un protocole implémentable
+> ou figé. La conception fil est différée à la Phase 4 ; le bringup robot reste
+> indisponible jusque-là.
+
 ## Principe : une source unique
 
 Le catalogue CAN est **le HAL au niveau fil**. Pour éviter la dérive entre firmware et pont (un défaut classique), on le décrit dans **un seul fichier** (`firmware/can_catalog/`, au format DBC ou YAML) qui **génère** :
@@ -24,7 +28,8 @@ Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'av
 | `0x020` | Pont (Pi) | Moteurs | `CMD_GOTO` | x int16 mm, y int16 mm, θ int16 mrad | sur event |
 | `0x021` | Pont (Pi) | Moteurs | `CMD_ROTATE` / `CMD_TRANSLATE` | val int32 | sur event |
 | `0x022` | Pont (Pi) | Moteurs | `CMD_RECAL` | wall (1 o), speed | sur event |
-| `0x030` | Moteurs | Pont (Pi) | `STATE_POSE` | x, y, θ (fixed-point) | ~50–100 Hz |
+| `0x030` | Moteurs | Pont (Pi) | `STATE_ODOM` | pose locale continue x, y, θ | ~50–100 Hz |
+| `0x032` | Moteurs | Pont (Pi) | `STATE_MAP_CORRECTION` | correction table ou pose corrigée | sur changement + périodique |
 | `0x031` | Moteurs | Pont (Pi) | `STATE_MOTION` | phase (1 o), flags atteint/bloqué | sur changement |
 | `0x040` | Pont (Pi) | Actionneurs | `CMD_ACTUATOR` | id (2 o), value (4 o) | sur event |
 | `0x050` | Match I/O | Pont (Pi) | `STATE_TIRETTE` | état (1 o) | sur changement |
@@ -36,5 +41,18 @@ Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'av
 ## Robustesse
 
 - **Heartbeat** par carte (trame périodique) → le pont/watchdog détecte une carte muette.
-- **Démarrage tolérant** : une carte absente dégrade sa fonction sans empêcher le robot de partir (ne pas reproduire le `oneshot`/`Requires` bloquant de l'ancien repo).
+- **Démarrage selon criticité** : carte moteurs, chaîne d'e-stop et watchdog sont
+  obligatoires et bloquent l'activation s'ils manquent. Une carte optionnelle
+  (actionneur non utilisé par la stratégie, LEDs) peut dégrader sa fonction sans
+  empêcher le démarrage.
 - Watchdog commande moteur (arrêt si flux interrompu) — à garder.
+
+Avant de figer ou générer le catalogue Phase 4, ajouter obligatoirement :
+
+- identifiant de transaction/goal pour corréler commandes et réponses ;
+- acquittement explicite et politique retry/timeout ;
+- commande d'annulation distincte de l'e-stop ;
+- identifiant de boot/session pour rejeter un état ancien après redémarrage ;
+- version de protocole et négociation de capacités ;
+- corrélation des réponses de services actionneurs/LEDs ;
+- tests encode/decode, doublons, ordre inversé et réponses obsolètes.

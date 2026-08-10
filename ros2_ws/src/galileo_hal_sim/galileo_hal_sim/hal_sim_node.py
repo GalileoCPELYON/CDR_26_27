@@ -1,371 +1,858 @@
-"""HAL simulation : implémente le contrat de mouvement en imitant le 3 temps.
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 
-Expose les actions du contrat (GoToPose, Rotate, Translate, Recalibrate) et les
-réalise en pilotant la base différentielle de Gazebo via /cmd_vel (Twist), en
-asservissant sur /odom. Le /cmd_vel et /odom sont SOUS le HAL : les couches du
-dessus ne voient que les actions (ADR-004).
+"""ROS adapter for the simulation HAL motion controller."""
 
-GoToPose = 3 temps : rotation initiale (face au point) -> translation -> rotation
-finale (cap visé). Asservissement proportionnel simple, borné, avec tolérances.
-"""
+from __future__ import annotations
+
 import math
 import threading
+import time
+from typing import Any, Callable, Optional, Tuple
 
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from galileo_hal_sim.controller import (
+    compose_pose,
+    ControllerConfig,
+    ControlStep,
+    evaluate_motion_safety,
+    is_finite_pose,
+    is_pose_within_field,
+    map_from_raw_transform,
+    MotionController,
+    Pose,
+    SafetyStop,
+    StepState,
+)
+from galileo_interfaces.action import GoToPose, Rotate, Translate
+from galileo_interfaces.msg import HalStatus, MotionOutcome, Pose2D
+from galileo_interfaces.srv import EmergencyStop
+from geometry_msgs.msg import TransformStamped, Twist
+from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-
-from geometry_msgs.msg import Twist
-from nav_msgs.msg import Odometry
-
-from galileo_interfaces.action import GoToPose, Rotate, Translate, Recalibrate
-from galileo_interfaces.msg import Pose2D
-
-
-def normalize_angle(a):
-    """Ramène un angle dans [-pi, pi]."""
-    return math.atan2(math.sin(a), math.cos(a))
-
-
-def yaw_from_quaternion(q):
-    """Extrait le cap (yaw) d'un quaternion geometry_msgs."""
-    siny = 2.0 * (q.w * q.z + q.x * q.y)
-    cosy = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
-    return math.atan2(siny, cosy)
-
-
-def clamp(v, lo, hi):
-    return max(lo, min(hi, v))
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import Bool
+from tf2_ros import TransformBroadcaster
 
 
 class HalSim(Node):
-    def __init__(self):
-        super().__init__("hal_sim")
+    """Expose the public HAL contract while hiding Gazebo-specific topics."""
 
-        # Paramètres d'asservissement (provisoires, ajustables).
-        self.declare_parameter("v_max", 0.4)
-        self.declare_parameter("w_max", 2.0)
-        self.declare_parameter("v_min", 0.03)
-        self.declare_parameter("w_min", 0.06)
-        self.declare_parameter("k_lin", 1.5)
-        self.declare_parameter("k_ang", 3.0)
-        self.declare_parameter("dist_tol", 0.015)
-        self.declare_parameter("ang_tol", 0.02)
-        self.declare_parameter("control_dt", 0.05)
-        self.declare_parameter("timeout", 40.0)
+    def __init__(self) -> None:
+        super().__init__('hal_sim')
+        self._declare_parameters()
+        self._load_parameters()
 
-        g = lambda n: self.get_parameter(n).value
-        self.v_max, self.w_max = g("v_max"), g("w_max")
-        self.v_min, self.w_min = g("v_min"), g("w_min")
-        self.k_lin, self.k_ang = g("k_lin"), g("k_ang")
-        self.dist_tol, self.ang_tol = g("dist_tol"), g("ang_tol")
-        self.dt, self.timeout = g("control_dt"), g("timeout")
-
-        self._pose = None  # (x, y, theta)
         self._pose_lock = threading.Lock()
-        self._busy = False
         self._state_lock = threading.Lock()
+        self._action_lock = threading.Lock()
+        self._pose: Optional[Pose] = None
+        self._pose_monotonic = 0.0
+        self._map_from_odom: Optional[Pose] = None
+        self._latest_raw_odom: Optional[Odometry] = None
+        self._latest_raw_pose: Optional[Pose] = None
+        self._motion_reserved = False
+        self._estopped = False
+        self._estop_generation = 0
+        self._motion_estop_generation = 0
+        self._fault_detail = ''
+        self._invalid_odom_received = False
+        self._goto_server: Optional[ActionServer] = None
+        self._rotate_server: Optional[ActionServer] = None
+        self._translate_server: Optional[ActionServer] = None
 
-        cb = ReentrantCallbackGroup()
-        self._cmd_pub = self.create_publisher(Twist, "cmd_vel", 10)
-        self.create_subscription(Odometry, "odom", self._on_odom, 10, callback_group=cb)
+        callbacks = ReentrantCallbackGroup()
+        command_qos = QoSProfile(
+            depth=1,
+            # A velocity heartbeat must never back-pressure odometry or e-stop
+            # callbacks. The independent watchdog turns any dropped stream into
+            # a stop, so KEEP_LAST(1) + best effort is the safe semantic.
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+        )
+        odom_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+        raw_odom_qos = QoSProfile(
+            depth=5,
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+        )
+        state_qos = QoSProfile(
+            depth=1,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
 
-        self._gotopose = ActionServer(
-            self, GoToPose, "go_to_pose", execute_callback=self._exec_gotopose,
-            goal_callback=self._goal_cb, cancel_callback=self._cancel_cb, callback_group=cb)
-        self._rotate = ActionServer(
-            self, Rotate, "rotate", execute_callback=self._exec_rotate,
-            goal_callback=self._goal_cb, cancel_callback=self._cancel_cb, callback_group=cb)
-        self._translate = ActionServer(
-            self, Translate, "translate", execute_callback=self._exec_translate,
-            goal_callback=self._goal_cb, cancel_callback=self._cancel_cb, callback_group=cb)
-        self._recalibrate = ActionServer(
-            self, Recalibrate, "recalibrate", execute_callback=self._exec_recalibrate,
-            goal_callback=self._goal_cb, cancel_callback=self._cancel_cb, callback_group=cb)
+        self._cmd_pub = self.create_publisher(
+            Twist,
+            '/sim/cmd_vel_raw',
+            command_qos,
+        )
+        self._odom_pub = self.create_publisher(Odometry, '/odom', odom_qos)
+        self._estop_pub = self.create_publisher(
+            Bool,
+            '/emergency_stop/active',
+            state_qos,
+        )
+        self._status_pub = self.create_publisher(
+            HalStatus,
+            '/hal/status',
+            state_qos,
+        )
+        self._diagnostics_pub = self.create_publisher(
+            DiagnosticArray,
+            '/diagnostics',
+            QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE),
+        )
+        self._tf = TransformBroadcaster(self)
+        self.create_subscription(
+            Odometry,
+            '/sim/odom_raw',
+            self._on_raw_odom,
+            raw_odom_qos,
+            callback_group=callbacks,
+        )
+        self.create_service(
+            EmergencyStop,
+            '/emergency_stop',
+            self._on_emergency_stop,
+            callback_group=callbacks,
+        )
 
-        self.get_logger().info("hal_sim prêt (sim 3 temps). En attente d'odométrie...")
+        self._publish_estop_state()
+        self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
+        self.create_timer(
+            self._control_period,
+            self._publish_latest_public_pose,
+            callback_group=callbacks,
+            clock=self._steady_clock,
+        )
+        self.create_timer(
+            0.1,
+            self._publish_health,
+            callback_group=callbacks,
+            clock=self._steady_clock,
+        )
+        self._publish_health()
+        self.get_logger().info(
+            'Simulation HAL initialized; actions wait for fresh odometry'
+        )
 
-    # ---------- État ----------
-    def _on_odom(self, msg):
-        p = msg.pose.pose
+    def _declare_parameters(self) -> None:
+        self.declare_parameter('field.length_x', 0.0)
+        self.declare_parameter('field.width_y', 0.0)
+        self.declare_parameter('robot.footprint.length_x', 0.0)
+        self.declare_parameter('robot.footprint.width_y', 0.0)
+        self.declare_parameter('start_pose.x', 0.0)
+        self.declare_parameter('start_pose.y', 0.0)
+        self.declare_parameter('start_pose.theta', 0.0)
+        self.declare_parameter('control.period', 0.0)
+        self.declare_parameter('control.feedback_period', 0.0)
+        self.declare_parameter('control.v_max', 0.0)
+        self.declare_parameter('control.w_max', 0.0)
+        self.declare_parameter('control.v_min', 0.0)
+        self.declare_parameter('control.w_min', 0.0)
+        self.declare_parameter('control.k_lin', 0.0)
+        self.declare_parameter('control.k_ang', 0.0)
+        self.declare_parameter('control.translation_heading_w_max', 0.0)
+        self.declare_parameter('control.dist_tolerance', 0.0)
+        self.declare_parameter('control.angle_tolerance', 0.0)
+        self.declare_parameter('safety.odom_stale_timeout', 0.0)
+        self.declare_parameter('safety.stall_window', 0.0)
+        self.declare_parameter('safety.min_linear_progress', 0.0)
+        self.declare_parameter('safety.min_angular_progress', 0.0)
+        self.declare_parameter('timeout.rotate', 0.0)
+        self.declare_parameter('timeout.translate', 0.0)
+        self.declare_parameter('timeout.go_to_pose', 0.0)
+
+    def _load_parameters(self) -> None:
+        def value(name: str) -> Any:
+            return self.get_parameter(name).value
+
+        self._field_length = float(value('field.length_x'))
+        self._field_width = float(value('field.width_y'))
+        footprint_length = float(value('robot.footprint.length_x'))
+        footprint_width = float(value('robot.footprint.width_y'))
+        self._footprint_radius = 0.5 * math.hypot(
+            footprint_length,
+            footprint_width,
+        )
+        self._start_pose = Pose(
+            x=float(value('start_pose.x')),
+            y=float(value('start_pose.y')),
+            theta=float(value('start_pose.theta')),
+        )
+        self._control_period = float(value('control.period'))
+        self._feedback_period = float(value('control.feedback_period'))
+        self._odom_stale_timeout = float(value('safety.odom_stale_timeout'))
+        self._rotate_timeout = float(value('timeout.rotate'))
+        self._translate_timeout = float(value('timeout.translate'))
+        self._goto_timeout = float(value('timeout.go_to_pose'))
+        self._controller_config = ControllerConfig(
+            v_max=float(value('control.v_max')),
+            w_max=float(value('control.w_max')),
+            v_min=float(value('control.v_min')),
+            w_min=float(value('control.w_min')),
+            k_lin=float(value('control.k_lin')),
+            k_ang=float(value('control.k_ang')),
+            translation_heading_w_max=float(
+                value('control.translation_heading_w_max')
+            ),
+            dist_tolerance=float(value('control.dist_tolerance')),
+            angle_tolerance=float(value('control.angle_tolerance')),
+            stall_window=float(value('safety.stall_window')),
+            min_linear_progress=float(value('safety.min_linear_progress')),
+            min_angular_progress=float(value('safety.min_angular_progress')),
+        )
+        self._validate_configuration()
+
+    def _validate_configuration(self) -> None:
+        numeric_positive = {
+            'field.length_x': self._field_length,
+            'field.width_y': self._field_width,
+            'robot footprint radius': self._footprint_radius,
+            'control.period': self._control_period,
+            'control.feedback_period': self._feedback_period,
+            'safety.odom_stale_timeout': self._odom_stale_timeout,
+            'timeout.rotate': self._rotate_timeout,
+            'timeout.translate': self._translate_timeout,
+            'timeout.go_to_pose': self._goto_timeout,
+            'control.v_max': self._controller_config.v_max,
+            'control.w_max': self._controller_config.w_max,
+            'control.k_lin': self._controller_config.k_lin,
+            'control.k_ang': self._controller_config.k_ang,
+            'control.translation_heading_w_max': (
+                self._controller_config.translation_heading_w_max
+            ),
+            'control.dist_tolerance': self._controller_config.dist_tolerance,
+            'control.angle_tolerance': self._controller_config.angle_tolerance,
+            'safety.stall_window': self._controller_config.stall_window,
+            'safety.min_linear_progress': (
+                self._controller_config.min_linear_progress
+            ),
+            'safety.min_angular_progress': (
+                self._controller_config.min_angular_progress
+            ),
+        }
+        invalid = [
+            name
+            for name, item in numeric_positive.items()
+            if not math.isfinite(item) or item <= 0.0
+        ]
+        if invalid:
+            invalid_list = ', '.join(invalid)
+            raise ValueError(f'parameters must be positive: {invalid_list}')
+        if not math.isfinite(self._controller_config.v_min):
+            raise ValueError('control.v_min must be finite')
+        if not math.isfinite(self._controller_config.w_min):
+            raise ValueError('control.w_min must be finite')
+        if self._controller_config.v_min > self._controller_config.v_max:
+            raise ValueError('control.v_min must not exceed control.v_max')
+        if self._controller_config.w_min > self._controller_config.w_max:
+            raise ValueError('control.w_min must not exceed control.w_max')
+        if self._controller_config.v_min < 0.0:
+            raise ValueError('control.v_min must not be negative')
+        if self._controller_config.w_min < 0.0:
+            raise ValueError('control.w_min must not be negative')
+        if (
+            self._controller_config.translation_heading_w_max
+            > self._controller_config.w_max
+        ):
+            raise ValueError(
+                'translation heading correction must not exceed control.w_max'
+            )
+        if 2.0 * self._footprint_radius >= min(
+            self._field_length,
+            self._field_width,
+        ):
+            raise ValueError('robot footprint does not fit inside the field')
+        if not is_pose_within_field(
+            self._start_pose,
+            self._field_length,
+            self._field_width,
+            self._footprint_radius,
+        ):
+            raise ValueError('configured starting pose is outside field bounds')
+
+    def _on_raw_odom(self, message: Odometry) -> None:
+        raw_pose = Pose(
+            x=float(message.pose.pose.position.x),
+            y=float(message.pose.pose.position.y),
+            theta=self._yaw_from_quaternion(message.pose.pose.orientation),
+        )
+        if not is_finite_pose(raw_pose):
+            self._invalid_odom_received = True
+            self.get_logger().error('Discarded non-finite simulator odometry')
+            self._publish_health()
+            return
         with self._pose_lock:
-            self._pose = (p.position.x, p.position.y, yaw_from_quaternion(p.orientation))
+            if self._map_from_odom is None:
+                self._map_from_odom = map_from_raw_transform(
+                    self._start_pose,
+                    raw_pose,
+                )
+                self.get_logger().info('Established map-to-odom correction')
+            map_pose = compose_pose(self._map_from_odom, raw_pose)
+            self._pose = map_pose
+            self._pose_monotonic = time.monotonic()
+            self._latest_raw_odom = message
+            self._latest_raw_pose = raw_pose
+        self._invalid_odom_received = False
+        self._ensure_action_servers()
 
-    def _get_pose(self):
+    def _publish_latest_public_pose(self) -> None:
+        """Publish REP-105 state without blocking raw odometry ingestion."""
         with self._pose_lock:
-            return self._pose
+            raw = self._latest_raw_odom
+            odom_pose = self._latest_raw_pose
+            map_from_odom = self._map_from_odom
+        if raw is None or odom_pose is None or map_from_odom is None:
+            return
+        self._publish_public_pose(raw, odom_pose, map_from_odom)
 
-    def _goal_cb(self, _goal):
+    def _publish_public_pose(
+        self,
+        raw: Odometry,
+        odom_pose: Pose,
+        map_from_odom: Pose,
+    ) -> None:
+        stamp = raw.header.stamp
+        output = Odometry()
+        output.header.stamp = stamp
+        output.header.frame_id = 'odom'
+        output.child_frame_id = 'base_footprint'
+        output.pose.pose.position.x = odom_pose.x
+        output.pose.pose.position.y = odom_pose.y
+        output.pose.pose.position.z = raw.pose.pose.position.z
+        output.pose.pose.orientation.z = math.sin(odom_pose.theta / 2.0)
+        output.pose.pose.orientation.w = math.cos(odom_pose.theta / 2.0)
+        output.pose.covariance = raw.pose.covariance
+        output.twist = raw.twist
+        self._odom_pub.publish(output)
+
+        self._tf.sendTransform(
+            [
+                self._transform_message(
+                    'map',
+                    'odom',
+                    map_from_odom,
+                    stamp,
+                ),
+                self._transform_message(
+                    'odom',
+                    'base_footprint',
+                    odom_pose,
+                    stamp,
+                ),
+            ]
+        )
+
+    def _ensure_action_servers(self) -> None:
+        """Advertise motion actions exactly once, after odometry is available."""
+        with self._action_lock:
+            if self._goto_server is not None:
+                return
+            callbacks = ReentrantCallbackGroup()
+            self._goto_server = ActionServer(
+                self,
+                GoToPose,
+                '/motion/go_to_pose',
+                execute_callback=self._execute_goto,
+                goal_callback=self._admit_goto,
+                cancel_callback=self._accept_cancel,
+                callback_group=callbacks,
+            )
+            self._rotate_server = ActionServer(
+                self,
+                Rotate,
+                '/motion/rotate',
+                execute_callback=self._execute_rotate,
+                goal_callback=self._admit_rotate,
+                cancel_callback=self._accept_cancel,
+                callback_group=callbacks,
+            )
+            self._translate_server = ActionServer(
+                self,
+                Translate,
+                '/motion/translate',
+                execute_callback=self._execute_translate,
+                goal_callback=self._admit_translate,
+                cancel_callback=self._accept_cancel,
+                callback_group=callbacks,
+            )
+            self.get_logger().info('Motion action servers are READY')
+        self._publish_health()
+
+    def _admit_goto(self, request: GoToPose.Goal) -> GoalResponse:
+        target = Pose(
+            float(request.target.x),
+            float(request.target.y),
+            float(request.target.theta),
+        )
+        return self._reserve_if(
+            is_pose_within_field(
+                target,
+                self._field_length,
+                self._field_width,
+                self._footprint_radius,
+            ),
+            'GoToPose target is invalid or outside field bounds',
+        )
+
+    def _admit_rotate(self, request: Rotate.Goal) -> GoalResponse:
+        return self._reserve_if(
+            math.isfinite(float(request.angle)),
+            'Rotate angle must be finite',
+        )
+
+    def _admit_translate(self, request: Translate.Goal) -> GoalResponse:
+        distance = float(request.distance)
+        pose, _ = self._pose_snapshot()
+        valid = math.isfinite(distance) and pose is not None
+        if valid and pose is not None:
+            target = Pose(
+                pose.x + distance * math.cos(pose.theta),
+                pose.y + distance * math.sin(pose.theta),
+                pose.theta,
+            )
+            valid = is_pose_within_field(
+                target,
+                self._field_length,
+                self._field_width,
+                self._footprint_radius,
+            )
+        return self._reserve_if(
+            valid,
+            'Translate target is invalid or outside field bounds',
+        )
+
+    def _reserve_if(self, valid: bool, invalid_reason: str) -> GoalResponse:
+        if not valid:
+            self.get_logger().warning(invalid_reason)
+            return GoalResponse.REJECT
+        _, age = self._pose_snapshot()
+        if age > self._odom_stale_timeout:
+            self.get_logger().warning(
+                f'Motion rejected: odometry age {age:.3f}s exceeds '
+                f'{self._odom_stale_timeout:.3f}s'
+            )
+            return GoalResponse.REJECT
         with self._state_lock:
-            if self._busy:
-                self.get_logger().warn("Mouvement déjà en cours : nouveau but rejeté.")
+            if self._estopped:
+                self.get_logger().warning('Motion rejected: emergency stop is active')
                 return GoalResponse.REJECT
-            return GoalResponse.ACCEPT
+            if self._motion_reserved:
+                self.get_logger().warning('Motion rejected: another goal is active')
+                return GoalResponse.REJECT
+            self._motion_reserved = True
+            self._motion_estop_generation = self._estop_generation
+        self._publish_health()
+        return GoalResponse.ACCEPT
 
-    def _cancel_cb(self, _goal):
+    @staticmethod
+    def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
-    def _publish(self, lin=0.0, ang=0.0):
-        t = Twist()
-        t.linear.x = float(lin)
-        t.angular.z = float(ang)
-        self._cmd_pub.publish(t)
-
-    def _stop(self):
-        for _ in range(3):
-            self._publish(0.0, 0.0)
-
-    def _wait_for_pose(self, goal_handle, timeout=5.0):
-        start = self.get_clock().now()
-        while self._get_pose() is None:
-            if (self.get_clock().now() - start).nanoseconds * 1e-9 > timeout:
-                return False
-            if goal_handle.is_cancel_requested:
-                return False
-            self._sleep()
-        return True
-
-    def _sleep(self):
-        # Sommeil mural : la boucle relit l'odométrie la plus récente à chaque tour.
-        import time
-        time.sleep(self.dt)
-
-    # ---------- Phases élémentaires ----------
-    # Retours : "ok", "canceled", "timeout".
-    def _rotate_to(self, target_abs, goal_handle, feedback_cb):
-        start = self.get_clock().now()
-        while rclpy.ok():
-            if goal_handle.is_cancel_requested:
-                return "canceled"
-            if (self.get_clock().now() - start).nanoseconds * 1e-9 > self.timeout:
-                return "timeout"
-            _, _, th = self._get_pose()
-            err = normalize_angle(target_abs - th)
-            if abs(err) < self.ang_tol:
-                return "ok"
-            w = clamp(self.k_ang * err, -self.w_max, self.w_max)
-            if abs(w) < self.w_min:
-                w = math.copysign(self.w_min, err)
-            self._publish(0.0, w)
-            feedback_cb(err)
-            self._sleep()
-        return "canceled"
-
-    def _translate_to(self, tx, ty, goal_handle, feedback_cb):
-        start = self.get_clock().now()
-        while rclpy.ok():
-            if goal_handle.is_cancel_requested:
-                return "canceled"
-            if (self.get_clock().now() - start).nanoseconds * 1e-9 > self.timeout:
-                return "timeout"
-            x, y, th = self._get_pose()
-            dist = math.hypot(tx - x, ty - y)
-            if dist < self.dist_tol:
-                return "ok"
-            head_err = normalize_angle(math.atan2(ty - y, tx - x) - th)
-            v = clamp(self.k_lin * dist, 0.0, self.v_max) * max(0.0, math.cos(head_err))
-            if v < self.v_min:
-                v = self.v_min
-            w = clamp(self.k_ang * head_err, -self.w_max, self.w_max)
-            self._publish(v, w)
-            feedback_cb(dist, head_err)
-            self._sleep()
-        return "canceled"
-
-    # ---------- Serveurs d'action ----------
-    def _enter(self):
-        with self._state_lock:
-            self._busy = True
-
-    def _leave(self):
-        self._stop()
-        with self._state_lock:
-            self._busy = False
-
-    def _exec_gotopose(self, goal_handle):
-        self._enter()
+    def _execute_goto(self, goal_handle: Any) -> GoToPose.Result:
         result = GoToPose.Result()
         try:
-            if not self._wait_for_pose(goal_handle):
-                goal_handle.abort()
-                result.success = False
-                result.outcome = GoToPose.Result.OUTCOME_ABORTED
-                return result
-            tgt = goal_handle.request.target
+            pose = self._require_pose()
+            target = Pose(
+                float(goal_handle.request.target.x),
+                float(goal_handle.request.target.y),
+                float(goal_handle.request.target.theta),
+            )
+            controller = MotionController(self._controller_config)
+            controller.start_goto(
+                pose,
+                target,
+                time.monotonic(),
+                self._goto_timeout,
+            )
 
-            def fb(phase, dist_rem=0.0, ang_rem=0.0):
-                f = GoToPose.Feedback()
-                f.phase = phase
-                f.distance_remaining = float(dist_rem)
-                f.angle_remaining = float(ang_rem)
-                goal_handle.publish_feedback(f)
+            def feedback(step: ControlStep) -> None:
+                message = GoToPose.Feedback()
+                message.phase = int(step.phase)
+                message.distance_remaining = float(step.distance_remaining)
+                message.angle_remaining = float(step.angle_remaining)
+                goal_handle.publish_feedback(message)
 
-            x, y, _ = self._get_pose()
-            # Phase 1 : rotation initiale vers le point cible (si assez loin).
-            if math.hypot(tgt.x - x, tgt.y - y) > self.dist_tol:
-                heading = math.atan2(tgt.y - y, tgt.x - x)
-                r = self._rotate_to(heading, goal_handle,
-                                    lambda e: fb(GoToPose.Feedback.PHASE_ROTATE_INIT, 0.0, e))
-                if r != "ok":
-                    return self._finish_gotopose(goal_handle, result, r)
-                # Phase 2 : translation.
-                r = self._translate_to(tgt.x, tgt.y, goal_handle,
-                                       lambda d, e: fb(GoToPose.Feedback.PHASE_TRANSLATE, d, e))
-                if r != "ok":
-                    return self._finish_gotopose(goal_handle, result, r)
-            # Phase 3 : rotation finale vers le cap visé.
-            r = self._rotate_to(tgt.theta, goal_handle,
-                                lambda e: fb(GoToPose.Feedback.PHASE_ROTATE_FINAL, 0.0, e))
-            return self._finish_gotopose(goal_handle, result, r)
-        finally:
-            self._leave()
-
-    def _finish_gotopose(self, goal_handle, result, r):
-        x, y, th = self._get_pose()
-        result.final_pose = Pose2D(x=x, y=y, theta=th)
-        if r == "ok":
-            goal_handle.succeed()
-            result.success = True
-            result.outcome = GoToPose.Result.OUTCOME_SUCCEEDED
-        elif r == "canceled":
-            goal_handle.canceled()
-            result.success = False
-            result.outcome = GoToPose.Result.OUTCOME_ABORTED
-        else:  # timeout / blocage
+            code, detail = self._run_controller(goal_handle, controller, feedback)
+            self._set_goal_terminal_state(goal_handle, code)
+            result.outcome = self._make_outcome(code, detail)
+            return result
+        except Exception as error:  # defensive boundary around a robot command
+            self.get_logger().error(f'GoToPose failed internally: {error}')
+            self._record_fault(f'GoToPose internal error: {error}')
             goal_handle.abort()
-            result.success = False
-            result.outcome = GoToPose.Result.OUTCOME_BLOCKED
-        return result
+            result.outcome = self._make_outcome(
+                MotionOutcome.INTERNAL_ERROR,
+                str(error),
+            )
+            return result
+        finally:
+            self._finish_motion()
 
-    def _exec_rotate(self, goal_handle):
-        self._enter()
+    def _execute_rotate(self, goal_handle: Any) -> Rotate.Result:
         result = Rotate.Result()
         try:
-            if not self._wait_for_pose(goal_handle):
-                goal_handle.abort()
-                result.success = False
-                return result
-            _, _, th0 = self._get_pose()
-            target = normalize_angle(th0 + goal_handle.request.angle)
+            start = self._require_pose()
+            requested = float(goal_handle.request.angle)
+            controller = MotionController(self._controller_config)
+            controller.start_rotate(
+                start,
+                requested,
+                time.monotonic(),
+                self._rotate_timeout,
+            )
 
-            def fb(err):
-                f = Rotate.Feedback()
-                f.angle_remaining = float(err)
-                goal_handle.publish_feedback(f)
+            def feedback(step: ControlStep) -> None:
+                message = Rotate.Feedback()
+                message.angle_remaining = float(step.angle_remaining)
+                goal_handle.publish_feedback(message)
 
-            r = self._rotate_to(target, goal_handle, fb)
-            _, _, th = self._get_pose()
-            result.final_angle_error = float(normalize_angle(target - th))
-            if r == "ok":
-                goal_handle.succeed()
-                result.success = True
-            elif r == "canceled":
-                goal_handle.canceled()
-                result.success = False
-            else:
-                goal_handle.abort()
-                result.success = False
+            code, detail = self._run_controller(goal_handle, controller, feedback)
+            self._set_goal_terminal_state(goal_handle, code)
+            result.outcome = self._make_outcome(code, detail)
+            return result
+        except Exception as error:
+            self.get_logger().error(f'Rotate failed internally: {error}')
+            self._record_fault(f'Rotate internal error: {error}')
+            goal_handle.abort()
+            result.outcome = self._make_outcome(
+                MotionOutcome.INTERNAL_ERROR,
+                str(error),
+            )
             return result
         finally:
-            self._leave()
+            self._finish_motion()
 
-    def _exec_translate(self, goal_handle):
-        self._enter()
+    def _execute_translate(self, goal_handle: Any) -> Translate.Result:
         result = Translate.Result()
         try:
-            if not self._wait_for_pose(goal_handle):
-                goal_handle.abort()
-                result.success = False
-                return result
-            x0, y0, th0 = self._get_pose()
-            d = goal_handle.request.distance
-            tx = x0 + d * math.cos(th0)
-            ty = y0 + d * math.sin(th0)
+            start = self._require_pose()
+            requested = float(goal_handle.request.distance)
+            controller = MotionController(self._controller_config)
+            controller.start_translate(
+                start,
+                requested,
+                time.monotonic(),
+                self._translate_timeout,
+            )
 
-            def fb(dist, _head):
-                f = Translate.Feedback()
-                f.distance_remaining = float(dist)
-                goal_handle.publish_feedback(f)
+            def feedback(step: ControlStep) -> None:
+                message = Translate.Feedback()
+                message.distance_remaining = float(step.distance_remaining)
+                goal_handle.publish_feedback(message)
 
-            r = self._translate_to(tx, ty, goal_handle, fb)
-            x, y, _ = self._get_pose()
-            result.final_distance_error = float(math.hypot(tx - x, ty - y))
-            if r == "ok":
-                goal_handle.succeed()
-                result.success = True
-            elif r == "canceled":
-                goal_handle.canceled()
-                result.success = False
+            code, detail = self._run_controller(goal_handle, controller, feedback)
+            self._set_goal_terminal_state(goal_handle, code)
+            result.outcome = self._make_outcome(code, detail)
+            return result
+        except Exception as error:
+            self.get_logger().error(f'Translate failed internally: {error}')
+            self._record_fault(f'Translate internal error: {error}')
+            goal_handle.abort()
+            result.outcome = self._make_outcome(
+                MotionOutcome.INTERNAL_ERROR,
+                str(error),
+            )
+            return result
+        finally:
+            self._finish_motion()
+
+    def _run_controller(
+        self,
+        goal_handle: Any,
+        controller: MotionController,
+        feedback: Callable[[ControlStep], None],
+    ) -> Tuple[int, str]:
+        last_feedback = -math.inf
+        while rclpy.ok():
+            with self._state_lock:
+                estop_active = self._estopped
+                estop_generation_changed = (
+                    self._estop_generation != self._motion_estop_generation
+                )
+            pose, age = self._pose_snapshot()
+            safety = evaluate_motion_safety(
+                bool(goal_handle.is_cancel_requested),
+                estop_active,
+                estop_generation_changed,
+                age,
+                self._odom_stale_timeout,
+            )
+            if safety == SafetyStop.CANCELED:
+                return MotionOutcome.CANCELED, 'goal canceled by client'
+            if safety == SafetyStop.ESTOPPED:
+                return MotionOutcome.ESTOPPED, 'software emergency stop engaged'
+            if safety == SafetyStop.ODOM_STALE or pose is None:
+                return (
+                    MotionOutcome.ODOM_STALE,
+                    f'simulator odometry age {age:.3f}s exceeded '
+                    f'{self._odom_stale_timeout:.3f}s',
+                )
+            now = time.monotonic()
+            step = controller.step(pose, now)
+            self._publish_command(step.command.linear, step.command.angular)
+            if step.state == StepState.RUNNING:
+                if now - last_feedback >= self._feedback_period:
+                    feedback(step)
+                    last_feedback = now
+                time.sleep(self._control_period)
+                continue
+            if step.state == StepState.SUCCEEDED:
+                return MotionOutcome.SUCCEEDED, 'motion completed'
+            if step.state == StepState.BLOCKED:
+                return MotionOutcome.BLOCKED, 'insufficient motion progress'
+            return MotionOutcome.TIMEOUT, 'total action timeout exceeded'
+        return MotionOutcome.INTERNAL_ERROR, 'ROS context stopped'
+
+    def _on_emergency_stop(
+        self,
+        request: EmergencyStop.Request,
+        response: EmergencyStop.Response,
+    ) -> EmergencyStop.Response:
+        with self._state_lock:
+            self._estopped = bool(request.engage)
+            if request.engage:
+                self._estop_generation += 1
+            response.active = self._estopped
+        if request.engage:
+            self._stop()
+            self.get_logger().warning('Software emergency stop engaged')
+        else:
+            self.get_logger().info('Software emergency stop cleared; motion stays idle')
+        self._publish_estop_state()
+        self._publish_health()
+        return response
+
+    def _publish_estop_state(self) -> None:
+        message = Bool()
+        with self._state_lock:
+            message.data = self._estopped
+        self._estop_pub.publish(message)
+
+    def _publish_health(self) -> None:
+        status = self._status_message()
+        self._status_pub.publish(status)
+
+        diagnostic = DiagnosticStatus()
+        diagnostic.name = 'galileo/hal'
+        diagnostic.hardware_id = 'gazebo'
+        diagnostic.message = status.detail
+        if status.state == HalStatus.FAULT:
+            diagnostic.level = DiagnosticStatus.ERROR
+        elif status.state in (
+            HalStatus.INITIALIZING,
+            HalStatus.DEGRADED,
+            HalStatus.ESTOPPED,
+        ):
+            diagnostic.level = DiagnosticStatus.WARN
+        else:
+            diagnostic.level = DiagnosticStatus.OK
+        diagnostic.values = [
+            self._diagnostic_value('backend', status.backend),
+            self._diagnostic_value('state', str(status.state)),
+            self._diagnostic_value('odom_age_s', str(status.odom_age)),
+            self._diagnostic_value(
+                'motion_active',
+                str(status.motion_active).lower(),
+            ),
+            self._diagnostic_value(
+                'software_estop',
+                str(status.emergency_stop_active).lower(),
+            ),
+        ]
+        array = DiagnosticArray()
+        array.header.stamp = self.get_clock().now().to_msg()
+        array.status = [diagnostic]
+        self._diagnostics_pub.publish(array)
+
+    def _status_message(self) -> HalStatus:
+        _, age = self._pose_snapshot()
+        with self._state_lock:
+            estopped = self._estopped
+            motion_active = self._motion_reserved
+            fault_detail = self._fault_detail
+        actions_available = self._goto_server is not None
+
+        message = HalStatus()
+        message.backend = 'sim'
+        message.motion_active = motion_active
+        message.emergency_stop_active = estopped
+        message.odom_age = -1.0 if math.isinf(age) else float(age)
+        if fault_detail:
+            message.state = HalStatus.FAULT
+            message.detail = fault_detail
+        elif estopped:
+            message.state = HalStatus.ESTOPPED
+            message.detail = 'software emergency stop active'
+        elif self._invalid_odom_received or age > self._odom_stale_timeout:
+            if math.isinf(age) and not actions_available:
+                message.state = HalStatus.INITIALIZING
+                message.detail = 'waiting for first valid simulator odometry'
             else:
-                goal_handle.abort()
-                result.success = False
-            return result
-        finally:
-            self._leave()
+                message.state = HalStatus.DEGRADED
+                message.detail = 'simulator odometry is stale or invalid'
+        elif not actions_available:
+            message.state = HalStatus.INITIALIZING
+            message.detail = 'creating motion action servers'
+        elif motion_active:
+            message.state = HalStatus.BUSY
+            message.detail = 'motion active'
+        else:
+            message.state = HalStatus.READY
+            message.detail = 'ready'
+        return message
 
-    def _exec_recalibrate(self, goal_handle):
-        """Version sim minimale : avance lentement jusqu'à blocage (contact mur),
-        détecté par absence de progression, puis renvoie la pose courante."""
-        self._enter()
-        result = Recalibrate.Result()
-        try:
-            if not self._wait_for_pose(goal_handle):
-                goal_handle.abort()
-                result.contact_detected = False
-                return result
-            speed = abs(goal_handle.request.approach_speed) or 0.05
-            start = self.get_clock().now()
-            x_prev, y_prev, _ = self._get_pose()
-            stalled = 0
-            contact = False
-            while rclpy.ok():
-                if goal_handle.is_cancel_requested:
-                    goal_handle.canceled()
-                    result.contact_detected = False
-                    break
-                if (self.get_clock().now() - start).nanoseconds * 1e-9 > self.timeout:
-                    goal_handle.abort()
-                    break
-                x, y, th = self._get_pose()
-                moved = math.hypot(x - x_prev, y - y_prev)
-                x_prev, y_prev = x, y
-                if moved < 0.0005:           # quasi immobile alors qu'on pousse
-                    stalled += 1
-                else:
-                    stalled = 0
-                if stalled >= 10:            # ~0.5 s de blocage = contact
-                    contact = True
-                    goal_handle.succeed()
-                    break
-                self._publish(speed, 0.0)
-                f = Recalibrate.Feedback()
-                f.elapsed = float((self.get_clock().now() - start).nanoseconds * 1e-9)
-                goal_handle.publish_feedback(f)
-                self._sleep()
-            x, y, th = self._get_pose()
-            result.contact_detected = contact
-            result.corrected_pose = Pose2D(x=x, y=y, theta=th)
-            return result
-        finally:
-            self._leave()
+    def _record_fault(self, detail: str) -> None:
+        with self._state_lock:
+            self._fault_detail = detail
+        self._stop()
+        self._publish_health()
+
+    @staticmethod
+    def _diagnostic_value(key: str, value: str) -> KeyValue:
+        item = KeyValue()
+        item.key = key
+        item.value = value
+        return item
+
+    def _pose_snapshot(self) -> Tuple[Optional[Pose], float]:
+        with self._pose_lock:
+            pose = self._pose
+            stamp = self._pose_monotonic
+        if pose is None:
+            return None, math.inf
+        return pose, time.monotonic() - stamp
+
+    def _require_pose(self) -> Pose:
+        pose, _ = self._pose_snapshot()
+        if pose is None:
+            raise RuntimeError('odometry is required to initialize motion')
+        return pose
+
+    def _finish_motion(self) -> None:
+        self._stop()
+        with self._state_lock:
+            self._motion_reserved = False
+        self._publish_health()
+
+    def _publish_command(self, linear: float = 0.0, angular: float = 0.0) -> None:
+        with self._state_lock:
+            inhibited = self._estopped or (
+                self._motion_reserved
+                and self._estop_generation != self._motion_estop_generation
+            )
+        if inhibited:
+            linear = 0.0
+            angular = 0.0
+        message = Twist()
+        message.linear.x = float(linear)
+        message.angular.z = float(angular)
+        self._cmd_pub.publish(message)
+
+    def _stop(self) -> None:
+        self._publish_command()
+
+    @staticmethod
+    def _set_goal_terminal_state(goal_handle: Any, code: int) -> None:
+        if code == MotionOutcome.SUCCEEDED:
+            goal_handle.succeed()
+        elif code == MotionOutcome.CANCELED:
+            goal_handle.canceled()
+        else:
+            goal_handle.abort()
+
+    @staticmethod
+    def _make_outcome(code: int, detail: str) -> MotionOutcome:
+        outcome = MotionOutcome()
+        outcome.code = int(code)
+        outcome.detail = detail
+        return outcome
+
+    @staticmethod
+    def _pose_message(pose: Optional[Pose]) -> Pose2D:
+        message = Pose2D()
+        if pose is None:
+            message.x = math.nan
+            message.y = math.nan
+            message.theta = math.nan
+        else:
+            message.x = pose.x
+            message.y = pose.y
+            message.theta = pose.theta
+        return message
+
+    @staticmethod
+    def _yaw_from_quaternion(quaternion: Any) -> float:
+        sine = 2.0 * (
+            quaternion.w * quaternion.z + quaternion.x * quaternion.y
+        )
+        cosine = 1.0 - 2.0 * (
+            quaternion.y * quaternion.y + quaternion.z * quaternion.z
+        )
+        return math.atan2(sine, cosine)
+
+    @staticmethod
+    def _transform_message(
+        parent: str,
+        child: str,
+        pose: Pose,
+        stamp: Any,
+    ) -> TransformStamped:
+        transform = TransformStamped()
+        transform.header.stamp = stamp
+        transform.header.frame_id = parent
+        transform.child_frame_id = child
+        transform.transform.translation.x = pose.x
+        transform.transform.translation.y = pose.y
+        transform.transform.rotation.z = math.sin(pose.theta / 2.0)
+        transform.transform.rotation.w = math.cos(pose.theta / 2.0)
+        return transform
+
+    def destroy_node(self) -> None:
+        """Command a stop before releasing ROS entities."""
+        if rclpy.ok(context=self.context):
+            self._stop()
+        super().destroy_node()
 
 
-def main():
+def main() -> None:
+    """Run the simulation HAL with concurrent safety callbacks."""
     rclpy.init()
     node = HalSim()
-    executor = MultiThreadedExecutor()
+    # One long-lived action callback must coexist with raw odometry, public
+    # pose, health, e-stop, cancellation, and action protocol callbacks.
+    executor = MultiThreadedExecutor(num_threads=8)
     executor.add_node(node)
     try:
         executor.spin()
     except KeyboardInterrupt:
         pass
     finally:
+        executor.shutdown()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

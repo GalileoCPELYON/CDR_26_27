@@ -5,19 +5,24 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ## Phases
 
 ### Phase 0 — Fondations
-- Monorepo, `ros2_ws/`, CI (`colcon build`/`test`/lint), `CLAUDE.md` + `docs/`.
+- **POC implémenté.** Monorepo, `ros2_ws/`, environnement Lyrical reproductible,
+  CI (`colcon build`/`test`/lint), `CLAUDE.md` + `docs/`.
 - **`galileo_interfaces`** : les actions/services/topics du contrat HAL (cf. `hal_contract.md`).
-- `field.yaml` (constantes partagées, valeurs provisoires).
+- `galileo_config` : `field.yaml` et `robot.yaml` versionnés, validés par schéma,
+  avec génération de la pose miroir et des mappings Xacro.
 - *Jalon* : `galileo_interfaces` compile ; le contrat est figé (v0).
 
-### Phase 1 — Le robot bouge en simulation
+### Phase 1 — Le robot bouge en simulation — **POC implémenté**
 - `galileo_description` : URDF minimal (boîte englobante + 2 roues + frame LiDAR), raffiné ensuite.
 - `galileo_simulation` : monde Gazebo = table 3×2.
-- `galileo_hal_sim` : implémente `GoToPose`/`Rotate`/`Translate`/`Recalibrate` en **imitant le 3 temps**.
+- `galileo_hal_sim` : implémente `GoToPose`/`Rotate`/`Translate`, e-stop,
+  frames REP-105 et watchdog en **imitant le 3 temps**. `Recalibrate` reste
+  volontairement non servi jusqu'à une implémentation fidèle.
 - *Jalon* : un `GoToPose` envoyé → le modèle se déplace en sim.
 
 ### Phase 2 — Navigation de base
-- `galileo_localization` : pose en repère table (en sim, depuis l'odométrie sim) + logique de recalage.
+- `galileo_localization` : ajouter seulement une orchestration utile au-dessus
+  de la pose HAL ; ne jamais déplacer l’EKF du STM32 vers le Pi.
 - `galileo_navigation` : pose cible → waypoints (trivial : ligne droite d'abord).
 - *Jalon* : le robot enchaîne une routine de waypoints en sim.
 

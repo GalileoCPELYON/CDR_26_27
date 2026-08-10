@@ -1,0 +1,11 @@
+# Machine-readable outcome shared by every motion action.
+uint8 SUCCEEDED=0
+uint8 CANCELED=1
+uint8 BLOCKED=2
+uint8 TIMEOUT=3
+uint8 ESTOPPED=4
+uint8 ODOM_STALE=5
+uint8 INTERNAL_ERROR=6
+
+uint8 code
+string detail

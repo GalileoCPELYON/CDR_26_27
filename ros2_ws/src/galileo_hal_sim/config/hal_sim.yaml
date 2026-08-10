@@ -1,0 +1,30 @@
+hal_sim:
+  ros__parameters:
+    control:
+      period: 0.02
+      # Action feedback is observability, not part of the 50 Hz control path.
+      # Keep it slow enough that reliable DDS clients cannot back-pressure safety.
+      feedback_period: 0.25
+      v_max: 0.4
+      w_max: 2.0
+      v_min: 0.03
+      w_min: 0.06
+      k_lin: 1.5
+      k_ang: 3.0
+      translation_heading_w_max: 0.5
+      dist_tolerance: 0.015
+      angle_tolerance: 0.02
+    safety:
+      odom_stale_timeout: 0.25
+      stall_window: 0.6
+      min_linear_progress: 0.005
+      min_angular_progress: 0.02
+    timeout:
+      rotate: 5.0
+      translate: 10.0
+      go_to_pose: 15.0
+
+sim_command_watchdog:
+  ros__parameters:
+    command_timeout: 0.15
+    check_period: 0.02

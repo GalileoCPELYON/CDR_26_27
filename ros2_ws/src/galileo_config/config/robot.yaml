@@ -1,0 +1,35 @@
+# Authoritative mechanical configuration. Provisional values must be replaced by
+# measurements of the real chassis. SI units only.
+schema_version: 1
+
+robot:
+  footprint:
+    length_x: 0.25
+    width_y: 0.22
+    height_z: 0.10
+  drive:
+    wheel_separation: 0.22
+    wheel_radius: 0.035
+    wheel_width: 0.02
+  odometry:
+    wheel_separation: 0.200
+    wheel_diameter: 0.060
+    encoder_ticks_per_rev: 8000
+  mass:
+    base: 5.0
+    drive_wheel: 0.2
+    caster: 0.05
+    lidar: 0.1
+  caster:
+    x_offset: 0.09
+    radius: 0.035
+  sensors:
+    lidar:
+      x: 0.0
+      y: 0.0
+      z: 0.30
+      roll: 0.0
+      pitch: 0.0
+      yaw: 0.0
+      visual_radius: 0.03
+      visual_length: 0.04

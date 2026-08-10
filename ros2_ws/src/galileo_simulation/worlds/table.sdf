@@ -5,18 +5,30 @@
   table de field.yaml : x dans [0, 3], y dans [0, 2], z vers le haut.
   Bordures de 100 mm autour de l'aire de jeu.
 -->
-<sdf version="1.10">
+<sdf xmlns:xacro="http://ros.org/wiki/xacro" version="1.10">
+  <!-- Zero defaults are intentionally invalid: supported launches inject field.yaml. -->
+  <xacro:arg name="field_length_x" default="0.0"/>
+  <xacro:arg name="field_width_y" default="0.0"/>
+  <xacro:arg name="headless" default="false"/>
+  <xacro:property name="field_length_x" value="$(arg field_length_x)"/>
+  <xacro:property name="field_width_y" value="$(arg field_width_y)"/>
   <world name="table">
 
     <physics name="default" type="ignored">
-      <max_step_size>0.004</max_step_size>
+      <!-- 50 Hz is sufficient for this POC and keeps headless real-time factor
+           above the safety watchdog requirements on developer laptops. -->
+      <max_step_size>0.02</max_step_size>
+      <real_time_update_rate>50</real_time_update_rate>
       <real_time_factor>1.0</real_time_factor>
     </physics>
 
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
-    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
-    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+    <!-- Scene transport is unnecessary in CI/headless mode and can starve
+         safety-critical odometry callbacks on resource-constrained hosts. -->
+    <xacro:unless value="$(arg headless)">
+      <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    </xacro:unless>
 
     <scene>
       <ambient>0.6 0.6 0.6 1</ambient>
@@ -24,13 +36,15 @@
       <grid>false</grid>
     </scene>
 
-    <light type="directional" name="sun">
-      <cast_shadows>true</cast_shadows>
-      <pose>1.5 1.0 5 0 0 0</pose>
-      <diffuse>0.9 0.9 0.9 1</diffuse>
-      <specular>0.2 0.2 0.2 1</specular>
-      <direction>-0.3 0.2 -1</direction>
-    </light>
+    <xacro:unless value="$(arg headless)">
+      <light type="directional" name="sun">
+        <cast_shadows>true</cast_shadows>
+        <pose>1.5 1.0 5 0 0 0</pose>
+        <diffuse>0.9 0.9 0.9 1</diffuse>
+        <specular>0.2 0.2 0.2 1</specular>
+        <direction>-0.3 0.2 -1</direction>
+      </light>
+    </xacro:unless>
 
     <!-- Sol (plan infini, frottant) -->
     <model name="ground_plane">
@@ -41,8 +55,8 @@
           <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
         </collision>
         <visual name="visual">
-          <geometry><plane><normal>0 0 1</normal><size>3.0 2.0</size></plane></geometry>
-          <pose>1.5 1.0 0 0 0 0</pose>
+          <geometry><plane><normal>0 0 1</normal><size>${field_length_x} ${field_width_y}</size></plane></geometry>
+          <pose>${field_length_x/2.0} ${field_width_y/2.0} 0 0 0 0</pose>
           <material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.4 0.4 0.42 1</diffuse></material>
         </visual>
       </link>
@@ -53,28 +67,28 @@
       <static>true</static>
       <link name="borders">
         <!-- Sud (y=0) -->
-        <collision name="c_south"><pose>1.5 0 0.05 0 0 0</pose>
-          <geometry><box><size>3.04 0.02 0.1</size></box></geometry></collision>
-        <visual name="v_south"><pose>1.5 0 0.05 0 0 0</pose>
-          <geometry><box><size>3.04 0.02 0.1</size></box></geometry>
+        <collision name="c_south"><pose>${field_length_x/2.0} 0 0.05 0 0 0</pose>
+          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry></collision>
+        <visual name="v_south"><pose>${field_length_x/2.0} 0 0.05 0 0 0</pose>
+          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry>
           <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
         <!-- Nord (y=2) -->
-        <collision name="c_north"><pose>1.5 2 0.05 0 0 0</pose>
-          <geometry><box><size>3.04 0.02 0.1</size></box></geometry></collision>
-        <visual name="v_north"><pose>1.5 2 0.05 0 0 0</pose>
-          <geometry><box><size>3.04 0.02 0.1</size></box></geometry>
+        <collision name="c_north"><pose>${field_length_x/2.0} ${field_width_y} 0.05 0 0 0</pose>
+          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry></collision>
+        <visual name="v_north"><pose>${field_length_x/2.0} ${field_width_y} 0.05 0 0 0</pose>
+          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry>
           <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
         <!-- Ouest (x=0) -->
-        <collision name="c_west"><pose>0 1 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 2.0 0.1</size></box></geometry></collision>
-        <visual name="v_west"><pose>0 1 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 2.0 0.1</size></box></geometry>
+        <collision name="c_west"><pose>0 ${field_width_y/2.0} 0.05 0 0 0</pose>
+          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry></collision>
+        <visual name="v_west"><pose>0 ${field_width_y/2.0} 0.05 0 0 0</pose>
+          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry>
           <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
         <!-- Est (x=3) -->
-        <collision name="c_east"><pose>3 1 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 2.0 0.1</size></box></geometry></collision>
-        <visual name="v_east"><pose>3 1 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 2.0 0.1</size></box></geometry>
+        <collision name="c_east"><pose>${field_length_x} ${field_width_y/2.0} 0.05 0 0 0</pose>
+          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry></collision>
+        <visual name="v_east"><pose>${field_length_x} ${field_width_y/2.0} 0.05 0 0 0</pose>
+          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry>
           <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
       </link>
     </model>

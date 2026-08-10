@@ -1,0 +1,240 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Load and validate the authoritative field and mechanical configuration."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import math
+import os
+from typing import Any, Dict, Tuple
+
+from ament_index_python.packages import get_package_share_directory
+from jsonschema import Draft7Validator
+import yaml  # type: ignore[import-untyped]
+
+
+EXPECTED_SCHEMA_VERSION = 1
+
+
+@dataclass(frozen=True)
+class Pose2DConfig:
+    """Planar pose in metres and radians."""
+
+    x: float
+    y: float
+    theta: float
+
+
+@dataclass(frozen=True)
+class FieldConfig:
+    """Table geometry and canonical yellow starting pose."""
+
+    length_x: float
+    width_y: float
+    symmetry_axis_x: float
+    yellow_start: Pose2DConfig
+
+    def start_pose(self, side: str) -> Pose2DConfig:
+        """Return the configured pose or its generated table-symmetry mirror."""
+        normalized_side = side.lower()
+        if normalized_side == 'yellow':
+            return self.yellow_start
+        if normalized_side != 'blue':
+            raise ValueError("start_side must be 'yellow' or 'blue'")
+        return Pose2DConfig(
+            x=2.0 * self.symmetry_axis_x - self.yellow_start.x,
+            y=self.yellow_start.y,
+            theta=normalize_angle(math.pi - self.yellow_start.theta),
+        )
+
+
+@dataclass(frozen=True)
+class RobotConfig:
+    """Mechanically meaningful robot geometry used by model and backends."""
+
+    footprint: Dict[str, float]
+    drive: Dict[str, float]
+    odometry: Dict[str, float]
+    mass: Dict[str, float]
+    caster: Dict[str, float]
+    lidar: Dict[str, float]
+
+
+@dataclass(frozen=True)
+class ProjectConfig:
+    """Validated aggregate of field and robot configuration."""
+
+    field: FieldConfig
+    robot: RobotConfig
+
+    def hal_parameters(self, start_side: str) -> Dict[str, float]:
+        """Return backend-neutral ROS parameters derived from domain config."""
+        start = self.field.start_pose(start_side)
+        return {
+            'field.length_x': self.field.length_x,
+            'field.width_y': self.field.width_y,
+            'robot.footprint.length_x': self.robot.footprint['length_x'],
+            'robot.footprint.width_y': self.robot.footprint['width_y'],
+            'start_pose.x': start.x,
+            'start_pose.y': start.y,
+            'start_pose.theta': start.theta,
+        }
+
+    def world_xacro_mappings(self, *, headless: bool = False) -> Dict[str, str]:
+        """Return the complete field-to-world Xacro mapping."""
+        return {
+            'field_length_x': str(self.field.length_x),
+            'field_width_y': str(self.field.width_y),
+            'headless': str(headless).lower(),
+        }
+
+    def robot_xacro_mappings(self) -> Dict[str, str]:
+        """Return the complete mechanical-to-URDF Xacro mapping."""
+        robot = self.robot
+        values = {
+            'base_x': robot.footprint['length_x'],
+            'base_y': robot.footprint['width_y'],
+            'base_z': robot.footprint['height_z'],
+            'base_mass': robot.mass['base'],
+            'wheel_radius': robot.drive['wheel_radius'],
+            'wheel_width': robot.drive['wheel_width'],
+            'wheel_separation': robot.drive['wheel_separation'],
+            'wheel_mass': robot.mass['drive_wheel'],
+            'caster_radius': robot.caster['radius'],
+            'caster_x': robot.caster['x_offset'],
+            'caster_mass': robot.mass['caster'],
+            'lidar_mass': robot.mass['lidar'],
+            'lidar_x': robot.lidar['x'],
+            'lidar_y': robot.lidar['y'],
+            'lidar_z': robot.lidar['z'],
+            'lidar_roll': robot.lidar['roll'],
+            'lidar_pitch': robot.lidar['pitch'],
+            'lidar_yaw': robot.lidar['yaw'],
+            'lidar_visual_radius': robot.lidar['visual_radius'],
+            'lidar_visual_length': robot.lidar['visual_length'],
+        }
+        return {name: str(value) for name, value in values.items()}
+
+
+def normalize_angle(angle: float) -> float:
+    """Normalize an angle to the closed interval convention [-pi, pi]."""
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
+def installed_config_paths() -> Tuple[str, str]:
+    """Return installed authoritative field and robot configuration paths."""
+    share = get_package_share_directory('galileo_config')
+    return (
+        os.path.join(share, 'config', 'field.yaml'),
+        os.path.join(share, 'config', 'robot.yaml'),
+    )
+
+
+def _load_and_validate(path: str, schema_name: str) -> Dict[str, Any]:
+    if not os.path.isfile(path):
+        raise ValueError(f'configuration file does not exist: {path}')
+    share = get_package_share_directory('galileo_config')
+    schema_path = os.path.join(share, 'schema', schema_name)
+    with open(path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    with open(schema_path, encoding='utf-8') as stream:
+        schema = json.load(stream)
+    errors = sorted(
+        Draft7Validator(schema).iter_errors(document),
+        key=lambda error: list(error.absolute_path),
+    )
+    if errors:
+        details = '; '.join(
+            f"{'.'.join(str(item) for item in error.absolute_path) or '<root>'}: "
+            f'{error.message}'
+            for error in errors
+        )
+        raise ValueError(f'invalid {path}: {details}')
+    if document['schema_version'] != EXPECTED_SCHEMA_VERSION:
+        raise ValueError(
+            f"unsupported schema_version {document['schema_version']} in {path}"
+        )
+    return document
+
+
+def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
+    """Load, schema-check and cross-validate the complete configuration."""
+    field_doc = _load_and_validate(field_path, 'field.schema.json')
+    robot_doc = _load_and_validate(robot_path, 'robot.schema.json')
+    field_values = field_doc['field']
+    start_values = field_doc['start_pose']['yellow']
+    field = FieldConfig(
+        length_x=_finite_float(field_values['length_x'], 'field.length_x'),
+        width_y=_finite_float(field_values['width_y'], 'field.width_y'),
+        symmetry_axis_x=_finite_float(
+            field_values['symmetry_axis_x'],
+            'field.symmetry_axis_x',
+        ),
+        yellow_start=Pose2DConfig(
+            x=_finite_float(start_values['x'], 'start_pose.yellow.x'),
+            y=_finite_float(start_values['y'], 'start_pose.yellow.y'),
+            theta=_finite_float(start_values['theta'], 'start_pose.yellow.theta'),
+        ),
+    )
+    robot_values = robot_doc['robot']
+    robot = RobotConfig(
+        footprint=_float_mapping(robot_values['footprint']),
+        drive=_float_mapping(robot_values['drive']),
+        odometry=_float_mapping(robot_values['odometry']),
+        mass=_float_mapping(robot_values['mass']),
+        caster=_float_mapping(robot_values['caster']),
+        lidar=_float_mapping(robot_values['sensors']['lidar']),
+    )
+    _validate_cross_constraints(field, robot)
+    return ProjectConfig(field=field, robot=robot)
+
+
+def _float_mapping(values: Dict[str, Any]) -> Dict[str, float]:
+    return {
+        name: _finite_float(value, name)
+        for name, value in values.items()
+    }
+
+
+def _finite_float(value: Any, name: str) -> float:
+    converted = float(value)
+    if not math.isfinite(converted):
+        raise ValueError(f'{name} must be finite')
+    return converted
+
+
+def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
+    if not 0.0 < field.symmetry_axis_x < field.length_x:
+        raise ValueError('field.symmetry_axis_x must lie inside the table')
+    expected_axis = field.length_x / 2.0
+    if not math.isclose(field.symmetry_axis_x, expected_axis, abs_tol=1e-9):
+        raise ValueError('field symmetry axis must bisect field.length_x')
+    if robot.drive['wheel_separation'] > robot.footprint['width_y']:
+        raise ValueError('drive wheel separation exceeds robot footprint width')
+    if robot.caster['x_offset'] >= robot.footprint['length_x'] / 2.0:
+        raise ValueError('caster x offset lies outside the footprint')
+    radius = 0.5 * math.hypot(
+        robot.footprint['length_x'],
+        robot.footprint['width_y'],
+    )
+    for side in ('yellow', 'blue'):
+        start = field.start_pose(side)
+        if not (
+            radius <= start.x <= field.length_x - radius
+            and radius <= start.y <= field.width_y - radius
+        ):
+            raise ValueError(f'{side} starting pose is outside robot-centre bounds')

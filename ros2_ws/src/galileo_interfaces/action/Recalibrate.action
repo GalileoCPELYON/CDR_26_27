@@ -8,8 +8,7 @@ uint8 wall                   # bord visé (voir constantes)
 float32 approach_speed       # m/s
 ---
 # Result
-bool contact_detected
-galileo_interfaces/Pose2D corrected_pose
+galileo_interfaces/MotionOutcome outcome
 ---
 # Feedback
 float32 elapsed              # s

@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://galileo.local/schema/robot-v1.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "robot"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["footprint", "drive", "odometry", "mass", "caster", "sensors"],
+      "properties": {
+        "footprint": {"$ref": "#/definitions/footprint"},
+        "drive": {"$ref": "#/definitions/drive"},
+        "odometry": {"$ref": "#/definitions/odometry"},
+        "mass": {"$ref": "#/definitions/mass"},
+        "caster": {"$ref": "#/definitions/caster"},
+        "sensors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lidar"],
+          "properties": {"lidar": {"$ref": "#/definitions/lidar"}}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "footprint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["length_x", "width_y", "height_z"],
+      "properties": {
+        "length_x": {"$ref": "#/definitions/positive"},
+        "width_y": {"$ref": "#/definitions/positive"},
+        "height_z": {"$ref": "#/definitions/positive"}
+      }
+    },
+    "drive": {
+      "type": "object", "additionalProperties": false,
+      "required": ["wheel_separation", "wheel_radius", "wheel_width"],
+      "properties": {
+        "wheel_separation": {"$ref": "#/definitions/positive"},
+        "wheel_radius": {"$ref": "#/definitions/positive"},
+        "wheel_width": {"$ref": "#/definitions/positive"}
+      }
+    },
+    "odometry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["wheel_separation", "wheel_diameter", "encoder_ticks_per_rev"],
+      "properties": {
+        "wheel_separation": {"$ref": "#/definitions/positive"},
+        "wheel_diameter": {"$ref": "#/definitions/positive"},
+        "encoder_ticks_per_rev": {"type": "integer", "minimum": 1}
+      }
+    },
+    "mass": {
+      "type": "object", "additionalProperties": false,
+      "required": ["base", "drive_wheel", "caster", "lidar"],
+      "properties": {
+        "base": {"$ref": "#/definitions/positive"},
+        "drive_wheel": {"$ref": "#/definitions/positive"},
+        "caster": {"$ref": "#/definitions/positive"},
+        "lidar": {"$ref": "#/definitions/positive"}
+      }
+    },
+    "caster": {
+      "type": "object", "additionalProperties": false,
+      "required": ["x_offset", "radius"],
+      "properties": {
+        "x_offset": {"$ref": "#/definitions/positive"},
+        "radius": {"$ref": "#/definitions/positive"}
+      }
+    },
+    "lidar": {
+      "type": "object", "additionalProperties": false,
+      "required": ["x", "y", "z", "roll", "pitch", "yaw", "visual_radius", "visual_length"],
+      "properties": {
+        "x": {"type": "number"}, "y": {"type": "number"},
+        "z": {"type": "number", "minimum": 0},
+        "roll": {"type": "number"}, "pitch": {"type": "number"},
+        "yaw": {"type": "number"},
+        "visual_radius": {"$ref": "#/definitions/positive"},
+        "visual_length": {"$ref": "#/definitions/positive"}
+      }
+    }
+  }
+}

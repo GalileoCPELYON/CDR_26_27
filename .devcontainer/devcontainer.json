@@ -1,0 +1,11 @@
+{
+  "name": "Galileo ROS 2 Lyrical",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "remoteUser": "galileo",
+  "postCreateCommand": "rosdep update && sudo rosdep install --from-paths ros2_ws/src --ignore-src -r -y"
+}

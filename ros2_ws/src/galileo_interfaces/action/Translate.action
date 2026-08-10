@@ -1,10 +1,9 @@
 # Translation en ligne droite.
 # Goal
-float32 distance                # m, signé (+ avant / - arrière)
+float32 distance                # m, signé (+ avant / - arrière), cap initial conservé
 ---
 # Result
-bool success
-float32 final_distance_error    # m
+galileo_interfaces/MotionOutcome outcome
 ---
 # Feedback
 float32 distance_remaining      # m

@@ -1,0 +1,66 @@
+# Galileo — robot principal CDR 2027
+
+Fondation ROS 2 software-only du robot principal Galileo. Le POC valide dans
+Gazebo un contrat HAL qui sera implémenté plus tard par le backend CAN, sans
+modifier les couches navigation, stratégie ou match.
+
+L’état exécutable courant est dans [`docs/status.md`](docs/status.md), les
+décisions dans [`docs/decisions.md`](docs/decisions.md), et le contrat public
+dans [`docs/hal_contract.md`](docs/hal_contract.md).
+
+## Environnement reproductible
+
+La voie supportée est le Dev Container macOS/Linux, disponible en `amd64` et
+`arm64`. L’image de base Ubuntu 26.04 / ROS 2 Lyrical est verrouillée par digest
+et utilise explicitement Cyclone DDS, comme la CI et la future image robot.
+
+```bash
+docker build -t galileo-ros -f .devcontainer/Dockerfile .
+docker run --rm -it -v "$PWD:/workspace" -w /workspace galileo-ros
+```
+
+Dans le conteneur :
+
+```bash
+rosdep update
+rosdep check --from-paths ros2_ws/src --ignore-src
+cd ros2_ws
+source /opt/ros/lyrical/setup.bash
+colcon build --event-handlers console_direct+ \
+  --cmake-args -DCMAKE_BUILD_TYPE=Release
+source install/setup.bash
+colcon test --event-handlers console_direct+
+colcon test-result --verbose
+```
+
+## Démarrer le POC
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source ros2_ws/install/setup.bash
+ros2 launch galileo_sim_bringup robot.launch.py gui:=false start_side:=yellow
+```
+
+Utiliser `gui:=true` pour l’interface Gazebo et `start_side:=blue` pour la pose
+miroir générée depuis la configuration. Le futur point d’entrée matériel est
+séparé afin que l’image robot ne dépende jamais de Gazebo :
+
+```bash
+ros2 launch galileo_robot_bringup robot.launch.py
+```
+
+Il échoue volontairement et explicitement tant que le firmware et le HAL CAN ne
+sont pas implémentés et validés.
+
+## Contrat public actuel
+
+- actions `/motion/go_to_pose`, `/motion/rotate`, `/motion/translate` ;
+- service `/emergency_stop` et état transient-local
+  `/emergency_stop/active` ;
+- `/odom`, `/hal/status`, `/diagnostics` et TF REP-105
+  `map -> odom -> base_footprint -> base_link`.
+
+Les topics `/sim/*` sont strictement privés au backend simulation. La
+configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et
+`galileo_config/config/robot.yaml`; les réglages du contrôleur simulé et de son
+watchdog sont séparés dans `galileo_hal_sim/config/hal_sim.yaml`.

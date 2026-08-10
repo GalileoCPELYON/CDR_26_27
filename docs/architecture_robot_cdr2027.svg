@@ -31,12 +31,12 @@ text{font-family:'Helvetica Neue',Arial,sans-serif}
 <text class="ts" x="348" y="172" text-anchor="middle">adversaires</text></g>
 <g><rect x="415" y="136" width="110" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text class="th" x="470" y="156" text-anchor="middle">Localisation</text>
-<text class="ts" x="470" y="172" text-anchor="middle">pose table</text></g>
+<text class="ts" x="470" y="172" text-anchor="middle">orchestration</text></g>
 
 <g><rect x="170" y="196" width="355" height="64" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/>
-<text class="th" x="347" y="214" text-anchor="middle">Pont HAL — SocketCAN</text>
-<text class="ts" x="347" y="234" text-anchor="middle">GoToPose · Rotate · Translate · Recalibrate</text>
-<text class="ts" x="347" y="250" text-anchor="middle">/odom · e-stop · actionneurs</text></g>
+<text class="th" x="347" y="214" text-anchor="middle">Frontière HAL — contrat ROS 2</text>
+<text class="ts" x="347" y="234" text-anchor="middle">GoToPose · Rotate · Translate</text>
+<text class="ts" x="347" y="250" text-anchor="middle">/odom · TF · e-stop · /hal/status</text></g>
 
 <g><rect x="40" y="136" width="100" height="46" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text class="th" x="90" y="156" text-anchor="middle">LiDAR (haut)</text>

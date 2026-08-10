@@ -1,6 +1,8 @@
 # Journal des décisions (ADR)
 
-Chaque entrée : la décision, son contexte, ses raisons, et les **alternatives rejetées** (pour ne pas refaire le débat sans nouvel élément). Toutes sont **adoptées** sauf mention contraire. Figées en juin 2026.
+Chaque entrée : la décision, son contexte, ses raisons, et les **alternatives
+rejetées**. Toutes sont **adoptées** sauf mention contraire. ADR-001 à ADR-011
+datent de juin 2026 ; les ADR suivantes suivent l'évolution de la fondation.
 
 ---
 
@@ -57,7 +59,10 @@ Chaque entrée : la décision, son contexte, ses raisons, et les **alternatives 
 
 ## ADR-004 — Interface de mouvement par actions (PID 3 temps), pas `cmd_vel`
 
-**Décision.** Le HAL expose des **actions** : `GoToPose` (PID 3 temps : angle→distance→angle), `Rotate`, `Translate`, `Recalibrate`. **Pas** de flux `cmd_vel`/`Twist`.
+**Décision.** Le contrat HAL utilise des **actions** : `GoToPose` (PID 3 temps :
+angle→distance→angle), `Rotate`, `Translate`, et à terme `Recalibrate`. **Pas** de
+flux `cmd_vel`/`Twist` public. Le POC ne sert pas `Recalibrate` tant que sa
+sémantique de correction n'est pas fidèle (ADR-013).
 
 **Raisons.** Le STM32 exécute un PID 3 temps point-à-point localement. Les actions (annulables, avec feedback de phase/progression) collent à des moves longs et précis ; un flux de vitesse serait un décalage avec ce modèle. Voir `hal_contract.md`.
 
@@ -119,6 +124,125 @@ Chaque entrée : la décision, son contexte, ses raisons, et les **alternatives 
 
 ## ADR-011 — Arrêt d'urgence logiciel = service `EmergencyStop`
 
-**Décision.** L'e-stop logiciel du contrat HAL est un **service** `galileo_interfaces/EmergencyStop` (`bool engage` → `bool active`) qui court-circuite toute action de mouvement en cours. Complète (ne remplace pas) l'**e-stop matériel** câblé côté électronique.
+**Décision.** L'e-stop logiciel du contrat HAL est un **service**
+`galileo_interfaces/EmergencyStop` (`bool engage` → `bool active`) qui
+court-circuite toute action de mouvement en cours. Son état est diffusé sur
+`/emergency_stop/active` avec QoS transient-local. Il complète (ne remplace pas)
+l'**e-stop matériel** câblé côté électronique.
 
-**Raisons.** `hal_contract.md` laissait le choix « service et/ou topic latché » ouvert. Le service set/clear est le plus simple et suffit pour la préemption ; on pourra ajouter un topic latché de diffusion d'état plus tard si un consommateur l'exige. L'e-stop était un manque connu de l'ancien repo (cf. `roadmap.md`, risques).
+**Raisons.** Le service sépare la commande set/clear de l'observation ; le topic
+latched permet aux consommateurs tardifs de connaître l'inhibition sans modifier
+son état. L'e-stop était un manque connu de l'ancien repo.
+
+---
+
+## ADR-012 — Pose table HAL conforme REP-105
+
+**Décision.** Le HAL actif reste l'unique autorité de la pose publique, mais il
+publie la chaîne standard `map → odom → base_footprint → base_link` :
+
+- `odom → base_footprint` et `/odom` représentent l'estimation locale continue ;
+- `map → odom` porte la correction table et peut sauter lors d'un recalage ;
+- les consommateurs obtiennent `map → base_link` par composition TF.
+
+En simulation, `/sim/odom_raw` reste privé. Au premier échantillon, le HAL
+calcule `map → odom` depuis la pose de départ configurée sans supposer que
+Gazebo démarre à l'origine. Sur le robot, le G474 doit exposer à la fois son
+estimation continue et sa correction table (ou les deux poses permettant au HAL
+de calculer cette correction).
+
+**Raisons.** Ce modèle conserve l'EKF et le recalage sur le G474, sans créer une
+seconde estimation sur le Pi, tout en respectant REP-105. Un contrôleur local
+peut utiliser l'odométrie continue même lorsqu'une correction globale saute ; les
+outils ROS standards s'intègrent sans adaptateur spécifique.
+
+**Alternative rejetée.** Publier directement `map → base_link` dans `/odom` :
+plus court pour le POC, mais confond état continu et correction globale, rend la
+covariance ambiguë et crée une dette avant le premier recalage réel.
+
+---
+
+## ADR-013 — Backends et capacités honnêtes
+
+**Décision.** Les bringups de simulation et du robot sont des paquets distincts.
+Seul le bringup simulation est opérationnel pendant le POC ; le bringup robot
+échoue explicitement tant que le backend CAN n'est pas implémenté. Les interfaces
+futures peuvent être générées contracts-first, mais aucun serveur ne doit
+annoncer une capacité simulée par un stub mensonger. `Recalibrate`,
+`SetActuator` et `SetLeds` sont donc absents du graphe courant.
+
+**Raisons.** Un échec explicite protège les tests et les couches hautes contre de
+faux succès. Le même jeu de tests de contrat pourra être appliqué au backend CAN
+et au hardware-in-the-loop lorsque ceux-ci existeront.
+
+---
+
+## ADR-014 — Bringups séparés et dépendances installables
+
+**Décision.** `galileo_config` contient la configuration indépendante du
+backend. `galileo_sim_bringup` dépend de Gazebo et du HAL simulé ; le futur
+`galileo_robot_bringup` dépendra du HAL CAN et des drivers matériels. Un paquet
+de composition commun ne sera créé que lorsqu’il contiendra une vraie
+composition partagée.
+
+**Raisons.** Les dépendances `package.xml` ne sont pas conditionnelles à un
+argument de launch. Un bringup unique `backend:=sim|can` imposerait donc Gazebo
+sur l'image réelle, ou cacherait des dépendances à `rosdep`. Séparer les
+entrypoints garde une frontière de déploiement aussi propre que la frontière ROS.
+
+---
+
+## ADR-015 — Asservissement et fusion sur le STM32G474
+
+**Décision.** Le G474 possède les boucles PID, la machine de mouvement en trois
+phases, la génération des pas, l'acquisition encodeurs/IMU, l'EKF, la détection
+de blocage et le watchdog moteur. Le Pi envoie des objectifs transactionnels et
+traduit les états firmware en actions ROS ; il ne ferme aucune boucle moteur et
+ne publie aucun `cmd_vel` public.
+
+Le HAL simulé reproduit les mêmes sémantiques observables, mais ses gains restent
+des paramètres de simulation. Ils ne constituent pas la configuration du PID
+réel.
+
+**Raisons.** Les boucles critiques doivent rester déterministes et indépendantes
+des latences Linux, DDS et CAN. Le swap de backend ne doit pas déplacer la
+responsabilité temps réel ni exposer le détail de l'asservissement aux couches
+hautes.
+
+---
+
+## ADR-016 — Cyclone DDS explicite pour les processus ROS du Pi
+
+**Décision.** Les images de développement, CI et robot fixent
+`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`. Tous les nœuds du Pi utilisent donc le
+même middleware choisi, au lieu de dépendre du RMW par défaut de la distribution.
+
+**Raisons.** Le graphe Galileo est local au Pi et composé de plusieurs processus
+à latence courte. Les essais Fast DDS dans Docker Desktop ont produit des pauses
+de transport supérieures aux budgets de sûreté ainsi que des terminaisons
+instables de `ros_gz_bridge`. Cyclone DDS supprime aussi une source de variation
+entre postes, CI et déploiement. Ce choix n'affecte ni le protocole CAN ni les
+boucles temps réel du STM32.
+
+**On reviendrait dessus si** des mesures reproductibles sur la cible Pi 5
+montrent un autre RMW supérieur sur latence, jitter, mémoire et arrêt propre ; le
+contrat ROS et les tests HAL restent inchangés.
+
+---
+
+## ADR-017 — ROS 2 Launch possède directement le serveur Gazebo
+
+**Décision.** Le bringup résout puis lance directement `gz-sim-server` fourni
+par `gz_sim_vendor`. Il n'utilise pas la commande enveloppe `gz sim`. Le client
+graphique reste un processus distinct et optionnel.
+
+**Raisons.** L'enveloppe Ruby `gz` crée un processus enfant que ROS 2 Launch ne
+possède pas. Arrêter le launch pouvait donc tuer l'enveloppe tout en laissant le
+serveur et son monde actifs, rendant le prochain bringup non reproductible. La
+possession du vrai PID garantit la propagation des signaux et a été vérifiée sur
+deux cycles d'acceptation consécutifs dans le même conteneur.
+
+**Conséquence.** Le chemin interne du vendor est contrôlé au démarrage : une
+mise à jour Gazebo incompatible échoue explicitement au lieu de retomber sur un
+processus non supervisé. Cette résolution est confinée au bringup simulation et
+n'affecte aucun contrat public ni l'image robot.

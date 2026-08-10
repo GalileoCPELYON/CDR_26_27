@@ -1,10 +1,9 @@
 # Rotation sur place.
 # Goal
-float32 angle                # rad, relatif au cap courant
+float32 angle                # rad, relatif au cap courant, chemin court modulo 2*pi
 ---
 # Result
-bool success
-float32 final_angle_error    # rad
+galileo_interfaces/MotionOutcome outcome
 ---
 # Feedback
 float32 angle_remaining      # rad

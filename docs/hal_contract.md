@@ -1,106 +1,131 @@
-# Contrat HAL (brouillon)
+# Contrat HAL — fondation v0.1
 
-> **Statut : brouillon à raffiner avant implémentation.** C'est l'interface entre les couches hautes (ROS2 pur) et le matériel/sim. Elle vit dans `galileo_interfaces` et est implémentée **deux fois** : `galileo_hal_can` (réel, via le catalogue CAN) et `galileo_hal_sim` (Gazebo). Toute évolution du contrat doit être répercutée des deux côtés.
+Ce contrat est la frontière remplaçable entre les couches ROS 2 et le backend
+actif. Le POC implémente `sim`; le futur backend `can` devra exposer exactement
+les mêmes noms, types et comportements observables.
 
-Principe : ce contrat est la **seule** dépendance « dure » du système. Tant qu'il ne change pas, on peut réécrire n'importe quelle couche au-dessus ou en dessous.
+Les topics `/sim/*` ne font pas partie du contrat public.
 
----
+## Actions disponibles
 
-## Actions
+### `/motion/go_to_pose` — `GoToPose.action`
 
-### `GoToPose.action`
-Déplacement point-à-point en **3 temps** (rotation initiale → translation → rotation finale).
-```
+Déplacement en repère `map`, en trois phases : rotation initiale, translation
+avec maintien de cap, rotation finale.
+
+```text
 # Goal
-galileo_interfaces/Pose2D target      # x (m), y (m), theta (rad) en repère table
-uint8 mode 0                     # 0 = 3 temps standard (réservé pour variantes)
+galileo_interfaces/Pose2D target
 ---
-# Result
-bool success
-galileo_interfaces/Pose2D final_pose
-uint8 outcome                    # SUCCEEDED | ABORTED | BLOCKED
+galileo_interfaces/MotionOutcome outcome
 ---
-# Feedback
-uint8 phase                      # ROTATE_INIT | TRANSLATE | ROTATE_FINAL
+uint8 phase
 float32 distance_remaining
 float32 angle_remaining
 ```
 
-### `Rotate.action`
-```
-# Goal
-float32 angle                    # rad ; relatif (à confirmer : relatif vs absolu)
+### `/motion/rotate` — `Rotate.action`
+
+Angle relatif au cap courant. Le contrôleur emprunte le chemin court modulo
+`2*pi`.
+
+```text
+float32 angle
 ---
-bool success
-float32 final_angle_error
+galileo_interfaces/MotionOutcome outcome
 ---
 float32 angle_remaining
 ```
 
-### `Translate.action`
-```
-# Goal
-float32 distance                 # m ; signé (avant/arrière)
+### `/motion/translate` — `Translate.action`
+
+Distance signée le long du cap capturé au démarrage : positive en marche avant,
+négative en marche arrière. Le robot ne se retourne pas pour une valeur négative.
+
+```text
+float32 distance
 ---
-bool success
-float32 final_distance_error
+galileo_interfaces/MotionOutcome outcome
 ---
 float32 distance_remaining
 ```
 
-### `Recalibrate.action`
-Recalage par contact mur : avance jusqu'au calage, détecte le contact, corrige la pose.
-```
-# Goal
-uint8 wall                       # quel bord (NORTH/SOUTH/EAST/WEST ou identifiant table)
-float32 approach_speed
----
-bool contact_detected
-galileo_interfaces/Pose2D corrected_pose
----
-float32 elapsed
-```
+Un seul mouvement peut être actif. Un second goal est rejeté. Les valeurs non
+finies, les cibles hors limites et les goals reçus sans odométrie fraîche sont
+également rejetés.
 
----
+`MotionOutcome` distingue `SUCCEEDED`, `CANCELED`, `BLOCKED`, `TIMEOUT`,
+`ESTOPPED`, `ODOM_STALE` et `INTERNAL_ERROR`. Le statut ROS de l'action reste
+cohérent : succès, annulation ou abort. Les résultats ne dupliquent ni booléen
+`success`, ni pose/erreur finale : la pose publique et les feedbacks restent les
+autorités pour ces données.
 
-## Services
+## Interfaces réservées mais non servies
 
-### `SetActuator.srv`  (carte actionneurs)
-```
-uint16 actuator_id
-float32 value                    # angle servo, ou 0/1 pour pompe, etc.
----
-bool ok
-```
-> Interface **générique** volontairement : les actionneurs réels dépendent du thème 2027.
+- `/motion/recalibrate` : `Recalibrate.action` reste générée contracts-first,
+  mais aucun serveur ne l'annonce tant que correction mur + géométrie de contact
+  ne sont pas définies fidèlement.
+- `SetActuator.srv` et `SetLeds.srv` restent générés pour la Phase 5 ; aucun
+  service POC ne prétend piloter du matériel absent.
 
-### `SetLeds.srv`  (carte match I/O)
-```
-uint8 pattern                    # état/animation
----
-bool ok
-```
+## Arrêt logiciel
 
-### Arrêt d'urgence
-**Tranché (ADR-011)** : service `EmergencyStop` (`bool engage` → `bool active`), qui court-circuite toute action de mouvement en cours. Un topic latché de diffusion d'état pourra être ajouté plus tard si besoin. Prévoir aussi l'**e-stop matériel** côté électronique.
+`/emergency_stop` utilise `EmergencyStop.srv` (`engage -> active`). L'état est
+latched dans le HAL :
 
----
+- `engage=true` stoppe et abort le mouvement actif ;
+- tout nouveau goal est rejeté tant que l'état reste actif ;
+- `engage=false` réarme sans reprendre le goal interrompu.
 
-## Topics
+`/emergency_stop/active` (`std_msgs/Bool`) diffuse l'état avec QoS reliable,
+transient-local, profondeur 1. Cet arrêt logiciel complète mais ne remplace jamais
+l'arrêt matériel futur.
 
-| Topic | Type | Sens | Notes |
+## Pose publique
+
+| Topic / TF | Type | Autorité | Sémantique |
 |---|---|---|---|
-| `/odom` | `nav_msgs/Odometry` | HAL → haut | **Pose corrigée en repère table** (EKF sur le STM32). Peut « sauter » au recalage (accepté). |
-| `/match/start` | (à définir : Bool ou service) | match I/O → `galileo_match` | Front tirette = départ. Une **seule** autorité publie l'état tirette. |
-| `/match/color` | (à définir) | match I/O → couches | Couleur/côté ; pilote symétrie + recalage. |
-| `/match/state`, `/match/progress` | custom | `galileo_match` → dashboard | Pour supervision (souscription propre, pas de CLI relancée). |
-| `/perception/opponents` | (à définir) | perception → stratégie/sécurité | Positions adverses ; support de la préemption. |
+| `/odom` | `nav_msgs/Odometry` | HAL actif | Odométrie continue `odom -> base_footprint` ; peut dériver, ne saute jamais |
+| `/tf` | `tf2_msgs/TFMessage` | HAL actif | `map -> odom` corrigé et `odom -> base_footprint` continu |
+| `/hal/status` | `galileo_interfaces/HalStatus` | HAL actif | État, backend, fraîcheur odométrie et diagnostic courant |
 
----
+Le HAL simulation calcule `map -> odom` afin que la composition TF initiale
+corresponde à la pose de départ configurée. Le HAL CAN publiera l'odométrie
+continue et la correction table produites par la carte moteurs. Les timestamps
+de `/odom` proviennent de la mesure source ; la covariance décrit l'odométrie
+continue, jamais la correction globale. Voir `frames.md`.
 
-## Règles de cohérence
+## Disponibilité et diagnostics
 
-- **Une seule autorité par topic** (ne pas reproduire le conflit double-publieur de l'ancien repo : tirette GPIO vs dashboard).
-- Les couches hautes **n'appellent jamais le CAN directement** : tout passe par ces actions/services/topics.
-- Le **simulateur imite le 3 temps** pour que le comportement sim soit fidèle au réel.
-- Frames : documenter `map`(table) / `base_link` / `laser` dans `docs/` (un `frames.md` à créer). Décider la politique de saut au recalage (acceptée ici car pas de consommateur exigeant un `odom` continu).
+Le HAL publie un état reliable, transient-local sur `/hal/status`. Il n'annonce
+les serveurs d'action qu'après configuration valide et première odométrie fraîche.
+Les états publics sont `INITIALIZING`, `READY`, `BUSY`, `DEGRADED`, `ESTOPPED`
+et `FAULT`. `/diagnostics` expose au minimum le backend, l'âge de l'odométrie,
+l'e-stop, le mouvement actif et la santé du transport sous-jacent. `odom_age`
+vaut `-1` avant la première mesure valide ; aucun état public n’emploie NaN/Inf.
+
+Les QoS font partie du contrat et sont testés : état reliable/transient-local,
+odométrie source best-effort et données publiques reliable. Le heartbeat privé
+`/sim/cmd_vel_raw` utilise best-effort/profondeur 1 pour qu'un client DDS lent ne
+puisse jamais bloquer odométrie ou e-stop ; perdre ce flux est sûr puisque le
+watchdog force zéro. La sortie watchdog `/sim/cmd_vel` vers le bridge reste
+reliable/profondeur 1.
+
+## Garanties de sûreté logicielle du POC
+
+- timeouts monotoniques totaux, jamais réinitialisés à chaque phase ;
+- abort sur odométrie trop ancienne ;
+- détection de blocage par fenêtre de progression ;
+- zéro vitesse sur toute sortie d'action ;
+- watchdog simulation indépendant, sous la frontière HAL.
+
+Les valeurs sont configurées dans `galileo_hal_sim/config/hal_sim.yaml` et testées
+comme partie du contrat. Le firmware réel devra offrir des garanties équivalentes
+ou plus strictes.
+
+## Répartition Pi / STM32
+
+Le STM32G474 exécute le PID, les trois phases, l'EKF, la détection de blocage et
+le watchdog moteur. `galileo_hal_can` possède uniquement validation, protocole
+transactionnel, annulation, supervision et adaptation vers les interfaces ROS.
+Une reconnexion ou un reboot firmware ne reprend jamais un ancien objectif.

@@ -9,7 +9,7 @@ Deux vues complémentaires : la **pile logicielle en couches** (ce qui tourne su
 Trois invariants gouvernent tout :
 
 1. **Les contrats d'abord, les dépendances pointent vers le bas.** `galileo_interfaces` (les `.action/.msg/.srv`) ne dépend de rien ; tout le reste en dépend. Les couches métier communiquent **uniquement** par actions/topics/services — jamais par import de paquet. Aucun cycle, **aucun paquet-dieu** (l'ancien `my_robot_pi` agrégeait 8 paquets et concentrait tout le risque ; on ne refait pas ça).
-2. **Sim ↔ réel = un point de swap unique** : le HAL. Implémenté deux fois (`galileo_hal_sim`, `galileo_hal_can`), interchangeables par argument de launch. Tout ce qui est au-dessus ignore lequel tourne.
+2. **Sim ↔ réel = un point de swap unique** : le HAL. Implémenté deux fois (`galileo_hal_sim`, `galileo_hal_can`) et sélectionné par un bringup propre à l'environnement. Tout ce qui est au-dessus ignore lequel tourne ; l'image réelle ne dépend pas de Gazebo.
 3. **La stratégie est isolée et remplaçable** : le thème 2027 est inconnu, donc la logique de marquage de points vit dans une couche à part (Behavior Tree + arbres XML par thème) qu'on peut réécrire sans toucher au mouvement, à la localisation ou au HAL.
 
 ---
@@ -22,13 +22,16 @@ Trois invariants gouvernent tout :
 | **Stratégie** | `galileo_strategy` | **Behavior Tree** : missions, sélecteur d'objectifs | **Oui (arbres XML)** |
 | Navigation | `galileo_navigation` | Pose cible → waypoints (route autour des obstacles statiques) | Non |
 | Perception | `galileo_perception` | LiDAR → adversaires/obstacles ; préemption de sécurité | Non |
-| Localisation | `galileo_localization` | `/odom` → pose en repère table ; pilote le recalage mur | Non |
+| Localisation | `galileo_localization` | Extension future autour de la pose table HAL ; paquet non créé | Non |
 | **HAL (frontière)** | `galileo_hal_can` / `galileo_hal_sim` | Traduit le contrat ROS2 ↔ matériel/sim | Non |
 
 Au-dessus du HAL = monde ROS2 « pur ». En dessous = matériel (ou simulation).
 
 **Flux de commande (descendant)** : `match` arme/démarre → `strategy` choisit l'objectif → `navigation` produit des waypoints → appelle l'action **`GoToPose`** du HAL.
-**Flux d'état (montant)** : HAL publie `/odom` → `localization` calcule la pose → consommée par `navigation`/`strategy`. `perception` publie les adversaires → `strategy`/sécurité peuvent **préempter** une action de mouvement en cours.
+**Flux d'état (montant)** : le HAL publie l'odométrie continue
+`odom → base_footprint` sur `/odom`, la correction `map → odom` sur TF et son
+état sur `/hal/status`. Les futures couches consomment uniquement cet état
+public. En simulation, l'odométrie Gazebo reste privée sous `/sim/*`.
 
 ---
 
@@ -60,9 +63,14 @@ Le STM32 moteurs exécute un **PID en 3 temps** point-à-point : rotation vers l
 
 - `GoToPose(x, y, θ)` → le STM enchaîne les 3 phases.
 - `Rotate(angle)`, `Translate(distance)` → primitives fines.
-- `Recalibrate(...)` → pousse contre un mur connu, détecte le contact, corrige la pose.
+- `Recalibrate(...)` → contrat réservé pour pousser contre un mur connu et
+  corriger la pose ; aucun serveur POC tant que cette sémantique n'est pas fidèle.
 
-En simulation, `galileo_hal_sim` **imite ce comportement 3 temps** pour rester fidèle au réel.
+En simulation, `galileo_hal_sim` **imite ce comportement 3 temps** pour rester
+fidèle au réel. Un watchdog indépendant se trouve sous le HAL et force zéro si
+les commandes privées expirent. La pose privée vient du mouvement réel du châssis
+Gazebo, pas de l'intégration des roues motrices, afin qu'un contact rende le
+blocage observable comme le feront les roues d'odométrie dédiées du robot réel.
 
 ---
 
@@ -70,7 +78,9 @@ En simulation, `galileo_hal_sim` **imite ce comportement 3 temps** pour rester f
 
 - **Odométrie** : 2 roues folles (encodeurs 8000 t/tr) pour la distance ; **gyro pour le cap θ (primaire)** ; le différentiel des 2 roues sert de **cap redondant** croisé dans l'EKF.
 - **Recalage** : par **contact mur** (pas de capteur ; le LiDAR ne voit pas les murs de 5 cm). Une action `Recalibrate` plaque le robot sur un bord connu et corrige x ou y et θ.
-- **EKF** : sur le STM32 moteurs. Il publie une **pose corrigée en repère table** ; la couche `localization` côté Pi est donc fine (carte statique + suivi). Pas de split `map→odom` classique imposé (on n'utilise pas Nav2). Une pose qui « saute » au recalage est acceptable car aucun consommateur n'exige un `odom` continu.
+- **EKF** : sur le STM32 moteurs. Il conserve une odométrie locale continue et
+  une correction table distincte. Le HAL ne refait pas l'EKF : il adapte ces
+  états à `odom → base_footprint` et `map → odom`, conformément à REP-105.
 - **Pas** d'AMCL/SLAM/balises.
 
 ---
@@ -94,18 +104,26 @@ En simulation, `galileo_hal_sim` **imite ce comportement 3 temps** pour rester f
 ## 8. Structure des paquets & dépendances
 
 ```
-galileo_interfaces   ← (dépend de rien sauf std/geometry_msgs)
-   ▲  ▲  ▲  ▲  ▲  ▲  ▲  ▲  ▲
-   │  │  │  │  │  │  │  │  └ galileo_bringup        (launch + params globaux)
-   │  │  │  │  │  │  │  └─── galileo_simulation     (+ description, hal_sim)
-   │  │  │  │  │  │  └────── galileo_match
-   │  │  │  │  │  └───────── galileo_strategy
-   │  │  │  │  └──────────── galileo_navigation
-   │  │  │  └─────────────── galileo_perception
-   │  │  └────────────────── galileo_localization
-   │  └───────────────────── galileo_hal_sim
-   └──────────────────────── galileo_hal_can
-galileo_description  (URDF/meshes ; utilisé par simulation + TF)
+galileo_interfaces       contrat ROS stable, sans dépendance métier
+        ▲
+        ├── galileo_hal_sim / futur galileo_hal_can
+        ├── futures couches localisation/perception/navigation/match/stratégie
+        └── galileo_hal_contract_tests
+
+galileo_config           configuration de domaine, indépendante des backends
+        ▲
+        ├── galileo_sim_bringup
+        └── futur galileo_robot_bringup
+
+galileo_description + galileo_simulation
+        ▲
+        └── galileo_sim_bringup uniquement
 ```
 
-Règle : `strategy`, `navigation`, `localization`, `perception`, `match` **ne dépendent que de `galileo_interfaces`**. `bringup` compose par **launch** (inclusions), pas par dépendance de code. C'est ce qui rend chaque couche réécriture-able isolément et garantit le swap sim↔réel.
+Règle : `strategy`, `navigation`, `localization`, `perception`, `match` ne
+dépendent d'aucun autre paquet métier ; seulement de `galileo_interfaces` et des
+messages ROS standards nécessaires. `bringup` compose par **launch**, pas par
+import de code. Les bringups simulation et robot sont séparés afin que leurs
+dépendances installables le soient aussi. Le bringup robot échoue explicitement
+tant que son backend n'existe pas. Les paquets des Phases 2–4 ne sont créés qu’à
+leur première implémentation réelle ; aucun scaffold vide n’entre dans colcon.

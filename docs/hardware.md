@@ -1,6 +1,6 @@
 # Matériel
 
-> Le matériel **n'est pas figé** (la mécanique se construit en parallèle). Ce document fige les **choix d'architecture** ; les valeurs numériques exactes (entraxe, diamètre roue, brochages) seront renseignées au fur et à mesure dans `ros2_ws/src/galileo_bringup/config/field.yaml` et l'URDF.
+> Le matériel **n'est pas figé** (la mécanique se construit en parallèle). Ce document fige les **choix d'architecture** ; les dimensions numériques seront renseignées dans `ros2_ws/src/galileo_config/config/robot.yaml`, puis injectées dans l’URDF. La table et la pose de départ restent dans `field.yaml`.
 
 ## Calcul (cerveau)
 
