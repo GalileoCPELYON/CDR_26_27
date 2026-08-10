@@ -1,0 +1,462 @@
+# Guide de l’architecture logicielle
+
+Ce document explique l’architecture à un développeur qui ne connaît pas encore
+le projet. Il complète :
+
+- [`architecture.md`](architecture.md), qui décrit la structure de référence ;
+- [`decisions.md`](decisions.md), qui justifie les décisions structurantes ;
+- [`hal_contract.md`](hal_contract.md), qui spécifie précisément le contrat HAL ;
+- [`status.md`](status.md), seule source de vérité sur les capacités réellement
+  implémentées.
+
+Les blocs en pointillés dans les diagrammes représentent la cible future. Ils ne
+doivent pas être interprétés comme des composants déjà disponibles.
+
+## 1. Idée directrice
+
+Tout ce qui se trouve au-dessus du HAL doit fonctionner sans savoir si le robot
+est dans Gazebo ou physiquement connecté au Raspberry Pi.
+
+```mermaid
+flowchart TB
+    subgraph FUTURE["Couches métier — futures"]
+        MATCH["Match<br/>tirette, couleur, timer"]
+        STRATEGY["Stratégie<br/>Behavior Tree"]
+        NAV["Navigation légère<br/>waypoints"]
+        PERCEPTION["Perception<br/>LiDAR, adversaires"]
+        MATCH --> STRATEGY --> NAV
+        PERCEPTION --> NAV
+    end
+
+    subgraph CONTRACT["Contrat ROS 2 public et stable"]
+        ACTIONS["Actions mouvement<br/>GoToPose · Rotate · Translate"]
+        STATE["État public<br/>odom · TF · diagnostics · HAL status"]
+        ESTOP["E-stop logiciel"]
+    end
+
+    subgraph SIM["Backend simulation — actuel"]
+        HALSIM["galileo_hal_sim<br/>adaptateur ROS + contrôleur pur"]
+        RAWCMD["/sim/cmd_vel_raw"]
+        WATCHDOG["Watchdog indépendant<br/>expiration 150 ms"]
+        CMD["/sim/cmd_vel"]
+        GAZEBO["Gazebo"]
+        RAWODOM["/sim/odom_raw"]
+
+        HALSIM --> RAWCMD --> WATCHDOG --> CMD --> GAZEBO
+        GAZEBO --> RAWODOM --> HALSIM
+    end
+
+    subgraph REAL["Backend réel — futur"]
+        HALCAN["galileo_hal_can<br/>pont ROS ↔ SocketCAN"]
+        CAN["Bus CAN"]
+        MOTOR["STM32G474 moteurs<br/>PID · EKF · watchdog"]
+        ACT["STM32G0B1<br/>actionneurs"]
+        IO["STM32G0B1<br/>tirette · LEDs · match I/O"]
+
+        HALCAN --> CAN
+        CAN <--> MOTOR
+        CAN <--> ACT
+        CAN <--> IO
+    end
+
+    FUTURE --> CONTRACT
+    CONTRACT <--> HALSIM
+    CONTRACT <-. "remplacement futur" .-> HALCAN
+    HALSIM --> STATE
+    HALCAN -.-> STATE
+
+    classDef future fill:#f5f5f5,stroke:#888,stroke-dasharray:5 5;
+    class FUTURE,MATCH,STRATEGY,NAV,PERCEPTION,HALCAN,CAN,MOTOR,ACT,IO future;
+```
+
+Le simulateur n’est donc pas l’architecture. Il est une implémentation actuelle
+d’un contrat destiné à être aussi implémenté par le matériel réel.
+
+## 2. Frontière HAL
+
+Le HAL (*Hardware Abstraction Layer*) sépare ce que le robot veut faire de la
+manière dont le mouvement est exécuté.
+
+```text
+Couches métier
+      │
+      │ actions, services et état public
+      ▼
+┌────────────── HAL ──────────────┐
+│                                 │
+│  galileo_hal_sim   OU   galileo_hal_can
+│                                 │
+└─────────────────────────────────┘
+      │
+      ▼
+Gazebo ou matériel réel
+```
+
+Les consommateurs utilisent uniquement :
+
+- `/motion/go_to_pose` ;
+- `/motion/rotate` ;
+- `/motion/translate` ;
+- `/emergency_stop` ;
+- `/odom`, `/tf`, `/hal/status` et `/diagnostics`.
+
+Les interfaces `/sim/*` sont privées. Les utiliser depuis une couche métier
+couplerait cette couche à Gazebo et détruirait l’interchangeabilité du backend.
+
+Un seul HAL est actif à la fois. Les deux implémentations doivent exposer les
+mêmes noms, types, règles d’acceptation, résultats et comportements de sûreté.
+
+## 3. Organisation des paquets
+
+```mermaid
+flowchart LR
+    INTERFACES["galileo_interfaces<br/>contrats publics"]
+    CONFIG["galileo_config<br/>configuration validée"]
+    DESCRIPTION["galileo_description<br/>URDF / Xacro"]
+    SIMULATION["galileo_simulation<br/>assets Gazebo"]
+    HALSIM["galileo_hal_sim<br/>backend actuel"]
+    CONTRACTTESTS["galileo_hal_contract_tests<br/>tests boîte noire"]
+    SIMBRINGUP["galileo_sim_bringup<br/>composition simulation"]
+    ROBOTBRINGUP["galileo_robot_bringup<br/>cible matérielle future"]
+
+    INTERFACES --> HALSIM
+    INTERFACES --> CONTRACTTESTS
+    CONFIG --> HALSIM
+    CONFIG --> DESCRIPTION
+    CONFIG --> SIMULATION
+    DESCRIPTION --> SIMBRINGUP
+    SIMULATION --> SIMBRINGUP
+    HALSIM --> SIMBRINGUP
+    CONTRACTTESTS --> SIMBRINGUP
+    CONFIG -.-> ROBOTBRINGUP
+    INTERFACES -.-> ROBOTBRINGUP
+```
+
+### `galileo_interfaces`
+
+Définit l’API stable : actions, services et messages. Les résultats des actions
+de mouvement utilisent tous `MotionOutcome` : `SUCCEEDED`, `CANCELED`,
+`BLOCKED`, `TIMEOUT`, `ESTOPPED`, `ODOM_STALE` ou `INTERNAL_ERROR`.
+
+### `galileo_config`
+
+Charge et valide les données autoritaires. La table et les poses de départ
+vivent dans `field.yaml`; la géométrie mécanique vit dans `robot.yaml`. La pose
+bleue est générée par symétrie depuis la pose jaune.
+
+### `galileo_description` et `galileo_simulation`
+
+Le premier génère le modèle du robot et ses transformations fixes. Le second
+contient le monde et les plugins Gazebo. Tous deux consomment la configuration au
+lieu de recopier les dimensions.
+
+### `galileo_hal_sim`
+
+Contient le contrôleur pur, l’adaptateur ROS et le watchdog indépendant. Il est
+le seul backend fonctionnel pendant la phase software-only.
+
+### `galileo_hal_contract_tests`
+
+Teste le HAL comme une boîte noire. Cette suite doit être exécutée sans
+modification contre la simulation, puis le CAN/HIL et le robot réel.
+
+### Bringups
+
+`galileo_sim_bringup` compose le système Gazebo. `galileo_robot_bringup` fixe la
+future frontière de déploiement réel et échoue explicitement tant que le backend
+CAN n’existe pas. Cette séparation évite d’installer Gazebo sur le robot.
+
+## 4. Exécution d’un mouvement en simulation
+
+```mermaid
+sequenceDiagram
+    participant Client as Navigation ou client
+    participant HAL as HAL simulation
+    participant WD as Watchdog
+    participant GZ as Gazebo
+
+    Client->>HAL: GoToPose(x, y, theta)
+    HAL->>HAL: Valider puis réserver le slot
+    HAL-->>Client: Goal accepté
+
+    loop Contrôle à 50 Hz
+        GZ-->>HAL: Pose brute /sim/odom_raw
+        HAL->>HAL: Calculer la prochaine commande
+        HAL->>WD: /sim/cmd_vel_raw
+        WD->>GZ: /sim/cmd_vel
+        HAL-->>Client: Feedback limité à 4 Hz
+    end
+
+    HAL->>WD: Commande zéro
+    HAL-->>Client: MotionOutcome
+```
+
+Le slot de mouvement est une ressource exclusive réservée atomiquement. Deux
+goals simultanés ne peuvent donc pas être acceptés par deux callbacks concurrents.
+
+Le contrôleur de simulation est indépendant de ROS : il reçoit une pose et un
+temps monotonic, puis retourne un état et une commande. L’adaptateur ROS possède
+les actions, les messages, les QoS et la concurrence. Cette séparation rend la
+machine d’état testable sans DDS ni Gazebo.
+
+## 5. Sémantique des mouvements
+
+### `GoToPose`
+
+```mermaid
+stateDiagram-v2
+    [*] --> RotationInitiale
+    RotationInitiale --> Translation : cap vers la cible atteint
+    Translation --> RotationFinale : position atteinte
+    RotationFinale --> Succes : orientation finale atteinte
+
+    RotationInitiale --> Arret : timeout / blocage / e-stop / annulation
+    Translation --> Arret : timeout / blocage / e-stop / annulation
+    RotationFinale --> Arret : timeout / blocage / e-stop / annulation
+
+    Succes --> [*]
+    Arret --> [*]
+```
+
+Le timeout de 15 secondes couvre les trois phases. Il n’est jamais redémarré au
+passage à la phase suivante.
+
+### `Rotate`
+
+La rotation est relative au cap courant et suit le chemin le plus court modulo
+`2π`.
+
+### `Translate`
+
+La distance est signée. Une valeur négative fait reculer le robot sans le
+retourner. Le cap initial est conservé et la progression est calculée par
+projection sur cet axe, afin qu’un déplacement latéral ne soit pas interprété
+comme un progrès.
+
+## 6. Répartition Raspberry Pi / STM32
+
+```mermaid
+flowchart LR
+    subgraph PI["Raspberry Pi — orchestration"]
+        ROS["ROS 2"]
+        DECISION["Stratégie · navigation · perception"]
+        ADAPTER["HAL CAN<br/>transactions et diagnostics"]
+        DECISION --> ADAPTER
+    end
+
+    subgraph MCU["STM32G474 — temps réel"]
+        MOTION["Machine de mouvement<br/>trois phases"]
+        PID["PID et génération des pas"]
+        ESTIMATION["Encodeurs · IMU · EKF"]
+        SAFETY["Blocage et watchdog moteur"]
+        MOTION --> PID
+        ESTIMATION --> MOTION
+        SAFETY --> MOTION
+    end
+
+    ADAPTER <-->|"objectif, feedback, résultat"| MOTION
+```
+
+Le Pi choisit où aller. Le STM32 décide précisément comment déplacer les
+moteurs. Le Pi ne ferme aucune boucle moteur et ne publie aucun `cmd_vel` public.
+
+Le futur HAL CAN sera un adaptateur transactionnel, pas un second contrôleur. Il
+devra gérer identifiants de goal, acquittements, annulation, timeouts, identité
+de boot/session et rejet des réponses obsolètes.
+
+## 7. Pose et repères
+
+```mermaid
+flowchart LR
+    MAP["map<br/>repère fixe de la table"]
+    ODOM["odom<br/>estimation locale continue"]
+    FOOTPRINT["base_footprint<br/>projection au sol"]
+    BASE["base_link<br/>châssis"]
+    LASER["laser<br/>LiDAR"]
+
+    MAP -->|"correction globale<br/>peut sauter"| ODOM
+    ODOM -->|"odométrie locale<br/>ne saute pas"| FOOTPRINT
+    FOOTPRINT -->|"fixe"| BASE
+    BASE -->|"fixe"| LASER
+```
+
+Séparer `map` et `odom` permet de corriger une dérive globale sans rendre
+discontinue l’estimation locale utilisée par le contrôleur. Par exemple, une
+odométrie à `1,02 m` combinée à une correction `map → odom` de `-0,02 m` donne
+une pose table à `1,00 m` sans faire sauter l’état local.
+
+En simulation, le HAL calcule au premier échantillon :
+
+```text
+map_from_raw = configured_start_pose × inverse(first_raw_pose)
+```
+
+Il ne suppose donc pas que Gazebo commence à l’origine. Sur le robot, le STM32
+conservera l’odométrie continue et la correction table ; le Pi adaptera ces états
+aux conventions ROS sans réexécuter l’EKF.
+
+## 8. Chaîne de sûreté
+
+```mermaid
+flowchart TB
+    GOAL["Goal reçu"]
+    VALIDATE["Validation<br/>fini · dans la table · odom fraîche"]
+    ACTIVE["Mouvement actif"]
+    ZERO["Publier zéro"]
+    RESULT["Résultat terminal"]
+
+    GOAL --> VALIDATE
+    VALIDATE -->|"valide et slot libre"| ACTIVE
+    VALIDATE -->|"invalide"| REJECT["Rejet"]
+
+    ACTIVE -->|"succès"| ZERO
+    ACTIVE -->|"annulation"| ZERO
+    ACTIVE -->|"e-stop"| ZERO
+    ACTIVE -->|"odom > 250 ms"| ZERO
+    ACTIVE -->|"blocage sur 600 ms"| ZERO
+    ACTIVE -->|"timeout total"| ZERO
+    ZERO --> RESULT
+
+    HALLOSS["Crash ou silence du HAL"] --> WD["Watchdog indépendant<br/>150 ms"]
+    WD --> ZERO
+```
+
+Le HAL publie zéro sur tout chemin terminal. Le watchdog se trouve sous le HAL,
+dans un autre processus : il reste donc capable d’arrêter Gazebo si le HAL
+disparaît complètement. L’équivalent réel se trouvera dans le firmware moteur.
+
+L’e-stop logiciel est latched : l’engager arrête le mouvement et bloque les
+nouveaux goals ; le libérer ne reprend jamais un goal interrompu. Il complète,
+mais ne remplace pas, le futur e-stop matériel.
+
+Les timeouts, l’âge de l’odométrie et le watchdog utilisent un temps monotonic.
+Le temps ROS est réservé aux timestamps et à l’horloge simulée.
+
+## 9. Configuration et génération
+
+```mermaid
+flowchart LR
+    FIELD["field.yaml<br/>table · symétrie · départ"]
+    ROBOT["robot.yaml<br/>châssis · roues · capteurs"]
+    HALCFG["hal_sim.yaml<br/>contrôle et sûreté simulés"]
+
+    VALIDATION["Schémas JSON<br/>validation au chargement"]
+    XACRO["URDF / Xacro"]
+    WORLD["SDF Gazebo"]
+    SPAWN["Pose de spawn"]
+    HAL["Paramètres HAL sim"]
+
+    FIELD --> VALIDATION
+    ROBOT --> VALIDATION
+    VALIDATION --> XACRO
+    VALIDATION --> WORLD
+    VALIDATION --> SPAWN
+    VALIDATION --> HAL
+    HALCFG --> HAL
+```
+
+`field.yaml` et `robot.yaml` sont les sources de vérité du domaine. `hal_sim.yaml`
+contient uniquement les réglages du backend de simulation. Ses gains ne sont pas
+ceux du futur PID STM32.
+
+## 10. Démarrage et supervision
+
+Le bringup simulation lance :
+
+```mermaid
+flowchart TB
+    LAUNCH["galileo_sim_bringup"]
+    SERVER["Serveur Gazebo"]
+    RSP["robot_state_publisher"]
+    SPAWN["Spawn du robot"]
+    CLOCK["Bridge /clock"]
+    ODOM["Bridge /sim/odom_raw"]
+    COMMAND["Bridge /sim/cmd_vel"]
+    WATCHDOG["Watchdog"]
+    HAL["HAL simulation"]
+
+    LAUNCH --> SERVER
+    LAUNCH --> RSP
+    LAUNCH --> SPAWN
+    LAUNCH --> CLOCK
+    LAUNCH --> ODOM
+    LAUNCH --> COMMAND
+    LAUNCH --> WATCHDOG
+    LAUNCH --> HAL
+```
+
+Les trois bridges sont isolés : le flux de commandes ne peut pas bloquer
+l’horloge ou l’odométrie dans le même processus. ROS 2 Launch possède directement
+l’identifiant de processus (PID) du serveur Gazebo afin de garantir un arrêt et
+un redémarrage propres.
+
+## 11. Stratégie de tests
+
+```mermaid
+flowchart TB
+    UNIT["Tests unitaires<br/>contrôleur et transformations"]
+    CONTRACT["Tests de contrat HAL<br/>interfaces et comportements publics"]
+    INTEGRATION["Gazebo headless<br/>physique, obstacle, e-stop, crash HAL"]
+    FUTURE["Même contrat<br/>CAN · HIL · robot réel"]
+
+    UNIT --> CONTRACT --> INTEGRATION
+    CONTRACT -.-> FUTURE
+```
+
+Les tests unitaires couvrent les mathématiques et la machine d’état sans ROS.
+Les tests de contrat ignorent l’implémentation du backend. L’intégration Gazebo
+ajoute la physique et vérifie notamment le blocage, le watchdog et la mort réelle
+du processus HAL.
+
+Cette structure transforme « les backends devraient être interchangeables » en
+une propriété exécutable et réutilisable.
+
+## 12. Remplacement simulation → réel
+
+```mermaid
+flowchart LR
+    subgraph TODAY["Aujourd’hui"]
+        CLIENT1["Couches hautes"] --> API1["Contrat HAL"]
+        API1 --> SIMHAL["galileo_hal_sim"]
+        SIMHAL --> GZ["Gazebo"]
+    end
+
+    subgraph TOMORROW["Robot réel"]
+        CLIENT2["Mêmes couches hautes"] --> API2["Même contrat HAL"]
+        API2 --> CANHAL["galileo_hal_can"]
+        CANHAL --> STM["SocketCAN → STM32"]
+    end
+```
+
+Ne changent pas :
+
+- les noms et types des interfaces ;
+- les résultats et règles d’annulation ;
+- les repères publics ;
+- les couches métier ;
+- les tests de contrat.
+
+Changent uniquement :
+
+- l’implémentation sous le HAL ;
+- la provenance de l’odométrie ;
+- le transport des commandes ;
+- les diagnostics du backend ;
+- le watchdog terminal, placé dans le firmware.
+
+## 13. Règles pour étendre la base
+
+Avant d’ajouter une fonctionnalité :
+
+1. définir ou confirmer son contrat public dans `galileo_interfaces` ;
+2. décider quelle couche possède réellement la responsabilité ;
+3. empêcher les topics privés ou détails CAN de traverser le HAL ;
+4. écrire le comportement attendu dans la suite de contrat si les deux backends
+   doivent le partager ;
+5. implémenter une vraie capacité avant de créer ou d’annoncer son paquet ;
+6. garder PID, EKF, détection de blocage et watchdog moteur sur le STM32 ;
+7. mettre l’état changeant uniquement dans [`status.md`](status.md).
+
+Ces invariants sont plus importants que l’organisation exacte des fichiers : ce
+sont eux qui permettent à la base software-only de devenir un robot réel sans
+réarchitecture générale.

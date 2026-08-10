@@ -86,6 +86,7 @@
 ## 7. Index des documents
 
 - `docs/architecture.md` — couches logicielles, topologie CAN, structure des paquets, flux de données.
+- `docs/architecture_guide.md` — explication pédagogique illustrée de l’architecture, des flux et du swap simulation↔réel.
 - `docs/status.md` — **état courant exécutable** et capacités volontairement différées.
 - `docs/frames.md` — ownership des poses, TF publics et topics privés simulation.
 - `docs/hardware.md` — Pi, base, capteurs, MCU, cartes, bus.

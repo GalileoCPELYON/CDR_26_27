@@ -2,6 +2,9 @@
 
 Deux vues complémentaires : la **pile logicielle en couches** (ce qui tourne sur le Pi) et la **topologie matérielle** (le bus CAN et les cartes). Schéma global : `architecture_robot_cdr2027.svg`.
 
+Pour une explication progressive avec les flux runtime et des diagrammes de la
+transition simulation → réel, lire [`architecture_guide.md`](architecture_guide.md).
+
 ---
 
 ## 1. Principe directeur

@@ -8,6 +8,10 @@ L’état exécutable courant est dans [`docs/status.md`](docs/status.md), les
 décisions dans [`docs/decisions.md`](docs/decisions.md), et le contrat public
 dans [`docs/hal_contract.md`](docs/hal_contract.md).
 
+Pour une visite guidée destinée aux développeurs, avec les flux d’exécution et
+les diagrammes de la transition simulation → réel, voir
+[`docs/architecture_guide.md`](docs/architecture_guide.md).
+
 ## Environnement reproductible
 
 La voie supportée est le Dev Container macOS/Linux, disponible en `amd64` et
