@@ -6,7 +6,8 @@ robot:
   footprint:
     length_x: 0.25
     width_y: 0.22
-    height_z: 0.10
+    # The chassis reaches the lower face of the high-mounted LiDAR.
+    height_z: 0.28
   drive:
     wheel_separation: 0.22
     wheel_radius: 0.035
@@ -27,6 +28,7 @@ robot:
     lidar:
       x: 0.0
       y: 0.0
+      # Sensor-frame height relative to base_link (the wheel axis).
       z: 0.30
       roll: 0.0
       pitch: 0.0

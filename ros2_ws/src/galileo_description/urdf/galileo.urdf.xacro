@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!--
   Modèle URDF minimal du robot Galileo (Phase 1, sim-first).
-  Volontairement grossier : boîte englobante + 2 roues motrices + 2 roulettes
-  + un mât portant le repère LiDAR. À raffiner quand la mécanique sera figée.
+  Volontairement grossier : châssis haut + 2 roues motrices + 2 roulettes
+  + repère LiDAR. À raffiner quand la mécanique sera figée.
   Les dimensions géométriques sont injectées depuis robot.yaml par le launch.
   Repères : base_footprint (sol), base_link (axe des roues), laser (LiDAR haut).
 -->
@@ -140,7 +140,7 @@
   <xacro:caster prefix="front" x="${caster_x}"/>
   <xacro:caster prefix="rear" x="${-caster_x}"/>
 
-  <!-- Mât + repère LiDAR (monté haut, ADR-007) -->
+  <!-- Repère LiDAR posé sur le châssis haut (ADR-007) -->
   <link name="laser">
     <visual>
       <geometry><cylinder radius="${lidar_visual_radius}" length="${lidar_visual_length}"/></geometry>

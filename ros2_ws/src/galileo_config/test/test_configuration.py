@@ -61,6 +61,19 @@ def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
     assert config.world_xacro_mappings(headless=True)['headless'] == 'true'
 
 
+def test_high_lidar_visual_rests_on_the_chassis() -> None:
+    """Keep the provisional model connected instead of floating in Gazebo."""
+    config = load_project_config(*installed_config_paths())
+    lidar = config.robot.lidar
+    lidar_lower_face = lidar['z'] - lidar['visual_length'] / 2.0
+
+    assert math.isclose(
+        lidar_lower_face,
+        config.robot.footprint['height_z'],
+        abs_tol=1e-9,
+    )
+
+
 def test_caster_radius_must_match_the_drive_wheel_radius(tmp_path: Path) -> None:
     """Reject geometry that would leave the chassis resting off level."""
     field_path, robot_path = installed_config_paths()
