@@ -75,7 +75,8 @@ latched dans le HAL :
 
 - `engage=true` stoppe et abort le mouvement actif ;
 - tout nouveau goal est rejeté tant que l'état reste actif ;
-- `engage=false` réarme sans reprendre le goal interrompu.
+- `engage=false` réarme sans reprendre le goal interrompu, et **acquitte un
+  défaut interne latché** (voir `FAULT` ci-dessous).
 
 `/emergency_stop/active` (`std_msgs/Bool`) diffuse l'état avec QoS reliable,
 transient-local, profondeur 1. Cet arrêt logiciel complète mais ne remplace jamais
@@ -104,6 +105,12 @@ et `FAULT`. `/diagnostics` expose au minimum le backend, l'âge de l'odométrie,
 l'e-stop, le mouvement actif et la santé du transport sous-jacent. `odom_age`
 vaut `-1` avant la première mesure valide ; aucun état public n’emploie NaN/Inf.
 
+`FAULT` est **latché et cohérent avec l'admission des goals** : tant qu'un défaut
+interne est présent, tout nouveau goal est rejeté et l'état reste `FAULT`. Le
+seul acquittement est `EmergencyStop(engage=false)` ; un backend ne doit jamais
+annoncer `FAULT` tout en continuant d'accepter des mouvements, ni exiger un
+redémarrage de processus pour sortir de cet état.
+
 Les QoS font partie du contrat et sont testés : état reliable/transient-local,
 odométrie source best-effort et données publiques reliable. Le heartbeat privé
 `/sim/cmd_vel_raw` utilise best-effort/profondeur 1 pour qu'un client DDS lent ne
@@ -117,7 +124,16 @@ reliable/profondeur 1.
 - abort sur odométrie trop ancienne ;
 - détection de blocage par fenêtre de progression ;
 - zéro vitesse sur toute sortie d'action ;
-- watchdog simulation indépendant, sous la frontière HAL.
+- watchdog simulation indépendant, sous la frontière HAL, qui **maintient** zéro
+  tant que le heartbeat manque (un seul message d'arrêt ne suffit pas : la base
+  Gazebo, comme un vrai driver moteur, intègre indéfiniment sa dernière consigne).
+
+Toutes ces échéances sont mesurées en **temps mural monotone**, jamais en temps
+simulé : le contrat est neutre vis-à-vis du backend, donc la simulation doit
+vieillir l'odométrie et expirer les mouvements exactement comme le fera le
+backend CAN. `hal_sim` et son watchdog tournent donc volontairement avec
+`use_sim_time=false`, alors que les consommateurs de temps simulé
+(`robot_state_publisher`, ponts de données) le conservent.
 
 Les valeurs sont configurées dans `galileo_hal_sim/config/hal_sim.yaml` et testées
 comme partie du contrat. Le firmware réel devra offrir des garanties équivalentes

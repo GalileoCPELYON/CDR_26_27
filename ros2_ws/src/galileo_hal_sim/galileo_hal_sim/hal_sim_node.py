@@ -22,6 +22,7 @@ import time
 from typing import Any, Callable, Optional, Tuple
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from galileo_config.geometry import yaw_from_quaternion
 from galileo_hal_sim.controller import (
     compose_pose,
     ControllerConfig,
@@ -36,13 +37,13 @@ from galileo_hal_sim.controller import (
     StepState,
 )
 from galileo_interfaces.action import GoToPose, Rotate, Translate
-from galileo_interfaces.msg import HalStatus, MotionOutcome, Pose2D
+from galileo_interfaces.msg import HalStatus, MotionOutcome
 from galileo_interfaces.srv import EmergencyStop
 from geometry_msgs.msg import TransformStamped, Twist
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
@@ -67,6 +68,7 @@ class HalSim(Node):
         self._map_from_odom: Optional[Pose] = None
         self._latest_raw_odom: Optional[Odometry] = None
         self._latest_raw_pose: Optional[Pose] = None
+        self._published_stamp: Optional[Tuple[int, int]] = None
         self._motion_reserved = False
         self._estopped = False
         self._estop_generation = 0
@@ -77,7 +79,14 @@ class HalSim(Node):
         self._rotate_server: Optional[ActionServer] = None
         self._translate_server: Optional[ActionServer] = None
 
-        callbacks = ReentrantCallbackGroup()
+        # Every periodic or streaming callback owns a mutually exclusive group:
+        # they must run concurrently with each other, but never concurrently
+        # with themselves. A shared reentrant group lets the executor apply two
+        # odometry samples out of order and publish a stale pose.
+        odom_callbacks = MutuallyExclusiveCallbackGroup()
+        pose_callbacks = MutuallyExclusiveCallbackGroup()
+        health_callbacks = MutuallyExclusiveCallbackGroup()
+        estop_callbacks = MutuallyExclusiveCallbackGroup()
         command_qos = QoSProfile(
             depth=1,
             # A velocity heartbeat must never back-pressure odometry or e-stop
@@ -126,27 +135,31 @@ class HalSim(Node):
             '/sim/odom_raw',
             self._on_raw_odom,
             raw_odom_qos,
-            callback_group=callbacks,
+            callback_group=odom_callbacks,
         )
         self.create_service(
             EmergencyStop,
             '/emergency_stop',
             self._on_emergency_stop,
-            callback_group=callbacks,
+            callback_group=estop_callbacks,
         )
 
         self._publish_estop_state()
+        # Deadlines stay on the steady clock and on time.monotonic(): the HAL
+        # contract is backend neutral, so the simulated backend must age
+        # odometry and expire motions exactly like the future CAN backend will.
+        # The bringup therefore leaves use_sim_time false for this node.
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(
             self._control_period,
             self._publish_latest_public_pose,
-            callback_group=callbacks,
+            callback_group=pose_callbacks,
             clock=self._steady_clock,
         )
         self.create_timer(
             0.1,
             self._publish_health,
-            callback_group=callbacks,
+            callback_group=health_callbacks,
             clock=self._steady_clock,
         )
         self._publish_health()
@@ -294,10 +307,11 @@ class HalSim(Node):
         raw_pose = Pose(
             x=float(message.pose.pose.position.x),
             y=float(message.pose.pose.position.y),
-            theta=self._yaw_from_quaternion(message.pose.pose.orientation),
+            theta=yaw_from_quaternion(message.pose.pose.orientation),
         )
         if not is_finite_pose(raw_pose):
-            self._invalid_odom_received = True
+            with self._pose_lock:
+                self._invalid_odom_received = True
             self.get_logger().error('Discarded non-finite simulator odometry')
             self._publish_health()
             return
@@ -313,7 +327,7 @@ class HalSim(Node):
             self._pose_monotonic = time.monotonic()
             self._latest_raw_odom = message
             self._latest_raw_pose = raw_pose
-        self._invalid_odom_received = False
+            self._invalid_odom_received = False
         self._ensure_action_servers()
 
     def _publish_latest_public_pose(self) -> None:
@@ -324,6 +338,14 @@ class HalSim(Node):
             map_from_odom = self._map_from_odom
         if raw is None or odom_pose is None or map_from_odom is None:
             return
+        # This wall-clock timer is not phase locked to the simulated odometry
+        # stream. Re-sending a measurement already published would make tf2
+        # drop it as TF_REPEATED_DATA and would offer /odom subscribers a
+        # duplicate sample that reads as a genuine zero-velocity measurement.
+        stamp = (int(raw.header.stamp.sec), int(raw.header.stamp.nanosec))
+        if stamp == self._published_stamp:
+            return
+        self._published_stamp = stamp
         self._publish_public_pose(raw, odom_pose, map_from_odom)
 
     def _publish_public_pose(
@@ -454,6 +476,12 @@ class HalSim(Node):
             )
             return GoalResponse.REJECT
         with self._state_lock:
+            if self._fault_detail:
+                self.get_logger().warning(
+                    f'Motion rejected: HAL is faulted ({self._fault_detail}); '
+                    'clear it with EmergencyStop(engage=false)'
+                )
+                return GoalResponse.REJECT
             if self._estopped:
                 self.get_logger().warning('Motion rejected: emergency stop is active')
                 return GoalResponse.REJECT
@@ -469,37 +497,28 @@ class HalSim(Node):
     def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
-    def _execute_goto(self, goal_handle: Any) -> GoToPose.Result:
-        result = GoToPose.Result()
+    def _execute_motion(
+        self,
+        goal_handle: Any,
+        label: str,
+        result: Any,
+        start_motion: Callable[[MotionController, Pose, float], None],
+        feedback: Callable[[ControlStep], None],
+    ) -> Any:
+        """Run one motion action with the shared safety and cleanup boundary."""
+        # The three motion actions share this body so a change to the fault,
+        # terminal-state or stop ordering can never land on two of them and be
+        # forgotten on the third.
         try:
-            pose = self._require_pose()
-            target = Pose(
-                float(goal_handle.request.target.x),
-                float(goal_handle.request.target.y),
-                float(goal_handle.request.target.theta),
-            )
             controller = MotionController(self._controller_config)
-            controller.start_goto(
-                pose,
-                target,
-                time.monotonic(),
-                self._goto_timeout,
-            )
-
-            def feedback(step: ControlStep) -> None:
-                message = GoToPose.Feedback()
-                message.phase = int(step.phase)
-                message.distance_remaining = float(step.distance_remaining)
-                message.angle_remaining = float(step.angle_remaining)
-                goal_handle.publish_feedback(message)
-
+            start_motion(controller, self._require_pose(), time.monotonic())
             code, detail = self._run_controller(goal_handle, controller, feedback)
             self._set_goal_terminal_state(goal_handle, code)
             result.outcome = self._make_outcome(code, detail)
             return result
         except Exception as error:  # defensive boundary around a robot command
-            self.get_logger().error(f'GoToPose failed internally: {error}')
-            self._record_fault(f'GoToPose internal error: {error}')
+            self.get_logger().error(f'{label} failed internally: {error}')
+            self._record_fault(f'{label} internal error: {error}')
             goal_handle.abort()
             result.outcome = self._make_outcome(
                 MotionOutcome.INTERNAL_ERROR,
@@ -509,73 +528,85 @@ class HalSim(Node):
         finally:
             self._finish_motion()
 
+    def _execute_goto(self, goal_handle: Any) -> GoToPose.Result:
+        def start_motion(
+            controller: MotionController,
+            pose: Pose,
+            now: float,
+        ) -> None:
+            target = Pose(
+                float(goal_handle.request.target.x),
+                float(goal_handle.request.target.y),
+                float(goal_handle.request.target.theta),
+            )
+            controller.start_goto(pose, target, now, self._goto_timeout)
+
+        def feedback(step: ControlStep) -> None:
+            message = GoToPose.Feedback()
+            message.phase = int(step.phase)
+            message.distance_remaining = float(step.distance_remaining)
+            message.angle_remaining = float(step.angle_remaining)
+            goal_handle.publish_feedback(message)
+
+        return self._execute_motion(
+            goal_handle,
+            'GoToPose',
+            GoToPose.Result(),
+            start_motion,
+            feedback,
+        )
+
     def _execute_rotate(self, goal_handle: Any) -> Rotate.Result:
-        result = Rotate.Result()
-        try:
-            start = self._require_pose()
-            requested = float(goal_handle.request.angle)
-            controller = MotionController(self._controller_config)
+        def start_motion(
+            controller: MotionController,
+            pose: Pose,
+            now: float,
+        ) -> None:
             controller.start_rotate(
-                start,
-                requested,
-                time.monotonic(),
+                pose,
+                float(goal_handle.request.angle),
+                now,
                 self._rotate_timeout,
             )
 
-            def feedback(step: ControlStep) -> None:
-                message = Rotate.Feedback()
-                message.angle_remaining = float(step.angle_remaining)
-                goal_handle.publish_feedback(message)
+        def feedback(step: ControlStep) -> None:
+            message = Rotate.Feedback()
+            message.angle_remaining = float(step.angle_remaining)
+            goal_handle.publish_feedback(message)
 
-            code, detail = self._run_controller(goal_handle, controller, feedback)
-            self._set_goal_terminal_state(goal_handle, code)
-            result.outcome = self._make_outcome(code, detail)
-            return result
-        except Exception as error:
-            self.get_logger().error(f'Rotate failed internally: {error}')
-            self._record_fault(f'Rotate internal error: {error}')
-            goal_handle.abort()
-            result.outcome = self._make_outcome(
-                MotionOutcome.INTERNAL_ERROR,
-                str(error),
-            )
-            return result
-        finally:
-            self._finish_motion()
+        return self._execute_motion(
+            goal_handle,
+            'Rotate',
+            Rotate.Result(),
+            start_motion,
+            feedback,
+        )
 
     def _execute_translate(self, goal_handle: Any) -> Translate.Result:
-        result = Translate.Result()
-        try:
-            start = self._require_pose()
-            requested = float(goal_handle.request.distance)
-            controller = MotionController(self._controller_config)
+        def start_motion(
+            controller: MotionController,
+            pose: Pose,
+            now: float,
+        ) -> None:
             controller.start_translate(
-                start,
-                requested,
-                time.monotonic(),
+                pose,
+                float(goal_handle.request.distance),
+                now,
                 self._translate_timeout,
             )
 
-            def feedback(step: ControlStep) -> None:
-                message = Translate.Feedback()
-                message.distance_remaining = float(step.distance_remaining)
-                goal_handle.publish_feedback(message)
+        def feedback(step: ControlStep) -> None:
+            message = Translate.Feedback()
+            message.distance_remaining = float(step.distance_remaining)
+            goal_handle.publish_feedback(message)
 
-            code, detail = self._run_controller(goal_handle, controller, feedback)
-            self._set_goal_terminal_state(goal_handle, code)
-            result.outcome = self._make_outcome(code, detail)
-            return result
-        except Exception as error:
-            self.get_logger().error(f'Translate failed internally: {error}')
-            self._record_fault(f'Translate internal error: {error}')
-            goal_handle.abort()
-            result.outcome = self._make_outcome(
-                MotionOutcome.INTERNAL_ERROR,
-                str(error),
-            )
-            return result
-        finally:
-            self._finish_motion()
+        return self._execute_motion(
+            goal_handle,
+            'Translate',
+            Translate.Result(),
+            start_motion,
+            feedback,
+        )
 
     def _run_controller(
         self,
@@ -633,11 +664,20 @@ class HalSim(Node):
             self._estopped = bool(request.engage)
             if request.engage:
                 self._estop_generation += 1
+                cleared_fault = ''
+            else:
+                # Re-arming is the documented recovery path, and the only one:
+                # without it a single internal error would pin the backend in
+                # FAULT until the process is restarted.
+                cleared_fault = self._fault_detail
+                self._fault_detail = ''
             response.active = self._estopped
         if request.engage:
             self._stop()
             self.get_logger().warning('Software emergency stop engaged')
         else:
+            if cleared_fault:
+                self.get_logger().warning(f'Cleared latched fault: {cleared_fault}')
             self.get_logger().info('Software emergency stop cleared; motion stays idle')
         self._publish_estop_state()
         self._publish_health()
@@ -687,6 +727,8 @@ class HalSim(Node):
 
     def _status_message(self) -> HalStatus:
         _, age = self._pose_snapshot()
+        with self._pose_lock:
+            invalid_odom = self._invalid_odom_received
         with self._state_lock:
             estopped = self._estopped
             motion_active = self._motion_reserved
@@ -704,7 +746,7 @@ class HalSim(Node):
         elif estopped:
             message.state = HalStatus.ESTOPPED
             message.detail = 'software emergency stop active'
-        elif self._invalid_odom_received or age > self._odom_stale_timeout:
+        elif invalid_odom or age > self._odom_stale_timeout:
             if math.isinf(age) and not actions_available:
                 message.state = HalStatus.INITIALIZING
                 message.detail = 'waiting for first valid simulator odometry'
@@ -787,29 +829,6 @@ class HalSim(Node):
         outcome.code = int(code)
         outcome.detail = detail
         return outcome
-
-    @staticmethod
-    def _pose_message(pose: Optional[Pose]) -> Pose2D:
-        message = Pose2D()
-        if pose is None:
-            message.x = math.nan
-            message.y = math.nan
-            message.theta = math.nan
-        else:
-            message.x = pose.x
-            message.y = pose.y
-            message.theta = pose.theta
-        return message
-
-    @staticmethod
-    def _yaw_from_quaternion(quaternion: Any) -> float:
-        sine = 2.0 * (
-            quaternion.w * quaternion.z + quaternion.x * quaternion.y
-        )
-        cosine = 1.0 - 2.0 * (
-            quaternion.y * quaternion.y + quaternion.z * quaternion.z
-        )
-        return math.atan2(sine, cosine)
 
     @staticmethod
     def _transform_message(

@@ -61,6 +61,21 @@ def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
     assert config.world_xacro_mappings(headless=True)['headless'] == 'true'
 
 
+def test_caster_radius_must_match_the_drive_wheel_radius(tmp_path: Path) -> None:
+    """Reject geometry that would leave the chassis resting off level."""
+    field_path, robot_path = installed_config_paths()
+    with open(robot_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    document['robot']['caster']['radius'] = (
+        document['robot']['drive']['wheel_radius'] - 0.005
+    )
+    invalid_path = tmp_path / 'invalid_robot.yaml'
+    invalid_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='caster radius must equal'):
+        load_project_config(field_path, str(invalid_path))
+
+
 def test_nonfinite_yaml_value_is_rejected(tmp_path: Path) -> None:
     field_path, robot_path = installed_config_paths()
     with open(field_path, encoding='utf-8') as stream:

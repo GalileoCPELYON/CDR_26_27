@@ -35,6 +35,14 @@ from tf2_msgs.msg import TFMessage
 PoseTuple = Tuple[float, float, float]
 
 
+# This probe deliberately re-derives planar pose maths instead of importing the
+# backend under test: it must stay a black-box observer usable unchanged against
+# the future CAN and HIL backends. test_contract_math.py pins these helpers to
+# galileo_config.geometry so the two conventions cannot drift apart.
+def _normalize_angle(angle: float) -> float:
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
 def _yaw(quaternion: Any) -> float:
     return math.atan2(
         2.0 * (
@@ -55,10 +63,7 @@ def _compose(parent_from_child: PoseTuple, child_from_body: PoseTuple) -> PoseTu
         parent_from_child[1]
         + sine * child_from_body[0]
         + cosine * child_from_body[1],
-        math.atan2(
-            math.sin(parent_from_child[2] + child_from_body[2]),
-            math.cos(parent_from_child[2] + child_from_body[2]),
-        ),
+        _normalize_angle(parent_from_child[2] + child_from_body[2]),
     )
 
 
@@ -160,7 +165,7 @@ def wait_goal(node: Node, future: Any, timeout: float = 2.0) -> Any:
 
 
 def _angle_error(actual: float, expected: float) -> float:
-    return math.atan2(math.sin(actual - expected), math.cos(actual - expected))
+    return _normalize_angle(actual - expected)
 
 
 def run_hal_contract(

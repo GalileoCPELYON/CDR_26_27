@@ -21,6 +21,8 @@ from enum import Enum, IntEnum
 import math
 from typing import Optional
 
+from galileo_config.geometry import normalize_angle
+
 
 @dataclass(frozen=True)
 class Pose:
@@ -92,11 +94,6 @@ class ControllerConfig:
     stall_window: float
     min_linear_progress: float
     min_angular_progress: float
-
-
-def normalize_angle(angle: float) -> float:
-    """Return ``angle`` normalized to ``[-pi, pi]``."""
-    return math.atan2(math.sin(angle), math.cos(angle))
 
 
 def clamp(value: float, lower: float, upper: float) -> float:

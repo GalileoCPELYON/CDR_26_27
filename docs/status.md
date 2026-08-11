@@ -11,14 +11,17 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.
-- Watchdog indépendant sous le HAL, qui force zéro en 150 ms si les commandes
-  privées cessent.
+- Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
+  commande privée et **maintient** ce zéro tant que le heartbeat manque.
 - Ponts Gazebo séparés pour horloge, odométrie et commandes : aucun flux ne peut
   bloquer la fraîcheur d'un autre ; le rendu est désactivé en mode headless.
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
   `ros2 launch galileo_sim_bringup robot.launch.py gui:=false`.
+- Sortie de n’importe quel processus critique — Gazebo, ponts, watchdog **et
+  HAL** — coupe le bringup entier. Seul le test de contrat, qui tue le HAL
+  volontairement pour prouver l’arrêt watchdog, passe `hal_critical:=false`.
 - Suite de contrat backend-neutre et acceptation Gazebo headless : mouvements,
   marche arrière, obstacle, concurrence, annulation, e-stop et crash réel du HAL
   avec arrêt watchdog mesuré.

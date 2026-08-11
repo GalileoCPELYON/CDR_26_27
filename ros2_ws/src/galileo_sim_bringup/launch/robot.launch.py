@@ -40,6 +40,13 @@ from launch_ros.actions import Node
 import xacro
 
 
+# Gazebo names the windowed client gz-sim-gui-client, not gz-sim-gui. Only the
+# headless path is covered by the launch test, so test_sim_assets.py asserts
+# both names below still resolve inside the image.
+SERVER_EXECUTABLE = 'gz-sim-server'
+GUI_EXECUTABLE = 'gz-sim-gui-client'
+
+
 def _critical_process_handler(
     process: Node | ExecuteProcess,
     reason: str,
@@ -90,6 +97,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     gui_value = LaunchConfiguration('gui').perform(context).lower()
     if gui_value not in ('true', 'false'):
         raise RuntimeError("gui must be exactly 'true' or 'false'")
+    hal_critical = LaunchConfiguration('hal_critical').perform(context).lower()
+    if hal_critical not in ('true', 'false'):
+        raise RuntimeError("hal_critical must be exactly 'true' or 'false'")
     start_side = LaunchConfiguration('start_side').perform(context).lower()
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
@@ -108,6 +118,13 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings=config.robot_xacro_mappings(),
     )
+    # Resolve every executable before creating the temporary world: a failure
+    # here must not leave an orphan file behind, since the cleanup handler is
+    # only registered once this function returns successfully.
+    server_executable = _gazebo_executable(SERVER_EXECUTABLE)
+    gui_executable = (
+        _gazebo_executable(GUI_EXECUTABLE) if gui_value == 'true' else ''
+    )
     temporary_world = tempfile.NamedTemporaryFile(
         mode='w',
         prefix='galileo_table_',
@@ -119,7 +136,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     temporary_world.close()
     gazebo = ExecuteProcess(
         cmd=[
-            _gazebo_executable('gz-sim-server'),
+            server_executable,
             temporary_world.name,
             '-r',
             '-v',
@@ -132,10 +149,14 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     gazebo_gui = None
     if gui_value == 'true':
         gazebo_gui = ExecuteProcess(
-            cmd=[_gazebo_executable('gz-sim-gui-client'), '-v', '1'],
+            cmd=[gui_executable, '-v', '1'],
             name='gazebo_gui',
             output='screen',
         )
+    # Only the consumers of simulated time take use_sim_time. The clock bridge
+    # publishes /clock and must never wait on its own output, and the two
+    # Galileo nodes deliberately keep wall-clock deadlines so their timing
+    # semantics match the future CAN backend.
     use_sim_time = {'use_sim_time': True}
     state_publisher = Node(
         package='robot_state_publisher',
@@ -160,7 +181,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         executable='parameter_bridge',
         name='simulation_clock_bridge',
         output='screen',
-        parameters=[use_sim_time],
         arguments=[
             '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
         ],
@@ -191,7 +211,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         executable='cmd_watchdog',
         name='sim_command_watchdog',
         output='screen',
-        parameters=[controller_config, use_sim_time],
+        parameters=[controller_config],
     )
     hal = Node(
         package='galileo_hal_sim',
@@ -201,7 +221,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[
             controller_config,
             config.hal_parameters(start_side),
-            use_sim_time,
         ],
     )
     cleanup = RegisterEventHandler(
@@ -214,25 +233,20 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             ]
         )
     )
-    actions = [
-        cleanup,
-        _critical_process_handler(gazebo, 'Gazebo server exited'),
-        _critical_process_handler(
-            watchdog,
-            'simulation command watchdog exited',
-        ),
-        _critical_process_handler(
-            clock_bridge,
-            'simulation clock bridge exited',
-        ),
-        _critical_process_handler(
-            odometry_bridge,
-            'simulation odometry bridge exited',
-        ),
-        _critical_process_handler(
-            command_bridge,
-            'simulation command bridge exited',
-        ),
+    critical = [
+        (gazebo, 'Gazebo server exited'),
+        (watchdog, 'simulation command watchdog exited'),
+        (clock_bridge, 'simulation clock bridge exited'),
+        (odometry_bridge, 'simulation odometry bridge exited'),
+        (command_bridge, 'simulation command bridge exited'),
+    ]
+    # The HAL owns motion, the e-stop and the public pose: losing it must take
+    # the bringup down rather than leave a half-up simulation. Only the contract
+    # test, which kills the HAL on purpose to prove the watchdog stops the
+    # robot, opts out with hal_critical:=false.
+    if hal_critical == 'true':
+        critical.append((hal, 'simulation HAL exited'))
+    processes = [
         gazebo,
         state_publisher,
         spawn,
@@ -243,12 +257,14 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         hal,
     ]
     if gazebo_gui is not None:
-        actions.insert(
-            2,
-            _critical_process_handler(gazebo_gui, 'Gazebo GUI exited'),
-        )
-        actions.append(gazebo_gui)
-    return actions
+        critical.append((gazebo_gui, 'Gazebo GUI exited'))
+        processes.append(gazebo_gui)
+    # Every handler is registered before any process starts.
+    return [
+        cleanup,
+        *(_critical_process_handler(process, reason) for process, reason in critical),
+        *processes,
+    ]
 
 
 def generate_launch_description() -> LaunchDescription:
@@ -257,6 +273,11 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription(
         [
             DeclareLaunchArgument('gui', default_value='true'),
+            DeclareLaunchArgument(
+                'hal_critical',
+                default_value='true',
+                description='shut the bringup down when the simulation HAL exits',
+            ),
             DeclareLaunchArgument(
                 'start_side',
                 default_value='yellow',

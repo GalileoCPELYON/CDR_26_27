@@ -23,6 +23,7 @@ import os
 from typing import Any, Dict, Tuple
 
 from ament_index_python.packages import get_package_share_directory
+from galileo_config.geometry import normalize_angle
 from jsonschema import Draft7Validator
 import yaml  # type: ignore[import-untyped]
 
@@ -130,11 +131,6 @@ class ProjectConfig:
         return {name: str(value) for name, value in values.items()}
 
 
-def normalize_angle(angle: float) -> float:
-    """Normalize an angle to the closed interval convention [-pi, pi]."""
-    return math.atan2(math.sin(angle), math.cos(angle))
-
-
 def installed_config_paths() -> Tuple[str, str]:
     """Return installed authoritative field and robot configuration paths."""
     share = get_package_share_directory('galileo_config')
@@ -227,6 +223,20 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('drive wheel separation exceeds robot footprint width')
     if robot.caster['x_offset'] >= robot.footprint['length_x'] / 2.0:
         raise ValueError('caster x offset lies outside the footprint')
+    # The generated URDF puts base_link at z=wheel_radius and hangs the caster
+    # spheres from it at z=0, so their lowest point sits at
+    # wheel_radius - caster_radius. Any difference silently lifts the casters
+    # or the drive wheels off the table instead of failing the build.
+    if not math.isclose(
+        robot.caster['radius'],
+        robot.drive['wheel_radius'],
+        rel_tol=1e-9,
+        abs_tol=1e-9,
+    ):
+        raise ValueError(
+            'caster radius must equal drive wheel radius so the chassis rests '
+            'level on the table'
+        )
     radius = 0.5 * math.hypot(
         robot.footprint['length_x'],
         robot.footprint['width_y'],

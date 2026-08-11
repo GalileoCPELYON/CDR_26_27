@@ -8,6 +8,7 @@
   <license>Apache-2.0</license>
 
   <depend>rclpy</depend>
+  <depend>galileo_config</depend>
   <depend>galileo_interfaces</depend>
   <depend>geometry_msgs</depend>
   <depend>diagnostic_msgs</depend>

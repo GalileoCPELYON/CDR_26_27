@@ -24,13 +24,25 @@ import subprocess
 import time
 from typing import Optional
 
-from galileo_config import installed_config_paths, load_project_config
+from ament_index_python.packages import get_package_share_directory
+from galileo_config import installed_config_paths, load_project_config, ProjectConfig
 from galileo_hal_contract_tests import ContractProbe, run_hal_contract, wait_goal
 from galileo_interfaces.action import Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
 from geometry_msgs.msg import Twist
 import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy
+import yaml  # type: ignore[import-untyped]
+
+
+# Thickness of the blocking obstacle along the robot heading, and the free
+# travel deliberately left in front of the bumper so the robot starts moving
+# before it makes contact.
+OBSTACLE_THICKNESS_X = 0.08
+OBSTACLE_CLEARANCE = 0.005
+# Ramp-up, the free travel above, and both action round trips. Added to the
+# configured stall window to bound how long a BLOCKED verdict may take.
+BLOCKED_OVERHEAD_BUDGET = 0.6
 
 
 class SimulationProbe(ContractProbe):
@@ -55,12 +67,26 @@ class SimulationProbe(ContractProbe):
         self.last_command = (time.monotonic(), magnitude)
 
 
+def _stall_window() -> float:
+    """Read the stall window the HAL is actually configured with."""
+    path = Path(
+        get_package_share_directory('galileo_hal_sim'),
+        'config',
+        'hal_sim.yaml',
+    )
+    with open(path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    parameters = document['hal_sim']['ros__parameters']
+    return float(parameters['safety']['stall_window'])
+
+
 def _spawn_obstacle(x: float, y: float) -> None:
+    size = f'{OBSTACLE_THICKNESS_X} 0.35 0.20'
     obstacle = (
         '<sdf version="1.10"><model name="contract_obstacle"><static>true</static>'
         '<link name="link"><collision name="collision"><geometry><box>'
-        '<size>0.08 0.35 0.20</size></box></geometry></collision>'
-        '<visual name="visual"><geometry><box><size>0.08 0.35 0.20</size>'
+        f'<size>{size}</size></box></geometry></collision>'
+        f'<visual name="visual"><geometry><box><size>{size}</size>'
         '</box></geometry></visual></link></model></sdf>'
     )
     subprocess.run(
@@ -93,10 +119,17 @@ def _hal_process_id() -> int:
     return matches[0]
 
 
-def _run_simulation_safety(probe: SimulationProbe) -> None:
+def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> None:
     assert probe.pose is not None
-    obstacle_x = probe.pose[0] + 0.17 * math.cos(probe.pose[2])
-    obstacle_y = probe.pose[1] + 0.17 * math.sin(probe.pose[2])
+    # Derived from the authoritative footprint so a mechanical update cannot
+    # silently spawn the obstacle inside the robot or out of contact range.
+    obstacle_distance = (
+        config.robot.footprint['length_x'] / 2.0
+        + OBSTACLE_THICKNESS_X / 2.0
+        + OBSTACLE_CLEARANCE
+    )
+    obstacle_x = probe.pose[0] + obstacle_distance * math.cos(probe.pose[2])
+    obstacle_y = probe.pose[1] + obstacle_distance * math.sin(probe.pose[2])
     _spawn_obstacle(obstacle_x, obstacle_y)
     # World mutation may briefly pause Gazebo. A correct HAL rejects goals
     # while odometry is stale, so wait for the observable READY state before
@@ -110,9 +143,9 @@ def _run_simulation_safety(probe: SimulationProbe) -> None:
 
     blocked_goal = Translate.Goal()
     blocked_goal.distance = 0.30
-    blocked_started = time.monotonic()
     blocked_handle = wait_goal(probe, probe.translate.send_goal_async(blocked_goal))
     assert blocked_handle.accepted
+    blocked_started = time.monotonic()
     blocked_result = wait_goal(
         probe,
         blocked_handle.get_result_async(),
@@ -120,8 +153,10 @@ def _run_simulation_safety(probe: SimulationProbe) -> None:
     ).result
     assert blocked_result.outcome.code == MotionOutcome.BLOCKED
     blocked_elapsed = time.monotonic() - blocked_started
-    assert blocked_elapsed <= 1.0, (
-        f'BLOCKED result took {blocked_elapsed:.3f}s (limit: 1.000s)'
+    blocked_budget = _stall_window() + BLOCKED_OVERHEAD_BUDGET
+    assert blocked_elapsed <= blocked_budget, (
+        f'BLOCKED result took {blocked_elapsed:.3f}s '
+        f'(limit: {blocked_budget:.3f}s)'
     )
 
     estop_goal = Translate.Goal()
@@ -196,7 +231,7 @@ def run_simulation_contract() -> None:
     probe = SimulationProbe()
     try:
         run_hal_contract(probe, configured_start)
-        _run_simulation_safety(probe)
+        _run_simulation_safety(probe, config)
     finally:
         probe.destroy_node()
         if rclpy.ok():

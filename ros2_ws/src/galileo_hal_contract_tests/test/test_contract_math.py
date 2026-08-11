@@ -16,7 +16,23 @@
 
 import math
 
-from galileo_hal_contract_tests.contract import _angle_error, _compose
+from galileo_config.geometry import normalize_angle
+from galileo_hal_contract_tests.contract import (
+    _angle_error,
+    _compose,
+    _normalize_angle,
+)
+
+
+def test_probe_angle_convention_matches_the_shared_definition() -> None:
+    """Pin the black-box helper to the one definition used by the backends."""
+    for step in range(-40, 41):
+        angle = step * math.pi / 8.0
+        assert math.isclose(
+            _normalize_angle(angle),
+            normalize_angle(angle),
+            abs_tol=1e-12,
+        )
 
 
 def test_compose_rotated_transform() -> None:

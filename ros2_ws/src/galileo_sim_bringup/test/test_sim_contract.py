@@ -48,7 +48,9 @@ def generate_test_description() -> LaunchDescription:
         PythonLaunchDescriptionSource(
             os.path.join(share, 'launch', 'robot.launch.py')
         ),
-        launch_arguments={'gui': 'false'}.items(),
+        # The contract kills the HAL on purpose to prove the watchdog stops the
+        # robot, so this run opts out of the production critical-exit handler.
+        launch_arguments={'gui': 'false', 'hal_critical': 'false'}.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 

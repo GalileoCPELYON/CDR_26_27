@@ -14,14 +14,38 @@
 
 """Semantic validation for configuration-generated Gazebo assets."""
 
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+from typing import Any
 
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 import xacro
+
+
+def _launch_module() -> Any:
+    """Import the installed launch file for direct helper coverage."""
+    path = Path(
+        get_package_share_directory('galileo_sim_bringup'),
+        'launch',
+        'robot.launch.py',
+    )
+    spec = importlib.util.spec_from_file_location('galileo_sim_launch', path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_every_gazebo_executable_resolves() -> None:
+    """Cover the default gui:=true path, which no launch test exercises."""
+    launch = _launch_module()
+    for name in (launch.SERVER_EXECUTABLE, launch.GUI_EXECUTABLE):
+        resolved = launch._gazebo_executable(name)
+        assert os.access(resolved, os.X_OK), f'{name} resolved to {resolved}'
 
 
 def test_authoritative_config_generates_valid_models() -> None:
