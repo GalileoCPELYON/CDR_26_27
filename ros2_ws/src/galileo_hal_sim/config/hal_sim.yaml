@@ -14,6 +14,13 @@ hal_sim:
       translation_heading_w_max: 0.5
       dist_tolerance: 0.015
       angle_tolerance: 0.02
+    # Erreur d'odométrie simulée. Elle existe pour que les couches supérieures
+    # soient développées contre un robot qui se trompe, comme le vrai : sans
+    # elle, le recalage mur (ADR-007) n'aurait jamais rien à corriger.
+    # Valeurs provisoires, à recaler sur les mesures du robot réel.
+    odometry:
+      distance_scale: 1.02
+      heading_drift_rate: 0.002
     safety:
       odom_stale_timeout: 0.25
       stall_window: 0.6

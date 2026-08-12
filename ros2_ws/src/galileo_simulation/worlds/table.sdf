@@ -3,15 +3,19 @@
   Monde Gazebo : table de jeu Eurobot 3000 x 2000 mm.
   Repère monde = COIN de la table (origine 0,0) pour coïncider avec le repère
   table de field.yaml : x dans [0, 3], y dans [0, 2], z vers le haut.
-  Bordures de 100 mm autour de l'aire de jeu.
+  Toutes les dimensions viennent de field.yaml, injectées par le launch.
 -->
 <sdf xmlns:xacro="http://ros.org/wiki/xacro" version="1.10">
   <!-- Zero defaults are intentionally invalid: supported launches inject field.yaml. -->
   <xacro:arg name="field_length_x" default="0.0"/>
   <xacro:arg name="field_width_y" default="0.0"/>
+  <xacro:arg name="field_border_height_z" default="0.0"/>
   <xacro:arg name="headless" default="false"/>
   <xacro:property name="field_length_x" value="$(arg field_length_x)"/>
   <xacro:property name="field_width_y" value="$(arg field_width_y)"/>
+  <xacro:property name="border_height_z" value="$(arg field_border_height_z)"/>
+  <xacro:property name="border_center_z" value="${border_height_z/2.0}"/>
+  <xacro:property name="border_thickness" value="0.02"/>
   <world name="table">
 
     <physics name="default" type="ignored">
@@ -62,34 +66,30 @@
       </link>
     </model>
 
-    <!-- Bordures de la table (100 mm de haut, 20 mm d'épaisseur) -->
+    <!-- Bordures de la table, centrées sur les bords de l'aire de jeu. -->
+    <xacro:macro name="border" params="name x y size_x size_y">
+      <collision name="c_${name}">
+        <pose>${x} ${y} ${border_center_z} 0 0 0</pose>
+        <geometry><box><size>${size_x} ${size_y} ${border_height_z}</size></box></geometry>
+      </collision>
+      <visual name="v_${name}">
+        <pose>${x} ${y} ${border_center_z} 0 0 0</pose>
+        <geometry><box><size>${size_x} ${size_y} ${border_height_z}</size></box></geometry>
+        <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material>
+      </visual>
+    </xacro:macro>
+
     <model name="table_borders">
       <static>true</static>
       <link name="borders">
-        <!-- Sud (y=0) -->
-        <collision name="c_south"><pose>${field_length_x/2.0} 0 0.05 0 0 0</pose>
-          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry></collision>
-        <visual name="v_south"><pose>${field_length_x/2.0} 0 0.05 0 0 0</pose>
-          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
-        <!-- Nord (y=2) -->
-        <collision name="c_north"><pose>${field_length_x/2.0} ${field_width_y} 0.05 0 0 0</pose>
-          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry></collision>
-        <visual name="v_north"><pose>${field_length_x/2.0} ${field_width_y} 0.05 0 0 0</pose>
-          <geometry><box><size>${field_length_x+0.04} 0.02 0.1</size></box></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
-        <!-- Ouest (x=0) -->
-        <collision name="c_west"><pose>0 ${field_width_y/2.0} 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry></collision>
-        <visual name="v_west"><pose>0 ${field_width_y/2.0} 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
-        <!-- Est (x=3) -->
-        <collision name="c_east"><pose>${field_length_x} ${field_width_y/2.0} 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry></collision>
-        <visual name="v_east"><pose>${field_length_x} ${field_width_y/2.0} 0.05 0 0 0</pose>
-          <geometry><box><size>0.02 ${field_width_y} 0.1</size></box></geometry>
-          <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual>
+        <xacro:border name="south" x="${field_length_x/2.0}" y="0"
+          size_x="${field_length_x+2*border_thickness}" size_y="${border_thickness}"/>
+        <xacro:border name="north" x="${field_length_x/2.0}" y="${field_width_y}"
+          size_x="${field_length_x+2*border_thickness}" size_y="${border_thickness}"/>
+        <xacro:border name="west" x="0" y="${field_width_y/2.0}"
+          size_x="${border_thickness}" size_y="${field_width_y}"/>
+        <xacro:border name="east" x="${field_length_x}" y="${field_width_y/2.0}"
+          size_x="${border_thickness}" size_y="${field_width_y}"/>
       </link>
     </model>
 

@@ -11,6 +11,10 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.
+- **Odométrie simulée qui dérive** (erreur d'échelle + biais de gyroscope,
+  déterministe) : la vérité terrain Gazebo n'est jamais republiée, si bien que
+  les couches supérieures sont développées contre un robot qui se trompe sur sa
+  position, comme le vrai. Voir ADR-019.
 - Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
 - Ponts Gazebo séparés pour horloge, odométrie et commandes : aucun flux ne peut
@@ -22,9 +26,10 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - Sortie de n’importe quel processus critique — Gazebo, ponts, watchdog **et
   HAL** — coupe le bringup entier. Seul le test de contrat, qui tue le HAL
   volontairement pour prouver l’arrêt watchdog, passe `hal_critical:=false`.
-- Suite de contrat backend-neutre et acceptation Gazebo headless : mouvements,
-  marche arrière, obstacle, concurrence, annulation, e-stop et crash réel du HAL
-  avec arrêt watchdog mesuré.
+- Suite de contrat backend-neutre et acceptation Gazebo headless, **exécutée sur
+  les deux couleurs** (jaune et son miroir bleu généré) : mouvements, marche
+  arrière, obstacle, concurrence, annulation, e-stop, dérive d'odométrie
+  mesurée et crash réel du HAL avec arrêt watchdog mesuré.
 - Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
   headless et construction de l’image `amd64`/`arm64`.
 
@@ -32,7 +37,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 
 | Capacité | État courant | Phase prévue |
 |---|---|---|
-| `Recalibrate` | Interface générée, aucun serveur | Sémantique réelle avant Phase 4 |
+| `Recalibrate` | Interface générée, aucun serveur | Phase 2 : c'est la seule chose qui corrige la dérive désormais simulée |
 | `SetActuator` / `SetLeds` | Interfaces générées, aucun service | Phase 5 |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation, navigation | Paquets non créés | Phase 2 |

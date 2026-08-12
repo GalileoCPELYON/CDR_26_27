@@ -22,19 +22,25 @@ import time
 from typing import Any, Callable, Optional, Tuple
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
-from galileo_config.geometry import yaw_from_quaternion
-from galileo_hal_sim.controller import (
+from galileo_config.geometry import (
     compose_pose,
+    is_finite_pose,
+    is_pose_within_field,
+    Pose,
+    yaw_from_quaternion,
+)
+from galileo_hal_sim.controller import (
     ControllerConfig,
     ControlStep,
     evaluate_motion_safety,
-    is_finite_pose,
-    is_pose_within_field,
-    map_from_raw_transform,
     MotionController,
-    Pose,
     SafetyStop,
     StepState,
+)
+from galileo_hal_sim.odometry import (
+    DriftingOdometry,
+    OdometryErrorModel,
+    OdometrySample,
 )
 from galileo_interfaces.action import GoToPose, Rotate, Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
@@ -52,6 +58,10 @@ from std_msgs.msg import Bool
 from tf2_ros import TransformBroadcaster
 
 
+def _stamp_seconds(stamp: Any) -> float:
+    return float(stamp.sec) + float(stamp.nanosec) * 1e-9
+
+
 class HalSim(Node):
     """Expose the public HAL contract while hiding Gazebo-specific topics."""
 
@@ -65,9 +75,10 @@ class HalSim(Node):
         self._action_lock = threading.Lock()
         self._pose: Optional[Pose] = None
         self._pose_monotonic = 0.0
-        self._map_from_odom: Optional[Pose] = None
-        self._latest_raw_odom: Optional[Odometry] = None
-        self._latest_raw_pose: Optional[Pose] = None
+        self._odometry = DriftingOdometry(self._error_model)
+        self._latest_sample: Optional[OdometrySample] = None
+        self._latest_stamp: Any = None
+        self._truth_seconds: Optional[float] = None
         self._published_stamp: Optional[Tuple[int, int]] = None
         self._motion_reserved = False
         self._estopped = False
@@ -170,8 +181,7 @@ class HalSim(Node):
     def _declare_parameters(self) -> None:
         self.declare_parameter('field.length_x', 0.0)
         self.declare_parameter('field.width_y', 0.0)
-        self.declare_parameter('robot.footprint.length_x', 0.0)
-        self.declare_parameter('robot.footprint.width_y', 0.0)
+        self.declare_parameter('robot.footprint_radius', 0.0)
         self.declare_parameter('start_pose.x', 0.0)
         self.declare_parameter('start_pose.y', 0.0)
         self.declare_parameter('start_pose.theta', 0.0)
@@ -186,6 +196,8 @@ class HalSim(Node):
         self.declare_parameter('control.translation_heading_w_max', 0.0)
         self.declare_parameter('control.dist_tolerance', 0.0)
         self.declare_parameter('control.angle_tolerance', 0.0)
+        self.declare_parameter('odometry.distance_scale', 0.0)
+        self.declare_parameter('odometry.heading_drift_rate', 0.0)
         self.declare_parameter('safety.odom_stale_timeout', 0.0)
         self.declare_parameter('safety.stall_window', 0.0)
         self.declare_parameter('safety.min_linear_progress', 0.0)
@@ -200,12 +212,7 @@ class HalSim(Node):
 
         self._field_length = float(value('field.length_x'))
         self._field_width = float(value('field.width_y'))
-        footprint_length = float(value('robot.footprint.length_x'))
-        footprint_width = float(value('robot.footprint.width_y'))
-        self._footprint_radius = 0.5 * math.hypot(
-            footprint_length,
-            footprint_width,
-        )
+        self._footprint_radius = float(value('robot.footprint_radius'))
         self._start_pose = Pose(
             x=float(value('start_pose.x')),
             y=float(value('start_pose.y')),
@@ -217,6 +224,10 @@ class HalSim(Node):
         self._rotate_timeout = float(value('timeout.rotate'))
         self._translate_timeout = float(value('timeout.translate'))
         self._goto_timeout = float(value('timeout.go_to_pose'))
+        self._error_model = OdometryErrorModel(
+            distance_scale=float(value('odometry.distance_scale')),
+            heading_drift_rate=float(value('odometry.heading_drift_rate')),
+        )
         self._controller_config = ControllerConfig(
             v_max=float(value('control.v_max')),
             w_max=float(value('control.w_max')),
@@ -243,6 +254,7 @@ class HalSim(Node):
             'control.period': self._control_period,
             'control.feedback_period': self._feedback_period,
             'safety.odom_stale_timeout': self._odom_stale_timeout,
+            'odometry.distance_scale': self._error_model.distance_scale,
             'timeout.rotate': self._rotate_timeout,
             'timeout.translate': self._translate_timeout,
             'timeout.go_to_pose': self._goto_timeout,
@@ -275,6 +287,8 @@ class HalSim(Node):
             raise ValueError('control.v_min must be finite')
         if not math.isfinite(self._controller_config.w_min):
             raise ValueError('control.w_min must be finite')
+        if not math.isfinite(self._error_model.heading_drift_rate):
+            raise ValueError('odometry.heading_drift_rate must be finite')
         if self._controller_config.v_min > self._controller_config.v_max:
             raise ValueError('control.v_min must not exceed control.v_max')
         if self._controller_config.w_min > self._controller_config.w_max:
@@ -304,82 +318,71 @@ class HalSim(Node):
             raise ValueError('configured starting pose is outside field bounds')
 
     def _on_raw_odom(self, message: Odometry) -> None:
-        raw_pose = Pose(
+        truth = Pose(
             x=float(message.pose.pose.position.x),
             y=float(message.pose.pose.position.y),
             theta=yaw_from_quaternion(message.pose.pose.orientation),
         )
-        if not is_finite_pose(raw_pose):
+        if not is_finite_pose(truth):
             with self._pose_lock:
                 self._invalid_odom_received = True
             self.get_logger().error('Discarded non-finite simulator odometry')
             self._publish_health()
             return
+        # Sensor error is a process of the simulated world, so it advances with
+        # simulated time, unlike the safety deadlines which stay on wall time.
+        seconds = _stamp_seconds(message.header.stamp)
         with self._pose_lock:
-            if self._map_from_odom is None:
-                self._map_from_odom = map_from_raw_transform(
-                    self._start_pose,
-                    raw_pose,
-                )
-                self.get_logger().info('Established map-to-odom correction')
-            map_pose = compose_pose(self._map_from_odom, raw_pose)
-            self._pose = map_pose
+            previous = self._truth_seconds
+            self._truth_seconds = seconds
+            sample = self._odometry.update(
+                truth,
+                seconds - previous if previous is not None else 0.0,
+            )
+            self._pose = compose_pose(self._start_pose, sample.pose)
             self._pose_monotonic = time.monotonic()
-            self._latest_raw_odom = message
-            self._latest_raw_pose = raw_pose
+            self._latest_sample = sample
+            self._latest_stamp = message.header.stamp
             self._invalid_odom_received = False
         self._ensure_action_servers()
 
     def _publish_latest_public_pose(self) -> None:
         """Publish REP-105 state without blocking raw odometry ingestion."""
         with self._pose_lock:
-            raw = self._latest_raw_odom
-            odom_pose = self._latest_raw_pose
-            map_from_odom = self._map_from_odom
-        if raw is None or odom_pose is None or map_from_odom is None:
+            sample = self._latest_sample
+            stamp = self._latest_stamp
+        if sample is None or stamp is None:
             return
         # This wall-clock timer is not phase locked to the simulated odometry
         # stream. Re-sending a measurement already published would make tf2
         # drop it as TF_REPEATED_DATA and would offer /odom subscribers a
         # duplicate sample that reads as a genuine zero-velocity measurement.
-        stamp = (int(raw.header.stamp.sec), int(raw.header.stamp.nanosec))
-        if stamp == self._published_stamp:
+        published = (int(stamp.sec), int(stamp.nanosec))
+        if published == self._published_stamp:
             return
-        self._published_stamp = stamp
-        self._publish_public_pose(raw, odom_pose, map_from_odom)
+        self._published_stamp = published
+        self._publish_public_pose(sample, stamp)
 
-    def _publish_public_pose(
-        self,
-        raw: Odometry,
-        odom_pose: Pose,
-        map_from_odom: Pose,
-    ) -> None:
-        stamp = raw.header.stamp
+    def _publish_public_pose(self, sample: OdometrySample, stamp: Any) -> None:
         output = Odometry()
         output.header.stamp = stamp
         output.header.frame_id = 'odom'
         output.child_frame_id = 'base_footprint'
-        output.pose.pose.position.x = odom_pose.x
-        output.pose.pose.position.y = odom_pose.y
-        output.pose.pose.position.z = raw.pose.pose.position.z
-        output.pose.pose.orientation.z = math.sin(odom_pose.theta / 2.0)
-        output.pose.pose.orientation.w = math.cos(odom_pose.theta / 2.0)
-        output.pose.covariance = raw.pose.covariance
-        output.twist = raw.twist
+        output.pose.pose.position.x = sample.pose.x
+        output.pose.pose.position.y = sample.pose.y
+        output.pose.pose.orientation.z = math.sin(sample.pose.theta / 2.0)
+        output.pose.pose.orientation.w = math.cos(sample.pose.theta / 2.0)
+        output.twist.twist.linear.x = sample.linear
+        output.twist.twist.angular.z = sample.angular
         self._odom_pub.publish(output)
 
         self._tf.sendTransform(
             [
-                self._transform_message(
-                    'map',
-                    'odom',
-                    map_from_odom,
-                    stamp,
-                ),
+                self._transform_message('map', 'odom', self._start_pose, stamp),
                 self._transform_message(
                     'odom',
                     'base_footprint',
-                    odom_pose,
+                    sample.pose,
                     stamp,
                 ),
             ]

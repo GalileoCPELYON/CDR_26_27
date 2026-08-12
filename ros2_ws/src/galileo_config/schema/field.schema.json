@@ -9,11 +9,12 @@
     "field": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["length_x", "width_y", "symmetry_axis_x"],
+      "required": ["length_x", "width_y", "symmetry_axis_x", "border_height_z"],
       "properties": {
         "length_x": {"type": "number", "exclusiveMinimum": 0},
         "width_y": {"type": "number", "exclusiveMinimum": 0},
-        "symmetry_axis_x": {"type": "number", "exclusiveMinimum": 0}
+        "symmetry_axis_x": {"type": "number", "exclusiveMinimum": 0},
+        "border_height_z": {"type": "number", "exclusiveMinimum": 0}
       }
     },
     "start_pose": {

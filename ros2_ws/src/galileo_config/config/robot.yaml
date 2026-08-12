@@ -12,6 +12,8 @@ robot:
     wheel_separation: 0.22
     wheel_radius: 0.035
     wheel_width: 0.02
+  # Roues folles d'odométrie. Consommé par galileo_hal_can (conversion tics ->
+  # mètres) et l'outil de calibration en Phase 4 ; aucun runtime ne le lit encore.
   odometry:
     wheel_separation: 0.200
     wheel_diameter: 0.060

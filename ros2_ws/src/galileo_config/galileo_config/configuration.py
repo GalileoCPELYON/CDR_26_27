@@ -23,21 +23,12 @@ import os
 from typing import Any, Dict, Tuple
 
 from ament_index_python.packages import get_package_share_directory
-from galileo_config.geometry import normalize_angle
+from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from jsonschema import Draft7Validator
 import yaml  # type: ignore[import-untyped]
 
 
 EXPECTED_SCHEMA_VERSION = 1
-
-
-@dataclass(frozen=True)
-class Pose2DConfig:
-    """Planar pose in metres and radians."""
-
-    x: float
-    y: float
-    theta: float
 
 
 @dataclass(frozen=True)
@@ -47,16 +38,17 @@ class FieldConfig:
     length_x: float
     width_y: float
     symmetry_axis_x: float
-    yellow_start: Pose2DConfig
+    border_height_z: float
+    yellow_start: Pose
 
-    def start_pose(self, side: str) -> Pose2DConfig:
+    def start_pose(self, side: str) -> Pose:
         """Return the configured pose or its generated table-symmetry mirror."""
         normalized_side = side.lower()
         if normalized_side == 'yellow':
             return self.yellow_start
         if normalized_side != 'blue':
             raise ValueError("start_side must be 'yellow' or 'blue'")
-        return Pose2DConfig(
+        return Pose(
             x=2.0 * self.symmetry_axis_x - self.yellow_start.x,
             y=self.yellow_start.y,
             theta=normalize_angle(math.pi - self.yellow_start.theta),
@@ -74,6 +66,14 @@ class RobotConfig:
     caster: Dict[str, float]
     lidar: Dict[str, float]
 
+    @property
+    def footprint_radius(self) -> float:
+        """Return the robot-centre clearance that holds for any heading."""
+        return 0.5 * math.hypot(
+            self.footprint['length_x'],
+            self.footprint['width_y'],
+        )
+
 
 @dataclass(frozen=True)
 class ProjectConfig:
@@ -88,8 +88,7 @@ class ProjectConfig:
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
-            'robot.footprint.length_x': self.robot.footprint['length_x'],
-            'robot.footprint.width_y': self.robot.footprint['width_y'],
+            'robot.footprint_radius': self.robot.footprint_radius,
             'start_pose.x': start.x,
             'start_pose.y': start.y,
             'start_pose.theta': start.theta,
@@ -100,6 +99,7 @@ class ProjectConfig:
         return {
             'field_length_x': str(self.field.length_x),
             'field_width_y': str(self.field.width_y),
+            'field_border_height_z': str(self.field.border_height_z),
             'headless': str(headless).lower(),
         }
 
@@ -180,7 +180,11 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             field_values['symmetry_axis_x'],
             'field.symmetry_axis_x',
         ),
-        yellow_start=Pose2DConfig(
+        border_height_z=_finite_float(
+            field_values['border_height_z'],
+            'field.border_height_z',
+        ),
+        yellow_start=Pose(
             x=_finite_float(start_values['x'], 'start_pose.yellow.x'),
             y=_finite_float(start_values['y'], 'start_pose.yellow.y'),
             theta=_finite_float(start_values['theta'], 'start_pose.yellow.theta'),
@@ -237,14 +241,16 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
             'caster radius must equal drive wheel radius so the chassis rests '
             'level on the table'
         )
-    radius = 0.5 * math.hypot(
-        robot.footprint['length_x'],
-        robot.footprint['width_y'],
-    )
+    if robot.drive['wheel_radius'] + robot.lidar['z'] <= field.border_height_z:
+        raise ValueError(
+            'the LiDAR must sit above the table borders so it only detects '
+            'opponents, never the field walls'
+        )
     for side in ('yellow', 'blue'):
-        start = field.start_pose(side)
-        if not (
-            radius <= start.x <= field.length_x - radius
-            and radius <= start.y <= field.width_y - radius
+        if not is_pose_within_field(
+            field.start_pose(side),
+            field.length_x,
+            field.width_y,
+            robot.footprint_radius,
         ):
             raise ValueError(f'{side} starting pose is outside robot-centre bounds')

@@ -21,15 +21,28 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - *Jalon* : un `GoToPose` envoyé → le modèle se déplace en sim.
 
 ### Phase 2 — Navigation de base
-- `galileo_localization` : ajouter seulement une orchestration utile au-dessus
-  de la pose HAL ; ne jamais déplacer l’EKF du STM32 vers le Pi.
+- **`Recalibrate` d'abord.** La simulation produit désormais une odométrie qui
+  dérive (ADR-019) ; le recalage mur est la seule chose qui la corrige, donc il
+  conditionne toute chaîne de waypoints. Sémantique de contact, serveur sim,
+  extension du test de contrat.
 - `galileo_navigation` : pose cible → waypoints (trivial : ligne droite d'abord).
-- *Jalon* : le robot enchaîne une routine de waypoints en sim.
+- `galileo_localization` : **ne pas créer le paquet tant qu'il est vide de sens**.
+  Le HAL possède déjà la pose et ADR-012 interdit une seconde estimation sur le
+  Pi. Ce paquet ne se justifie que le jour où il orchestre vraiment quelque chose
+  (séquencer les recalages, arbitrer la confiance).
+- *Jalon* : le robot enchaîne une routine de waypoints en sim, en recalant assez
+  souvent pour que la dérive ne la fasse pas échouer.
 
 ### Phase 3 — Stratégie & match
-- `galileo_strategy` : moteur BT + primitives agnostiques + un arbre XML « bidon » (waypoints).
+- **Capteur LiDAR en simulation** : le lien `laser` existe dans l'URDF, mais il
+  n'y a ni balise `<sensor>` ni `gz-sim-sensors-system` dans le monde — aucun
+  `/scan` n'est produit aujourd'hui. Prérequis, pas une option.
+- `galileo_perception` : adversaire **simulé** (LiDAR sim) + préemption sécurité,
+  qui émettra `MotionOutcome.PREEMPTED` (déjà réservé au contrat). Reprendre le
+  filtre arène de l'ancien repo, mais **fail-safe** : l'ancien republiait le scan
+  brut sur erreur TF.
 - `galileo_match` : cycle de match (tirette **simulée**, couleur/symétrie, timer, freeze).
-- `galileo_perception` : adversaire **simulé** (LiDAR sim) + préemption sécurité.
+- `galileo_strategy` : moteur BT + primitives agnostiques + un arbre XML « bidon » (waypoints).
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel

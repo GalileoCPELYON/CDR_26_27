@@ -5,7 +5,6 @@ uint8 WALL_SOUTH=1
 uint8 WALL_EAST=2
 uint8 WALL_WEST=3
 uint8 wall                   # bord visé (voir constantes)
-float32 approach_speed       # m/s
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

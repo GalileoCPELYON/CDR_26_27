@@ -92,7 +92,12 @@ sémantique de correction n'est pas fidèle (ADR-013).
 
 **Décision.** Localisation = odométrie + **recalage par contact mur**. **Pas** d'AMCL/SLAM/balises. Le **LiDAR sert uniquement à la perception** (adversaires/obstacles).
 
-**Raisons.** Le LiDAR est **monté haut** pour voir les **mâts adverses** ; les murs de table font ~5 cm → le LiDAR ne les voit pas, donc pas de localisation LiDAR-sur-murs. Le recalage se fait mécaniquement (pousser contre un bord connu).
+**Raisons.** Le LiDAR est **monté haut** pour voir les **mâts adverses** ; les bordures de table sont basses → le LiDAR ne les voit pas, donc pas de localisation LiDAR-sur-murs. Le recalage se fait mécaniquement (pousser contre un bord connu).
+
+**Invariant vérifié.** La hauteur des bordures vit dans `field.yaml`
+(`field.border_height_z`) et la hauteur du LiDAR dans `robot.yaml` ; `galileo_config`
+refuse au chargement toute géométrie où le LiDAR ne dominerait pas les bordures.
+Aucune valeur n'est répétée dans le monde Gazebo ni dans cette ADR.
 
 ---
 
@@ -145,11 +150,12 @@ publie la chaîne standard `map → odom → base_footprint → base_link` :
 - `map → odom` porte la correction table et peut sauter lors d'un recalage ;
 - les consommateurs obtiennent `map → base_link` par composition TF.
 
-En simulation, `/sim/odom_raw` reste privé. Au premier échantillon, le HAL
-calcule `map → odom` depuis la pose de départ configurée sans supposer que
-Gazebo démarre à l'origine. Sur le robot, le G474 doit exposer à la fois son
-estimation continue et sa correction table (ou les deux poses permettant au HAL
-de calculer cette correction).
+En simulation, `/sim/odom_raw` reste privé et **n'est jamais republié tel quel** :
+le HAL en intègre les incréments à travers un modèle d'erreur, ancre l'estimation
+à l'origine de `odom` et porte la pose de départ configurée dans `map → odom`
+(cf. ADR-019). Sur le robot, le G474 doit exposer à la fois son estimation
+continue et sa correction table (ou les deux poses permettant au HAL de calculer
+cette correction).
 
 **Raisons.** Ce modèle conserve l'EKF et le recalage sur le G474, sans créer une
 seconde estimation sur le Pi, tout en respectant REP-105. Un contrôleur local
@@ -246,3 +252,77 @@ deux cycles d'acceptation consécutifs dans le même conteneur.
 mise à jour Gazebo incompatible échoue explicitement au lieu de retomber sur un
 processus non supervisé. Cette résolution est confinée au bringup simulation et
 n'affecte aucun contrat public ni l'image robot.
+
+---
+
+## ADR-018 — Le profil d'accostage de `Recalibrate` appartient au firmware
+
+**Décision.** Le goal `Recalibrate` ne porte que le **bord visé**. La vitesse
+d'approche, le seuil de détection de contact et le profil de décélération sont
+possédés par le STM32G474 ; ils ne traversent pas le bus CAN.
+
+**Contexte.** Le goal contenait un champ `approach_speed` hérité du premier jet
+du contrat, alors qu'ADR-015 place « les boucles PID, la machine de mouvement, la
+génération des pas » sur le G474 et interdit au Pi de fermer une boucle moteur.
+
+**Raisons.**
+- Le Pi ne dispose d'aucune information que le firmware n'a pas déjà : ni le
+  courant moteur, ni les encodeurs, ni l'IMU ne remontent à cette cadence. Un
+  réglage décidé en haut serait un réglage décidé à l'aveugle.
+- Une primitive sans réglage est plus difficile à mal utiliser en match. Une
+  vitesse d'accostage exposée à la couche stratégie finit par être « optimisée »
+  la veille de la compétition, sur le paramètre le plus susceptible d'abîmer la
+  mécanique ou de fausser le recalage.
+- Le contrat reste identique pour les backends simulation et CAN : moins il
+  transporte de détail d'asservissement, moins le swap peut mentir.
+
+**Alternative rejetée.** *Conserver `approach_speed` comme paramètre de mission
+(« accoste doucement »)* : défendable, mais il faudrait alors définir sa
+sémantique exacte des deux côtés de la frontière et la tester, pour un besoin qui
+n'est apparu dans aucun scénario. À rouvrir si un thème 2027 impose des
+accostages de raideurs franchement différentes.
+
+**Conséquence.** `Recalibrate.action` expose `wall` seul. Le firmware devra
+documenter son profil d'accostage dans `can_catalog/` au moment de l'implémenter.
+
+---
+
+## ADR-019 — La simulation publie une odométrie qui dérive
+
+**Décision.** `galileo_hal_sim` ne republie jamais la pose vérité terrain de
+Gazebo. Il intègre ses **incréments** à travers un modèle d'erreur déterministe
+(erreur d'échelle sur la distance, biais de gyroscope) et publie le résultat.
+L'estimation démarre à l'origine de `odom` ; `map → odom` porte la pose de départ
+configurée. La vérité terrain reste disponible sous `/sim/*` **uniquement** pour
+les vérifications de test.
+
+**Contexte.** Jusqu'ici la pose publique était exacte en permanence : le HAL
+ancrait `map → odom` une fois puis recopiait la pose Gazebo.
+
+**Raisons.**
+- ADR-007 fait de « odométrie + recalage mur » **toute** la localisation. Sans
+  dérive, `Recalibrate` n'a rien à corriger et ne peut pas être validée en
+  simulation — la brique centrale de la localisation resterait non testée
+  jusqu'au robot réel, ce que le sim-first devait précisément éviter.
+- Navigation et stratégie seraient réglées contre un robot omniscient ; leurs
+  tolérances seraient fausses et invalidées d'un coup en Phase 4.
+- Les seuils de blocage sont calibrés sur la progression observée ; sans bruit,
+  ils ne rencontrent jamais le cas réel où le bruit ressemble à du progrès.
+- La dérive non corrigée est un défaut identifié de l'ancien robot
+  (`lessons_old_repo.md`). La reproduire en simulation est le seul moyen de la
+  traiter avant la compétition plutôt que pendant.
+
+**Déterministe, sans aléa.** Le modèle n'utilise aucun générateur pseudo-aléatoire :
+une acceptation doit rester reproductible. Un bruit stochastique rendrait les
+tests intermittents pour une valeur de vérification quasi nulle. La dérive avance
+avec le **temps simulé** — c'est un processus du monde simulé — alors que les
+échéances de sûreté restent en temps mural monotone.
+
+**Alternative rejetée.** *Injecter le bruit dans Gazebo (plugin d'odométrie
+bruité)* : le bruit vivrait dans le modèle du robot, donc dans un asset partagé
+avec la description réelle, et ne serait pas rejouable indépendamment du
+simulateur. Le garder sous la frontière HAL le confine au backend simulation.
+
+**Conséquence.** Les valeurs de `hal_sim.yaml` sont provisoires et devront être
+recalées sur les mesures du robot réel. Elles ne sont **pas** une spécification
+du capteur : leur rôle est de forcer les couches hautes à tolérer l'erreur.

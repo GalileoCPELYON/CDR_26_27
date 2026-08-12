@@ -38,7 +38,7 @@ def test_hal_parameters_contain_only_backend_neutral_values() -> None:
     parameters = config.hal_parameters('yellow')
 
     assert parameters['field.length_x'] == 3.0
-    assert parameters['robot.footprint.length_x'] == 0.25
+    assert parameters['robot.footprint_radius'] == config.robot.footprint_radius
     assert parameters['start_pose.x'] == 0.25
 
 
@@ -55,6 +55,7 @@ def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
     assert set(config.world_xacro_mappings()) == {
         'field_length_x',
         'field_width_y',
+        'field_border_height_z',
         'headless',
     }
     assert config.world_xacro_mappings()['headless'] == 'false'
@@ -87,6 +88,19 @@ def test_caster_radius_must_match_the_drive_wheel_radius(tmp_path: Path) -> None
 
     with pytest.raises(ValueError, match='caster radius must equal'):
         load_project_config(field_path, str(invalid_path))
+
+
+def test_lidar_must_look_over_the_table_borders(tmp_path: Path) -> None:
+    """Reject geometry that would make the LiDAR mistake walls for opponents."""
+    field_path, robot_path = installed_config_paths()
+    with open(field_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    document['field']['border_height_z'] = 1.0
+    invalid_path = tmp_path / 'invalid_field.yaml'
+    invalid_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='LiDAR must sit above'):
+        load_project_config(str(invalid_path), robot_path)
 
 
 def test_nonfinite_yaml_value_is_rejected(tmp_path: Path) -> None:

@@ -26,8 +26,16 @@ recalibration. `robot_state_publisher` owns the fixed transforms from
 Gazebo's model-pose odometry publisher emits the actual simulated chassis pose
 as `sim_odom` on `/sim/odom_raw`. This is deliberately not the differential-drive
 plugin's wheel-integrated estimate: contacts must stop pose progress so the HAL
-contract can report `BLOCKED`. On the first sample, the simulation HAL calculates
-the transform that maps Gazebo's origin to the configured starting pose in `map`.
+contract can report `BLOCKED`.
+
+**This ground truth is never republished.** The simulation HAL integrates its
+increments through a configured error model (distance scale, gyro bias) and
+publishes the result, so the public estimate drifts exactly like real free wheels
+and a real gyro. The estimate starts at the origin of `odom`, and `map -> odom`
+carries the configured starting pose; it stays constant until a future
+`Recalibrate` corrects it. Consumers above the HAL therefore see a robot that is
+progressively wrong about where it is — which is the only honest way to develop
+navigation and strategy before the real chassis exists.
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, and `/sim/cmd_vel`
 interfaces are below the HAL boundary. Higher packages must only consume public

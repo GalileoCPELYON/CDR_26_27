@@ -55,7 +55,7 @@ finies, les cibles hors limites et les goals reçus sans odométrie fraîche son
 également rejetés.
 
 `MotionOutcome` distingue `SUCCEEDED`, `CANCELED`, `BLOCKED`, `TIMEOUT`,
-`ESTOPPED`, `ODOM_STALE` et `INTERNAL_ERROR`. Le statut ROS de l'action reste
+`ESTOPPED`, `ODOM_STALE`, `INTERNAL_ERROR` et `PREEMPTED`. Le statut ROS de l'action reste
 cohérent : succès, annulation ou abort. Les résultats ne dupliquent ni booléen
 `success`, ni pose/erreur finale : la pose publique et les feedbacks restent les
 autorités pour ces données.
@@ -64,9 +64,15 @@ autorités pour ces données.
 
 - `/motion/recalibrate` : `Recalibrate.action` reste générée contracts-first,
   mais aucun serveur ne l'annonce tant que correction mur + géométrie de contact
-  ne sont pas définies fidèlement.
+  ne sont pas définies fidèlement. Le goal ne porte que le bord visé : le profil
+  d'accostage appartient au firmware (ADR-018).
 - `SetActuator.srv` et `SetLeds.srv` restent générés pour la Phase 5 ; aucun
   service POC ne prétend piloter du matériel absent.
+- `MotionOutcome.PREEMPTED` est réservé à l'autorité de préemption de
+  `galileo_perception` (Phase 3). Aucun backend ne l'émet aujourd'hui. Il existe
+  dès maintenant pour que la stratégie puisse distinguer « j'ai annulé » d'« un
+  adversaire m'a coupé la route » sans qu'un canal parallèle soit inventé plus
+  tard hors du contrat.
 
 ## Arrêt logiciel
 
@@ -90,11 +96,12 @@ l'arrêt matériel futur.
 | `/tf` | `tf2_msgs/TFMessage` | HAL actif | `map -> odom` corrigé et `odom -> base_footprint` continu |
 | `/hal/status` | `galileo_interfaces/HalStatus` | HAL actif | État, backend, fraîcheur odométrie et diagnostic courant |
 
-Le HAL simulation calcule `map -> odom` afin que la composition TF initiale
-corresponde à la pose de départ configurée. Le HAL CAN publiera l'odométrie
-continue et la correction table produites par la carte moteurs. Les timestamps
-de `/odom` proviennent de la mesure source ; la covariance décrit l'odométrie
-continue, jamais la correction globale. Voir `frames.md`.
+Le HAL simulation intègre une estimation **dérivante** ancrée à l'origine de
+`odom`, et porte la pose de départ configurée dans `map -> odom`. Le HAL CAN
+publiera l'odométrie continue et la correction table produites par la carte
+moteurs. Les timestamps de `/odom` proviennent de la mesure source ; la
+covariance décrit l'odométrie continue, jamais la correction globale. Voir
+`frames.md`.
 
 ## Disponibilité et diagnostics
 

@@ -41,7 +41,8 @@ def _load_contract_runner() -> Callable[[], None]:
 run_simulation_contract = _load_contract_runner()
 
 
-def generate_test_description() -> LaunchDescription:
+@launch_testing.parametrize('start_side', ['yellow', 'blue'])
+def generate_test_description(start_side: str) -> LaunchDescription:
     """Launch the supported simulation entry point before active tests."""
     share = get_package_share_directory('galileo_sim_bringup')
     bringup = IncludeLaunchDescription(
@@ -50,7 +51,11 @@ def generate_test_description() -> LaunchDescription:
         ),
         # The contract kills the HAL on purpose to prove the watchdog stops the
         # robot, so this run opts out of the production critical-exit handler.
-        launch_arguments={'gui': 'false', 'hal_critical': 'false'}.items(),
+        launch_arguments={
+            'gui': 'false',
+            'hal_critical': 'false',
+            'start_side': start_side,
+        }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 
@@ -58,5 +63,5 @@ def generate_test_description() -> LaunchDescription:
 class TestSimulationContract(unittest.TestCase):
     """Exercise the complete public and below-HAL simulation contract."""
 
-    def test_contract(self) -> None:
-        run_simulation_contract()
+    def test_contract(self, start_side: str) -> None:
+        run_simulation_contract(start_side)

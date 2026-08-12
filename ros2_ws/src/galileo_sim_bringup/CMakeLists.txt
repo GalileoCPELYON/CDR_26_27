@@ -13,7 +13,8 @@ if(BUILD_TESTING)
   find_package(launch_testing_ament_cmake REQUIRED)
   ament_lint_auto_find_test_dependencies()
   ament_add_pytest_test(sim_asset_validation test/test_sim_assets.py TIMEOUT 30)
-  add_launch_test(test/test_sim_contract.py TIMEOUT 90)
+  # One full Gazebo acceptance per starting colour.
+  add_launch_test(test/test_sim_contract.py TIMEOUT 180)
 endif()
 
 ament_package()

@@ -18,15 +18,14 @@ from galileo_config.configuration import (
     FieldConfig,
     installed_config_paths,
     load_project_config,
-    Pose2DConfig,
     ProjectConfig,
     RobotConfig,
 )
-from galileo_config.geometry import normalize_angle, yaw_from_quaternion
+from galileo_config.geometry import normalize_angle, Pose, yaw_from_quaternion
 
 __all__ = [
     'FieldConfig',
-    'Pose2DConfig',
+    'Pose',
     'ProjectConfig',
     'RobotConfig',
     'installed_config_paths',

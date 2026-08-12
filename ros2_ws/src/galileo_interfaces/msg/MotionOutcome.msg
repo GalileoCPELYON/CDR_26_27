@@ -6,6 +6,9 @@ uint8 TIMEOUT=3
 uint8 ESTOPPED=4
 uint8 ODOM_STALE=5
 uint8 INTERNAL_ERROR=6
+# Réservé à l'autorité de préemption de galileo_perception (Phase 3) : un
+# obstacle a interrompu le mouvement, la couche stratégie doit replanifier.
+uint8 PREEMPTED=7
 
 uint8 code
 string detail

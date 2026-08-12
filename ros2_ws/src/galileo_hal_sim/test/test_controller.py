@@ -16,16 +16,12 @@
 
 import math
 
+from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_hal_sim.controller import (
-    compose_pose,
     ControllerConfig,
     evaluate_motion_safety,
-    is_pose_within_field,
-    map_from_raw_transform,
     MotionController,
-    normalize_angle,
     Phase,
-    Pose,
     SafetyStop,
     StepState,
 )
@@ -62,16 +58,6 @@ def test_controller_phases_match_the_public_action_contract() -> None:
     assert int(Phase.ROTATE_INIT) == GoToPose.Feedback.PHASE_ROTATE_INIT
     assert int(Phase.TRANSLATE) == GoToPose.Feedback.PHASE_TRANSLATE
     assert int(Phase.ROTATE_FINAL) == GoToPose.Feedback.PHASE_ROTATE_FINAL
-
-
-def test_raw_odometry_is_anchored_at_configured_start_pose() -> None:
-    raw_initial = Pose(4.0, -2.0, 0.4)
-    configured_start = Pose(0.25, 0.25, 0.0)
-    offset = map_from_raw_transform(configured_start, raw_initial)
-    mapped = compose_pose(offset, raw_initial)
-    assert mapped.x == pytest.approx(configured_start.x)
-    assert mapped.y == pytest.approx(configured_start.y)
-    assert mapped.theta == pytest.approx(configured_start.theta)
 
 
 def test_negative_translation_commands_reverse_without_turning() -> None:
