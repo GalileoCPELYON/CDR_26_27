@@ -26,9 +26,11 @@ from galileo_config.geometry import (
     compose_pose,
     is_finite_pose,
     is_pose_within_field,
+    normalize_angle,
     Pose,
     yaw_from_quaternion,
 )
+from galileo_config.walls import Wall, wall_contact, WallContact
 from galileo_hal_sim.controller import (
     ControllerConfig,
     ControlStep,
@@ -42,7 +44,17 @@ from galileo_hal_sim.odometry import (
     OdometryErrorModel,
     OdometrySample,
 )
-from galileo_interfaces.action import GoToPose, Rotate, Translate
+from galileo_hal_sim.recalibration import (
+    approach_controller_config,
+    approach_distance,
+    classify_approach,
+    ContactVerdict,
+    corrected_map_from_odom,
+    is_within_reach,
+    RecalibrationConfig,
+    validate_config as validate_recalibration_config,
+)
+from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
 from galileo_interfaces.srv import EmergencyStop
 from geometry_msgs.msg import TransformStamped, Twist
@@ -75,11 +87,17 @@ class HalSim(Node):
         self._action_lock = threading.Lock()
         self._pose: Optional[Pose] = None
         self._pose_monotonic = 0.0
+        # The whole table correction lives here. It starts as the configured
+        # starting pose and only ever moves through a wall recalibration, so
+        # odom -> base_footprint stays continuous (ADR-012, ADR-020).
+        self._map_from_odom = self._start_pose
         self._odometry = DriftingOdometry(self._error_model)
         self._latest_sample: Optional[OdometrySample] = None
         self._latest_stamp: Any = None
         self._truth_seconds: Optional[float] = None
         self._published_stamp: Optional[Tuple[int, int]] = None
+        self._correction_revision = 0
+        self._published_correction_revision = -1
         self._motion_reserved = False
         self._estopped = False
         self._estop_generation = 0
@@ -89,6 +107,7 @@ class HalSim(Node):
         self._goto_server: Optional[ActionServer] = None
         self._rotate_server: Optional[ActionServer] = None
         self._translate_server: Optional[ActionServer] = None
+        self._recalibrate_server: Optional[ActionServer] = None
 
         # Every periodic or streaming callback owns a mutually exclusive group:
         # they must run concurrently with each other, but never concurrently
@@ -182,6 +201,7 @@ class HalSim(Node):
         self.declare_parameter('field.length_x', 0.0)
         self.declare_parameter('field.width_y', 0.0)
         self.declare_parameter('robot.footprint_radius', 0.0)
+        self.declare_parameter('robot.bumper_offset', 0.0)
         self.declare_parameter('start_pose.x', 0.0)
         self.declare_parameter('start_pose.y', 0.0)
         self.declare_parameter('start_pose.theta', 0.0)
@@ -202,9 +222,15 @@ class HalSim(Node):
         self.declare_parameter('safety.stall_window', 0.0)
         self.declare_parameter('safety.min_linear_progress', 0.0)
         self.declare_parameter('safety.min_angular_progress', 0.0)
+        self.declare_parameter('recalibrate.approach_speed', 0.0)
+        self.declare_parameter('recalibrate.contact_window', 0.0)
+        self.declare_parameter('recalibrate.contact_progress', 0.0)
+        self.declare_parameter('recalibrate.contact_margin', 0.0)
+        self.declare_parameter('recalibrate.max_approach', 0.0)
         self.declare_parameter('timeout.rotate', 0.0)
         self.declare_parameter('timeout.translate', 0.0)
         self.declare_parameter('timeout.go_to_pose', 0.0)
+        self.declare_parameter('timeout.recalibrate', 0.0)
 
     def _load_parameters(self) -> None:
         def value(name: str) -> Any:
@@ -213,6 +239,7 @@ class HalSim(Node):
         self._field_length = float(value('field.length_x'))
         self._field_width = float(value('field.width_y'))
         self._footprint_radius = float(value('robot.footprint_radius'))
+        self._bumper_offset = float(value('robot.bumper_offset'))
         self._start_pose = Pose(
             x=float(value('start_pose.x')),
             y=float(value('start_pose.y')),
@@ -224,6 +251,7 @@ class HalSim(Node):
         self._rotate_timeout = float(value('timeout.rotate'))
         self._translate_timeout = float(value('timeout.translate'))
         self._goto_timeout = float(value('timeout.go_to_pose'))
+        self._recalibrate_timeout = float(value('timeout.recalibrate'))
         self._error_model = OdometryErrorModel(
             distance_scale=float(value('odometry.distance_scale')),
             heading_drift_rate=float(value('odometry.heading_drift_rate')),
@@ -244,6 +272,17 @@ class HalSim(Node):
             min_linear_progress=float(value('safety.min_linear_progress')),
             min_angular_progress=float(value('safety.min_angular_progress')),
         )
+        self._recalibration_config = RecalibrationConfig(
+            approach_speed=float(value('recalibrate.approach_speed')),
+            contact_window=float(value('recalibrate.contact_window')),
+            contact_progress=float(value('recalibrate.contact_progress')),
+            contact_margin=float(value('recalibrate.contact_margin')),
+            max_approach=float(value('recalibrate.max_approach')),
+        )
+        self._approach_config = approach_controller_config(
+            self._controller_config,
+            self._recalibration_config,
+        )
         self._validate_configuration()
 
     def _validate_configuration(self) -> None:
@@ -251,6 +290,7 @@ class HalSim(Node):
             'field.length_x': self._field_length,
             'field.width_y': self._field_width,
             'robot footprint radius': self._footprint_radius,
+            'robot.bumper_offset': self._bumper_offset,
             'control.period': self._control_period,
             'control.feedback_period': self._feedback_period,
             'safety.odom_stale_timeout': self._odom_stale_timeout,
@@ -258,6 +298,7 @@ class HalSim(Node):
             'timeout.rotate': self._rotate_timeout,
             'timeout.translate': self._translate_timeout,
             'timeout.go_to_pose': self._goto_timeout,
+            'timeout.recalibrate': self._recalibrate_timeout,
             'control.v_max': self._controller_config.v_max,
             'control.w_max': self._controller_config.w_max,
             'control.k_lin': self._controller_config.k_lin,
@@ -316,6 +357,11 @@ class HalSim(Node):
             self._footprint_radius,
         ):
             raise ValueError('configured starting pose is outside field bounds')
+        if self._bumper_offset >= self._footprint_radius:
+            raise ValueError(
+                'robot.bumper_offset must stay inside the footprint radius'
+            )
+        validate_recalibration_config(self._recalibration_config)
 
     def _on_raw_odom(self, message: Odometry) -> None:
         truth = Pose(
@@ -339,7 +385,7 @@ class HalSim(Node):
                 truth,
                 seconds - previous if previous is not None else 0.0,
             )
-            self._pose = compose_pose(self._start_pose, sample.pose)
+            self._pose = compose_pose(self._map_from_odom, sample.pose)
             self._pose_monotonic = time.monotonic()
             self._latest_sample = sample
             self._latest_stamp = message.header.stamp
@@ -348,22 +394,37 @@ class HalSim(Node):
 
     def _publish_latest_public_pose(self) -> None:
         """Publish REP-105 state without blocking raw odometry ingestion."""
+        # The sample and correction revision are claimed together. Completion
+        # is recorded only after both /odom and TF have actually been sent.
         with self._pose_lock:
             sample = self._latest_sample
             stamp = self._latest_stamp
-        if sample is None or stamp is None:
-            return
-        # This wall-clock timer is not phase locked to the simulated odometry
-        # stream. Re-sending a measurement already published would make tf2
-        # drop it as TF_REPEATED_DATA and would offer /odom subscribers a
-        # duplicate sample that reads as a genuine zero-velocity measurement.
-        published = (int(stamp.sec), int(stamp.nanosec))
-        if published == self._published_stamp:
-            return
-        self._published_stamp = published
-        self._publish_public_pose(sample, stamp)
+            correction = self._map_from_odom
+            correction_revision = self._correction_revision
+            if sample is None or stamp is None:
+                return
+            # This wall-clock timer is not phase locked to the simulated
+            # odometry stream. Re-sending a measurement already published would
+            # make tf2 drop it as TF_REPEATED_DATA and would offer /odom
+            # subscribers a duplicate sample that reads as a genuine
+            # zero-velocity measurement.
+            published = (int(stamp.sec), int(stamp.nanosec))
+            if published == self._published_stamp:
+                return
+        self._publish_public_pose(sample, stamp, correction)
+        with self._pose_lock:
+            self._published_stamp = published
+            self._published_correction_revision = max(
+                self._published_correction_revision,
+                correction_revision,
+            )
 
-    def _publish_public_pose(self, sample: OdometrySample, stamp: Any) -> None:
+    def _publish_public_pose(
+        self,
+        sample: OdometrySample,
+        stamp: Any,
+        correction: Pose,
+    ) -> None:
         output = Odometry()
         output.header.stamp = stamp
         output.header.frame_id = 'odom'
@@ -378,7 +439,7 @@ class HalSim(Node):
 
         self._tf.sendTransform(
             [
-                self._transform_message('map', 'odom', self._start_pose, stamp),
+                self._transform_message('map', 'odom', correction, stamp),
                 self._transform_message(
                     'odom',
                     'base_footprint',
@@ -418,6 +479,15 @@ class HalSim(Node):
                 '/motion/translate',
                 execute_callback=self._execute_translate,
                 goal_callback=self._admit_translate,
+                cancel_callback=self._accept_cancel,
+                callback_group=callbacks,
+            )
+            self._recalibrate_server = ActionServer(
+                self,
+                Recalibrate,
+                '/motion/recalibrate',
+                execute_callback=self._execute_recalibrate,
+                goal_callback=self._admit_recalibrate,
                 cancel_callback=self._accept_cancel,
                 callback_group=callbacks,
             )
@@ -467,6 +537,27 @@ class HalSim(Node):
             'Translate target is invalid or outside field bounds',
         )
 
+    def _admit_recalibrate(self, request: Recalibrate.Goal) -> GoalResponse:
+        try:
+            contact = self._wall_contact(int(request.wall))
+        except ValueError:
+            return self._reserve_if(False, 'Recalibrate wall constant is unknown')
+        pose, _ = self._pose_snapshot()
+        return self._reserve_if(
+            pose is not None
+            and is_within_reach(pose, contact, self._recalibration_config),
+            'Recalibrate target wall is farther than the approach budget; '
+            'navigate closer to the edge first',
+        )
+
+    def _wall_contact(self, wall: int) -> WallContact:
+        return wall_contact(
+            self._field_length,
+            self._field_width,
+            Wall(wall),
+            self._bumper_offset,
+        )
+
     def _reserve_if(self, valid: bool, invalid_reason: str) -> GoalResponse:
         if not valid:
             self.get_logger().warning(invalid_reason)
@@ -500,22 +591,19 @@ class HalSim(Node):
     def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
-    def _execute_motion(
+    def _execute_action(
         self,
         goal_handle: Any,
         label: str,
         result: Any,
-        start_motion: Callable[[MotionController, Pose, float], None],
-        feedback: Callable[[ControlStep], None],
+        run: Callable[[], Tuple[int, str]],
     ) -> Any:
         """Run one motion action with the shared safety and cleanup boundary."""
-        # The three motion actions share this body so a change to the fault,
-        # terminal-state or stop ordering can never land on two of them and be
-        # forgotten on the third.
+        # Every motion action shares this body so a change to the fault,
+        # terminal-state or stop ordering can never land on some of them and be
+        # forgotten on the others.
         try:
-            controller = MotionController(self._controller_config)
-            start_motion(controller, self._require_pose(), time.monotonic())
-            code, detail = self._run_controller(goal_handle, controller, feedback)
+            code, detail = run()
             self._set_goal_terminal_state(goal_handle, code)
             result.outcome = self._make_outcome(code, detail)
             return result
@@ -530,6 +618,22 @@ class HalSim(Node):
             return result
         finally:
             self._finish_motion()
+
+    def _execute_motion(
+        self,
+        goal_handle: Any,
+        label: str,
+        result: Any,
+        start_motion: Callable[[MotionController, Pose, float], None],
+        feedback: Callable[[ControlStep], None],
+    ) -> Any:
+        """Run a single-controller motion action."""
+        def run() -> Tuple[int, str]:
+            controller = MotionController(self._controller_config)
+            start_motion(controller, self._require_pose(), time.monotonic())
+            return self._run_controller(goal_handle, controller, feedback)
+
+        return self._execute_action(goal_handle, label, result, run)
 
     def _execute_goto(self, goal_handle: Any) -> GoToPose.Result:
         def start_motion(
@@ -610,6 +714,124 @@ class HalSim(Node):
             start_motion,
             feedback,
         )
+
+    def _execute_recalibrate(self, goal_handle: Any) -> Recalibrate.Result:
+        return self._execute_action(
+            goal_handle,
+            'Recalibrate',
+            Recalibrate.Result(),
+            lambda: self._run_recalibration(goal_handle),
+        )
+
+    def _run_recalibration(self, goal_handle: Any) -> Tuple[int, str]:
+        """Face the wall, dock against it, then correct the table pose."""
+        # The goal carries only the edge (ADR-018), so the heading to hold and
+        # the travel budget are both derived here from the table geometry and
+        # the current estimate.
+        contact = self._wall_contact(int(goal_handle.request.wall))
+        # One monotonic budget for the whole action, split across both phases:
+        # a per-phase timeout would let a slow approach run twice as long as
+        # the contract advertises.
+        deadline = time.monotonic() + self._recalibrate_timeout
+
+        def feedback(phase: int) -> Callable[[ControlStep], None]:
+            def publish(step: ControlStep) -> None:
+                message = Recalibrate.Feedback()
+                message.phase = phase
+                message.distance_remaining = float(step.distance_remaining)
+                message.angle_remaining = float(step.angle_remaining)
+                goal_handle.publish_feedback(message)
+
+            return publish
+
+        pose = self._require_pose()
+        facing = MotionController(self._controller_config)
+        facing.start_rotate(
+            pose,
+            normalize_angle(contact.heading - pose.theta),
+            time.monotonic(),
+            deadline - time.monotonic(),
+        )
+        code, detail = self._run_controller(
+            goal_handle,
+            facing,
+            feedback(Recalibrate.Feedback.PHASE_FACE_WALL),
+        )
+        if code != MotionOutcome.SUCCEEDED:
+            return code, f'could not square up to the wall: {detail}'
+
+        pose = self._require_pose()
+        budget = approach_distance(pose, contact, self._recalibration_config)
+        approach = MotionController(self._approach_config)
+        approach.start_translate(
+            pose,
+            budget,
+            time.monotonic(),
+            deadline - time.monotonic(),
+        )
+        code, detail = self._run_controller(
+            goal_handle,
+            approach,
+            feedback(Recalibrate.Feedback.PHASE_APPROACH),
+        )
+        verdict = classify_approach(code)
+        if verdict is ContactVerdict.PROPAGATE:
+            return code, detail
+        if verdict is ContactVerdict.NO_CONTACT:
+            return (
+                MotionOutcome.NO_CONTACT,
+                f'travelled the whole {budget:.3f} m approach budget without '
+                'touching the wall; the table pose was left uncorrected',
+            )
+        if not self._apply_wall_contact(contact):
+            return (
+                MotionOutcome.ODOM_STALE,
+                'wall contact reached and the correction was computed, but '
+                'fresh odometry did not arrive to publish it',
+            )
+        return MotionOutcome.SUCCEEDED, 'wall contact reached; table pose corrected'
+
+    def _apply_wall_contact(self, contact: WallContact) -> bool:
+        """Move the whole correction into map -> odom and publish it."""
+        with self._pose_lock:
+            sample = self._latest_sample
+            if sample is None:
+                raise RuntimeError('odometry is required to correct the pose')
+            correction = corrected_map_from_odom(
+                self._map_from_odom,
+                sample.pose,
+                contact,
+            )
+            self._map_from_odom = correction
+            self._correction_revision += 1
+            correction_revision = self._correction_revision
+            corrected = compose_pose(correction, sample.pose)
+            self._pose = corrected
+        self.get_logger().info(
+            f'Wall contact corrected the table pose to x={corrected.x:.3f} '
+            f'y={corrected.y:.3f} theta={corrected.theta:.3f}'
+        )
+        return self._await_published_correction(correction_revision)
+
+    def _await_published_correction(
+        self,
+        correction_revision: int,
+    ) -> bool:
+        """Return once the corrected transform has actually reached the wire."""
+        # Succeeding before the jump is published would let a client read the
+        # stale pose and believe the recalibration did nothing.
+        deadline = time.monotonic() + self._odom_stale_timeout
+        while time.monotonic() < deadline:
+            with self._pose_lock:
+                published = self._published_correction_revision
+            if published >= correction_revision:
+                return True
+            time.sleep(self._control_period)
+        self.get_logger().warning(
+            'corrected pose was not published within the odometry freshness '
+            'budget'
+        )
+        return False
 
     def _run_controller(
         self,

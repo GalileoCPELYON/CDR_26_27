@@ -14,6 +14,7 @@
   <exec_depend>galileo_config</exec_depend>
   <exec_depend>galileo_description</exec_depend>
   <exec_depend>galileo_hal_sim</exec_depend>
+  <exec_depend>galileo_navigation</exec_depend>
   <exec_depend>galileo_simulation</exec_depend>
   <exec_depend>gz_sim_vendor</exec_depend>
   <exec_depend>launch</exec_depend>

@@ -60,9 +60,9 @@ datent de juin 2026 ; les ADR suivantes suivent l'évolution de la fondation.
 ## ADR-004 — Interface de mouvement par actions (PID 3 temps), pas `cmd_vel`
 
 **Décision.** Le contrat HAL utilise des **actions** : `GoToPose` (PID 3 temps :
-angle→distance→angle), `Rotate`, `Translate`, et à terme `Recalibrate`. **Pas** de
-flux `cmd_vel`/`Twist` public. Le POC ne sert pas `Recalibrate` tant que sa
-sémantique de correction n'est pas fidèle (ADR-013).
+angle→distance→angle), `Rotate`, `Translate` et `Recalibrate`. **Pas** de flux
+`cmd_vel`/`Twist` public. La sémantique de correction de `Recalibrate` a été
+figée en ADR-020 avant que le backend simulation ne la serve.
 
 **Raisons.** Le STM32 exécute un PID 3 temps point-à-point localement. Les actions (annulables, avec feedback de phase/progression) collent à des moves longs et précis ; un flux de vitesse serait un décalage avec ce modèle. Voir `hal_contract.md`.
 
@@ -174,8 +174,9 @@ covariance ambiguë et crée une dette avant le premier recalage réel.
 Seul le bringup simulation est opérationnel pendant le POC ; le bringup robot
 échoue explicitement tant que le backend CAN n'est pas implémenté. Les interfaces
 futures peuvent être générées contracts-first, mais aucun serveur ne doit
-annoncer une capacité simulée par un stub mensonger. `Recalibrate`,
-`SetActuator` et `SetLeds` sont donc absents du graphe courant.
+annoncer une capacité simulée par un stub mensonger. `SetActuator` et `SetLeds`
+sont donc absents du graphe courant ; `Recalibrate` n'y est entré qu'une fois sa
+sémantique de contact définie et vérifiée (ADR-020).
 
 **Raisons.** Un échec explicite protège les tests et les couches hautes contre de
 faux succès. Le même jeu de tests de contrat pourra être appliqué au backend CAN
@@ -326,3 +327,130 @@ simulateur. Le garder sous la frontière HAL le confine au backend simulation.
 **Conséquence.** Les valeurs de `hal_sim.yaml` sont provisoires et devront être
 recalées sur les mesures du robot réel. Elles ne sont **pas** une spécification
 du capteur : leur rôle est de forcer les couches hautes à tolérer l'erreur.
+
+---
+
+## ADR-020 — Sémantique de contact du recalage mur
+
+**Décision.** Un contact franc contre un bord de table fixe **deux degrés de
+liberté et deux seulement** : la coordonnée **normale** au mur et le **cap**. La
+coordonnée **tangentielle** n'est pas corrigée. La correction est écrite
+**entièrement dans `map → odom`** ; `odom → base_footprint` n'est jamais
+réécrit. Un accostage qui parcourt tout son budget sans rien toucher renvoie
+`MotionOutcome.NO_CONTACT` et **ne corrige rien**.
+
+**Contexte.** ADR-007 fait du recalage mur toute la correction de localisation,
+ADR-018 réduit le goal au seul bord visé, et ADR-019 vient de rendre la dérive
+observable. Il restait à définir ce qu'« un contact » signifie exactement, sans
+quoi le backend simulation et le futur backend CAN pouvaient corriger deux
+choses différentes.
+
+**Ce que le contact établit.**
+
+- **Normale.** Le robot s'arrête quand sa face avant touche le bord. La
+  coordonnée de son point de référence vaut donc `bord ± bumper_offset`, où
+  `bumper_offset` est une donnée mécanique de `robot.yaml`
+  (`footprint.length_x / 2`).
+- **Cap.** Un contact à plat aligne mécaniquement le robot sur le mur. Le cap
+  vaut la normale sortante du bord visé. Mesuré en simulation : après contact,
+  le cap réel s'écarte de la normale de **0,002 rad**, contre 0,05 rad d'erreur
+  accumulée avant l'accostage.
+- **Tangentielle.** Le mur n'en dit **rien**. Une routine qui veut borner les
+  deux axes doit accoster **deux murs perpendiculaires** — c'est ce que fait
+  l'acceptation de bout en bout.
+
+**L'aire de jeu est la face interne des murs.** Les bordures Gazebo ont été
+déplacées **à l'extérieur** de `[0, length_x] × [0, width_y]`. Sans cela, une
+demi-épaisseur de bordure (10 mm) se serait glissée entre `field.yaml` et la
+pose corrigée, c'est-à-dire exactement la dérive doc↔valeur que
+`conventions.md` interdit. `galileo_config` refuse en plus toute géométrie où le
+châssis passerait **au-dessus** des bordures : le contact serait alors
+mécaniquement impossible et chaque recalage échouerait silencieusement.
+
+**Détection du contact = perte de progression.** La simulation ne dispose pas
+plus de capteur de contact que le futur firmware : les deux constatent le
+contact parce que le robot **cesse d'avancer alors qu'on le pousse**. Le
+détecteur de blocage existant est donc réutilisé tel quel, avec une fenêtre et
+un seuil propres à l'accostage.
+
+**Le budget d'accostage est ce qui rend la primitive utilisable.** Le robot
+commande la distance qu'il **croit** le séparer du mur, **plus une marge** — et
+cette croyance est précisément ce qui a dérivé. Sans marge, un robot qui se
+croit déjà arrivé n'avancerait pas. Symétriquement, un mur plus loin que le
+budget de l'accostage fait **rejeter** le goal : une poussée à l'aveugle de deux
+mètres à vitesse d'accostage traverse du terrain que le robot ne voit pas et
+coûte un temps de match qu'il n'a pas.
+
+**`NO_CONTACT` plutôt qu'un code existant.** `BLOCKED` dit l'inverse de ce qui
+s'est passé (arrêt de progression) et `TIMEOUT` parle du temps, pas du mur. La
+stratégie doit pouvoir distinguer « j'ai recalé » de « je n'ai pas trouvé le
+mur, ma pose est toujours fausse » sans qu'un canal parallèle soit inventé plus
+tard hors du contrat — même raisonnement que `PREEMPTED` (ADR-013). Le code est
+**ajouté** à `MotionOutcome`, aucune valeur existante n'est renumérotée.
+
+**Alternative rejetée.** *Corriger la pose complète au contact (les trois
+degrés de liberté)* : plus simple à écrire, et faux. La coordonnée le long du
+mur serait remplacée par une valeur inventée, donc un recalage pourrait
+**dégrader** l'estimation. Le contrat vérifie au contraire qu'un recalage ne
+laisse jamais l'estimation plus fausse qu'il ne l'a trouvée.
+
+**Alternative rejetée.** *Détecter le contact par un capteur simulé dédié
+(bumper Gazebo)* : plus direct en simulation, mais le vrai robot n'en a pas. Le
+backend simulation aurait alors une capacité que le backend CAN devra imiter
+sans l'avoir, ce qu'ADR-008 interdit précisément.
+
+**Conséquence.** Le profil d'accostage vit dans `hal_sim.yaml`
+(`recalibrate.*`), pas dans le goal (ADR-018). Le firmware G474 devra
+documenter le sien dans `can_catalog/` et satisfaire le **même** test de
+contrat.
+
+---
+
+## ADR-021 — `galileo_navigation` planifie, le HAL exécute
+
+**Décision.** `galileo_navigation` transforme une pose cible en **liste de
+waypoints** et les exécute **uniquement** via `GoToPose`. Il expose
+`NavigateTo.action` sur `/navigation/navigate_to`, lit la pose publique par
+**TF** (`map → base_footprint`) et ne connaît ni backend actif, ni topic
+`/sim/*`, ni détail d'asservissement. Il **propage tel quel** le `MotionOutcome`
+du HAL.
+
+**Contexte.** La Phase 2 demande « pose cible → waypoints, ligne droite
+d'abord ». Sans frontière explicite, cette couche devient vite l'endroit où
+fuient les détails du backend, comme dans l'ancien repo.
+
+**Raisons.**
+- **Ligne droite d'abord, mais pas un stub.** La table est vide tant que
+  `galileo_perception` n'existe pas (Phase 3) : un planificateur qui inventerait
+  des contournements ne serait vérifiable par rien. Ce que le découpage en
+  segments apporte est réel et mesurable : chaque waypoint relance le 3 temps,
+  donc réaligne le cap, et l'erreur de cap cesse de se transformer en écart
+  latéral sur toute la longueur d'une jambe.
+- **Aucune traduction du résultat.** La stratégie doit distinguer un adversaire
+  (`BLOCKED`, demain `PREEMPTED`) d'un `TIMEOUT`. Réécrire le code en un booléen
+  « échec » détruirait l'information que le contrat a été conçu pour porter.
+- **Délégation transactionnelle.** Une route ne se termine jamais avec un goal
+  HAL encore actif. À l'annulation ou à l'expiration du délai navigation, elle
+  annule le waypoint délégué et attend son état terminal avant de libérer le
+  slot de route ; abandonner seulement la future locale laisserait le robot
+  continuer après un résultat déjà rendu.
+- **TF plutôt que `/odom`.** `map → base_footprint` est la pose publique
+  composée ; s'abonner à `/odom` seul reviendrait à ignorer la correction que le
+  recalage vient d'appliquer.
+
+**Ce que cette couche ne fait pas.** Elle ne décide **pas** quand recaler.
+Séquencer les recalages est un arbitrage de confiance de localisation : c'est
+la responsabilité que la roadmap réserve à un futur `galileo_localization`, et
+en attendant elle appartient à l'appelant (aujourd'hui l'acceptation, demain la
+stratégie). Une couche qui recalerait « toute seule » rendrait le coût en temps
+de match invisible à celui qui le paye.
+
+**Alternative rejetée.** *Ne pas créer le paquet et laisser la stratégie
+enchaîner des `GoToPose`* : cohérent tant que tout est en ligne droite, mais
+l'évitement d'obstacle de la Phase 3 devrait alors se greffer dans le moteur BT,
+c'est-à-dire dans la couche qu'ADR-006 veut pouvoir réécrire entièrement à la
+sortie du règlement.
+
+**Conséquence.** `galileo_localization` **reste non créé** : le HAL possède la
+pose (ADR-012) et rien n'orchestre encore les recalages. Le paquet ne se
+justifiera que le jour où il arbitrera vraiment.

@@ -1,4 +1,6 @@
-# Recalage par contact mur : avance jusqu'au calage, détecte le contact, corrige la pose.
+# Recalage par contact mur : oriente le robot face au bord visé, accoste jusqu'au
+# contact, puis corrige la pose table sur l'axe normal au mur et sur le cap.
+# La coordonnée tangentielle n'est pas corrigée : le mur n'en dit rien (ADR-020).
 # Goal
 uint8 WALL_NORTH=0
 uint8 WALL_SOUTH=1
@@ -10,4 +12,8 @@ uint8 wall                   # bord visé (voir constantes)
 galileo_interfaces/MotionOutcome outcome
 ---
 # Feedback
-float32 elapsed              # s
+uint8 PHASE_FACE_WALL=0
+uint8 PHASE_APPROACH=1
+uint8 phase
+float32 distance_remaining   # m, budget d'accostage restant (0 en phase de cap)
+float32 angle_remaining      # rad

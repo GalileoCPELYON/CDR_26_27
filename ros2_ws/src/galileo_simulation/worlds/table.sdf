@@ -66,7 +66,10 @@
       </link>
     </model>
 
-    <!-- Bordures de la table, centrées sur les bords de l'aire de jeu. -->
+    <!-- Bordures de la table, posées A L'EXTERIEUR de l'aire de jeu : leur face
+         interne coïncide exactement avec x=0, x=length_x, y=0 et y=width_y.
+         C'est ce qui rend le recalage par contact (ADR-020) exact : la pose
+         corrigée se déduit de field.yaml seul, sans terme d'épaisseur caché. -->
     <xacro:macro name="border" params="name x y size_x size_y">
       <collision name="c_${name}">
         <pose>${x} ${y} ${border_center_z} 0 0 0</pose>
@@ -82,13 +85,13 @@
     <model name="table_borders">
       <static>true</static>
       <link name="borders">
-        <xacro:border name="south" x="${field_length_x/2.0}" y="0"
+        <xacro:border name="south" x="${field_length_x/2.0}" y="${-border_thickness/2.0}"
           size_x="${field_length_x+2*border_thickness}" size_y="${border_thickness}"/>
-        <xacro:border name="north" x="${field_length_x/2.0}" y="${field_width_y}"
+        <xacro:border name="north" x="${field_length_x/2.0}" y="${field_width_y+border_thickness/2.0}"
           size_x="${field_length_x+2*border_thickness}" size_y="${border_thickness}"/>
-        <xacro:border name="west" x="0" y="${field_width_y/2.0}"
+        <xacro:border name="west" x="${-border_thickness/2.0}" y="${field_width_y/2.0}"
           size_x="${border_thickness}" size_y="${field_width_y}"/>
-        <xacro:border name="east" x="${field_length_x}" y="${field_width_y/2.0}"
+        <xacro:border name="east" x="${field_length_x+border_thickness/2.0}" y="${field_width_y/2.0}"
           size_x="${border_thickness}" size_y="${field_width_y}"/>
       </link>
     </model>

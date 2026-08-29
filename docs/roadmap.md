@@ -20,18 +20,21 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   volontairement non servi jusqu'à une implémentation fidèle.
 - *Jalon* : un `GoToPose` envoyé → le modèle se déplace en sim.
 
-### Phase 2 — Navigation de base
-- **`Recalibrate` d'abord.** La simulation produit désormais une odométrie qui
-  dérive (ADR-019) ; le recalage mur est la seule chose qui la corrige, donc il
-  conditionne toute chaîne de waypoints. Sémantique de contact, serveur sim,
-  extension du test de contrat.
-- `galileo_navigation` : pose cible → waypoints (trivial : ligne droite d'abord).
-- `galileo_localization` : **ne pas créer le paquet tant qu'il est vide de sens**.
-  Le HAL possède déjà la pose et ADR-012 interdit une seconde estimation sur le
-  Pi. Ce paquet ne se justifie que le jour où il orchestre vraiment quelque chose
+### Phase 2 — Navigation de base — **implémentée**
+- **`Recalibrate` d'abord.** La simulation produit une odométrie qui dérive
+  (ADR-019) ; le recalage mur est la seule chose qui la corrige, donc il
+  conditionne toute chaîne de waypoints. Sémantique de contact figée en ADR-020,
+  serveur simulation, test de contrat étendu.
+- `galileo_navigation` : pose cible → waypoints (ligne droite segmentée),
+  exécutés uniquement par les actions publiques du HAL (ADR-021).
+- `galileo_localization` : **paquet toujours non créé**, conformément à la règle
+  ci-dessous. Le HAL possède la pose et ADR-012 interdit une seconde estimation
+  sur le Pi ; décider quand recaler appartient pour l'instant à l'appelant. Ce
+  paquet ne se justifiera que le jour où il orchestre vraiment quelque chose
   (séquencer les recalages, arbitrer la confiance).
-- *Jalon* : le robot enchaîne une routine de waypoints en sim, en recalant assez
-  souvent pour que la dérive ne la fasse pas échouer.
+- *Jalon atteint* : la routine de waypoints tourne en Gazebo headless sur les
+  deux couleurs et **échoue sans recalage, réussit avec** ; l'écart est mesuré
+  sur la vérité terrain et vérifié en CI.
 
 ### Phase 3 — Stratégie & match
 - **Capteur LiDAR en simulation** : le lien `laser` existe dans l'URDF, mais il

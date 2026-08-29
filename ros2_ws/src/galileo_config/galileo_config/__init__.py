@@ -22,14 +22,19 @@ from galileo_config.configuration import (
     RobotConfig,
 )
 from galileo_config.geometry import normalize_angle, Pose, yaw_from_quaternion
+from galileo_config.walls import ContactAxis, Wall, wall_contact, WallContact
 
 __all__ = [
+    'ContactAxis',
     'FieldConfig',
     'Pose',
     'ProjectConfig',
     'RobotConfig',
+    'Wall',
+    'WallContact',
     'installed_config_paths',
     'load_project_config',
     'normalize_angle',
+    'wall_contact',
     'yaw_from_quaternion',
 ]

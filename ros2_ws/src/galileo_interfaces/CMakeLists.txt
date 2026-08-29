@@ -23,6 +23,7 @@ set(action_files
   "action/Rotate.action"
   "action/Translate.action"
   "action/Recalibrate.action"
+  "action/NavigateTo.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

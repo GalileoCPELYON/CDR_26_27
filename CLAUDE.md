@@ -14,12 +14,13 @@
 
 ## 2. État actuel du projet
 
-- **Fondation logicielle Phases 0–1 : POC exécutable en simulation.** Le contrat
-  public, le HAL simulation, le watchdog, le monde Gazebo et le bringup sont en
-  place. Voir **`docs/status.md`**, source unique de l'état réellement disponible.
-- Les paquets navigation, stratégie, match, perception et CAN ne sont pas encore
-  créés. Ne pas leur inventer de scaffold ou de faux comportement pour compléter
-  la pile visuellement.
+- **Fondation logicielle Phases 0–2 : POC exécutable en simulation.** Le contrat
+  public, le HAL simulation (recalage mur inclus), le watchdog, le monde Gazebo,
+  la navigation par waypoints et le bringup sont en place. Voir
+  **`docs/status.md`**, source unique de l'état réellement disponible.
+- Les paquets stratégie, match, perception et CAN ne sont pas encore créés, et
+  `galileo_localization` reste volontairement absent. Ne pas leur inventer de
+  scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
 
 ## 3. Comment aider sur ce dépôt (instructions Claude Code)
@@ -38,7 +39,7 @@
 | ADR-001 | Communication Pi↔cartes via **pont SocketCAN** sur le Pi. **Pas de micro-ROS.** Cartes = esclaves CAN « bruts ». |
 | ADR-002 | MCU : **STM32G474** (carte moteurs), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
 | ADR-003 | **Pas de Nav2, pas de `ros2_control` complet.** Navigation/contrôle maison, légers. |
-| ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`; `Recalibrate` réservé). **Pas** de flux `cmd_vel` public. |
+| ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`, `Recalibrate`). **Pas** de flux `cmd_vel` public. |
 | ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
 | ADR-006 | Stratégie = **Behavior Tree** (BehaviorTree.CPP). Primitives agnostiques + arbres XML par thème. |
 | ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les murs de 5 cm). |
@@ -47,6 +48,9 @@
 | ADR-012 | Pose conforme **REP-105** : `map→odom→base_footprint→base_link`; le HAL adapte, le STM32 conserve état continu + correction. |
 | ADR-013/014 | Capacités honnêtes et **bringups sim/robot séparés** pour ne jamais installer Gazebo sur le robot. |
 | ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G474** ; aucune boucle moteur fermée par le Pi. |
+| ADR-019 | La simulation publie une **odométrie qui dérive** ; la vérité terrain Gazebo n'est jamais republiée. |
+| ADR-020 | Un contact mur fixe **la normale au mur et le cap, jamais la tangentielle** ; correction entièrement dans `map → odom` ; `NO_CONTACT` si rien n'est touché. |
+| ADR-021 | `galileo_navigation` planifie des waypoints et **propage tel quel** le résultat du HAL ; il ne décide pas quand recaler. |
 
 ## 5. Stack & matériel (détail : `docs/hardware.md`)
 

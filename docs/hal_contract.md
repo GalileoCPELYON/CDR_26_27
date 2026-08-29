@@ -50,22 +50,74 @@ galileo_interfaces/MotionOutcome outcome
 float32 distance_remaining
 ```
 
+### `/motion/recalibrate` — `Recalibrate.action`
+
+Recalage par contact mur. Le goal ne porte que le **bord visé** (ADR-018) ; le
+backend oriente le robot face au mur, accoste jusqu'au contact et corrige la
+pose table.
+
+```text
+# Goal
+uint8 WALL_NORTH=0
+uint8 WALL_SOUTH=1
+uint8 WALL_EAST=2
+uint8 WALL_WEST=3
+uint8 wall
+---
+galileo_interfaces/MotionOutcome outcome
+---
+uint8 phase
+float32 distance_remaining
+float32 angle_remaining
+```
+
+Ce qu'un contact établit, et **seulement** cela (ADR-020) :
+
+| Grandeur | Après contact |
+|---|---|
+| Coordonnée **normale** au mur | `bord ± bumper_offset`, exacte |
+| **Cap** | Normale sortante du bord visé |
+| Coordonnée **tangentielle** | **Inchangée** : le mur n'en dit rien |
+
+`bumper_offset` est la distance du point de référence du robot à sa face de
+contact ; elle vit dans `robot.yaml` et n'est répétée nulle part. L'intérieur de
+la table est exactement `[0, length_x] × [0, width_y]` : les bordures du monde
+Gazebo sont posées **à l'extérieur**, donc la face interne d'un mur coïncide
+avec la limite de `field.yaml`.
+
+Borner les deux axes demande **deux murs perpendiculaires**. Entre deux
+accostages, l'appelant doit reculer : le rayon circonscrit de l'empreinte
+dépasse la face de contact, donc un robot resté au mur ne peut pas pivoter sans
+le racler.
+
+La correction est écrite **entièrement dans `map → odom`**. `/odom` et
+`odom → base_footprint` restent continus : c'est ce qui permet de mesurer, avec
+un même échantillon d'odométrie, l'erreur avant et après correction.
+
+Résultats propres à cette action :
+
+- `SUCCEEDED` : contact atteint, pose corrigée et **publiée** avant le retour du
+  résultat ;
+- `NO_CONTACT` : l'accostage a parcouru tout son budget sans rien toucher. La
+  pose **n'a pas** été corrigée. Distinct de `BLOCKED`, qui signale au contraire
+  un arrêt de progression.
+
+Rejets propres à cette action : constante de bord inconnue, et **mur plus loin
+que le budget d'accostage du backend**. Une poussée à l'aveugle sur toute la
+table n'est pas une capacité du contrat.
+
 Un seul mouvement peut être actif. Un second goal est rejeté. Les valeurs non
 finies, les cibles hors limites et les goals reçus sans odométrie fraîche sont
 également rejetés.
 
 `MotionOutcome` distingue `SUCCEEDED`, `CANCELED`, `BLOCKED`, `TIMEOUT`,
-`ESTOPPED`, `ODOM_STALE`, `INTERNAL_ERROR` et `PREEMPTED`. Le statut ROS de l'action reste
-cohérent : succès, annulation ou abort. Les résultats ne dupliquent ni booléen
+`ESTOPPED`, `ODOM_STALE`, `INTERNAL_ERROR`, `PREEMPTED` et `NO_CONTACT`. Le
+statut ROS de l'action reste cohérent : succès, annulation ou abort. Les résultats ne dupliquent ni booléen
 `success`, ni pose/erreur finale : la pose publique et les feedbacks restent les
 autorités pour ces données.
 
 ## Interfaces réservées mais non servies
 
-- `/motion/recalibrate` : `Recalibrate.action` reste générée contracts-first,
-  mais aucun serveur ne l'annonce tant que correction mur + géométrie de contact
-  ne sont pas définies fidèlement. Le goal ne porte que le bord visé : le profil
-  d'accostage appartient au firmware (ADR-018).
 - `SetActuator.srv` et `SetLeds.srv` restent générés pour la Phase 5 ; aucun
   service POC ne prétend piloter du matériel absent.
 - `MotionOutcome.PREEMPTED` est réservé à l'autorité de préemption de
@@ -97,7 +149,8 @@ l'arrêt matériel futur.
 | `/hal/status` | `galileo_interfaces/HalStatus` | HAL actif | État, backend, fraîcheur odométrie et diagnostic courant |
 
 Le HAL simulation intègre une estimation **dérivante** ancrée à l'origine de
-`odom`, et porte la pose de départ configurée dans `map -> odom`. Le HAL CAN
+`odom`. `map -> odom` porte la pose de départ configurée, puis **saute** à
+chaque recalage mur réussi ; c'est le seul transform public autorisé à sauter. Le HAL CAN
 publiera l'odométrie continue et la correction table produites par la carte
 moteurs. Les timestamps de `/odom` proviennent de la mesure source ; la
 covariance décrit l'odométrie continue, jamais la correction globale. Voir

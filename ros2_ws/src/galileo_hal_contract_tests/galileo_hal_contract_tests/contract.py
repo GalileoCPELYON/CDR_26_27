@@ -16,11 +16,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 import time
 from typing import Any, Callable, Mapping, Optional, Tuple
 
-from galileo_interfaces.action import GoToPose, Rotate, Translate
+from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
 from galileo_interfaces.srv import EmergencyStop
 from nav_msgs.msg import Odometry
@@ -33,6 +34,26 @@ from tf2_msgs.msg import TFMessage
 
 
 PoseTuple = Tuple[float, float, float]
+WallContactTuple = Tuple[int, float, float]
+
+# Travel used to leave the wall once a recalibration has been measured, so the
+# contract hands the robot back with room to move.
+RECALIBRATION_BACKOFF = 0.20
+# Residual left by the chassis settling against the wall between the correction
+# and the next published sample. It is not correction error: the correction
+# itself is exact by construction.
+CONTACT_SETTLING = 0.005
+CONTACT_SETTLING_ANGLE = 0.02
+
+
+@dataclass(frozen=True)
+class RecalibrationMeasurement:
+    """Table error on what the contact pins, measured before and after it."""
+
+    position_before: float
+    position_after: float
+    heading_before: float
+    heading_after: float
 
 
 # This probe deliberately re-derives planar pose maths instead of importing the
@@ -51,6 +72,35 @@ def _yaw(quaternion: Any) -> float:
         ),
         1.0 - 2.0 * (quaternion.y**2 + quaternion.z**2),
     )
+
+
+# The wall geometry is re-derived here for the same reason as the pose maths
+# above: the probe states what a flush contact must produce from the published
+# table dimensions alone, instead of trusting the backend's own definition.
+# test_contract_math.py pins it to galileo_config.walls.
+def _wall_contact(
+    wall: int,
+    geometry: Mapping[str, float],
+) -> WallContactTuple:
+    offset = geometry['bumper_offset']
+    if wall == Recalibrate.Goal.WALL_WEST:
+        return 0, offset, math.pi
+    if wall == Recalibrate.Goal.WALL_EAST:
+        return 0, geometry['length_x'] - offset, 0.0
+    if wall == Recalibrate.Goal.WALL_SOUTH:
+        return 1, offset, -math.pi / 2.0
+    if wall == Recalibrate.Goal.WALL_NORTH:
+        return 1, geometry['width_y'] - offset, math.pi / 2.0
+    raise AssertionError(f'unknown wall constant: {wall}')
+
+
+def _remaining_approach(
+    pose: PoseTuple,
+    contact: WallContactTuple,
+) -> float:
+    axis, coordinate, heading = contact
+    direction = math.cos(heading) if axis == 0 else math.sin(heading)
+    return max(0.0, (coordinate - pose[axis]) * direction)
 
 
 def _compose(parent_from_child: PoseTuple, child_from_body: PoseTuple) -> PoseTuple:
@@ -96,6 +146,11 @@ class ContractProbe(Node):
         self.goto = ActionClient(self, GoToPose, '/motion/go_to_pose')
         self.rotate = ActionClient(self, Rotate, '/motion/rotate')
         self.translate = ActionClient(self, Translate, '/motion/translate')
+        self.recalibrate = ActionClient(
+            self,
+            Recalibrate,
+            '/motion/recalibrate',
+        )
         self.estop = self.create_client(EmergencyStop, '/emergency_stop')
 
     def _on_odom(self, message: Odometry) -> None:
@@ -171,7 +226,8 @@ def _angle_error(actual: float, expected: float) -> float:
 def run_hal_contract(
     probe: ContractProbe,
     configured_start: Mapping[str, float],
-) -> None:
+    geometry: Mapping[str, float],
+) -> RecalibrationMeasurement:
     """Run the public contract unchanged against simulation or future CAN/HIL."""
     probe.wait_for(lambda: probe.pose is not None, 10.0, 'REP-105 initial pose')
     assert probe.pose is not None
@@ -182,7 +238,12 @@ def run_hal_contract(
     ) <= 0.02
     assert abs(_angle_error(probe.pose[2], configured_start['theta'])) <= 0.03
 
-    for client in (probe.goto, probe.rotate, probe.translate):
+    for client in (
+        probe.goto,
+        probe.rotate,
+        probe.translate,
+        probe.recalibrate,
+    ):
         assert client.wait_for_server(timeout_sec=5.0)
     probe.wait_for(
         lambda: probe.status is not None
@@ -206,14 +267,9 @@ def run_hal_contract(
         '/motion/go_to_pose',
         '/motion/rotate',
         '/motion/translate',
+        '/motion/recalibrate',
     }
     assert '/cmd_vel' not in topics
-    assert '/motion/recalibrate' not in actions
-    assert not any(
-        'Recalibrate' in type_name
-        for types in actions.values()
-        for type_name in types
-    )
     assert not any(
         endpoint in type_name
         for types in services.values()
@@ -370,3 +426,121 @@ def run_hal_contract(
         probe.rotate.send_goal_async(nonfinite_goal),
     )
     assert not nonfinite_handle.accepted
+
+    return _run_recalibration_contract(probe, configured_start, geometry)
+
+
+def _run_recalibration_contract(
+    probe: ContractProbe,
+    configured_start: Mapping[str, float],
+    geometry: Mapping[str, float],
+) -> RecalibrationMeasurement:
+    """Prove a wall contact bounds the drift it is the only cure for."""
+    start_pose = probe.pose
+    assert start_pose is not None
+    walls = (
+        Recalibrate.Goal.WALL_NORTH,
+        Recalibrate.Goal.WALL_SOUTH,
+        Recalibrate.Goal.WALL_EAST,
+        Recalibrate.Goal.WALL_WEST,
+    )
+    # A wall the backend cannot dock against within its own budget must be
+    # refused, never attempted as a blind push across the table.
+    far_wall = max(
+        walls,
+        key=lambda candidate: _remaining_approach(
+            start_pose,
+            _wall_contact(candidate, geometry),
+        ),
+    )
+    far_goal = Recalibrate.Goal()
+    far_goal.wall = far_wall
+    far_handle = wait_goal(probe, probe.recalibrate.send_goal_async(far_goal))
+    assert not far_handle.accepted
+
+    unknown_goal = Recalibrate.Goal()
+    unknown_goal.wall = 200
+    unknown_handle = wait_goal(
+        probe,
+        probe.recalibrate.send_goal_async(unknown_goal),
+    )
+    assert not unknown_handle.accepted
+
+    # SOUTH is the same edge under either starting colour, and it is the one
+    # the robot stands closest to at this point of the run.
+    wall = Recalibrate.Goal.WALL_SOUTH
+    axis, coordinate, heading = _wall_contact(wall, geometry)
+    correction_before = probe.map_from_odom
+    assert correction_before is not None
+
+    goal = Recalibrate.Goal()
+    goal.wall = wall
+    handle = wait_goal(probe, probe.recalibrate.send_goal_async(goal))
+    assert handle.accepted
+    result = wait_goal(probe, handle.get_result_async(), timeout=30.0).result
+    assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
+
+    probe.wait_for(
+        lambda: probe.map_from_odom is not None
+        and probe.map_from_odom != correction_before,
+        1.0,
+        'published table correction',
+    )
+    correction_after = probe.map_from_odom
+    odom_pose = probe.odom_pose
+    assert correction_after is not None and odom_pose is not None
+    # Both poses are built from the same continuous odom -> base_footprint
+    # sample, so any difference between them is the correction alone. That is
+    # what makes this a measurement of the drift the contact removed, and it
+    # only holds because the whole jump lives in map -> odom (ADR-012).
+    believed_before = _compose(correction_before, odom_pose)
+    believed_after = _compose(correction_after, odom_pose)
+    measurement = RecalibrationMeasurement(
+        position_before=abs(believed_before[axis] - coordinate),
+        position_after=abs(believed_after[axis] - coordinate),
+        heading_before=abs(_angle_error(believed_before[2], heading)),
+        heading_after=abs(_angle_error(believed_after[2], heading)),
+    )
+    assert measurement.position_after <= CONTACT_SETTLING, measurement
+    assert measurement.heading_after <= CONTACT_SETTLING_ANGLE, measurement
+    # A recalibration may never leave the estimate worse than it found it.
+    assert measurement.position_after <= measurement.position_before
+    assert measurement.heading_after <= measurement.heading_before
+
+    _leave_the_wall(probe, configured_start)
+    return measurement
+
+
+def _leave_the_wall(
+    probe: ContractProbe,
+    configured_start: Mapping[str, float],
+) -> None:
+    """Back off the edge and restore the configured heading."""
+    backoff = Translate.Goal()
+    backoff.distance = -RECALIBRATION_BACKOFF
+    backoff_handle = wait_goal(probe, probe.translate.send_goal_async(backoff))
+    assert backoff_handle.accepted
+    backoff_result = wait_goal(
+        probe,
+        backoff_handle.get_result_async(),
+        timeout=11.0,
+    ).result
+    assert backoff_result.outcome.code == MotionOutcome.SUCCEEDED, (
+        backoff_result.outcome.detail
+    )
+
+    assert probe.pose is not None
+    restore = Rotate.Goal()
+    restore.angle = _normalize_angle(
+        configured_start['theta'] - probe.pose[2]
+    )
+    restore_handle = wait_goal(probe, probe.rotate.send_goal_async(restore))
+    assert restore_handle.accepted
+    restore_result = wait_goal(
+        probe,
+        restore_handle.get_result_async(),
+        timeout=6.0,
+    ).result
+    assert restore_result.outcome.code == MotionOutcome.SUCCEEDED, (
+        restore_result.outcome.detail
+    )

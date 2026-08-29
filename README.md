@@ -58,11 +58,14 @@ sont pas implémentés et validés.
 
 ## Contrat public actuel
 
-- actions `/motion/go_to_pose`, `/motion/rotate`, `/motion/translate` ;
+- actions `/motion/go_to_pose`, `/motion/rotate`, `/motion/translate` et
+  `/motion/recalibrate` (recalage par contact mur) ;
 - service `/emergency_stop` et état transient-local
   `/emergency_stop/active` ;
 - `/odom`, `/hal/status`, `/diagnostics` et TF REP-105
-  `map -> odom -> base_footprint -> base_link`.
+  `map -> odom -> base_footprint -> base_link` ;
+- au-dessus du HAL, action `/navigation/navigate_to` : une pose cible devient
+  une route de waypoints exécutée par `GoToPose`.
 
 Les topics `/sim/*` sont strictement privés au backend simulation. La
 configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et

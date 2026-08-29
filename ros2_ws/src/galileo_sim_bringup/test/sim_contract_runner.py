@@ -22,24 +22,22 @@ from pathlib import Path
 import signal
 import subprocess
 import time
-from typing import Optional
 
-from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config, ProjectConfig
-from galileo_config.geometry import (
-    compose_pose,
-    inverse_pose,
-    Pose,
-    yaw_from_quaternion,
+from galileo_hal_contract_tests import (
+    RecalibrationMeasurement,
+    run_hal_contract,
+    wait_goal,
 )
-from galileo_hal_contract_tests import ContractProbe, run_hal_contract, wait_goal
 from galileo_interfaces.action import Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
-from geometry_msgs.msg import Twist
-from nav_msgs.msg import Odometry
 import rclpy
-from rclpy.qos import QoSProfile, ReliabilityPolicy
-import yaml  # type: ignore[import-untyped]
+from simulation_probe import (
+    believed_pose,
+    hal_parameter,
+    SimulationProbe,
+    travelled,
+)
 
 
 # Thickness of the blocking obstacle along the robot heading, and the free
@@ -56,77 +54,11 @@ DRIFT_PROBE_DISTANCE = 0.30
 # Fraction of the modelled error the run must exhibit: loose enough to absorb
 # contact settling, tight enough to fail if the error model is bypassed.
 MIN_DETECTED_DRIFT_FRACTION = 0.5
-
-
-class SimulationProbe(ContractProbe):
-    """Add below-HAL observation for simulation-only safety and drift checks."""
-
-    def __init__(self, configured_start: Pose) -> None:
-        super().__init__()
-        self.last_command: Optional[tuple[float, float]] = None
-        self.true_pose: Optional[Pose] = None
-        self._configured_start = configured_start
-        self._table_from_raw: Optional[Pose] = None
-        command_qos = QoSProfile(
-            depth=1,
-            reliability=ReliabilityPolicy.RELIABLE,
-        )
-        self.create_subscription(
-            Twist,
-            '/sim/cmd_vel',
-            self._on_command,
-            command_qos,
-        )
-        self.create_subscription(
-            Odometry,
-            '/sim/odom_raw',
-            self._on_truth,
-            QoSProfile(depth=5, reliability=ReliabilityPolicy.BEST_EFFORT),
-        )
-
-    def _on_command(self, message: Twist) -> None:
-        magnitude = abs(message.linear.x) + abs(message.angular.z)
-        self.last_command = (time.monotonic(), magnitude)
-
-    def _on_truth(self, message: Odometry) -> None:
-        raw = Pose(
-            x=float(message.pose.pose.position.x),
-            y=float(message.pose.pose.position.y),
-            theta=yaw_from_quaternion(message.pose.pose.orientation),
-        )
-        # The robot is spawned at the configured start, so the first sample
-        # pins the simulator frame to table coordinates whatever origin Gazebo
-        # reports. Checks compare distances, so a constant offset here cancels.
-        if self._table_from_raw is None:
-            self._table_from_raw = compose_pose(
-                self._configured_start,
-                inverse_pose(raw),
-            )
-        self.true_pose = compose_pose(self._table_from_raw, raw)
-
-
-def _hal_parameter(*path: str) -> float:
-    """Read a value the HAL is actually configured with."""
-    config_path = Path(
-        get_package_share_directory('galileo_hal_sim'),
-        'config',
-        'hal_sim.yaml',
-    )
-    with open(config_path, encoding='utf-8') as stream:
-        document = yaml.safe_load(stream)
-    value = document['hal_sim']['ros__parameters']
-    for key in path:
-        value = value[key]
-    return float(value)
-
-
-def _believed_pose(probe: SimulationProbe) -> Pose:
-    assert probe.pose is not None
-    return Pose(*probe.pose)
-
-
-def _travelled(start: Pose, end: Pose) -> float:
-    return math.hypot(end.x - start.x, end.y - start.y)
+# Error the wall contact must have removed by the time the contract reaches it.
+# The public contract only requires the correction never to make things worse;
+# under the ADR-019 error model there must be something real left to correct,
+# otherwise the recalibration is passing on a robot that never drifted.
+MIN_CORRECTED_HEADING_ERROR = 0.01
 
 
 def _spawn_obstacle(x: float, y: float) -> None:
@@ -171,7 +103,7 @@ def _hal_process_id() -> int:
 def _run_odometry_drift_check(probe: SimulationProbe) -> None:
     """Prove the public pose is an estimate that drifts, not the ground truth."""
     assert probe.true_pose is not None
-    believed_start = _believed_pose(probe)
+    believed_start = believed_pose(probe)
     true_start = probe.true_pose
 
     goal = Translate.Goal()
@@ -182,18 +114,30 @@ def _run_odometry_drift_check(probe: SimulationProbe) -> None:
     assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
 
     assert probe.true_pose is not None
-    believed_travel = _travelled(believed_start, _believed_pose(probe))
-    true_travel = _travelled(true_start, probe.true_pose)
+    believed_travel = travelled(believed_start, believed_pose(probe))
+    true_travel = travelled(true_start, probe.true_pose)
     # The robot closes the loop on its own estimate, so it stops once it
     # believes it has arrived. An over-reading wheel therefore leaves it short
     # of the real distance by the configured scale error.
-    scale = _hal_parameter('odometry', 'distance_scale')
+    scale = hal_parameter('odometry', 'distance_scale')
     expected_excess = believed_travel * (scale - 1.0) / scale
     required = MIN_DETECTED_DRIFT_FRACTION * expected_excess
     assert believed_travel - true_travel >= required, (
         f'public pose travelled {believed_travel:.4f}m against a true '
         f'{true_travel:.4f}m; the simulated odometry is not drifting'
     )
+
+
+def _check_recalibration_removed_real_drift(
+    measurement: RecalibrationMeasurement,
+) -> None:
+    """Prove the contact fixed the ADR-019 drift instead of a no-op."""
+    assert measurement.heading_before >= MIN_CORRECTED_HEADING_ERROR, (
+        f'the wall contact only removed {measurement.heading_before:.5f} rad '
+        'of heading error; the simulated odometry is not drifting'
+    )
+    assert measurement.heading_after < measurement.heading_before
+    assert measurement.position_after <= measurement.position_before
 
 
 def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> None:
@@ -234,7 +178,7 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     assert blocked_result.outcome.code == MotionOutcome.BLOCKED
     blocked_elapsed = time.monotonic() - blocked_started
     blocked_budget = (
-        _hal_parameter('safety', 'stall_window') + BLOCKED_OVERHEAD_BUDGET
+        hal_parameter('safety', 'stall_window') + BLOCKED_OVERHEAD_BUDGET
     )
     assert blocked_elapsed <= blocked_budget, (
         f'BLOCKED result took {blocked_elapsed:.3f}s '
@@ -311,10 +255,16 @@ def run_simulation_contract(start_side: str) -> None:
     rclpy.init()
     probe = SimulationProbe(start)
     try:
-        run_hal_contract(
+        measurement = run_hal_contract(
             probe,
             {'x': start.x, 'y': start.y, 'theta': start.theta},
+            {
+                'length_x': config.field.length_x,
+                'width_y': config.field.width_y,
+                'bumper_offset': config.robot.bumper_offset,
+            },
         )
+        _check_recalibration_removed_real_drift(measurement)
         probe.wait_for(
             lambda: probe.true_pose is not None,
             5.0,

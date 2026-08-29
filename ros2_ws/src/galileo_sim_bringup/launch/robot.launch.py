@@ -223,6 +223,20 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             config.hal_parameters(start_side),
         ],
     )
+    navigation = Node(
+        package='galileo_navigation',
+        executable='navigation',
+        name='navigation',
+        output='screen',
+        parameters=[
+            os.path.join(
+                get_package_share_directory('galileo_navigation'),
+                'config',
+                'navigation.yaml',
+            ),
+            config.navigation_parameters(),
+        ],
+    )
     cleanup = RegisterEventHandler(
         OnShutdown(
             on_shutdown=[
@@ -239,6 +253,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (clock_bridge, 'simulation clock bridge exited'),
         (odometry_bridge, 'simulation odometry bridge exited'),
         (command_bridge, 'simulation command bridge exited'),
+        (navigation, 'navigation exited'),
     ]
     # The HAL owns motion, the e-stop and the public pose: losing it must take
     # the bringup down rather than leave a half-up simulation. Only the contract
@@ -255,6 +270,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         command_bridge,
         watchdog,
         hal,
+        navigation,
     ]
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))

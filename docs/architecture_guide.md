@@ -22,14 +22,15 @@ flowchart TB
     subgraph FUTURE["Couches métier — futures"]
         MATCH["Match<br/>tirette, couleur, timer"]
         STRATEGY["Stratégie<br/>Behavior Tree"]
-        NAV["Navigation légère<br/>waypoints"]
         PERCEPTION["Perception<br/>LiDAR, adversaires"]
-        MATCH --> STRATEGY --> NAV
-        PERCEPTION --> NAV
     end
 
+    NAV["galileo_navigation — actuel<br/>pose cible → waypoints"]
+    MATCH --> STRATEGY --> NAV
+    PERCEPTION --> NAV
+
     subgraph CONTRACT["Contrat ROS 2 public et stable"]
-        ACTIONS["Actions mouvement<br/>GoToPose · Rotate · Translate"]
+        ACTIONS["Actions mouvement<br/>GoToPose · Rotate · Translate · Recalibrate"]
         STATE["État public<br/>odom · TF · diagnostics · HAL status"]
         ESTOP["E-stop logiciel"]
     end
@@ -59,14 +60,14 @@ flowchart TB
         CAN <--> IO
     end
 
-    FUTURE --> CONTRACT
+    NAV --> CONTRACT
     CONTRACT <--> HALSIM
     CONTRACT <-. "remplacement futur" .-> HALCAN
     HALSIM --> STATE
     HALCAN -.-> STATE
 
     classDef future fill:#f5f5f5,stroke:#888,stroke-dasharray:5 5;
-    class FUTURE,MATCH,STRATEGY,NAV,PERCEPTION,HALCAN,CAN,MOTOR,ACT,IO future;
+    class FUTURE,MATCH,STRATEGY,PERCEPTION,HALCAN,CAN,MOTOR,ACT,IO future;
 ```
 
 Le simulateur n’est donc pas l’architecture. Il est une implémentation actuelle
@@ -97,6 +98,7 @@ Les consommateurs utilisent uniquement :
 - `/motion/go_to_pose` ;
 - `/motion/rotate` ;
 - `/motion/translate` ;
+- `/motion/recalibrate` ;
 - `/emergency_stop` ;
 - `/odom`, `/tf`, `/hal/status` et `/diagnostics`.
 
@@ -115,18 +117,22 @@ flowchart LR
     DESCRIPTION["galileo_description<br/>URDF / Xacro"]
     SIMULATION["galileo_simulation<br/>assets Gazebo"]
     HALSIM["galileo_hal_sim<br/>backend actuel"]
+    NAVIGATION["galileo_navigation<br/>planification actuelle"]
     CONTRACTTESTS["galileo_hal_contract_tests<br/>tests boîte noire"]
     SIMBRINGUP["galileo_sim_bringup<br/>composition simulation"]
     ROBOTBRINGUP["galileo_robot_bringup<br/>cible matérielle future"]
 
     INTERFACES --> HALSIM
+    INTERFACES --> NAVIGATION
     INTERFACES --> CONTRACTTESTS
     CONFIG --> HALSIM
+    CONFIG --> NAVIGATION
     CONFIG --> DESCRIPTION
     CONFIG --> SIMULATION
     DESCRIPTION --> SIMBRINGUP
     SIMULATION --> SIMBRINGUP
     HALSIM --> SIMBRINGUP
+    NAVIGATION --> SIMBRINGUP
     CONTRACTTESTS --> SIMBRINGUP
     CONFIG -.-> ROBOTBRINGUP
     INTERFACES -.-> ROBOTBRINGUP
@@ -135,14 +141,17 @@ flowchart LR
 ### `galileo_interfaces`
 
 Définit l’API stable : actions, services et messages. Les résultats des actions
-de mouvement utilisent tous `MotionOutcome` : `SUCCEEDED`, `CANCELED`,
-`BLOCKED`, `TIMEOUT`, `ESTOPPED`, `ODOM_STALE` ou `INTERNAL_ERROR`.
+utilisent `MotionOutcome` : `SUCCEEDED`, `CANCELED`, `BLOCKED`, `TIMEOUT`,
+`ESTOPPED`, `ODOM_STALE`, `INTERNAL_ERROR`, `PREEMPTED` ou `NO_CONTACT`.
+`NavigateTo` appartient au contrat des couches hautes ; les quatre autres
+actions de mouvement appartiennent à la frontière HAL.
 
 ### `galileo_config`
 
 Charge et valide les données autoritaires. La table et les poses de départ
 vivent dans `field.yaml`; la géométrie mécanique vit dans `robot.yaml`. La pose
-bleue est générée par symétrie depuis la pose jaune.
+bleue, les waypoints et les murs visés sont générés par symétrie depuis le côté
+jaune. La géométrie de contact mur est partagée par tous les backends.
 
 ### `galileo_description` et `galileo_simulation`
 
@@ -152,8 +161,17 @@ lieu de recopier les dimensions.
 
 ### `galileo_hal_sim`
 
-Contient le contrôleur pur, l’adaptateur ROS et le watchdog indépendant. Il est
-le seul backend fonctionnel pendant la phase software-only.
+Contient le contrôleur pur, l’adaptateur ROS, le recalage par contact mur et le
+watchdog indépendant. Il est le seul backend fonctionnel pendant la phase
+software-only.
+
+### `galileo_navigation`
+
+Expose `/navigation/navigate_to`, lit la pose table par TF, découpe la ligne
+droite vers la cible en segments bornés puis les exécute via `GoToPose`. Il ne
+connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
+`MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
+termine le goal HAL avant que la route soit libérée.
 
 ### `galileo_hal_contract_tests`
 
@@ -233,6 +251,14 @@ retourner. Le cap initial est conservé et la progression est calculée par
 projection sur cet axe, afin qu’un déplacement latéral ne soit pas interprété
 comme un progrès.
 
+### `Recalibrate`
+
+Le goal désigne uniquement un bord. Le HAL oriente le robot face à ce bord,
+accoste jusqu’à constater une perte de progression, puis corrige dans
+`map → odom` la coordonnée normale au mur et le cap. La coordonnée tangentielle
+reste inchangée. La réussite n’est publiée qu’après l’envoi effectif du TF
+corrigé ; l’absence de contact renvoie `NO_CONTACT` sans correction.
+
 ## 6. Répartition Raspberry Pi / STM32
 
 ```mermaid
@@ -285,15 +311,13 @@ discontinue l’estimation locale utilisée par le contrôleur. Par exemple, une
 odométrie à `1,02 m` combinée à une correction `map → odom` de `-0,02 m` donne
 une pose table à `1,00 m` sans faire sauter l’état local.
 
-En simulation, le HAL calcule au premier échantillon :
-
-```text
-map_from_raw = configured_start_pose × inverse(first_raw_pose)
-```
-
-Il ne suppose donc pas que Gazebo commence à l’origine. Sur le robot, le STM32
-conservera l’odométrie continue et la correction table ; le Pi adaptera ces états
-aux conventions ROS sans réexécuter l’EKF.
+En simulation, l’estimateur initialise `odom → base_footprint` à l’origine et
+place la pose de départ configurée dans `map → odom`. Il intègre ensuite les
+incréments Gazebo à travers un modèle d’erreur déterministe : la vérité terrain
+n’est jamais publiée au-dessus du HAL. Un contact mur modifie uniquement
+`map → odom`. Sur le robot, le STM32 conservera de même l’odométrie continue et
+la correction table ; le Pi adaptera ces états aux conventions ROS sans
+réexécuter l’EKF.
 
 ## 8. Chaîne de sûreté
 
@@ -374,6 +398,7 @@ flowchart TB
     COMMAND["Bridge /sim/cmd_vel"]
     WATCHDOG["Watchdog"]
     HAL["HAL simulation"]
+    NAV["Navigation"]
 
     LAUNCH --> SERVER
     LAUNCH --> RSP
@@ -383,6 +408,7 @@ flowchart TB
     LAUNCH --> COMMAND
     LAUNCH --> WATCHDOG
     LAUNCH --> HAL
+    LAUNCH --> NAV
 ```
 
 Les trois bridges sont isolés : le flux de commandes ne peut pas bloquer
@@ -394,7 +420,7 @@ un redémarrage propres.
 
 ```mermaid
 flowchart TB
-    UNIT["Tests unitaires<br/>contrôleur et transformations"]
+    UNIT["Tests unitaires<br/>contrôleur, géométrie, planification, cycles de vie"]
     CONTRACT["Tests de contrat HAL<br/>interfaces et comportements publics"]
     INTEGRATION["Gazebo headless<br/>physique, obstacle, e-stop, crash HAL"]
     FUTURE["Même contrat<br/>CAN · HIL · robot réel"]
@@ -403,10 +429,11 @@ flowchart TB
     CONTRACT -.-> FUTURE
 ```
 
-Les tests unitaires couvrent les mathématiques et la machine d’état sans ROS.
-Les tests de contrat ignorent l’implémentation du backend. L’intégration Gazebo
-ajoute la physique et vérifie notamment le blocage, le watchdog et la mort réelle
-du processus HAL.
+Les tests unitaires couvrent les mathématiques, la machine d’état, le
+planificateur et les chemins timeout/annulation sans Gazebo. Les tests de contrat
+ignorent l’implémentation du backend. L’intégration Gazebo ajoute la physique et
+vérifie notamment le recalage, la dérive, la routine de waypoints, le blocage,
+le watchdog et la mort réelle du processus HAL sur les deux couleurs.
 
 Cette structure transforme « les backends devraient être interchangeables » en
 une propriété exécutable et réutilisable.

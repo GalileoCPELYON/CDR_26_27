@@ -16,6 +16,9 @@
   <test_depend>ament_mypy</test_depend>
   <test_depend>ament_pep257</test_depend>
   <test_depend>ament_xmllint</test_depend>
+  <!-- Test only: test_walls.py pins the shared Wall enumeration to the
+       wire constants of Recalibrate.action so the two cannot drift. -->
+  <test_depend>galileo_interfaces</test_depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

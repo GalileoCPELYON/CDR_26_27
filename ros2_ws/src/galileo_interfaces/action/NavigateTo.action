@@ -1,0 +1,15 @@
+# Navigation : pose cible -> itinéraire de waypoints, exécuté uniquement par
+# les actions de mouvement publiques du HAL. Le planificateur ne connaît ni le
+# backend actif ni le détail de l'asservissement (ADR-021).
+# Goal
+galileo_interfaces/Pose2D target   # cible en repère table
+---
+# Result
+# Résultat du HAL sur le waypoint qui a terminé l'itinéraire, propagé tel quel :
+# la stratégie doit pouvoir distinguer BLOCKED d'un TIMEOUT sans traduction.
+galileo_interfaces/MotionOutcome outcome
+---
+# Feedback
+uint16 waypoint_index        # waypoint en cours, à partir de 0
+uint16 waypoint_count        # waypoints de l'itinéraire planifié
+galileo_interfaces/Pose2D waypoint

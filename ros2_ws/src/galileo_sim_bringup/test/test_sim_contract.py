@@ -14,10 +14,9 @@
 
 """Launch-testing entry point for the complete headless simulation contract."""
 
-import importlib.util
 import os
 from pathlib import Path
-from typing import Callable
+import sys
 import unittest
 
 from ament_index_python.packages import get_package_share_directory
@@ -26,19 +25,11 @@ from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 import launch_testing.actions
 
+# The runners are not installed modules, so put their own directory on the
+# path rather than relying on whatever PYTHONPATH the caller happens to have.
+sys.path.insert(0, str(Path(__file__).parent))
 
-def _load_contract_runner() -> Callable[[], None]:
-    """Load the sibling runner without relying on the caller's PYTHONPATH."""
-    path = Path(__file__).with_name('sim_contract_runner.py')
-    spec = importlib.util.spec_from_file_location('sim_contract_runner', path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f'cannot load simulation contract runner at {path}')
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.run_simulation_contract
-
-
-run_simulation_contract = _load_contract_runner()
+from sim_contract_runner import run_simulation_contract  # noqa: E402
 
 
 @launch_testing.parametrize('start_side', ['yellow', 'blue'])

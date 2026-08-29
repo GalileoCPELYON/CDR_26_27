@@ -17,8 +17,10 @@ map -> odom -> base_footprint -> base_link -> laser
 
 `/odom` uses `nav_msgs/Odometry` with `header.frame_id=odom` and
 `child_frame_id=base_footprint`. `odom -> base_footprint` is continuous.
-`map -> odom` contains the table correction and may jump after a future wall
-recalibration. `robot_state_publisher` owns the fixed transforms from
+`map -> odom` contains the table correction and **jumps on every successful wall
+recalibration**; it is the only public transform allowed to jump, which is what
+lets a consumer measure the error a contact removed from a single continuous
+odometry sample. `robot_state_publisher` owns the fixed transforms from
 `base_footprint` downward.
 
 ## Simulation-private frames and topics
@@ -32,10 +34,14 @@ contract can report `BLOCKED`.
 increments through a configured error model (distance scale, gyro bias) and
 publishes the result, so the public estimate drifts exactly like real free wheels
 and a real gyro. The estimate starts at the origin of `odom`, and `map -> odom`
-carries the configured starting pose; it stays constant until a future
-`Recalibrate` corrects it. Consumers above the HAL therefore see a robot that is
-progressively wrong about where it is — which is the only honest way to develop
-navigation and strategy before the real chassis exists.
+carries the configured starting pose until a `Recalibrate` corrects it.
+Consumers above the HAL therefore see a robot that is progressively wrong about
+where it is — which is the only honest way to develop navigation and strategy
+before the real chassis exists.
+
+The table borders are modelled **outside** the play area, so a wall's inner face
+coincides exactly with the `field.yaml` boundary and the corrected pose follows
+from the configuration alone, with no hidden thickness term (ADR-020).
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, and `/sim/cmd_vel`
 interfaces are below the HAL boundary. Higher packages must only consume public

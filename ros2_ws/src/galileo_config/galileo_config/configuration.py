@@ -24,6 +24,7 @@ from typing import Any, Dict, Tuple
 
 from ament_index_python.packages import get_package_share_directory
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
+from galileo_config.walls import Wall, wall_contact as _wall_contact, WallContact
 from jsonschema import Draft7Validator
 import yaml  # type: ignore[import-untyped]
 
@@ -48,11 +49,21 @@ class FieldConfig:
             return self.yellow_start
         if normalized_side != 'blue':
             raise ValueError("start_side must be 'yellow' or 'blue'")
+        return self.mirror(self.yellow_start)
+
+    def mirror(self, pose: Pose) -> Pose:
+        """Reflect a table pose about the field symmetry axis."""
+        # Colour symmetry is one rule; every mirrored waypoint, target and
+        # start pose in the repository goes through this implementation.
         return Pose(
-            x=2.0 * self.symmetry_axis_x - self.yellow_start.x,
-            y=self.yellow_start.y,
-            theta=normalize_angle(math.pi - self.yellow_start.theta),
+            x=2.0 * self.symmetry_axis_x - pose.x,
+            y=pose.y,
+            theta=normalize_angle(math.pi - pose.theta),
         )
+
+    def wall_contact(self, wall: Wall, bumper_offset: float) -> WallContact:
+        """Return the pose constraint a flush contact on ``wall`` produces."""
+        return _wall_contact(self.length_x, self.width_y, wall, bumper_offset)
 
 
 @dataclass(frozen=True)
@@ -74,6 +85,11 @@ class RobotConfig:
             self.footprint['width_y'],
         )
 
+    @property
+    def bumper_offset(self) -> float:
+        """Return the reference-point to front-face distance used on contact."""
+        return 0.5 * self.footprint['length_x']
+
 
 @dataclass(frozen=True)
 class ProjectConfig:
@@ -89,9 +105,20 @@ class ProjectConfig:
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
             'robot.footprint_radius': self.robot.footprint_radius,
+            'robot.bumper_offset': self.robot.bumper_offset,
             'start_pose.x': start.x,
             'start_pose.y': start.y,
             'start_pose.theta': start.theta,
+        }
+
+    def navigation_parameters(self) -> Dict[str, float]:
+        """Return the table bounds navigation needs, and nothing else."""
+        # Navigation validates targets against the same field the HAL does; it
+        # has no business knowing the starting pose or the docking profile.
+        return {
+            'field.length_x': self.field.length_x,
+            'field.width_y': self.field.width_y,
+            'robot.footprint_radius': self.robot.footprint_radius,
         }
 
     def world_xacro_mappings(self, *, headless: bool = False) -> Dict[str, str]:
@@ -240,6 +267,15 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError(
             'caster radius must equal drive wheel radius so the chassis rests '
             'level on the table'
+        )
+    # The chassis box hangs from base_link, whose height is the wheel radius.
+    # Lift the axle above the borders and the robot drives over the table edge
+    # instead of squaring against it, which would turn every wall
+    # recalibration into a silent NO_CONTACT (ADR-020).
+    if robot.drive['wheel_radius'] >= field.border_height_z:
+        raise ValueError(
+            'the chassis must overlap the table borders so a wall contact is '
+            'physically possible'
         )
     if robot.drive['wheel_radius'] + robot.lidar['z'] <= field.border_height_z:
         raise ValueError(

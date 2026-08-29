@@ -21,6 +21,17 @@ hal_sim:
     odometry:
       distance_scale: 1.02
       heading_drift_rate: 0.002
+    # Profil d'accostage du recalage mur (ADR-020). Il appartient au backend,
+    # jamais au goal (ADR-018) : c'est l'équivalent simulation de ce que le
+    # firmware G474 possédera. contact_margin est ce qui rend la primitive
+    # utilisable : le robot commande la distance qu'il CROIT le séparer du mur,
+    # et c'est précisément cette croyance qui a dérivé.
+    recalibrate:
+      approach_speed: 0.12
+      contact_window: 0.4
+      contact_progress: 0.004
+      contact_margin: 0.20
+      max_approach: 0.50
     safety:
       odom_stale_timeout: 0.25
       stall_window: 0.6
@@ -30,6 +41,9 @@ hal_sim:
       rotate: 5.0
       translate: 10.0
       go_to_pose: 15.0
+      # Cap + accostage complet (max_approach + contact_margin) à vitesse
+      # d'accostage, avec la marge d'un simulateur sous le temps réel.
+      recalibrate: 25.0
 
 sim_command_watchdog:
   ros__parameters:
