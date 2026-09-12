@@ -22,7 +22,7 @@ import time
 from typing import Any, Callable, Mapping, Optional, Tuple
 
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
-from galileo_interfaces.msg import HalStatus, MotionOutcome
+from galileo_interfaces.msg import HalStatus, LocalizationState, MotionOutcome
 from galileo_interfaces.srv import EmergencyStop
 from nav_msgs.msg import Odometry
 import rclpy
@@ -41,7 +41,7 @@ WallContactTuple = Tuple[int, float, float]
 RECALIBRATION_BACKOFF = 0.20
 # Residual left by the chassis settling against the wall between the correction
 # and the next published sample. It is not correction error: the correction
-# itself is exact by construction.
+# itself sets the nominal pose only; sensorless evidence retains uncertainty.
 CONTACT_SETTLING = 0.005
 CONTACT_SETTLING_ANGLE = 0.02
 
@@ -125,6 +125,7 @@ class ContractProbe(Node):
         self.odom_pose: Optional[PoseTuple] = None
         self.map_from_odom: Optional[PoseTuple] = None
         self.pose: Optional[PoseTuple] = None
+        self.localization: Optional[LocalizationState] = None
         self.odom_frames_valid = False
         self.status: Optional[HalStatus] = None
         self.estop_state: Optional[bool] = None
@@ -133,6 +134,9 @@ class ContractProbe(Node):
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
+        )
+        self.create_subscription(
+            LocalizationState, '/localization/state', self._on_localization, state_qos,
         )
         self.create_subscription(Odometry, '/odom', self._on_odom, 10)
         self.create_subscription(TFMessage, '/tf', self._on_tf, 10)
@@ -163,7 +167,6 @@ class ContractProbe(Node):
             float(message.pose.pose.position.y),
             _yaw(message.pose.pose.orientation),
         )
-        self._update_map_pose()
 
     def _on_tf(self, message: TFMessage) -> None:
         for transform in message.transforms:
@@ -176,11 +179,10 @@ class ContractProbe(Node):
                     float(transform.transform.translation.y),
                     _yaw(transform.transform.rotation),
                 )
-        self._update_map_pose()
 
-    def _update_map_pose(self) -> None:
-        if self.map_from_odom is not None and self.odom_pose is not None:
-            self.pose = _compose(self.map_from_odom, self.odom_pose)
+    def _on_localization(self, message: LocalizationState) -> None:
+        self.localization = message
+        self.pose = (message.pose.x, message.pose.y, message.pose.theta)
 
     def _on_status(self, message: HalStatus) -> None:
         self.status = message
@@ -229,7 +231,10 @@ def run_hal_contract(
     geometry: Mapping[str, float],
 ) -> RecalibrationMeasurement:
     """Run the public contract unchanged against simulation or future CAN/HIL."""
-    probe.wait_for(lambda: probe.pose is not None, 10.0, 'REP-105 initial pose')
+    probe.wait_for(
+        lambda: probe.pose is not None and probe.odom_frames_valid,
+        10.0, 'localization and REP-105 odometry',
+    )
     assert probe.pose is not None
     assert probe.odom_frames_valid
     assert math.hypot(
@@ -478,7 +483,7 @@ def _run_recalibration_contract(
     handle = wait_goal(probe, probe.recalibrate.send_goal_async(goal))
     assert handle.accepted
     result = wait_goal(probe, handle.get_result_async(), timeout=30.0).result
-    assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
+    assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, result.outcome.detail
 
     probe.wait_for(
         lambda: probe.map_from_odom is not None

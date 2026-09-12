@@ -1,0 +1,13 @@
+# Only configured sources may grant permission. Every required source must
+# provide fresh permission. Clearing one cause never clears another.
+# Issuance time in synchronized SYSTEM/UTC time, never simulated /clock.
+# Allowed grants expire duration seconds after issuance, including transport delay.
+builtin_interfaces/Time issued_at
+string session_id
+string source
+uint64 sequence
+bool allowed
+float32 duration
+---
+bool accepted
+string detail

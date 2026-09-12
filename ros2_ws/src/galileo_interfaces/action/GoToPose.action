@@ -1,6 +1,7 @@
 # Déplacement point-à-point en 3 temps : rotation initiale -> translation -> rotation finale.
 # Goal
 galileo_interfaces/Pose2D target   # cible en repère table
+string lease_id             # empty only for unowned diagnostic motion
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

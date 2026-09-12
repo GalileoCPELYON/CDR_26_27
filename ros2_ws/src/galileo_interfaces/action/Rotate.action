@@ -1,6 +1,7 @@
 # Rotation sur place.
 # Goal
 float32 angle                # rad, relatif au cap courant, chemin court modulo 2*pi
+string lease_id             # empty only for unowned diagnostic motion
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

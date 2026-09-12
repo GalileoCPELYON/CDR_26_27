@@ -31,6 +31,7 @@ from galileo_config.geometry import (
     yaw_from_quaternion,
 )
 from galileo_config.walls import Wall, wall_contact, WallContact
+from galileo_hal_sim.authority import MotionAuthority
 from galileo_hal_sim.controller import (
     ControllerConfig,
     ControlStep,
@@ -51,13 +52,15 @@ from galileo_hal_sim.recalibration import (
     ContactVerdict,
     corrected_map_from_odom,
     is_within_reach,
+    plausible_contact,
     RecalibrationConfig,
     validate_config as validate_recalibration_config,
 )
+from galileo_hal_sim.uncertainty import ErrorBounds
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
-from galileo_interfaces.msg import HalStatus, MotionOutcome
-from galileo_interfaces.srv import EmergencyStop
-from geometry_msgs.msg import TransformStamped, Twist
+from galileo_interfaces.msg import DriveCommand, HalStatus, LocalizationState, MotionOutcome
+from galileo_interfaces.srv import EmergencyStop, MotionLease, SetMotionPermit
+from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -82,6 +85,19 @@ class HalSim(Node):
         self._declare_parameters()
         self._load_parameters()
 
+        self._authority = MotionAuthority(self._permit_sources)
+        self._motion_authority_generation = 0
+        self._command_sequence = 0
+        self._source_reset = False
+        self._motion_deadline = math.inf
+        error_profile = {
+            'distance_fraction': abs(1.0 - 1.0 / self._error_model.distance_scale) + 0.01,
+            'heading_rate': abs(self._error_model.heading_drift_rate) + 0.001,
+        }
+        self._local_bounds = ErrorBounds(**error_profile)
+        self._map_bounds = ErrorBounds(**error_profile)
+        self._last_contact_wall = -1
+        self._last_contact_stamp: Any = None
         self._pose_lock = threading.Lock()
         self._state_lock = threading.Lock()
         self._action_lock = threading.Lock()
@@ -139,41 +155,54 @@ class HalSim(Node):
         )
 
         self._cmd_pub = self.create_publisher(
-            Twist,
-            '/sim/cmd_vel_raw',
+            DriveCommand,
+            'sim/cmd_vel_raw',
             command_qos,
         )
-        self._odom_pub = self.create_publisher(Odometry, '/odom', odom_qos)
+        self._odom_pub = self.create_publisher(Odometry, 'odom', odom_qos)
+        self._localization_pub = self.create_publisher(
+            LocalizationState, 'localization/state', state_qos,
+        )
         self._estop_pub = self.create_publisher(
             Bool,
-            '/emergency_stop/active',
+            'emergency_stop/active',
             state_qos,
         )
         self._status_pub = self.create_publisher(
             HalStatus,
-            '/hal/status',
+            'hal/status',
             state_qos,
         )
         self._diagnostics_pub = self.create_publisher(
             DiagnosticArray,
-            '/diagnostics',
+            'diagnostics',
             QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE),
         )
         self._tf = TransformBroadcaster(self)
         self.create_subscription(
             Odometry,
-            '/sim/odom_raw',
+            'sim/odom_raw',
             self._on_raw_odom,
             raw_odom_qos,
             callback_group=odom_callbacks,
         )
         self.create_service(
             EmergencyStop,
-            '/emergency_stop',
+            'emergency_stop',
             self._on_emergency_stop,
             callback_group=estop_callbacks,
         )
 
+        authority_callbacks = MutuallyExclusiveCallbackGroup()
+        self.create_service(
+            MotionLease, 'motion/lease', self._on_lease,
+            callback_group=authority_callbacks,
+        )
+        self.create_service(
+            SetMotionPermit, 'motion/permit', self._on_permit,
+            callback_group=authority_callbacks,
+        )
+        self._stop()
         self._publish_estop_state()
         # Deadlines stay on the steady clock and on time.monotonic(): the HAL
         # contract is backend neutral, so the simulated backend must age
@@ -198,6 +227,10 @@ class HalSim(Node):
         )
 
     def _declare_parameters(self) -> None:
+        self.declare_parameter('safety.required_permits', rclpy.Parameter.Type.STRING_ARRAY)
+        self.declare_parameter('frames.map', 'map')
+        self.declare_parameter('frames.odom', 'odom')
+        self.declare_parameter('frames.base', 'base_footprint')
         self.declare_parameter('field.length_x', 0.0)
         self.declare_parameter('field.width_y', 0.0)
         self.declare_parameter('robot.footprint_radius', 0.0)
@@ -227,6 +260,11 @@ class HalSim(Node):
         self.declare_parameter('recalibrate.contact_progress', 0.0)
         self.declare_parameter('recalibrate.contact_margin', 0.0)
         self.declare_parameter('recalibrate.max_approach', 0.0)
+        self.declare_parameter('recalibrate.max_contact_error', 0.12)
+        self.declare_parameter('recalibrate.max_heading_error', 0.15)
+        for wall in ('north', 'south', 'east', 'west'):
+            self.declare_parameter(f'docking.{wall}.min', 0.0)
+            self.declare_parameter(f'docking.{wall}.max', 0.0)
         self.declare_parameter('timeout.rotate', 0.0)
         self.declare_parameter('timeout.translate', 0.0)
         self.declare_parameter('timeout.go_to_pose', 0.0)
@@ -236,6 +274,14 @@ class HalSim(Node):
         def value(name: str) -> Any:
             return self.get_parameter(name).value
 
+        self._docking = {
+            index: (float(value(f'docking.{wall}.min')), float(value(f'docking.{wall}.max')))
+            for index, wall in enumerate(('north', 'south', 'east', 'west'))
+        }
+        self._permit_sources = list(self.get_parameter_or('safety.required_permits').value or [])
+        self._map_frame = str(value('frames.map'))
+        self._odom_frame = str(value('frames.odom'))
+        self._base_frame = str(value('frames.base'))
         self._field_length = float(value('field.length_x'))
         self._field_width = float(value('field.width_y'))
         self._footprint_radius = float(value('robot.footprint_radius'))
@@ -278,6 +324,8 @@ class HalSim(Node):
             contact_progress=float(value('recalibrate.contact_progress')),
             contact_margin=float(value('recalibrate.contact_margin')),
             max_approach=float(value('recalibrate.max_approach')),
+            max_contact_error=float(value('recalibrate.max_contact_error')),
+            max_heading_error=float(value('recalibrate.max_heading_error')),
         )
         self._approach_config = approach_controller_config(
             self._controller_config,
@@ -364,6 +412,22 @@ class HalSim(Node):
         validate_recalibration_config(self._recalibration_config)
 
     def _on_raw_odom(self, message: Odometry) -> None:
+        if self._source_reset:
+            return
+        seconds = _stamp_seconds(message.header.stamp)
+        with self._pose_lock:
+            previous = self._truth_seconds
+        if previous is not None and seconds < previous - 0.5:
+            self._source_reset = True
+            self._record_fault('odometry clock reset: restart from a known pose')
+            return
+        quaternion = message.pose.pose.orientation
+        components = [quaternion.x, quaternion.y, quaternion.z, quaternion.w]
+        if not all(math.isfinite(item) for item in components) or not math.isclose(
+            sum(item * item for item in components), 1.0, abs_tol=1e-3,
+        ):
+            self._record_fault('invalid source odometry quaternion; restart with a known pose')
+            return
         truth = Pose(
             x=float(message.pose.pose.position.x),
             y=float(message.pose.pose.position.y),
@@ -380,15 +444,20 @@ class HalSim(Node):
         seconds = _stamp_seconds(message.header.stamp)
         with self._pose_lock:
             previous = self._truth_seconds
+            # Duplicates and reordering never renew measurement freshness or
+            # move the integration baseline. Clock reset requires a new launch
+            # from a known starting pose, not an invented continuation.
+            if previous is not None and seconds <= previous:
+                return
+            elapsed = seconds - previous if previous is not None else 0.0
+            sample = self._odometry.update(truth, elapsed)
             self._truth_seconds = seconds
-            sample = self._odometry.update(
-                truth,
-                seconds - previous if previous is not None else 0.0,
-            )
             self._pose = compose_pose(self._map_from_odom, sample.pose)
             self._pose_monotonic = time.monotonic()
             self._latest_sample = sample
             self._latest_stamp = message.header.stamp
+            self._local_bounds.advance(sample.linear * elapsed, elapsed)
+            self._map_bounds.advance(sample.linear * elapsed, elapsed)
             self._invalid_odom_received = False
         self._ensure_action_servers()
 
@@ -411,13 +480,71 @@ class HalSim(Node):
             published = (int(stamp.sec), int(stamp.nanosec))
             if published == self._published_stamp:
                 return
+            state = self._localization_message()
         self._publish_public_pose(sample, stamp, correction)
+        self._localization_pub.publish(state)
         with self._pose_lock:
             self._published_stamp = published
             self._published_correction_revision = max(
                 self._published_correction_revision,
                 correction_revision,
             )
+
+    def _localization_message(self) -> LocalizationState:
+        """Snapshot pose and its revision together while holding _pose_lock."""
+        message = LocalizationState()
+        message.stamp = self._latest_stamp
+        message.session_id = self._authority.session
+        message.correction_revision = self._correction_revision
+        assert self._pose is not None
+        for output, pose in ((message.pose, self._pose),
+                             (message.map_from_odom, self._map_from_odom)):
+            output.x, output.y, output.theta = pose.x, pose.y, pose.theta
+        message.error_bound_x = self._map_bounds.x
+        message.error_bound_y = self._map_bounds.y
+        message.error_bound_theta = self._map_bounds.theta
+        message.valid = time.monotonic() - self._pose_monotonic <= self._odom_stale_timeout
+        message.last_contact_wall = self._last_contact_wall
+        message.contact_evidence = (
+            LocalizationState.CONTACT_INFERRED if self._last_contact_wall >= 0
+            else LocalizationState.CONTACT_NONE
+        )
+        if self._last_contact_stamp is not None:
+            message.last_contact_stamp = self._last_contact_stamp
+        return message
+
+    def _on_lease(self, request: Any, response: Any) -> Any:
+        with self._state_lock:
+            response.accepted, response.detail = self._authority.lease_request(
+                int(request.operation), request.session_id, request.lease_id,
+                float(request.duration), self._motion_reserved, time.monotonic(),
+            )
+            response.session_id = self._authority.session
+            response.lease_id = self._authority.lease
+            response.remaining = max(0.0, self._authority.lease_deadline - time.monotonic())
+            response.motion_active = self._motion_reserved
+        if request.operation == MotionLease.Request.RELEASE and response.accepted:
+            self._stop()
+        return response
+
+    def _on_permit(self, request: Any, response: Any) -> Any:
+        duration = float(request.duration)
+        if request.allowed:
+            issued = float(request.issued_at.sec) + float(request.issued_at.nanosec) * 1e-9
+            age = time.time() - issued
+            if not math.isfinite(duration) or not 0.0 <= age < duration <= 1.0:
+                response.accepted = False
+                response.detail = 'permit grant is stale, future-dated or invalid'
+                return response
+            duration -= age
+        with self._state_lock:
+            response.accepted, response.detail = self._authority.set_permit(
+                request.session_id, request.source, int(request.sequence),
+                bool(request.allowed), duration, time.monotonic(),
+            )
+        if response.accepted and not request.allowed:
+            self._stop()
+        return response
 
     def _publish_public_pose(
         self,
@@ -427,22 +554,28 @@ class HalSim(Node):
     ) -> None:
         output = Odometry()
         output.header.stamp = stamp
-        output.header.frame_id = 'odom'
-        output.child_frame_id = 'base_footprint'
+        output.header.frame_id = self._odom_frame
+        output.child_frame_id = self._base_frame
         output.pose.pose.position.x = sample.pose.x
         output.pose.pose.position.y = sample.pose.y
         output.pose.pose.orientation.z = math.sin(sample.pose.theta / 2.0)
         output.pose.pose.orientation.w = math.cos(sample.pose.theta / 2.0)
         output.twist.twist.linear.x = sample.linear
         output.twist.twist.angular.z = sample.angular
+        with self._pose_lock:
+            output.pose.covariance = self._local_bounds.covariance()
+        output.twist.covariance = [0.0] * 36
+        for index, variance in ((0, 0.0009), (7, 0.0009), (35, 0.0001),
+                                (14, 1e6), (21, 1e6), (28, 1e6)):
+            output.twist.covariance[index] = variance
         self._odom_pub.publish(output)
 
         self._tf.sendTransform(
             [
-                self._transform_message('map', 'odom', correction, stamp),
+                self._transform_message(self._map_frame, self._odom_frame, correction, stamp),
                 self._transform_message(
-                    'odom',
-                    'base_footprint',
+                    self._odom_frame,
+                    self._base_frame,
                     sample.pose,
                     stamp,
                 ),
@@ -458,7 +591,7 @@ class HalSim(Node):
             self._goto_server = ActionServer(
                 self,
                 GoToPose,
-                '/motion/go_to_pose',
+                'motion/go_to_pose',
                 execute_callback=self._execute_goto,
                 goal_callback=self._admit_goto,
                 cancel_callback=self._accept_cancel,
@@ -467,7 +600,7 @@ class HalSim(Node):
             self._rotate_server = ActionServer(
                 self,
                 Rotate,
-                '/motion/rotate',
+                'motion/rotate',
                 execute_callback=self._execute_rotate,
                 goal_callback=self._admit_rotate,
                 cancel_callback=self._accept_cancel,
@@ -476,7 +609,7 @@ class HalSim(Node):
             self._translate_server = ActionServer(
                 self,
                 Translate,
-                '/motion/translate',
+                'motion/translate',
                 execute_callback=self._execute_translate,
                 goal_callback=self._admit_translate,
                 cancel_callback=self._accept_cancel,
@@ -485,7 +618,7 @@ class HalSim(Node):
             self._recalibrate_server = ActionServer(
                 self,
                 Recalibrate,
-                '/motion/recalibrate',
+                'motion/recalibrate',
                 execute_callback=self._execute_recalibrate,
                 goal_callback=self._admit_recalibrate,
                 cancel_callback=self._accept_cancel,
@@ -508,12 +641,14 @@ class HalSim(Node):
                 self._footprint_radius,
             ),
             'GoToPose target is invalid or outside field bounds',
+            request.lease_id,
         )
 
     def _admit_rotate(self, request: Rotate.Goal) -> GoalResponse:
         return self._reserve_if(
             math.isfinite(float(request.angle)),
             'Rotate angle must be finite',
+            request.lease_id,
         )
 
     def _admit_translate(self, request: Translate.Goal) -> GoalResponse:
@@ -535,19 +670,25 @@ class HalSim(Node):
         return self._reserve_if(
             valid,
             'Translate target is invalid or outside field bounds',
+            request.lease_id,
         )
 
     def _admit_recalibrate(self, request: Recalibrate.Goal) -> GoalResponse:
         try:
             contact = self._wall_contact(int(request.wall))
         except ValueError:
-            return self._reserve_if(False, 'Recalibrate wall constant is unknown')
+            return self._reserve_if(
+                False, 'Recalibrate wall constant is unknown', request.lease_id,
+            )
         pose, _ = self._pose_snapshot()
+        lower, upper = self._docking[int(request.wall)]
+        tangent = (pose.x if int(request.wall) < 2 else pose.y) if pose else math.inf
         return self._reserve_if(
-            pose is not None
+            pose is not None and lower <= tangent <= upper
             and is_within_reach(pose, contact, self._recalibration_config),
-            'Recalibrate target wall is farther than the approach budget; '
+            'Recalibrate pose is outside the docking zone or approach budget; '
             'navigate closer to the edge first',
+            request.lease_id,
         )
 
     def _wall_contact(self, wall: int) -> WallContact:
@@ -558,7 +699,9 @@ class HalSim(Node):
             self._bumper_offset,
         )
 
-    def _reserve_if(self, valid: bool, invalid_reason: str) -> GoalResponse:
+    def _reserve_if(
+        self, valid: bool, invalid_reason: str, lease_id: str = '',
+    ) -> GoalResponse:
         if not valid:
             self.get_logger().warning(invalid_reason)
             return GoalResponse.REJECT
@@ -570,10 +713,13 @@ class HalSim(Node):
             )
             return GoalResponse.REJECT
         with self._state_lock:
+            if not self._authority.permits_goal(lease_id, time.monotonic()):
+                self.get_logger().warning('Motion rejected: ownership or safety permit missing')
+                return GoalResponse.REJECT
             if self._fault_detail:
                 self.get_logger().warning(
                     f'Motion rejected: HAL is faulted ({self._fault_detail}); '
-                    'clear it with EmergencyStop(engage=false)'
+                    'source resets require restart; other faults require e-stop acknowledgement'
                 )
                 return GoalResponse.REJECT
             if self._estopped:
@@ -584,6 +730,7 @@ class HalSim(Node):
                 return GoalResponse.REJECT
             self._motion_reserved = True
             self._motion_estop_generation = self._estop_generation
+            self._motion_authority_generation = self._authority.generation
         self._publish_health()
         return GoalResponse.ACCEPT
 
@@ -603,7 +750,18 @@ class HalSim(Node):
         # terminal-state or stop ordering can never land on some of them and be
         # forgotten on the others.
         try:
+            with self._state_lock:
+                self._motion_deadline = time.monotonic() + {
+                    'GoToPose': self._goto_timeout, 'Rotate': self._rotate_timeout,
+                    'Translate': self._translate_timeout, 'Recalibrate': self._recalibrate_timeout,
+                }[label]
             code, detail = run()
+            if isinstance(result, Recalibrate.Result):
+                with self._pose_lock:
+                    result.session_id = self._authority.session
+                    result.correction_revision = self._correction_revision
+                    if self._latest_stamp is not None:
+                        result.stamp = self._latest_stamp
             self._set_goal_terminal_state(goal_handle, code)
             result.outcome = self._make_outcome(code, detail)
             return result
@@ -630,7 +788,9 @@ class HalSim(Node):
         """Run a single-controller motion action."""
         def run() -> Tuple[int, str]:
             controller = MotionController(self._controller_config)
-            start_motion(controller, self._require_pose(), time.monotonic())
+            start_motion(
+                controller, self._require_pose(), self.get_clock().now().nanoseconds * 1e-9,
+            )
             return self._run_controller(goal_handle, controller, feedback)
 
         return self._execute_action(goal_handle, label, result, run)
@@ -749,7 +909,7 @@ class HalSim(Node):
         facing.start_rotate(
             pose,
             normalize_angle(contact.heading - pose.theta),
-            time.monotonic(),
+            self.get_clock().now().nanoseconds * 1e-9,
             deadline - time.monotonic(),
         )
         code, detail = self._run_controller(
@@ -766,7 +926,7 @@ class HalSim(Node):
         approach.start_translate(
             pose,
             budget,
-            time.monotonic(),
+            self.get_clock().now().nanoseconds * 1e-9,
             deadline - time.monotonic(),
         )
         code, detail = self._run_controller(
@@ -774,7 +934,24 @@ class HalSim(Node):
             approach,
             feedback(Recalibrate.Feedback.PHASE_APPROACH),
         )
-        verdict = classify_approach(code)
+        contact_pose = self._require_pose()
+        wall = int(goal_handle.request.wall)
+        lower, upper = self._docking[wall]
+        tangent = contact_pose.x if wall < 2 else contact_pose.y
+        verdict = classify_approach(
+            code, lower <= tangent <= upper
+            and plausible_contact(contact_pose, contact, self._recalibration_config),
+        )
+        if verdict is ContactVerdict.UNCONFIRMED:
+            return (
+                MotionOutcome.CONTACT_UNCONFIRMED,
+                f'unconfirmed stall: normal residual '
+                f'{abs(contact.measured(contact_pose) - contact.coordinate):.3f} m, '
+                f'heading residual '
+                f'{abs(normalize_angle(contact_pose.theta - contact.heading)):.3f} rad; '
+                f'docking span [{lower:.3f}, {upper:.3f}], tangent {tangent:.3f}; '
+                'pose not corrected',
+            )
         if verdict is ContactVerdict.PROPAGATE:
             return code, detail
         if verdict is ContactVerdict.NO_CONTACT:
@@ -783,15 +960,18 @@ class HalSim(Node):
                 f'travelled the whole {budget:.3f} m approach budget without '
                 'touching the wall; the table pose was left uncorrected',
             )
-        if not self._apply_wall_contact(contact):
+        if not self._apply_wall_contact(contact, int(goal_handle.request.wall)):
             return (
                 MotionOutcome.ODOM_STALE,
                 'wall contact reached and the correction was computed, but '
                 'fresh odometry did not arrive to publish it',
             )
-        return MotionOutcome.SUCCEEDED, 'wall contact reached; table pose corrected'
+        return (
+            MotionOutcome.CONTACT_INFERRED,
+            'sensorless wall contact inferred; uncertainty retained',
+        )
 
-    def _apply_wall_contact(self, contact: WallContact) -> bool:
+    def _apply_wall_contact(self, contact: WallContact, wall: int = -1) -> bool:
         """Move the whole correction into map -> odom and publish it."""
         with self._pose_lock:
             sample = self._latest_sample
@@ -802,7 +982,15 @@ class HalSim(Node):
                 sample.pose,
                 contact,
             )
+            before = self._pose
+            corrected = compose_pose(correction, sample.pose)
+            # A stall is not an independent observation. Recentring the pose
+            # must retain every location admitted before the inference.
+            assert before is not None
+            self._map_bounds.recenter(before, corrected)
             self._map_from_odom = correction
+            self._last_contact_wall = wall
+            self._last_contact_stamp = self._latest_stamp
             self._correction_revision += 1
             correction_revision = self._correction_revision
             corrected = compose_pose(correction, sample.pose)
@@ -842,10 +1030,20 @@ class HalSim(Node):
         last_feedback = -math.inf
         while rclpy.ok():
             with self._state_lock:
+                self._authority.refresh(time.monotonic())
+                authority_lost = (
+                    self._authority.generation != self._motion_authority_generation
+                    or bool(self._authority.causes(time.monotonic()))
+                )
+                faulted = bool(self._fault_detail)
                 estop_active = self._estopped
                 estop_generation_changed = (
                     self._estop_generation != self._motion_estop_generation
                 )
+            if authority_lost:
+                return MotionOutcome.AUTHORITY_LOST, 'motion ownership or a safety permit expired'
+            if faulted:
+                return MotionOutcome.INTERNAL_ERROR, 'latched HAL fault'
             pose, age = self._pose_snapshot()
             safety = evaluate_motion_safety(
                 bool(goal_handle.is_cancel_requested),
@@ -865,7 +1063,9 @@ class HalSim(Node):
                     f'{self._odom_stale_timeout:.3f}s',
                 )
             now = time.monotonic()
-            step = controller.step(pose, now)
+            if now >= self._motion_deadline:
+                return MotionOutcome.TIMEOUT, 'total monotonic action deadline exceeded'
+            step = controller.step(pose, self.get_clock().now().nanoseconds * 1e-9)
             self._publish_command(step.command.linear, step.command.angular)
             if step.state == StepState.RUNNING:
                 if now - last_feedback >= self._feedback_period:
@@ -891,11 +1091,11 @@ class HalSim(Node):
                 self._estop_generation += 1
                 cleared_fault = ''
             else:
-                # Re-arming is the documented recovery path, and the only one:
-                # without it a single internal error would pin the backend in
-                # FAULT until the process is restarted.
-                cleared_fault = self._fault_detail
-                self._fault_detail = ''
+                # Ordinary faults can be acknowledged; a source-clock reset
+                # needs a new backend session and pose initialization.
+                cleared_fault = '' if self._source_reset else self._fault_detail
+                if not self._source_reset:
+                    self._fault_detail = ''
             response.active = self._estopped
         if request.engage:
             self._stop()
@@ -916,6 +1116,8 @@ class HalSim(Node):
 
     def _publish_health(self) -> None:
         status = self._status_message()
+        if not status.motion_active:
+            self._stop()
         self._status_pub.publish(status)
 
         diagnostic = DiagnosticStatus()
@@ -962,12 +1164,20 @@ class HalSim(Node):
 
         message = HalStatus()
         message.backend = 'sim'
+        with self._state_lock:
+            message.session_id = self._authority.session
+            message.inhibit_causes = list(self._authority.causes(time.monotonic()))
+            message.lease_id = self._authority.lease
+        message.motion_permitted = not (message.inhibit_causes or estopped or fault_detail)
         message.motion_active = motion_active
         message.emergency_stop_active = estopped
         message.odom_age = -1.0 if math.isinf(age) else float(age)
         if fault_detail:
             message.state = HalStatus.FAULT
             message.detail = fault_detail
+        elif message.inhibit_causes:
+            message.state = HalStatus.DEGRADED
+            message.detail = 'missing safety permits: ' + ', '.join(message.inhibit_causes)
         elif estopped:
             message.state = HalStatus.ESTOPPED
             message.detail = 'software emergency stop active'
@@ -1020,28 +1230,40 @@ class HalSim(Node):
         self._stop()
         with self._state_lock:
             self._motion_reserved = False
+            self._motion_deadline = math.inf
         self._publish_health()
 
     def _publish_command(self, linear: float = 0.0, angular: float = 0.0) -> None:
+        # Final inhibition and publish are serialized with e-stop engagement.
+        # BEST_EFFORT / depth 1 keeps this critical section off reliable flows.
         with self._state_lock:
-            inhibited = self._estopped or (
-                self._motion_reserved
-                and self._estop_generation != self._motion_estop_generation
+            now = time.monotonic()
+            self._authority.refresh(now)
+            inhibited = self._estopped or bool(self._fault_detail) or bool(
+                self._authority.causes(now)
+            ) or (
+                self._motion_reserved and (
+                    self._estop_generation != self._motion_estop_generation
+                    or self._authority.generation != self._motion_authority_generation
+                )
             )
-        if inhibited:
-            linear = 0.0
-            angular = 0.0
-        message = Twist()
-        message.linear.x = float(linear)
-        message.angular.z = float(angular)
-        self._cmd_pub.publish(message)
+            message = DriveCommand()
+            message.session_id = self._authority.session
+            self._command_sequence += 1
+            message.sequence = self._command_sequence
+            message.valid_until = min(
+                now + 0.15, self._authority.deadline(now), self._motion_deadline,
+            )
+            message.linear = 0.0 if inhibited else float(linear)
+            message.angular = 0.0 if inhibited else float(angular)
+            self._cmd_pub.publish(message)
 
     def _stop(self) -> None:
         self._publish_command()
 
     @staticmethod
     def _set_goal_terminal_state(goal_handle: Any, code: int) -> None:
-        if code == MotionOutcome.SUCCEEDED:
+        if code in (MotionOutcome.SUCCEEDED, MotionOutcome.CONTACT_INFERRED):
             goal_handle.succeed()
         elif code == MotionOutcome.CANCELED:
             goal_handle.canceled()
@@ -1075,7 +1297,11 @@ class HalSim(Node):
     def destroy_node(self) -> None:
         """Command a stop before releasing ROS entities."""
         if rclpy.ok(context=self.context):
-            self._stop()
+            try:
+                self._stop()
+            except Exception:
+                if rclpy.ok(context=self.context):
+                    raise
         super().destroy_node()
 
 

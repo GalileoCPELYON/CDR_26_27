@@ -1,6 +1,7 @@
 # Translation en ligne droite.
 # Goal
 float32 distance                # m, signé (+ avant / - arrière), cap initial conservé
+string lease_id             # empty only for unowned diagnostic motion
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

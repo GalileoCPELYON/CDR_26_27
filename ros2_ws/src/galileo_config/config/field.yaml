@@ -1,6 +1,6 @@
 # Authoritative competition-field configuration. Values remain provisional until
 # the 2027 rules are released. SI units only: metres and radians.
-schema_version: 1
+schema_version: 2
 
 field:
   length_x: 3.0
@@ -16,3 +16,11 @@ start_pose:
     x: 0.25
     y: 0.25
     theta: 0.0
+
+# Approved contact spans (tangential coordinates). These are docking locations,
+# not evidence that a moving opponent has left the approach corridor clear.
+docking:
+  north: [0.20, 2.80]
+  south: [0.20, 2.80]
+  east: [0.20, 1.80]
+  west: [0.20, 1.80]

@@ -12,169 +12,192 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Execute a planned route using only the public HAL motion contract."""
+"""Execute routes under expiring HAL ownership with bounded fault recovery."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 import threading
 import time
 from typing import Any, List, Optional, Tuple
 
-from galileo_config.geometry import is_pose_within_field, Pose, yaw_from_quaternion
+from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
 from galileo_interfaces.action import GoToPose, NavigateTo
-from galileo_interfaces.msg import MotionOutcome
-from galileo_navigation.planner import (
-    plan_straight_route,
-    RouteConfig,
-    validate_route_config,
-)
+from galileo_interfaces.msg import LocalizationState, MotionOutcome
+from galileo_interfaces.srv import MotionLease
+from galileo_navigation.planner import plan_straight_route, RouteConfig, validate_route_config
 import rclpy
 from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from tf2_ros import Buffer, TransformListener
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_srvs.srv import Trigger
+
+
+class RouteStopped(Exception):
+    """A route must stop and reconcile before reporting this outcome."""
+
+    def __init__(self, code: int, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code
+
+
+@dataclass
+class RouteTransaction:
+    """Own every pending remote operation until terminal state or lease expiry."""
+
+    session: str
+    revision: int
+    deadline: float
+    lease: str = ''
+    pending: Any = None
+    handle: Any = None
+    result: Any = None
+    renewal: Any = None
+    renew_at: float = 0.0
+    renew_deadline: float = 0.0
+    unsettled: bool = False
 
 
 class Navigation(Node):
-    """Turn a target pose into waypoints and drive them through the HAL."""
+    """Plan from coherent localization state and own the complete route."""
 
     def __init__(self) -> None:
         super().__init__('navigation')
         self._declare_parameters()
         self._load_parameters()
-
         self._route_lock = threading.Lock()
+        self._pose_lock = threading.Lock()
         self._route_active = False
+        self._faulted = False
+        self._localization: Optional[LocalizationState] = None
+        self._pose_received = 0.0
         self._server: Optional[ActionServer] = None
-
-        # The action client must be serviced while the server callback is
-        # blocked waiting for its result, so the two live in different groups
-        # under a multi-threaded executor.
         self._client_callbacks = ReentrantCallbackGroup()
         self._server_callbacks = ReentrantCallbackGroup()
-        readiness_callbacks = MutuallyExclusiveCallbackGroup()
-
-        self._tf_buffer = Buffer()
-        self._tf_listener = TransformListener(self._tf_buffer, self)
         self._goto = ActionClient(
-            self,
-            GoToPose,
-            '/motion/go_to_pose',
-            callback_group=self._client_callbacks,
+            self, GoToPose, 'motion/go_to_pose', callback_group=self._client_callbacks,
         )
-        # Deadlines stay on monotonic wall time for the same reason the HAL
-        # keeps them there: the layer must behave identically whichever backend
-        # is answering.
+        self._lease_client = self.create_client(
+            MotionLease, 'motion/lease', callback_group=self._client_callbacks,
+        )
+        self.create_service(
+            Trigger, 'navigation/recover', self._recover,
+            callback_group=MutuallyExclusiveCallbackGroup(),
+        )
+        self.create_subscription(
+            LocalizationState, 'localization/state', self._on_localization,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                       durability=DurabilityPolicy.TRANSIENT_LOCAL),
+        )
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(
-            0.2,
-            self._advertise_when_ready,
-            callback_group=readiness_callbacks,
-            clock=self._steady_clock,
-        )
-        self.get_logger().info(
-            'Navigation initialized; waiting for the HAL and a table pose'
+            0.2, self._advertise_when_ready,
+            callback_group=MutuallyExclusiveCallbackGroup(), clock=self._steady_clock,
         )
 
     def _declare_parameters(self) -> None:
-        self.declare_parameter('field.length_x', 0.0)
-        self.declare_parameter('field.width_y', 0.0)
-        self.declare_parameter('robot.footprint_radius', 0.0)
-        self.declare_parameter('route.max_segment_length', 0.0)
-        self.declare_parameter('route.arrival_tolerance', 0.0)
-        self.declare_parameter('waypoint_timeout', 0.0)
+        for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
+                     'route.max_segment_length', 'route.arrival_tolerance',
+                     'waypoint_timeout'):
+            self.declare_parameter(name, 0.0)
+        self.declare_parameter('route.timeout', 90.0)
+        self.declare_parameter('pose_timeout', 0.5)
+        self.declare_parameter('transport_timeout', 0.5)
+        self.declare_parameter('lease_duration', 0.8)
 
     def _load_parameters(self) -> None:
-        def value(name: str) -> Any:
-            return self.get_parameter(name).value
+        def value(name: str) -> float:
+            return float(self.get_parameter(name).value)
 
-        self._field_length = float(value('field.length_x'))
-        self._field_width = float(value('field.width_y'))
-        self._footprint_radius = float(value('robot.footprint_radius'))
-        self._waypoint_timeout = float(value('waypoint_timeout'))
+        self._field_length = value('field.length_x')
+        self._field_width = value('field.width_y')
+        self._footprint_radius = value('robot.footprint_radius')
+        self._waypoint_timeout = value('waypoint_timeout')
+        self._route_timeout = value('route.timeout')
+        self._pose_timeout = value('pose_timeout')
+        self._transport_timeout = value('transport_timeout')
+        self._lease_duration = value('lease_duration')
         self._route_config = RouteConfig(
-            max_segment_length=float(value('route.max_segment_length')),
-            arrival_tolerance=float(value('route.arrival_tolerance')),
+            value('route.max_segment_length'), value('route.arrival_tolerance'),
         )
-        positive = {
-            'field.length_x': self._field_length,
-            'field.width_y': self._field_width,
-            'robot.footprint_radius': self._footprint_radius,
-            'waypoint_timeout': self._waypoint_timeout,
-        }
-        invalid = [
-            name
-            for name, item in positive.items()
-            if not math.isfinite(item) or item <= 0.0
-        ]
-        if invalid:
-            raise ValueError(f"parameters must be positive: {', '.join(invalid)}")
+        for name, item in vars(self).copy().items():
+            if name in ('_field_length', '_field_width', '_footprint_radius',
+                        '_waypoint_timeout', '_route_timeout', '_pose_timeout',
+                        '_transport_timeout', '_lease_duration'):
+                if not math.isfinite(item) or item <= 0.0:
+                    raise ValueError(f'{name} must be finite and positive')
+        if self._lease_duration > 1.0:
+            raise ValueError('lease_duration must not exceed the HAL maximum of 1 second')
         validate_route_config(self._route_config)
 
+    @staticmethod
+    def _seconds(message: LocalizationState) -> float:
+        return float(message.stamp.sec) + float(message.stamp.nanosec) * 1e-9
+
+    def _on_localization(self, message: LocalizationState) -> None:
+        pose = Pose(message.pose.x, message.pose.y, message.pose.theta)
+        bounds = (message.error_bound_x, message.error_bound_y, message.error_bound_theta)
+        if not message.session_id or not is_finite_pose(pose) or not all(
+            math.isfinite(item) and item >= 0.0 for item in bounds
+        ):
+            return
+        with self._pose_lock:
+            old = self._localization
+            if old is not None and old.session_id == message.session_id:
+                if self._seconds(message) <= self._seconds(old):
+                    return
+                if message.correction_revision < old.correction_revision:
+                    return
+            self._localization = message
+            self._pose_received = time.monotonic()
+
+    def _snapshot(self) -> Optional[LocalizationState]:
+        with self._pose_lock:
+            message, received = self._localization, self._pose_received
+        if message is None or not message.valid:
+            return None
+        age = self.get_clock().now().nanoseconds * 1e-9 - self._seconds(message)
+        if not -0.1 <= age <= self._pose_timeout:
+            return None
+        if time.monotonic() - received > self._pose_timeout:
+            return None
+        return message
+
+    def _table_pose(self) -> Optional[Pose]:
+        state = self._snapshot()
+        if state is None:
+            return None
+        return Pose(state.pose.x, state.pose.y, state.pose.theta)
+
     def _advertise_when_ready(self) -> None:
-        """Announce navigation only once it can actually drive somewhere."""
-        # Accepting a goal before the HAL answers or before a table pose exists
-        # would turn a startup race into a mission failure at the worst moment.
-        if self._server is not None:
+        if self._server is not None or self._snapshot() is None:
             return
-        if not self._goto.server_is_ready():
-            return
-        if self._table_pose() is None:
+        if not self._goto.server_is_ready() or not self._lease_client.service_is_ready():
             return
         self._server = ActionServer(
-            self,
-            NavigateTo,
-            '/navigation/navigate_to',
-            execute_callback=self._execute_route,
-            goal_callback=self._admit_route,
-            cancel_callback=self._accept_cancel,
-            callback_group=self._server_callbacks,
+            self, NavigateTo, 'navigation/navigate_to',
+            execute_callback=self._execute_route, goal_callback=self._admit_route,
+            cancel_callback=self._accept_cancel, callback_group=self._server_callbacks,
         )
         self.get_logger().info('Navigation is READY')
 
-    def _table_pose(self) -> Optional[Pose]:
-        """Read the public REP-105 pose, never a backend-private topic."""
-        try:
-            transform = self._tf_buffer.lookup_transform(
-                'map',
-                'base_footprint',
-                rclpy.time.Time(),
-            )
-        except Exception:  # tf2 raises several unrelated lookup errors
-            return None
-        return Pose(
-            x=float(transform.transform.translation.x),
-            y=float(transform.transform.translation.y),
-            theta=yaw_from_quaternion(transform.transform.rotation),
-        )
-
     def _admit_route(self, request: NavigateTo.Goal) -> GoalResponse:
-        target = Pose(
-            float(request.target.x),
-            float(request.target.y),
-            float(request.target.theta),
-        )
+        target = Pose(request.target.x, request.target.y, request.target.theta)
         if not is_pose_within_field(
-            target,
-            self._field_length,
-            self._field_width,
-            self._footprint_radius,
-        ):
-            self.get_logger().warning(
-                'Route rejected: target is invalid or outside field bounds'
-            )
+            target, self._field_length, self._field_width, self._footprint_radius,
+        ) or not math.isfinite(request.timeout) or request.timeout < 0.0:
             return GoalResponse.REJECT
-        if self._table_pose() is None:
-            self.get_logger().warning('Route rejected: no table pose available')
+        state = self._snapshot()
+        if state is None or state.correction_revision < request.min_correction_revision:
+            return GoalResponse.REJECT
+        if request.expected_session_id and request.expected_session_id != state.session_id:
             return GoalResponse.REJECT
         with self._route_lock:
-            if self._route_active:
-                self.get_logger().warning(
-                    'Route rejected: another route is already running'
-                )
+            if self._route_active or self._faulted:
                 return GoalResponse.REJECT
             self._route_active = True
         return GoalResponse.ACCEPT
@@ -183,168 +206,232 @@ class Navigation(Node):
     def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
+    @staticmethod
+    def _await(future: Any, timeout: float, tick: Any = None) -> Any:
+        """Bound every RPC wait, including shutdown and a never-completing future."""
+        deadline = time.monotonic() + timeout
+        done = threading.Event()
+        future.add_done_callback(lambda _: done.set())
+        while not future.done():
+            if time.monotonic() >= deadline:
+                raise RouteStopped(
+                    MotionOutcome.TRANSPORT_LOST, 'HAL response deadline expired',
+                )
+            if tick is not None:
+                tick()
+            done.wait(min(0.02, max(0.0, deadline - time.monotonic())))
+        if tick is not None:
+            tick()
+        return future.result()
+
+    def _lease_request(self, operation: int, tx: RouteTransaction) -> Any:
+        request = MotionLease.Request()
+        request.operation = operation
+        request.session_id = tx.session
+        request.lease_id = tx.lease
+        request.duration = self._lease_duration
+        return self._lease_client.call_async(request)
+
+    def _tick(self, tx: RouteTransaction, goal: Any) -> None:
+        if not rclpy.ok():
+            raise RouteStopped(MotionOutcome.TRANSPORT_LOST, 'ROS is shutting down')
+        if goal.is_cancel_requested:
+            raise RouteStopped(MotionOutcome.CANCELED, 'route canceled')
+        now = time.monotonic()
+        if now >= tx.deadline:
+            raise RouteStopped(MotionOutcome.TIMEOUT, 'total route deadline expired')
+        state = self._snapshot()
+        if state is None:
+            raise RouteStopped(MotionOutcome.ODOM_STALE, 'localization is stale')
+        if state.session_id != tx.session or state.correction_revision != tx.revision:
+            raise RouteStopped(
+                MotionOutcome.POSE_CHANGED, 'localization session or revision changed',
+            )
+        if tx.renewal is not None:
+            if tx.renewal.done():
+                reply = tx.renewal.result()
+                if (not reply.accepted or reply.session_id != tx.session
+                        or reply.lease_id != tx.lease):
+                    raise RouteStopped(
+                        MotionOutcome.AUTHORITY_LOST, 'motion lease was lost',
+                    )
+                tx.renewal = None
+            elif now >= tx.renew_deadline:
+                raise RouteStopped(
+                    MotionOutcome.TRANSPORT_LOST, 'lease renewal response lost',
+                )
+        if tx.lease and tx.renewal is None and now >= tx.renew_at:
+            tx.renewal = self._lease_request(MotionLease.Request.RENEW, tx)
+            tx.renew_deadline = now + self._transport_timeout
+            tx.renew_at = now + self._lease_duration / 3.0
+
+    def _settle(self, tx: RouteTransaction) -> bool:
+        """Stop renewing, drain if possible, otherwise wait for independent expiry."""
+        settled = not tx.unsettled
+        try:
+            if tx.handle is None and tx.pending is not None and tx.pending.done():
+                candidate = tx.pending.result()
+                if candidate.accepted:
+                    tx.handle = candidate
+                else:
+                    settled = True
+            if tx.handle is not None and tx.unsettled:
+                tx.handle.cancel_goal_async()
+                result = tx.result or tx.handle.get_result_async()
+                self._await(result, self._transport_timeout)
+                settled = True
+            if tx.lease:
+                reply = self._await(
+                    self._lease_request(MotionLease.Request.RELEASE, tx),
+                    self._transport_timeout,
+                )
+                settled = settled and reply.accepted and reply.session_id == tx.session
+        except Exception as error:
+            self.get_logger().warning(f'Motion reconciliation: {error}')
+            settled = False
+        if not settled:
+            # At most one renewal is outstanding. It cannot revive an expired
+            # lease; even if processed at the last instant, it can extend the
+            # last grant by only one more duration. The drive watchdog enforces
+            # that expiry independently of the HAL action callback.
+            deadline = time.monotonic() + 2.0 * self._lease_duration + 0.2
+            while time.monotonic() < deadline:
+                time.sleep(0.02)
+            with self._route_lock:
+                self._faulted = True
+        return settled
+
     def _execute_route(self, goal_handle: Any) -> NavigateTo.Result:
         result = NavigateTo.Result()
+        tx: Optional[RouteTransaction] = None
+        code: int = MotionOutcome.INTERNAL_ERROR
+        detail = 'route did not execute'
         try:
-            code, detail = self._drive_route(goal_handle)
-            if code == MotionOutcome.SUCCEEDED:
-                goal_handle.succeed()
-            elif code == MotionOutcome.CANCELED:
-                goal_handle.canceled()
-            else:
-                goal_handle.abort()
-            result.outcome = self._outcome(code, detail)
-            return result
-        except Exception as error:  # defensive boundary around a robot command
-            self.get_logger().error(f'Route failed internally: {error}')
-            goal_handle.abort()
-            result.outcome = self._outcome(
-                MotionOutcome.INTERNAL_ERROR,
-                str(error),
+            state = self._snapshot()
+            if state is None:
+                raise RouteStopped(MotionOutcome.ODOM_STALE, 'no fresh localization')
+            request = goal_handle.request
+            if (state.correction_revision < request.min_correction_revision
+                    or (request.expected_session_id
+                        and state.session_id != request.expected_session_id)):
+                raise RouteStopped(MotionOutcome.POSE_CHANGED, 'goal localization epoch changed')
+            budget = request.timeout or self._route_timeout
+            tx = RouteTransaction(
+                state.session_id, state.correction_revision,
+                time.monotonic() + min(budget, self._route_timeout),
             )
-            return result
+            reply = self._await(
+                self._lease_request(MotionLease.Request.ACQUIRE, tx), self._transport_timeout,
+            )
+            if not reply.accepted or reply.session_id != tx.session:
+                raise RouteStopped(MotionOutcome.HAL_REJECTED, reply.detail)
+            tx.lease = reply.lease_id
+            code, detail = self._drive_route(goal_handle, tx)
+        except RouteStopped as error:
+            code, detail = error.code, str(error)
+        except Exception as error:
+            code, detail = MotionOutcome.INTERNAL_ERROR, str(error)
+            self.get_logger().error(f'Route failed internally: {error}')
         finally:
+            if tx is not None and not self._settle(tx):
+                code = MotionOutcome.TRANSPORT_LOST
+                detail = 'motion authority expired; navigation requires explicit recovery'
             with self._route_lock:
+                if code == MotionOutcome.TRANSPORT_LOST:
+                    self._faulted = True
                 self._route_active = False
+        if code == MotionOutcome.SUCCEEDED:
+            goal_handle.succeed()
+        elif code == MotionOutcome.CANCELED:
+            goal_handle.canceled()
+        else:
+            goal_handle.abort()
+        result.outcome = self._outcome(code, detail)
+        return result
 
-    def _drive_route(self, goal_handle: Any) -> Tuple[int, str]:
+    def _drive_route(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
+        self._tick(tx, goal)
         start = self._table_pose()
-        if start is None:
-            return MotionOutcome.ODOM_STALE, 'no table pose to plan from'
-        target = Pose(
-            float(goal_handle.request.target.x),
-            float(goal_handle.request.target.y),
-            float(goal_handle.request.target.theta),
-        )
+        assert start is not None
+        target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
         route = plan_straight_route(start, target, self._route_config)
-        self.get_logger().info(
-            f'Route planned: {len(route)} waypoint(s) to '
-            f'x={target.x:.3f} y={target.y:.3f}'
-        )
+        self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
-            self._publish_feedback(goal_handle, index, route, waypoint)
-            code, detail = self._drive_waypoint(goal_handle, waypoint)
+            self._tick(tx, goal)
+            self._publish_feedback(goal, index, route, waypoint)
+            code, detail = self._drive_waypoint(goal, waypoint, tx)
             if code != MotionOutcome.SUCCEEDED:
-                # The HAL verdict is propagated untranslated: strategy must be
-                # able to tell an obstacle from a timeout without guessing.
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
         return MotionOutcome.SUCCEEDED, 'route completed'
 
-    def _publish_feedback(
-        self,
-        goal_handle: Any,
-        index: int,
-        route: List[Pose],
-        waypoint: Pose,
-    ) -> None:
-        message = NavigateTo.Feedback()
-        message.waypoint_index = index
-        message.waypoint_count = len(route)
-        message.waypoint.x = waypoint.x
-        message.waypoint.y = waypoint.y
-        message.waypoint.theta = waypoint.theta
-        goal_handle.publish_feedback(message)
-
     def _drive_waypoint(
-        self,
-        goal_handle: Any,
-        waypoint: Pose,
+        self, goal: Any, waypoint: Pose, tx: RouteTransaction,
     ) -> Tuple[int, str]:
         motion = GoToPose.Goal()
-        motion.target.x = waypoint.x
-        motion.target.y = waypoint.y
-        motion.target.theta = waypoint.theta
-        handle, admission_timed_out = self._await(
-            self._goto.send_goal_async(motion),
-            goal_handle,
-            self._waypoint_timeout,
+        motion.target.x, motion.target.y, motion.target.theta = (
+            waypoint.x, waypoint.y, waypoint.theta,
         )
-        # Once a goal request has left this process, timing out locally is not
-        # enough to prove that the HAL did not accept it. Wait for the handle,
-        # then cancel and drain any late acceptance before releasing the route.
-        if admission_timed_out:
-            if handle.accepted:
-                self._cancel_and_drain(handle, goal_handle)
-            return (
-                MotionOutcome.TIMEOUT,
-                'the HAL did not answer the goal before the waypoint deadline',
-            )
-        if goal_handle.is_cancel_requested:
-            if handle.accepted:
-                return self._cancel_and_drain(handle, goal_handle)
-            return MotionOutcome.CANCELED, 'route canceled before HAL acceptance'
-        if not handle.accepted:
-            return MotionOutcome.BLOCKED, 'the HAL rejected the waypoint'
-        outcome, result_timed_out = self._await(
-            handle.get_result_async(),
-            goal_handle,
-            self._waypoint_timeout,
-            cancelable=handle,
+        motion.lease_id = tx.lease
+        tx.handle, tx.result = None, None
+        tx.unsettled = True
+        tx.pending = self._goto.send_goal_async(motion)
+        tx.handle = self._await(
+            tx.pending, self._transport_timeout, lambda: self._tick(tx, goal),
         )
-        if result_timed_out:
-            return (
-                MotionOutcome.TIMEOUT,
-                'the HAL did not report a result before the waypoint deadline; '
-                'the motion was canceled and drained',
-            )
+        if not tx.handle.accepted:
+            tx.handle = None
+            tx.unsettled = False
+            return MotionOutcome.HAL_REJECTED, 'HAL rejected the waypoint'
+        tx.result = tx.handle.get_result_async()
+        outcome = self._await(tx.result, self._waypoint_timeout, lambda: self._tick(tx, goal))
+        tx.unsettled = False
         return int(outcome.result.outcome.code), str(outcome.result.outcome.detail)
 
-    def _cancel_and_drain(
-        self,
-        handle: Any,
-        goal_handle: Any,
-    ) -> Tuple[int, str]:
-        """Cancel an accepted HAL goal and wait until it is no longer active."""
-        # There is deliberately no second local timeout here. Returning while
-        # the lower layer may still be driving would free _route_active and let
-        # the caller start another route on top of an unsettled motion.
-        handle.cancel_goal_async()
-        outcome, _ = self._await(
-            handle.get_result_async(),
-            goal_handle,
-            math.inf,
+    def _publish_feedback(
+        self, goal: Any, index: int, route: List[Pose], waypoint: Pose,
+    ) -> None:
+        message = NavigateTo.Feedback()
+        message.waypoint_index, message.waypoint_count = index, len(route)
+        message.waypoint.x, message.waypoint.y, message.waypoint.theta = (
+            waypoint.x, waypoint.y, waypoint.theta,
         )
-        return int(outcome.result.outcome.code), str(outcome.result.outcome.detail)
+        goal.publish_feedback(message)
 
-    @staticmethod
-    def _await(
-        future: Any,
-        goal_handle: Any,
-        timeout: float,
-        cancelable: Optional[Any] = None,
-    ) -> Tuple[Any, bool]:
-        """Wait for a HAL future and report whether its deadline was crossed."""
-        done = threading.Event()
-        future.add_done_callback(lambda _future: done.set())
-        deadline = time.monotonic() + timeout
-        forwarded = False
-        timed_out = False
-        while not done.wait(0.02):
-            if not timed_out and time.monotonic() >= deadline:
-                timed_out = True
-            if (
-                cancelable is not None
-                and not forwarded
-                and (goal_handle.is_cancel_requested or timed_out)
-            ):
-                # Cancelling a route means cancelling the motion it is running;
-                # crossing the navigation deadline has the same safety rule.
-                cancelable.cancel_goal_async()
-                forwarded = True
-        if not timed_out and time.monotonic() >= deadline:
-            timed_out = True
-        return future.result(), timed_out
+    def _recover(self, _request: Any, response: Any) -> Any:
+        with self._route_lock:
+            if self._route_active:
+                response.message = 'a route is still settling'
+                return response
+        state = self._snapshot()
+        if state is None:
+            response.message = 'fresh localization is required'
+            return response
+        try:
+            tx = RouteTransaction(state.session_id, state.correction_revision, 0.0)
+            reply = self._await(
+                self._lease_request(MotionLease.Request.QUERY, tx), self._transport_timeout,
+            )
+            response.success = bool(
+                reply.accepted and reply.session_id == tx.session
+                and not reply.lease_id and not reply.motion_active
+            )
+            response.message = 'reconciled and idle' if response.success else 'HAL is not idle'
+            if response.success:
+                with self._route_lock:
+                    self._faulted = False
+        except Exception as error:
+            response.message = str(error)
+        return response
 
     @staticmethod
     def _outcome(code: int, detail: str) -> MotionOutcome:
         outcome = MotionOutcome()
-        outcome.code = int(code)
-        outcome.detail = detail
+        outcome.code, outcome.detail = int(code), detail
         return outcome
 
 
 def main() -> None:
-    """Run navigation with concurrent server and client callbacks."""
+    """Run navigation with concurrent server, client and state callbacks."""
     rclpy.init()
     node = Navigation()
     executor = MultiThreadedExecutor(num_threads=4)

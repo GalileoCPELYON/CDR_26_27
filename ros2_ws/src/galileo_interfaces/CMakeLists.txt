@@ -7,16 +7,21 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 
 set(msg_files
   "msg/Pose2D.msg"
   "msg/MotionOutcome.msg"
   "msg/HalStatus.msg"
+  "msg/LocalizationState.msg"
+  "msg/DriveCommand.msg"
 )
 set(srv_files
   "srv/SetActuator.srv"
   "srv/SetLeds.srv"
   "srv/EmergencyStop.srv"
+  "srv/MotionLease.srv"
+  "srv/SetMotionPermit.srv"
 )
 set(action_files
   "action/GoToPose.action"
@@ -30,6 +35,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   ${msg_files}
   ${srv_files}
   ${action_files}
+  DEPENDENCIES builtin_interfaces
 )
 
 ament_export_dependencies(rosidl_default_runtime)

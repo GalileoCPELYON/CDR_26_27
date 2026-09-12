@@ -167,11 +167,12 @@ software-only.
 
 ### `galileo_navigation`
 
-Expose `/navigation/navigate_to`, lit la pose table par TF, découpe la ligne
+Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state`, découpe la ligne
 droite vers la cible en segments bornés puis les exécute via `GoToPose`. Il ne
 connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
 `MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
-termine le goal HAL avant que la route soit libérée.
+réconcilie le goal HAL avant de libérer la route. Si le transport manque, la
+lease expire indépendamment et la navigation exige une récupération explicite.
 
 ### `galileo_hal_contract_tests`
 
@@ -213,7 +214,8 @@ Le slot de mouvement est une ressource exclusive réservée atomiquement. Deux
 goals simultanés ne peuvent donc pas être acceptés par deux callbacks concurrents.
 
 Le contrôleur de simulation est indépendant de ROS : il reçoit une pose et un
-temps monotonic, puis retourne un état et une commande. L’adaptateur ROS possède
+temps de mesure ROS, puis retourne un état et une commande. Les échéances de
+sûreté restent monotoniques et indépendantes de cette horloge. L’adaptateur ROS possède
 les actions, les messages, les QoS et la concurrence. Cette séparation rend la
 machine d’état testable sans DDS ni Gazebo.
 
@@ -253,11 +255,16 @@ comme un progrès.
 
 ### `Recalibrate`
 
-Le goal désigne uniquement un bord. Le HAL oriente le robot face à ce bord,
-accoste jusqu’à constater une perte de progression, puis corrige dans
-`map → odom` la coordonnée normale au mur et le cap. La coordonnée tangentielle
-reste inchangée. La réussite n’est publiée qu’après l’envoi effectif du TF
-corrigé ; l’absence de contact renvoie `NO_CONTACT` sans correction.
+Le goal désigne un bord et porte la lease de la manœuvre. Le HAL vérifie la
+zone d'approche configurée, oriente le robot et accoste avec une surcourse bornée.
+Un arrêt plausible autorise `CONTACT_INFERRED` : correction nominale de la
+normale et du cap dans `map → odom`, sans modifier la tangentielle ni réduire
+l'incertitude. Un blocage précoce ou de travers donne `CONTACT_UNCONFIRMED` ;
+une approche complète sans blocage donne `NO_CONTACT`.
+
+Le résultat fournit session et révision. Le consommateur attend d'observer cette
+révision dans `localization/state` avant d'utiliser la nouvelle pose. Le contrat
+courant et les modalités de lease sont détaillés dans `hal_contract.md` (v0.2).
 
 ## 6. Répartition Raspberry Pi / STM32
 

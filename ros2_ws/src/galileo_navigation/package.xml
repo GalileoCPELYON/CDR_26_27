@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>galileo_navigation</name>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <description>Navigation : pose cible vers waypoints, exécutés par les actions publiques du HAL.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
@@ -11,7 +11,8 @@
   <depend>galileo_config</depend>
   <depend>galileo_interfaces</depend>
   <depend>geometry_msgs</depend>
-  <depend>tf2_ros</depend>
+  <depend>std_srvs</depend>
+  <depend>std_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

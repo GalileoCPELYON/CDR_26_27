@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 import time
 
+from galileo_interfaces.msg import DriveCommand
 from geometry_msgs.msg import Twist
 import rclpy
 from rclpy.clock import Clock, ClockType
@@ -35,12 +36,15 @@ class CommandWatchdog(Node):
         self.declare_parameter('check_period', 0.0)
         self._timeout = float(self.get_parameter('command_timeout').value)
         period = float(self.get_parameter('check_period').value)
-        if self._timeout <= 0.0 or period <= 0.0:
+        if not all(math.isfinite(v) and v > 0.0 for v in (self._timeout, period)):
             raise ValueError('watchdog timing must be loaded from hal_sim.yaml')
         # Already due: until the HAL proves it is alive, the output stays zero.
         self._deadline = time.monotonic()
         self._expired = True
         self._last_command_nonzero = False
+        self._session = ''
+        self._sequence = -1
+        self._retired_sessions: set[str] = set()
 
         raw_qos = QoSProfile(
             depth=1,
@@ -52,12 +56,12 @@ class CommandWatchdog(Node):
         )
         self._publisher = self.create_publisher(
             Twist,
-            '/sim/cmd_vel',
+            'sim/cmd_vel',
             bridge_qos,
         )
         self.create_subscription(
-            Twist,
-            '/sim/cmd_vel_raw',
+            DriveCommand,
+            'sim/cmd_vel_raw',
             self._on_command,
             raw_qos,
         )
@@ -69,21 +73,39 @@ class CommandWatchdog(Node):
         )
         self._publish_stop()
 
-    def _on_command(self, message: Twist) -> None:
-        if not all(
-            math.isfinite(value)
-            for value in (message.linear.x, message.angular.z)
-        ):
-            self.get_logger().error('Rejected non-finite private velocity command')
+    def _on_command(self, message: DriveCommand) -> None:
+        now = time.monotonic()
+        if not all(math.isfinite(value) for value in (
+            message.linear, message.angular, message.valid_until,
+        )) or not message.session_id:
+            self._deadline = now
             self._publish_stop()
-            self._expired = True
             return
-        self._deadline = time.monotonic() + self._timeout
-        self._last_command_nonzero = (
-            abs(message.linear.x) + abs(message.angular.z) > 0.0
-        )
+        if message.session_id in self._retired_sessions:
+            return
+        if message.session_id != self._session:
+            # New publishers establish their session with zero. A delayed
+            # command from an old HAL can never restart the drive.
+            if self._session and (message.linear != 0.0 or message.angular != 0.0):
+                self._publish_stop()
+                return
+            if self._session:
+                self._retired_sessions.add(self._session)
+            self._session = message.session_id
+            self._sequence = -1
+        if message.sequence <= self._sequence:
+            return
+        self._sequence = message.sequence
+        self._deadline = min(message.valid_until, now + self._timeout)
+        if self._deadline <= now:
+            self._publish_stop()
+            return
+        output = Twist()
+        output.linear.x = message.linear
+        output.angular.z = message.angular
+        self._last_command_nonzero = abs(message.linear) + abs(message.angular) > 0.0
         self._expired = False
-        self._publisher.publish(message)
+        self._publisher.publish(output)
 
     def _stop_when_expired(self) -> None:
         # Zero is republished on every tick, not once: the Gazebo differential
@@ -107,7 +129,11 @@ class CommandWatchdog(Node):
     def destroy_node(self) -> None:
         """Publish a final stop before releasing ROS entities."""
         if rclpy.ok(context=self.context):
-            self._publish_stop()
+            try:
+                self._publish_stop()
+            except Exception:
+                if rclpy.ok(context=self.context):
+                    raise
         super().destroy_node()
 
 

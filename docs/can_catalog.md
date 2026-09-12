@@ -56,3 +56,24 @@ Avant de figer ou générer le catalogue Phase 4, ajouter obligatoirement :
 - version de protocole et négociation de capacités ;
 - corrélation des réponses de services actionneurs/LEDs ;
 - tests encode/decode, doublons, ordre inversé et réponses obsolètes.
+
+## Exigences transactionnelles v0.2 pour la Phase 4
+
+Les nouveaux services ROS sont exécutables en simulation ; les convertir en
+trames reste un travail firmware/Pi à réaliser avant activation matérielle :
+
+- négocier version, identifiant de boot, capacités et empreinte de configuration
+  avant d'autoriser les moteurs ; un changement de boot invalide goals et leases ;
+- corréler admission, feedback, annulation et résultat par session + transaction ;
+  dédupliquer une commande répétée sans exécuter deux fois son effet ;
+- associer chaque mouvement à une propriété expirante appliquée **sur le MCU** ;
+  les pertes de Pi, de bus et de renouvellement arrêtent sans dépendre de ROS ;
+- transporter pose, correction et révision comme un état cohérent (assemblage
+  atomique si plusieurs trames), dater à la mesure et détecter pertes/retards ;
+- documenter conversion d'horloge, incertitude de synchronisation, wrap des
+  compteurs et ordre de priorité arrêt/annulation/commande ; ne pas copier un
+  timestamp monotone Python dans une horloge MCU indépendante ;
+- rendre les résultats terminaux consultables après une réponse perdue ;
+  une reconnexion réconcilie puis reste arrêtée, sans replay automatique ;
+- tester ces propriétés avec pertes, doublons, réordonnancement, reboot et
+  saturation du bus avant de déclarer le backend compatible v0.2.

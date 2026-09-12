@@ -1,4 +1,4 @@
-navigation:
+/**/navigation:
   ros__parameters:
     route:
       # Longueur maximale d'un segment. Chaque waypoint relance le 3 temps du

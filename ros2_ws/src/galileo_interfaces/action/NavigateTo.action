@@ -3,6 +3,9 @@
 # backend actif ni le détail de l'asservissement (ADR-021).
 # Goal
 galileo_interfaces/Pose2D target   # cible en repère table
+string expected_session_id   # empty accepts the current session
+uint64 min_correction_revision
+float32 timeout             # total route budget in steady seconds; 0 = default
 ---
 # Result
 # Résultat du HAL sur le waypoint qui a terminé l'itinéraire, propagé tel quel :

@@ -1,6 +1,6 @@
 # Authoritative mechanical configuration. Provisional values must be replaced by
 # measurements of the real chassis. SI units only.
-schema_version: 1
+schema_version: 2
 
 robot:
   footprint:
@@ -8,6 +8,8 @@ robot:
     width_y: 0.22
     # The chassis reaches the lower face of the high-mounted LiDAR.
     height_z: 0.28
+    ground_clearance: 0.035
+    front_contact_offset: 0.125
   drive:
     wheel_separation: 0.22
     wheel_radius: 0.035

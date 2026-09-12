@@ -5,7 +5,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 
 ## Disponible — fondation software-only Phases 0–2
 
-- Contrats ROS 2 v0.1 pour les quatre actions de mouvement, la navigation,
+- Contrats ROS 2 v0.2 pour les quatre actions de mouvement, la navigation,
   l’e-stop logiciel, les résultats communs et l’état du HAL.
 - Modèle Gazebo provisoire généré depuis la configuration mécanique validée.
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
@@ -15,19 +15,23 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   déterministe) : la vérité terrain Gazebo n'est jamais republiée, si bien que
   les couches supérieures sont développées contre un robot qui se trompe sur sa
   position, comme le vrai. Voir ADR-019.
-- **Recalage par contact mur servi** : le HAL oriente le robot face au bord
-  visé, accoste jusqu'à la perte de progression, puis écrit toute la correction
-  dans `map → odom`. Un contact fixe la coordonnée normale au mur et le cap, et
-  rien d'autre ; un accostage qui ne touche rien renvoie `NO_CONTACT` sans
-  corriger la pose, un mur hors du budget d'accostage fait rejeter le goal, et
-  le succès n'est rendu qu'après publication effective de la correction. Voir
-  ADR-020.
-- **Navigation** : `NavigateTo` transforme une pose cible en waypoints en ligne
-  droite, bornés en longueur, exécutés uniquement par `GoToPose`. Le résultat du
-  HAL est propagé sans traduction. Un timeout ou une annulation ne libère la
-  route qu'après l'arrêt terminal du goal HAL délégué. Voir ADR-021.
+- **Accostage sensorless borné** : approche lente avec surcourse dans les zones
+  configurées, rejet des blocages précoces ou de travers, correction nominale
+  `CONTACT_INFERRED`. Un mur n'est pas identifié par le blocage seul ; aucune
+  réduction d'incertitude n'est revendiquée. Voir ADR-022.
+- **Localisation cohérente** : pose table, correction, session, révision, date
+  source et enveloppes d'erreur dans `localization/state`. Les doublons ne
+  rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
+- **Navigation** : ligne droite segmentée exécutée par `GoToPose` sous une lease
+  pour toute la route. Attentes bornées, nettoyage sur exception et annulation,
+  expiration indépendante puis récupération explicite si le transport est perdu.
+- **Permissions indépendantes** : les sources configurées doivent toutes fournir
+  un accord frais. Aucun composant match/perception n'est simulé par un stub ;
+  la liste de sources est vide dans le POC actuel.
 - Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
+  Les commandes portent session, séquence et expiration ; un paquet retardé
+  ne peut pas renouveler un mouvement expiré.
 - Ponts Gazebo séparés pour horloge, odométrie et commandes : aucun flux ne peut
   bloquer la fraîcheur d'un autre ; le rendu est désactivé en mode headless.
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
@@ -46,11 +50,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   couleurs : les **mêmes** waypoints sont parcourus avec puis sans recalage, et
   l'erreur est mesurée sur la vérité terrain du simulateur à l'arrivée. Sans
   contact mur, la routine **manque** sa tolérance de mission ; avec deux
-  contacts perpendiculaires, elle la tient avec une marge d'un facteur cinq à
-  dix. C'est la vérification qui rend la dérive ADR-019 et sa correction
+  contacts perpendiculaires, elle la tient avec une amélioration minimale exigée d’un facteur deux. C'est la vérification qui rend la dérive ADR-019 et sa correction
   observables ensemble plutôt que séparément.
 - Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
-  headless et construction de l’image `amd64`/`arm64`.
+  headless sur runners natifs `amd64`/`arm64` et construction de l’image
+  multiarchitecture. La CI archive l’ID de l’image et son inventaire de paquets.
+- Bringup paramétrable par namespace, frames préfixées et partition Gazebo
+  isolée ; test live d’expiration de propriété dans un namespace imbriqué.
 
 ## Défini mais volontairement indisponible
 
@@ -78,8 +84,8 @@ robot réel. Ils ne sont pas une spécification.
 |---|---|
 | Écart de cap réel après contact mur | ≈ 0,002 rad |
 | Erreur de cap accumulée avant l'accostage, corrigée par le contact | ≈ 0,05 rad |
-| Erreur de position à l'arrivée, routine **sans** recalage | 0,09 – 0,13 m |
-| Erreur de position à l'arrivée, routine **avec** recalage | 0,009 – 0,019 m |
+| Erreur de position à l'arrivée, routine **sans** recalage | 0,0926 – 0,1263 m |
+| Erreur de position à l'arrivée, routine **avec** recalage | 0,0105 – 0,0189 m |
 
 ## Limite externe observée
 
@@ -96,7 +102,16 @@ Gazebo.
 
 Les dimensions de table et la pose de départ vivent dans `field.yaml`. La
 géométrie du châssis, des roues motrices, des roues d’odométrie et des capteurs
-vit dans `robot.yaml` ; la distance de contact du recalage en est déduite
-(`footprint.length_x / 2`) et n’est répétée nulle part. Elles restent provisoires jusqu’au règlement 2027 et à la
+vit dans `robot.yaml` ; la distance de contact du recalage y est explicite
+(`footprint.front_contact_offset`) et n’est répétée nulle part. Elles restent provisoires jusqu’au règlement 2027 et à la
 validation mécanique, mais constituent déjà l’unique entrée runtime des launches
 et des modèles générés.
+
+
+## Passage v0.1 → v0.2
+
+Reconstruire tous les packages et redémarrer les participants ROS. Les schémas
+`field.yaml` et `robot.yaml` passent à la version 2 : zones d'accostage, garde au
+sol et face de contact deviennent explicites. Les nouveaux champs d'action et
+services sont détaillés dans `hal_contract.md`. Le bilan de correction de la
+revue est dans [stack_hardening.md](stack_hardening.md).

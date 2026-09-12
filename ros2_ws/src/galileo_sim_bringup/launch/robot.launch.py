@@ -17,7 +17,9 @@
 from __future__ import annotations
 
 import glob
+import hashlib
 import os
+import re
 import tempfile
 
 from ament_index_python.packages import (
@@ -100,6 +102,17 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     hal_critical = LaunchConfiguration('hal_critical').perform(context).lower()
     if hal_critical not in ('true', 'false'):
         raise RuntimeError("hal_critical must be exactly 'true' or 'false'")
+    namespace = LaunchConfiguration('namespace').perform(context).strip('/')
+    valid_namespace = r'[A-Za-z_][A-Za-z0-9_]*(/[A-Za-z_][A-Za-z0-9_]*)*'
+    if namespace and not re.fullmatch(valid_namespace, namespace):
+        raise RuntimeError('namespace must contain valid ROS name components')
+    frame_prefix = namespace + '/' if namespace else ''
+    topic_prefix = '/' + frame_prefix + 'sim'
+    model_name = 'galileo_' + namespace.replace('/', '_') if namespace else 'galileo'
+    # Distinct ROS namespaces such as a/b and a_b must not share a world.
+    partition = 'galileo_' + hashlib.sha256(namespace.encode()).hexdigest()[:16]
+    simulation_env = {'GZ_PARTITION': partition} if namespace else {}
+    ros_remappings = [('/clock', 'clock'), ('/tf', 'tf'), ('/tf_static', 'tf_static')]
     start_side = LaunchConfiguration('start_side').perform(context).lower()
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
@@ -116,7 +129,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     )
     robot_document = xacro.process_file(
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
-        mappings=config.robot_xacro_mappings(),
+        mappings={**config.robot_xacro_mappings(), 'sim_topic_prefix': topic_prefix},
     )
     # Resolve every executable before creating the temporary world: a failure
     # here must not leave an orphan file behind, since the cleanup handler is
@@ -135,6 +148,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     temporary_world.write(world_document.toxml())
     temporary_world.close()
     gazebo = ExecuteProcess(
+        additional_env=simulation_env,
         cmd=[
             server_executable,
             temporary_world.name,
@@ -149,34 +163,37 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     gazebo_gui = None
     if gui_value == 'true':
         gazebo_gui = ExecuteProcess(
+            additional_env=simulation_env,
             cmd=[gui_executable, '-v', '1'],
             name='gazebo_gui',
             output='screen',
         )
-    # Only the consumers of simulated time take use_sim_time. The clock bridge
-    # publishes /clock and must never wait on its own output, and the two
-    # Galileo nodes deliberately keep wall-clock deadlines so their timing
-    # semantics match the future CAN backend.
+    # Public timestamps share ROS time. Motion deadlines, owner leases and
+    # command expiry use explicit steady time independently of /clock.
     use_sim_time = {'use_sim_time': True}
     state_publisher = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='robot_state_publisher',
         executable='robot_state_publisher',
         name='robot_state_publisher',
         output='screen',
-        parameters=[{'robot_description': robot_document.toxml()}, use_sim_time],
+        parameters=[{'robot_description': robot_document.toxml(),
+                     'frame_prefix': frame_prefix}, use_sim_time],
     )
     spawn = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_sim',
         executable='create',
         name='spawn_galileo',
         output='screen',
         arguments=[
-            '-topic', 'robot_description', '-name', 'galileo',
+            '-topic', 'robot_description', '-name', model_name,
             '-x', str(start.x), '-y', str(start.y), '-z', '0.0',
             '-Y', str(start.theta),
         ],
     )
     clock_bridge = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_bridge',
         executable='parameter_bridge',
         name='simulation_clock_bridge',
@@ -186,27 +203,30 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         ],
     )
     odometry_bridge = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_bridge',
         executable='parameter_bridge',
         name='simulation_odometry_bridge',
         output='screen',
         parameters=[use_sim_time],
         arguments=[
-            '/sim/odom_raw@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+            f'{topic_prefix}/odom_raw@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         ],
     )
     command_bridge = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_bridge',
         executable='parameter_bridge',
         name='simulation_command_bridge',
         output='screen',
         parameters=[use_sim_time],
         arguments=[
-            '/sim/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+            f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
         ],
     )
     controller_config = os.path.join(hal_share, 'config', 'hal_sim.yaml')
     watchdog = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_hal_sim',
         executable='cmd_watchdog',
         name='sim_command_watchdog',
@@ -214,6 +234,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[controller_config],
     )
     hal = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_hal_sim',
         executable='hal_sim',
         name='hal_sim',
@@ -221,9 +242,14 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[
             controller_config,
             config.hal_parameters(start_side),
+            {'frames.map': frame_prefix + 'map',
+             'frames.odom': frame_prefix + 'odom',
+             'frames.base': frame_prefix + 'base_footprint'},
+            use_sim_time,
         ],
     )
     navigation = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_navigation',
         executable='navigation',
         name='navigation',
@@ -235,6 +261,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
                 'navigation.yaml',
             ),
             config.navigation_parameters(),
+            use_sim_time,
         ],
     )
     cleanup = RegisterEventHandler(
@@ -289,6 +316,7 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription(
         [
             DeclareLaunchArgument('gui', default_value='true'),
+            DeclareLaunchArgument('namespace', default_value=''),
             DeclareLaunchArgument(
                 'hal_critical',
                 default_value='true',

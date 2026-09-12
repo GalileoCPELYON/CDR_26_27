@@ -118,7 +118,7 @@ def test_bumper_offset_comes_from_the_authoritative_footprint() -> None:
 
     assert math.isclose(
         config.robot.bumper_offset,
-        config.robot.footprint['length_x'] / 2.0,
+        config.robot.footprint['front_contact_offset'],
     )
     assert config.hal_parameters('yellow')['robot.bumper_offset'] == (
         config.robot.bumper_offset
@@ -138,8 +138,7 @@ def test_the_chassis_must_be_able_to_touch_the_borders(tmp_path: Path) -> None:
     with open(field_path, encoding='utf-8') as stream:
         field_document = yaml.safe_load(stream)
     radius = field_document['field']['border_height_z'] + 0.01
-    document['robot']['drive']['wheel_radius'] = radius
-    document['robot']['caster']['radius'] = radius
+    document['robot']['footprint']['ground_clearance'] = radius
     invalid_path = tmp_path / 'invalid_robot.yaml'
     invalid_path.write_text(yaml.safe_dump(document), encoding='utf-8')
 

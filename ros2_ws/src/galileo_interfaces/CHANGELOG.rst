@@ -2,6 +2,16 @@
 Changelog for package galileo_interfaces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+0.2.0 (2026-09-11)
+------------------
+* Breaking ROS contract update: rebuild and restart all participants.
+* Add session-bound motion leases and independent expiring safety permissions.
+* Add coherent localization state with source stamp, correction revision and error bounds.
+* Add consumer revision/session requirements and a route execution deadline.
+* Distinguish HAL rejection, transport loss, authority loss and changed localization.
+* Report sensorless docking as CONTACT_INFERRED with retained uncertainty.
+* Add private sequenced, expiring DriveCommand for the same-host simulation watchdog.
+
 0.1.0 (2026-08-10)
 ------------------
 * Establish common motion outcomes and stable motion action semantics.

@@ -109,6 +109,9 @@ def _wall_backoff(config: ProjectConfig) -> float:
 
 def _navigate(probe: SimulationProbe, client: ActionClient, target: Pose) -> None:
     goal = NavigateTo.Goal()
+    assert probe.localization is not None
+    goal.expected_session_id = probe.localization.session_id
+    goal.min_correction_revision = probe.localization.correction_revision
     goal.target.x = target.x
     goal.target.y = target.y
     goal.target.theta = target.theta
@@ -138,8 +141,14 @@ def _square_up(probe: SimulationProbe, wall: Wall) -> None:
         handle.get_result_async(),
         timeout=RECALIBRATE_TIMEOUT,
     ).result
-    assert result.outcome.code == MotionOutcome.SUCCEEDED, (
+    assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, (
         f'{wall.name}: {result.outcome.detail}'
+    )
+    probe.wait_for(
+        lambda: probe.localization is not None
+        and probe.localization.session_id == result.session_id
+        and probe.localization.correction_revision >= result.correction_revision,
+        2.0, 'consumer observation of the recalibration revision',
     )
 
 

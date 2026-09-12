@@ -12,3 +12,7 @@ bool motion_active
 bool emergency_stop_active
 float32 odom_age
 string detail
+string session_id
+string lease_id
+bool motion_permitted
+string[] inhibit_causes

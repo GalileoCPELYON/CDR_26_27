@@ -91,7 +91,7 @@ def hal_parameter(*path: str) -> float:
     )
     with open(config_path, encoding='utf-8') as stream:
         document = yaml.safe_load(stream)
-    value = document['hal_sim']['ros__parameters']
+    value = document['/**/hal_sim']['ros__parameters']
     for key in path:
         value = value[key]
     return float(value)

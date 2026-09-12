@@ -12,11 +12,13 @@ Pour une visite guidée destinée aux développeurs, avec les flux d’exécutio
 les diagrammes de la transition simulation → réel, voir
 [`docs/architecture_guide.md`](docs/architecture_guide.md).
 
-## Environnement reproductible
+## Environnement de développement
 
 La voie supportée est le Dev Container macOS/Linux, disponible en `amd64` et
 `arm64`. L’image de base Ubuntu 26.04 / ROS 2 Lyrical est verrouillée par digest
 et utilise explicitement Cyclone DDS, comme la CI et la future image robot.
+Les paquets apt restent évolutifs ; la CI archive l’ID de l’image effectivement
+testée et l’inventaire des paquets. Ce n’est pas une reconstruction bit à bit.
 
 ```bash
 docker build -t galileo-ros -f .devcontainer/Dockerfile .
@@ -46,7 +48,8 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=false start_side:=yellow
 ```
 
 Utiliser `gui:=true` pour l’interface Gazebo et `start_side:=blue` pour la pose
-miroir générée depuis la configuration. Le futur point d’entrée matériel est
+miroir générée depuis la configuration. `namespace:=team/robot` préfixe les
+interfaces et isole ce simulateur dans sa propre partition Gazebo. Le futur point d’entrée matériel est
 séparé afin que l’image robot ne dépende jamais de Gazebo :
 
 ```bash
@@ -59,15 +62,23 @@ sont pas implémentés et validés.
 ## Contrat public actuel
 
 - actions `/motion/go_to_pose`, `/motion/rotate`, `/motion/translate` et
-  `/motion/recalibrate` (recalage par contact mur) ;
+  `/motion/recalibrate` (accostage sensorless avec position inférée) ;
+- services `/motion/lease` et `/motion/permit` : propriété de manœuvre et
+  permissions indépendantes expirantes ;
 - service `/emergency_stop` et état transient-local
   `/emergency_stop/active` ;
-- `/odom`, `/hal/status`, `/diagnostics` et TF REP-105
+- `/localization/state` (pose cohérente, session, révision, incertitude),
+  `/odom`, `/hal/status`, `/diagnostics` et TF REP-105
   `map -> odom -> base_footprint -> base_link` ;
 - au-dessus du HAL, action `/navigation/navigate_to` : une pose cible devient
-  une route de waypoints exécutée par `GoToPose`.
+  une route bornée de waypoints exécutée par `GoToPose` sous une lease.
+  `/navigation/recover` réarme après une perte de transport réconciliée.
 
 Les topics `/sim/*` sont strictement privés au backend simulation. La
 configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et
 `galileo_config/config/robot.yaml`; les réglages du contrôleur simulé et de son
 watchdog sont séparés dans `galileo_hal_sim/config/hal_sim.yaml`.
+
+Le contrat v0.2 exige une reconstruction de tous les participants. Voir
+[le bilan de durcissement](docs/stack_hardening.md) pour les corrections,
+la migration et les limites restant à valider sur matériel.

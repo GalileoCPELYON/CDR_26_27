@@ -1,11 +1,11 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://galileo.local/schema/robot-v1.json",
+  "$id": "https://galileo.local/schema/robot-v2.json",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "robot"],
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {"const": 2},
     "robot": {
       "type": "object",
       "additionalProperties": false,
@@ -29,11 +29,13 @@
     "positive": {"type": "number", "exclusiveMinimum": 0},
     "footprint": {
       "type": "object", "additionalProperties": false,
-      "required": ["length_x", "width_y", "height_z"],
+      "required": ["length_x", "width_y", "height_z", "ground_clearance", "front_contact_offset"],
       "properties": {
         "length_x": {"$ref": "#/definitions/positive"},
         "width_y": {"$ref": "#/definitions/positive"},
-        "height_z": {"$ref": "#/definitions/positive"}
+        "height_z": {"$ref": "#/definitions/positive"},
+        "ground_clearance": {"type": "number", "minimum": 0},
+        "front_contact_offset": {"$ref": "#/definitions/positive"}
       }
     },
     "drive": {

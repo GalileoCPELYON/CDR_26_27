@@ -332,6 +332,10 @@ du capteur : leur rôle est de forcer les couches hautes à tolérer l'erreur.
 
 ## ADR-020 — Sémantique de contact du recalage mur
 
+> Révisé par ADR-022 : les assertions de contact certain, de lecture TF et
+> d’attente terminale non bornée ci-dessous décrivent la décision historique.
+
+
 **Décision.** Un contact franc contre un bord de table fixe **deux degrés de
 liberté et deux seulement** : la coordonnée **normale** au mur et le **cap**. La
 coordonnée **tangentielle** n'est pas corrigée. La correction est écrite
@@ -408,6 +412,10 @@ contrat.
 
 ## ADR-021 — `galileo_navigation` planifie, le HAL exécute
 
+> Révisé par ADR-022 : les assertions de contact certain, de lecture TF et
+> d’attente terminale non bornée ci-dessous décrivent la décision historique.
+
+
 **Décision.** `galileo_navigation` transforme une pose cible en **liste de
 waypoints** et les exécute **uniquement** via `GoToPose`. Il expose
 `NavigateTo.action` sur `/navigation/navigate_to`, lit la pose publique par
@@ -454,3 +462,38 @@ sortie du règlement.
 **Conséquence.** `galileo_localization` **reste non créé** : le HAL possède la
 pose (ADR-012) et rien n'orchestre encore les recalages. Le paquet ne se
 justifiera que le jour où il arbitrera vraiment.
+
+
+---
+
+## ADR-022 — Propriété bornée et localisation honnête (v0.2)
+
+**Décision.** La route possède une lease de session HAL expirante, avec au plus
+un renouvellement en attente. Toutes les opérations distantes ont une échéance.
+Une issue ambiguë entraîne arrêt par expiration et récupération explicite ; une
+future locale abandonnée n'est pas une preuve d'arrêt physique.
+
+Les permissions de sources indépendantes se combinent par ET, expirent et ne
+reprennent aucun mouvement interrompu. La commande privée du simulateur porte
+sa propre expiration et sa séquence ; l'e-stop sérialise sa décision avec la
+publication finale. L'intégration ignore les doublons et détecte un reset source.
+
+**Localisation.** `LocalizationState` remplace la lecture du dernier TF dans la
+navigation : pose, date source, correction, révision et session sont atomiques.
+Le résultat d'un recalage fournit une barrière de révision que le consommateur
+doit lui-même observer. Les horloges de mesure ROS et de sûreté monotone sont
+séparées explicitement.
+
+**Accostage.** Le matériel reste sans capteur de contact. Une poussée lente avec
+surcourse dans une zone configurée autorise seulement `CONTACT_INFERRED`, après
+vérification du résidu normal et du cap. Une obstruction trop précoce ou de
+travers donne `CONTACT_UNCONFIRMED`. Recentrer la pose nominale ne réduit jamais
+l'enveloppe d'erreur antérieure. L'hypothèse historique « tout blocage est le mur
+et fixe exactement le cap » est abandonnée. Les tests de vérité terrain prouvent
+le scénario simulé, pas l'identification d'un mur dans toutes les situations.
+
+**Évolution.** Schémas de configuration v2, garde au sol et face de contact
+explicites, namespace ROS et partition Gazebo paramétrables. Aucun paquet vide
+n'est créé pour simuler la présence du CAN, de la perception ou de la stratégie.
+Voir `hal_contract.md` pour le contrat courant et `stack_hardening.md` pour les
+limites et portes d'entrée des fonctionnalités futures.

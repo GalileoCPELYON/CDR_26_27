@@ -29,7 +29,7 @@ from jsonschema import Draft7Validator
 import yaml  # type: ignore[import-untyped]
 
 
-EXPECTED_SCHEMA_VERSION = 1
+EXPECTED_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,7 @@ class FieldConfig:
     symmetry_axis_x: float
     border_height_z: float
     yellow_start: Pose
+    docking: Dict[str, Tuple[float, float]]
 
     def start_pose(self, side: str) -> Pose:
         """Return the configured pose or its generated table-symmetry mirror."""
@@ -80,15 +81,13 @@ class RobotConfig:
     @property
     def footprint_radius(self) -> float:
         """Return the robot-centre clearance that holds for any heading."""
-        return 0.5 * math.hypot(
-            self.footprint['length_x'],
-            self.footprint['width_y'],
-        )
+        reach_x = max(self.bumper_offset, self.footprint['length_x'] - self.bumper_offset)
+        return math.hypot(reach_x, 0.5 * self.footprint['width_y'])
 
     @property
     def bumper_offset(self) -> float:
         """Return the reference-point to front-face distance used on contact."""
-        return 0.5 * self.footprint['length_x']
+        return self.footprint['front_contact_offset']
 
 
 @dataclass(frozen=True)
@@ -109,6 +108,9 @@ class ProjectConfig:
             'start_pose.x': start.x,
             'start_pose.y': start.y,
             'start_pose.theta': start.theta,
+            **{f'docking.{wall}.{bound}': span[index]
+               for wall, span in self.field.docking.items()
+               for index, bound in enumerate(('min', 'max'))},
         }
 
     def navigation_parameters(self) -> Dict[str, float]:
@@ -138,6 +140,8 @@ class ProjectConfig:
             'base_y': robot.footprint['width_y'],
             'base_z': robot.footprint['height_z'],
             'base_mass': robot.mass['base'],
+            'ground_clearance': robot.footprint['ground_clearance'],
+            'front_contact_offset': robot.bumper_offset,
             'wheel_radius': robot.drive['wheel_radius'],
             'wheel_width': robot.drive['wheel_width'],
             'wheel_separation': robot.drive['wheel_separation'],
@@ -201,6 +205,8 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
     field_values = field_doc['field']
     start_values = field_doc['start_pose']['yellow']
     field = FieldConfig(
+        docking={name: (float(span[0]), float(span[1]))
+                 for name, span in field_doc['docking'].items()},
         length_x=_finite_float(field_values['length_x'], 'field.length_x'),
         width_y=_finite_float(field_values['width_y'], 'field.width_y'),
         symmetry_axis_x=_finite_float(
@@ -254,29 +260,17 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('drive wheel separation exceeds robot footprint width')
     if robot.caster['x_offset'] >= robot.footprint['length_x'] / 2.0:
         raise ValueError('caster x offset lies outside the footprint')
-    # The generated URDF puts base_link at z=wheel_radius and hangs the caster
-    # spheres from it at z=0, so their lowest point sits at
-    # wheel_radius - caster_radius. Any difference silently lifts the casters
-    # or the drive wheels off the table instead of failing the build.
-    if not math.isclose(
-        robot.caster['radius'],
-        robot.drive['wheel_radius'],
-        rel_tol=1e-9,
-        abs_tol=1e-9,
-    ):
-        raise ValueError(
-            'caster radius must equal drive wheel radius so the chassis rests '
-            'level on the table'
-        )
-    # The chassis box hangs from base_link, whose height is the wheel radius.
-    # Lift the axle above the borders and the robot drives over the table edge
-    # instead of squaring against it, which would turn every wall
-    # recalibration into a silent NO_CONTACT (ADR-020).
-    if robot.drive['wheel_radius'] >= field.border_height_z:
-        raise ValueError(
-            'the chassis must overlap the table borders so a wall contact is '
-            'physically possible'
-        )
+    for wall, (lower, upper) in field.docking.items():
+        extent = field.length_x if wall in ('north', 'south') else field.width_y
+        if not all(math.isfinite(v) for v in (lower, upper)) or not 0 <= lower < upper <= extent:
+            raise ValueError(f'invalid docking span for {wall}')
+    rear_reach = robot.footprint['length_x'] - robot.bumper_offset
+    if rear_reach <= 0.0:
+        raise ValueError('front contact face must lie within the robot footprint')
+    if robot.caster['x_offset'] + robot.caster['radius'] > min(robot.bumper_offset, rear_reach):
+        raise ValueError('caster extends beyond the configured contact footprint')
+    if robot.footprint['ground_clearance'] >= field.border_height_z:
+        raise ValueError('the contact face must overlap the table borders')
     if robot.drive['wheel_radius'] + robot.lidar['z'] <= field.border_height_z:
         raise ValueError(
             'the LiDAR must sit above the table borders so it only detects '

@@ -1,4 +1,4 @@
-hal_sim:
+/**/hal_sim:
   ros__parameters:
     control:
       period: 0.02
@@ -32,6 +32,10 @@ hal_sim:
       contact_progress: 0.004
       contact_margin: 0.20
       max_approach: 0.50
+      # Simulation envelope: long mirrored routes accumulate ~0.15 m error.
+      # Plausibility only; sensorless docking never reduces uncertainty.
+      max_contact_error: 0.18
+      max_heading_error: 0.15
     safety:
       odom_stale_timeout: 0.25
       stall_window: 0.6
@@ -45,7 +49,7 @@ hal_sim:
       # d'accostage, avec la marge d'un simulateur sous le temps réel.
       recalibrate: 25.0
 
-sim_command_watchdog:
+/**/sim_command_watchdog:
   ros__parameters:
     command_timeout: 0.15
     check_period: 0.02

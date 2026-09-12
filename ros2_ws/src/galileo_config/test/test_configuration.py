@@ -75,8 +75,8 @@ def test_high_lidar_visual_rests_on_the_chassis() -> None:
     )
 
 
-def test_caster_radius_must_match_the_drive_wheel_radius(tmp_path: Path) -> None:
-    """Reject geometry that would leave the chassis resting off level."""
+def test_smaller_caster_uses_its_own_mounting_height(tmp_path: Path) -> None:
+    """Different wheel radii are valid when mounting heights are derived."""
     field_path, robot_path = installed_config_paths()
     with open(robot_path, encoding='utf-8') as stream:
         document = yaml.safe_load(stream)
@@ -86,8 +86,8 @@ def test_caster_radius_must_match_the_drive_wheel_radius(tmp_path: Path) -> None
     invalid_path = tmp_path / 'invalid_robot.yaml'
     invalid_path.write_text(yaml.safe_dump(document), encoding='utf-8')
 
-    with pytest.raises(ValueError, match='caster radius must equal'):
-        load_project_config(field_path, str(invalid_path))
+    config = load_project_config(field_path, str(invalid_path))
+    assert config.robot.caster['radius'] < config.robot.drive['wheel_radius']
 
 
 def test_lidar_must_look_over_the_table_borders(tmp_path: Path) -> None:

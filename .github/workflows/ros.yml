@@ -38,13 +38,20 @@ jobs:
           cache-to: type=gha,mode=max,scope=galileo-${{ matrix.cache_scope }}
 
   quality:
-    name: Dependencies, Release build, unit tests and linters
-    runs-on: ubuntu-24.04
+    name: Quality (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build the repository development image
-        run: docker build -t galileo-ci -f .devcontainer/Dockerfile .
+      - name: Build and identify the tested image
+        run: |
+          docker build -t galileo-ci -f .devcontainer/Dockerfile .
+          docker image inspect galileo-ci --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm galileo-ci dpkg-query -W > tested-packages.tsv
       - name: Resolve dependencies, build and test
         run: |
           docker run --rm --user root \
@@ -66,20 +73,29 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quality-colcon-reports
+          name: quality-colcon-reports-${{ runner.arch }}
           path: |
+            tested-image-id.txt
+            tested-packages.tsv
             ros2_ws/log
             ros2_ws/build/**/test_results
           if-no-files-found: ignore
 
   simulation:
-    name: Headless Gazebo HAL contract
-    runs-on: ubuntu-24.04
+    name: Gazebo acceptance (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build the repository development image
-        run: docker build -t galileo-ci -f .devcontainer/Dockerfile .
+      - name: Build and identify the tested image
+        run: |
+          docker build -t galileo-ci -f .devcontainer/Dockerfile .
+          docker image inspect galileo-ci --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm galileo-ci dpkg-query -W > tested-packages.tsv
       - name: Build and run headless acceptance
         run: |
           docker run --rm --user root \
@@ -99,8 +115,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulation-colcon-reports
+          name: simulation-colcon-reports-${{ runner.arch }}
           path: |
+            tested-image-id.txt
+            tested-packages.tsv
             ros2_ws/log
             ros2_ws/build/galileo_sim_bringup/test_results
           if-no-files-found: ignore

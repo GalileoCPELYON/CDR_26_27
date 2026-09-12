@@ -13,6 +13,13 @@ uint8 PREEMPTED=7
 # rencontrer le mur visé. Distinct de BLOCKED, qui signale au contraire un arrêt
 # de progression ; ici la pose n'a PAS été corrigée (ADR-020).
 uint8 NO_CONTACT=8
+uint8 HAL_REJECTED=9
+uint8 AUTHORITY_LOST=10
+uint8 TRANSPORT_LOST=11
+uint8 CONTACT_UNCONFIRMED=12
+uint8 POSE_CHANGED=13
+# Successful sensorless docking inference; never a confirmed contact measurement.
+uint8 CONTACT_INFERRED=14
 
 uint8 code
 string detail

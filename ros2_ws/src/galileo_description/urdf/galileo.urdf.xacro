@@ -10,9 +10,12 @@
 
   <!-- ============ Paramètres injectés depuis la source de vérité ============ -->
   <!-- Zero defaults are intentionally invalid: supported launches inject robot.yaml. -->
+  <xacro:arg name="sim_topic_prefix" default="/sim"/>
   <xacro:arg name="base_x" default="0.0"/>
   <xacro:arg name="base_y" default="0.0"/>
   <xacro:arg name="base_z" default="0.0"/>
+  <xacro:arg name="front_contact_offset" default="0.0"/>
+  <xacro:arg name="ground_clearance" default="0.0"/>
   <xacro:arg name="base_mass" default="0.0"/>
   <xacro:arg name="wheel_radius" default="0.0"/>
   <xacro:arg name="wheel_width" default="0.0"/>
@@ -34,6 +37,9 @@
   <xacro:property name="base_x" value="$(arg base_x)"/>
   <xacro:property name="base_y" value="$(arg base_y)"/>
   <xacro:property name="base_z" value="$(arg base_z)"/>
+  <xacro:property name="front_contact_offset" value="$(arg front_contact_offset)"/>
+  <xacro:property name="body_x" value="${front_contact_offset-base_x/2.0}"/>
+  <xacro:property name="body_z" value="$(arg ground_clearance)"/>
   <xacro:property name="base_mass" value="$(arg base_mass)"/>
 
   <xacro:property name="wheel_radius" value="$(arg wheel_radius)"/>
@@ -52,7 +58,7 @@
   <!-- ============ Macros ============ -->
   <xacro:macro name="box_inertia" params="m x y z">
     <inertial>
-      <origin xyz="0 0 ${z/2.0}" rpy="0 0 0"/>
+      <origin xyz="${body_x} 0 ${body_z-wheel_radius+z/2.0}" rpy="0 0 0"/>
       <mass value="${m}"/>
       <inertia
         ixx="${m*(y*y+z*z)/12.0}" ixy="0.0" ixz="0.0"
@@ -107,7 +113,7 @@
     <joint name="${prefix}_caster_joint" type="fixed">
       <parent link="base_link"/>
       <child link="${prefix}_caster"/>
-      <origin xyz="${x} 0 0" rpy="0 0 0"/>
+      <origin xyz="${x} 0 ${caster_radius-wheel_radius}" rpy="0 0 0"/>
     </joint>
   </xacro:macro>
 
@@ -118,12 +124,12 @@
   <!-- base_link : origine à la hauteur de l'axe des roues. -->
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 ${base_z/2.0}" rpy="0 0 0"/>
+      <origin xyz="${body_x} 0 ${body_z-wheel_radius+base_z/2.0}" rpy="0 0 0"/>
       <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
       <material name="base_mat"><color rgba="0.2 0.4 0.8 1"/></material>
     </visual>
     <collision>
-      <origin xyz="0 0 ${base_z/2.0}" rpy="0 0 0"/>
+      <origin xyz="${body_x} 0 ${body_z-wheel_radius+base_z/2.0}" rpy="0 0 0"/>
       <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
     </collision>
     <xacro:box_inertia m="${base_mass}" x="${base_x}" y="${base_y}" z="${base_z}"/>
@@ -171,7 +177,7 @@
       <right_joint>right_wheel_joint</right_joint>
       <wheel_separation>${wheel_separation}</wheel_separation>
       <wheel_radius>${wheel_radius}</wheel_radius>
-      <topic>/sim/cmd_vel</topic>
+      <topic>$(arg sim_topic_prefix)/cmd_vel</topic>
       <max_linear_acceleration>2.0</max_linear_acceleration>
       <max_angular_acceleration>4.0</max_angular_acceleration>
     </plugin>
@@ -181,7 +187,7 @@
       name="gz::sim::systems::OdometryPublisher">
       <odom_frame>sim_odom</odom_frame>
       <robot_base_frame>base_footprint</robot_base_frame>
-      <odom_topic>/sim/odom_raw</odom_topic>
+      <odom_topic>$(arg sim_topic_prefix)/odom_raw</odom_topic>
       <dimensions>2</dimensions>
       <!-- Publish every 50 Hz physics step so wall-time freshness remains
            below 250 ms even when headless simulation runs below real time. -->

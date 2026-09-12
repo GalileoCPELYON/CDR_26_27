@@ -1,207 +1,189 @@
-# Contrat HAL — fondation v0.1
+# Contrat HAL — fondation v0.2
 
-Ce contrat est la frontière remplaçable entre les couches ROS 2 et le backend
-actif. Le POC implémente `sim`; le futur backend `can` devra exposer exactement
-les mêmes noms, types et comportements observables.
+Le HAL actif est la frontière remplaçable entre ROS 2 et le backend. `sim` est
+implémenté ; `can` devra satisfaire le même contrat observable. Les fichiers
+`galileo_interfaces/{action,msg,srv}` sont la référence des champs et constantes.
+La v0.2 modifie les types ROS : reconstruire et redémarrer tous les participants.
+Ne pas mélanger des binaires v0.1 et v0.2.
 
-Les topics `/sim/*` ne font pas partie du contrat public.
+Les noms ci-dessous sont relatifs au namespace du robot. À la racine,
+`motion/translate` devient `/motion/translate`. Les interfaces `sim/*` sont privées.
 
-## Actions disponibles
+## Mouvement et propriété
 
-### `/motion/go_to_pose` — `GoToPose.action`
+| Action | Goal métier | Comportement |
+|---|---|---|
+| `motion/go_to_pose` | `target` en `map` | Rotation initiale, translation avec maintien du cap, rotation finale |
+| `motion/rotate` | `angle` relatif | Chemin court modulo `2*pi` |
+| `motion/translate` | `distance` signée | Cap capturé au départ ; une distance négative fait reculer |
+| `motion/recalibrate` | `wall` | Orientation vers le bord puis accostage lent et borné |
 
-Déplacement en repère `map`, en trois phases : rotation initiale, translation
-avec maintien de cap, rotation finale.
+Chaque goal porte aussi `lease_id`. Un seul mouvement est réservé à la fois.
+Un goal concurrent, non fini, hors limites, sans odométrie fraîche ou sans
+permission est rejeté avant exécution. Le HAL annonce les actions après sa
+première mesure valide. Un rejet ROS n'identifie pas sa cause : la navigation
+rapporte `HAL_REJECTED`, jamais un obstacle inventé.
 
-```text
-# Goal
-galileo_interfaces/Pose2D target
----
-galileo_interfaces/MotionOutcome outcome
----
-uint8 phase
-float32 distance_remaining
-float32 angle_remaining
-```
+`motion/lease` (`MotionLease`) réserve le HAL pour une **manœuvre complète**, y
+compris les intervalles entre actions. Le client lit `session_id` dans l'état
+public, acquiert un token avec `ACQUIRE`, le renouvelle avec `RENEW` et le libère
+avec `RELEASE`. `QUERY` expose l'occupation courante. La durée est bornée à une
+seconde et mesurée en temps monotone. Un token expiré ne peut pas être renouvelé.
+Une nouvelle session HAL invalide les anciens tokens. La libération ou
+l'expiration inhibe le mouvement en cours ; réacquérir ne le fait pas reprendre.
 
-### `/motion/rotate` — `Rotate.action`
+Un `lease_id` vide est accepté uniquement quand personne ne détient le HAL :
+c'est le mode diagnostic direct, soumis à l'e-stop, aux permissions et aux
+timeouts du backend. Les clients autonomes doivent acquérir et renouveler une
+lease. Les identifiants empêchent la concurrence accidentelle ; ils ne sont pas
+un mécanisme d'authentification DDS.
 
-Angle relatif au cap courant. Le contrôleur emprunte le chemin court modulo
-`2*pi`.
+## Permissions indépendantes
 
-```text
-float32 angle
----
-galileo_interfaces/MotionOutcome outcome
----
-float32 angle_remaining
-```
+`safety.required_permits` configure les sources obligatoires, par exemple
+`[match, perception]`. La liste est vide dans la simulation sans ces composants.
+Une source configurée absente, expirée ou négative interdit tout mouvement.
+`motion/permit` (`SetMotionPermit`) porte la session HAL, la source, une séquence
+strictement croissante, la permission et une durée maximale d'une seconde.
+Un accord doit aussi porter `issued_at`, en temps **système UTC synchronisé**,
+jamais en `/clock` simulée. Le transport consomme sa durée de validité : un
+accord périmé ou daté dans le futur est rejeté. Une interdiction n'exige pas
+cette fraîcheur pour arrêter, mais reste soumise à la session et à la séquence.
 
-### `/motion/translate` — `Translate.action`
+Une source conserve sa séquence à travers ses redémarrages, ou repart dans
+une nouvelle session HAL ; un compteur remis à zéro ne réarme pas un ancien
+accord. Toutes les sources requises doivent accorder simultanément leur permission.
+Réarmer une source ne réarme ni une autre source ni l'e-stop. Une interruption
+invalide la génération du mouvement : un nouvel accord n'en reprend pas la
+trajectoire. `HalStatus.inhibit_causes` expose les sources bloquantes ;
+`motion_permitted` combine celles-ci, les défauts et l'e-stop. Ce champ n'est pas
+une garantie de disponibilité : l'admission vérifie aussi la pose et la propriété.
 
-Distance signée le long du cap capturé au démarrage : positive en marche avant,
-négative en marche arrière. Le robot ne se retourne pas pour une valeur négative.
+## Accostage sans capteur de contact
 
-```text
-float32 distance
----
-galileo_interfaces/MotionOutcome outcome
----
-float32 distance_remaining
-```
+L'appelant rejoint une position d'approche dans une zone configurée de
+`field.yaml`, puis demande le bord. Le HAL tourne face au bord, pousse lentement
+sur la distance estimée **plus une marge**, et s'arrête sur absence de progression
+mesurée. Cette mesure doit venir des roues libres/IMU ou d'une autre estimation
+du châssis ; la rotation des roues motrices qui patinent ne suffit pas.
 
-### `/motion/recalibrate` — `Recalibrate.action`
+Une perte de progression prouve un obstacle, pas son identité ni un appui
+mécanique parfaitement parallèle. La configuration de zone n'est pas une mesure
+d'absence d'adversaire. La simulation ne prétend donc pas confirmer le mur.
 
-Recalage par contact mur. Le goal ne porte que le **bord visé** (ADR-018) ; le
-backend oriente le robot face au mur, accoste jusqu'au contact et corrige la
-pose table.
-
-```text
-# Goal
-uint8 WALL_NORTH=0
-uint8 WALL_SOUTH=1
-uint8 WALL_EAST=2
-uint8 WALL_WEST=3
-uint8 wall
----
-galileo_interfaces/MotionOutcome outcome
----
-uint8 phase
-float32 distance_remaining
-float32 angle_remaining
-```
-
-Ce qu'un contact établit, et **seulement** cela (ADR-020) :
-
-| Grandeur | Après contact |
+| Résultat d'accostage | Effet |
 |---|---|
-| Coordonnée **normale** au mur | `bord ± bumper_offset`, exacte |
-| **Cap** | Normale sortante du bord visé |
-| Coordonnée **tangentielle** | **Inchangée** : le mur n'en dit rien |
+| `CONTACT_INFERRED` | Arrêt plausible dans la fenêtre normale et angulaire ; pose nominale corrigée, incertitude conservée |
+| `CONTACT_UNCONFIRMED` | Arrêt trop loin de la face ou avec un cap incompatible ; aucune correction |
+| `NO_CONTACT` | Tout le budget a été parcouru sans arrêt de progression ; aucune correction |
+| Autre échec | Annulation, timeout, odométrie périmée, e-stop ou perte d'autorité propagés |
 
-`bumper_offset` est la distance du point de référence du robot à sa face de
-contact ; elle vit dans `robot.yaml` et n'est répétée nulle part. L'intérieur de
-la table est exactement `[0, length_x] × [0, width_y]` : les bordures du monde
-Gazebo sont posées **à l'extérieur**, donc la face interne d'un mur coïncide
-avec la limite de `field.yaml`.
+La face de contact est `robot.footprint.front_contact_offset`. Une correction
+nominale fixe la coordonnée normale au bord et le cap sortant ; elle conserve la
+coordonnée tangentielle. Elle est écrite entièrement dans `map -> odom`.
+L'odométrie locale reste continue. L'enveloppe d'erreur est agrandie du déplacement
+de la pose nominale pour conserver toutes les positions admises avant
+l'inférence. Aucune confiance supplémentaire n'est créée par un simple blocage.
 
-Borner les deux axes demande **deux murs perpendiculaires**. Entre deux
-accostages, l'appelant doit reculer : le rayon circonscrit de l'empreinte
-dépasse la face de contact, donc un robot resté au mur ne peut pas pivoter sans
-le racler.
+Le profil de simulation est explicite dans `hal_sim.yaml` : approche 0,12 m/s,
+portée maximale 0,50 m plus marge 0,20 m, fenêtre normale 0,18 m et angulaire
+0,15 rad. Ces valeurs sont provisoires et propres à ce modèle ; elles ne
+constituent pas une calibration du robot réel.
 
-La correction est écrite **entièrement dans `map → odom`**. `/odom` et
-`odom → base_footprint` restent continus : c'est ce qui permet de mesurer, avec
-un même échantillon d'odométrie, l'erreur avant et après correction.
+Pour rejoindre un coin : accoster un bord, **reculer suffisamment pour libérer
+le rayon de rotation**, rejoindre l'approche du bord perpendiculaire, puis
+accoster à nouveau. Cette séquence peut améliorer la pose nominale dans une
+zone connue libre ; elle ne certifie pas une position exacte sans observation
+indépendante. Aucun capteur de contact n'est ajouté au modèle.
 
-Résultats propres à cette action :
+Le résultat contient `session_id`, `correction_revision` et `stamp`. Le HAL
+attend la publication de la révision avant de répondre. L'appelant doit ensuite
+**observer cette révision dans sa propre souscription** avant de consommer la
+pose : des topics DDS différents n'offrent pas un ordre global de livraison.
 
-- `SUCCEEDED` : contact atteint, pose corrigée et **publiée** avant le retour du
-  résultat ;
-- `NO_CONTACT` : l'accostage a parcouru tout son budget sans rien toucher. La
-  pose **n'a pas** été corrigée. Distinct de `BLOCKED`, qui signale au contraire
-  un arrêt de progression.
+## Pose publique et fraîcheur
 
-Rejets propres à cette action : constante de bord inconnue, et **mur plus loin
-que le budget d'accostage du backend**. Une poussée à l'aveugle sur toute la
-table n'est pas une capacité du contrat.
+| Interface | Sémantique |
+|---|---|
+| `odom` (`nav_msgs/Odometry`) | Pose locale continue et covariance indicative de cette estimation |
+| TF `map -> odom -> base_footprint` | Correction globale puis odométrie continue |
+| `localization/state` (`LocalizationState`) | Pose table, correction, session, révision, date source et enveloppes d'erreur dans un message cohérent |
+| `hal/status` (`HalStatus`) | Backend, session, occupation, permissions, âge d'odométrie, e-stop et défaut |
+| `diagnostics` | Diagnostic opérationnel du HAL |
 
-Un seul mouvement peut être actif. Un second goal est rejeté. Les valeurs non
-finies, les cibles hors limites et les goals reçus sans odométrie fraîche sont
-également rejetés.
+`localization/state`, `hal/status` et `emergency_stop/active` utilisent reliable,
+transient-local, profondeur 1. Les données d'odométrie publiques sont reliable ;
+la source simulation est best-effort. Une donnée latched n'est pas nécessairement
+fraîche. Les consommateurs contrôlent **la date source et l'âge de réception**.
 
-`MotionOutcome` distingue `SUCCEEDED`, `CANCELED`, `BLOCKED`, `TIMEOUT`,
-`ESTOPPED`, `ODOM_STALE`, `INTERNAL_ERROR`, `PREEMPTED` et `NO_CONTACT`. Le
-statut ROS de l'action reste cohérent : succès, annulation ou abort. Les résultats ne dupliquent ni booléen
-`success`, ni pose/erreur finale : la pose publique et les feedbacks restent les
-autorités pour ces données.
+Le HAL ignore les doublons et les mesures réordonnées avant de rafraîchir son
+watchdog ou d'intégrer un incrément. Une quaternion invalide est refusée. Un
+retour d'horloge source de plus de 0,5 s verrouille un défaut de session ; le
+redémarrage du backend et une initialisation explicite de la pose sont requis.
+Un simple réarmement d'e-stop ne peut pas transformer ce reset en pose fiable.
 
-## Interfaces réservées mais non servies
+Les enveloppes de simulation dépendent de l'erreur d'échelle et de cap
+configurée, avec marge provisoire. Elles grandissent avec le déplacement et le
+temps. Les diagonales de covariance ne sont plus nulles ; les axes hors du plan
+non observés ont une variance élevée. Ce sont des enveloppes indicatives, **pas
+une covariance EKF calibrée**. Une future fusion probabiliste devra recevoir des
+incertitudes mesurées ; les limites de précision d'une mission doivent être
+vérifiées par son appelant.
 
-- `SetActuator.srv` et `SetLeds.srv` restent générés pour la Phase 5 ; aucun
-  service POC ne prétend piloter du matériel absent.
-- `MotionOutcome.PREEMPTED` est réservé à l'autorité de préemption de
-  `galileo_perception` (Phase 3). Aucun backend ne l'émet aujourd'hui. Il existe
-  dès maintenant pour que la stratégie puisse distinguer « j'ai annulé » d'« un
-  adversaire m'a coupé la route » sans qu'un canal parallèle soit inventé plus
-  tard hors du contrat.
+## Navigation transactionnelle
 
-## Arrêt logiciel
+`navigation/navigate_to` segmente une ligne droite et délègue les mouvements au
+HAL. Elle n'évite pas les obstacles. Le goal porte `expected_session_id`,
+`min_correction_revision` et un `timeout` total monotone (0 utilise la valeur
+configurée). La navigation lit `localization/state`, acquiert une lease pour
+toute la route et ne possède jamais plus d'un renouvellement en attente.
 
-`/emergency_stop` utilise `EmergencyStop.srv` (`engage -> active`). L'état est
-latched dans le HAL :
+Le budget du goal borne l’exécution ; le résultat peut arriver ensuite pendant
+l’arrêt et la réconciliation, eux aussi bornés. Chaque attente d’admission, de
+résultat, de renouvellement et de nettoyage est
+bornée. Annulation ou exception conserve les handles nécessaires à l'arrêt du
+mouvement délégué. Si le dialogue ne peut être réconcilié, le client cesse les
+renouvellements et attend la borne d'expiration indépendante avant de libérer
+son slot. Il rapporte `TRANSPORT_LOST` et verrouille les nouvelles routes.
+`navigation/recover` (`std_srvs/Trigger`) ne réarme qu'après pose fraîche et
+confirmation HAL sans mouvement ni lease ; il ne reprend jamais une route.
 
-- `engage=true` stoppe et abort le mouvement actif ;
-- tout nouveau goal est rejeté tant que l'état reste actif ;
-- `engage=false` réarme sans reprendre le goal interrompu, et **acquitte un
-  défaut interne latché** (voir `FAULT` ci-dessous).
+Une pose périmée arrête la route. Une session ou révision qui change pendant
+l'exécution produit `POSE_CHANGED`. Les résultats HAL sont conservés ; les
+échecs de transport et d'admission ont leurs propres codes.
 
-`/emergency_stop/active` (`std_msgs/Bool`) diffuse l'état avec QoS reliable,
-transient-local, profondeur 1. Cet arrêt logiciel complète mais ne remplace jamais
-l'arrêt matériel futur.
+## Arrêt, délais et résultats
 
-## Pose publique
+`emergency_stop` (`EmergencyStop`) verrouille l'arrêt logiciel. La vérification
+finale et la publication de commande sont sérialisées avec l'e-stop : une
+commande positive ne peut pas dépasser son acquittement. `engage=false` réarme
+sans reprendre un mouvement et acquitte les défauts récupérables, mais pas un
+reset de source. L'arrêt matériel futur reste distinct.
 
-| Topic / TF | Type | Autorité | Sémantique |
-|---|---|---|---|
-| `/odom` | `nav_msgs/Odometry` | HAL actif | Odométrie continue `odom -> base_footprint` ; peut dériver, ne saute jamais |
-| `/tf` | `tf2_msgs/TFMessage` | HAL actif | `map -> odom` corrigé et `odom -> base_footprint` continu |
-| `/hal/status` | `galileo_interfaces/HalStatus` | HAL actif | État, backend, fraîcheur odométrie et diagnostic courant |
+Les timestamps publics et le détecteur de progression utilisent l'horloge de
+mesure ROS ; `hal_sim` et navigation utilisent donc `use_sim_time=true`. Les
+budgets d'action et de route, leases, watchdogs et âges de réception utilisent
+le temps monotone indépendant. Une pause de Gazebo n'arrête pas ces protections.
 
-Le HAL simulation intègre une estimation **dérivante** ancrée à l'origine de
-`odom`. `map -> odom` porte la pose de départ configurée, puis **saute** à
-chaque recalage mur réussi ; c'est le seul transform public autorisé à sauter. Le HAL CAN
-publiera l'odométrie continue et la correction table produites par la carte
-moteurs. Les timestamps de `/odom` proviennent de la mesure source ; la
-covariance décrit l'odométrie continue, jamais la correction globale. Voir
-`frames.md`.
+Le watchdog simulation reçoit un `DriveCommand` privé : session, séquence,
+expiration monotone absolue et vitesses. Un paquet retardé ne peut pas prolonger
+sa validité. La limite est 150 ms, réduite à l'expiration de la lease, des
+permissions et du mouvement. Le watchdog maintient zéro après expiration et
+rejette les anciennes sessions. Ce temps monotone partagé est propre aux
+processus du même hôte de simulation ; ce n'est pas un format de trame CAN.
 
-## Disponibilité et diagnostics
+Toute sortie d'action publie zéro. `SUCCEEDED` et `CONTACT_INFERRED` terminent
+avec le statut ROS succeeded ; `CANCELED` avec canceled ; les autres échecs avec
+aborted. `PREEMPTED` reste réservé, sans producteur actuel. Les nouvelles causes
+sont `HAL_REJECTED`, `AUTHORITY_LOST`, `TRANSPORT_LOST`, `CONTACT_UNCONFIRMED` et
+`POSE_CHANGED`. Les constantes existantes ne sont pas renumérotées.
 
-Le HAL publie un état reliable, transient-local sur `/hal/status`. Il n'annonce
-les serveurs d'action qu'après configuration valide et première odométrie fraîche.
-Les états publics sont `INITIALIZING`, `READY`, `BUSY`, `DEGRADED`, `ESTOPPED`
-et `FAULT`. `/diagnostics` expose au minimum le backend, l'âge de l'odométrie,
-l'e-stop, le mouvement actif et la santé du transport sous-jacent. `odom_age`
-vaut `-1` avant la première mesure valide ; aucun état public n’emploie NaN/Inf.
+## Frontière matérielle
 
-`FAULT` est **latché et cohérent avec l'admission des goals** : tant qu'un défaut
-interne est présent, tout nouveau goal est rejeté et l'état reste `FAULT`. Le
-seul acquittement est `EmergencyStop(engage=false)` ; un backend ne doit jamais
-annoncer `FAULT` tout en continuant d'accepter des mouvements, ni exiger un
-redémarrage de processus pour sortir de cet état.
-
-Les QoS font partie du contrat et sont testés : état reliable/transient-local,
-odométrie source best-effort et données publiques reliable. Le heartbeat privé
-`/sim/cmd_vel_raw` utilise best-effort/profondeur 1 pour qu'un client DDS lent ne
-puisse jamais bloquer odométrie ou e-stop ; perdre ce flux est sûr puisque le
-watchdog force zéro. La sortie watchdog `/sim/cmd_vel` vers le bridge reste
-reliable/profondeur 1.
-
-## Garanties de sûreté logicielle du POC
-
-- timeouts monotoniques totaux, jamais réinitialisés à chaque phase ;
-- abort sur odométrie trop ancienne ;
-- détection de blocage par fenêtre de progression ;
-- zéro vitesse sur toute sortie d'action ;
-- watchdog simulation indépendant, sous la frontière HAL, qui **maintient** zéro
-  tant que le heartbeat manque (un seul message d'arrêt ne suffit pas : la base
-  Gazebo, comme un vrai driver moteur, intègre indéfiniment sa dernière consigne).
-
-Toutes ces échéances sont mesurées en **temps mural monotone**, jamais en temps
-simulé : le contrat est neutre vis-à-vis du backend, donc la simulation doit
-vieillir l'odométrie et expirer les mouvements exactement comme le fera le
-backend CAN. `hal_sim` et son watchdog tournent donc volontairement avec
-`use_sim_time=false`, alors que les consommateurs de temps simulé
-(`robot_state_publisher`, ponts de données) le conservent.
-
-Les valeurs sont configurées dans `galileo_hal_sim/config/hal_sim.yaml` et testées
-comme partie du contrat. Le firmware réel devra offrir des garanties équivalentes
-ou plus strictes.
-
-## Répartition Pi / STM32
-
-Le STM32G474 exécute le PID, les trois phases, l'EKF, la détection de blocage et
-le watchdog moteur. `galileo_hal_can` possède uniquement validation, protocole
-transactionnel, annulation, supervision et adaptation vers les interfaces ROS.
-Une reconnexion ou un reboot firmware ne reprend jamais un ancien objectif.
+Le futur STM32G474 possède PID, phases de mouvement, estimation, détection de
+blocage et watchdog moteur. Le Pi adapte le protocole transactionnel, les
+horloges et les diagnostics. Reboot ou reconnexion ne reprend aucun ancien goal.
+Les exigences de protocole et les extensions futures sont dans
+[stack_hardening.md](stack_hardening.md). `SetActuator` et `SetLeds` sont générés
+mais non servis ; le bringup robot échoue explicitement tant que CAN et firmware
+ne sont pas implémentés.

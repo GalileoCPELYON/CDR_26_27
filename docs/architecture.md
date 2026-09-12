@@ -75,7 +75,8 @@ Le STM32 moteurs exécute un **PID en 3 temps** point-à-point : rotation vers l
 - `GoToPose(x, y, θ)` → le STM enchaîne les 3 phases.
 - `Rotate(angle)`, `Translate(distance)` → primitives fines.
 - `Recalibrate(wall)` → accoste contre un bord connu et corrige la coordonnée
-  normale à ce mur ainsi que le cap (ADR-020). Le goal ne porte que le bord :
+  normale à ce mur ainsi que le cap nominalement (ADR-022). Le goal porte aussi
+  la lease de la manœuvre ;
   le profil d'accostage appartient au backend (ADR-018).
 
 En simulation, `galileo_hal_sim` **imite ce comportement 3 temps** pour rester
@@ -89,13 +90,15 @@ blocage observable comme le feront les roues d'odométrie dédiées du robot ré
 ## 5. Localisation & repères
 
 - **Odométrie** : 2 roues folles (encodeurs 8000 t/tr) pour la distance ; **gyro pour le cap θ (primaire)** ; le différentiel des 2 roues sert de **cap redondant** croisé dans l'EKF.
-- **Recalage** : par **contact mur** (pas de capteur ; le LiDAR ne voit pas les
-  bordures basses). L'action `Recalibrate` plaque le robot sur un bord connu et
-  corrige **la coordonnée normale à ce mur et le cap** — jamais la coordonnée le
-  long du mur. Borner les deux axes demande donc **deux murs perpendiculaires**
-  (ADR-020). Le contact est constaté par perte de progression, comme le fera le
-  firmware ; un accostage qui ne touche rien renvoie `NO_CONTACT` sans rien
-  corriger.
+- **Recalage** : accostage sans capteur de contact, dans une zone configurée
+  et avec surcourse bornée. Une perte de progression compatible autorise une
+  correction **inférée** de la normale et du cap, jamais de la tangentielle.
+  L'incertitude antérieure est conservée ; le blocage seul ne prouve pas le mur.
+  Deux bords perpendiculaires demandent un recul entre les accostages (ADR-022).
+  `CONTACT_UNCONFIRMED` et `NO_CONTACT` ne corrigent pas la pose.
+- **État public** : pose table, correction, session, révision et incertitude
+  dans `localization/state` ; la navigation refuse un état périmé et possède
+  toute sa route par lease expirante.
 - **EKF** : sur le STM32 moteurs. Il conserve une odométrie locale continue et
   une correction table distincte. Le HAL ne refait pas l'EKF : il adapte ces
   états à `odom → base_footprint` et `map → odom`, conformément à REP-105.
@@ -106,7 +109,11 @@ blocage observable comme le feront les roues d'odométrie dédiées du robot ré
 ## 6. Perception & sécurité
 
 - **LiDAR monté haut** → détecte les **mâts des robots adverses** (et obstacles). **Pas** de localisation par LiDAR.
-- `galileo_perception` produit les positions d'adversaires et une **autorité de préemption** : si un obstacle est sur la trajectoire, il peut interrompre l'action `GoToPose` en cours (indépendamment de ce que veut la stratégie).
+- Le futur `galileo_perception` produira les positions d’adversaires et une
+  permission indépendante requise par le HAL pour **toutes** les primitives.
+  Retirer cette permission interrompt le mouvement, quelle que soit la stratégie.
+  Il faudra lui fournir une intention publique et une empreinte balayée avant
+  activation ; ce composant n’est pas encore implémenté.
 
 ---
 

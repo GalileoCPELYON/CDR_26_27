@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 import math
 
-from galileo_config.geometry import compose_pose, inverse_pose, Pose
+from galileo_config.geometry import compose_pose, inverse_pose, normalize_angle, Pose
 from galileo_config.walls import WallContact
 from galileo_hal_sim.controller import ControllerConfig
 from galileo_interfaces.msg import MotionOutcome
@@ -38,12 +38,15 @@ class RecalibrationConfig:
     contact_progress: float
     contact_margin: float
     max_approach: float
+    max_contact_error: float = 0.12
+    max_heading_error: float = 0.15
 
 
 class ContactVerdict(Enum):
     """What the approach phase established about the wall."""
 
-    CONTACT = 'contact'
+    INFERRED = 'inferred'
+    UNCONFIRMED = 'unconfirmed'
     NO_CONTACT = 'no_contact'
     PROPAGATE = 'propagate'
 
@@ -89,15 +92,23 @@ def approach_distance(
     return contact.remaining_approach(pose) + config.contact_margin
 
 
-def classify_approach(approach_code: int) -> ContactVerdict:
+def classify_approach(approach_code: int, plausible: bool = False) -> ContactVerdict:
     """Read the docking translation as a statement about the wall."""
-    # Loss of progress is contact. Completing the whole budget means the wall
-    # was not where the estimate said, and nothing may be corrected from that.
+    # Loss of progress establishes an obstruction, never its identity.
+    # Only the configured docking envelope permits a sensorless inference.
     if approach_code == MotionOutcome.BLOCKED:
-        return ContactVerdict.CONTACT
+        return ContactVerdict.INFERRED if plausible else ContactVerdict.UNCONFIRMED
     if approach_code == MotionOutcome.SUCCEEDED:
         return ContactVerdict.NO_CONTACT
     return ContactVerdict.PROPAGATE
+
+
+def plausible_contact(pose: Pose, contact: WallContact, config: RecalibrationConfig) -> bool:
+    """Reject an early or off-angle stall; plausibility is not identification."""
+    return (
+        abs(contact.measured(pose) - contact.coordinate) <= config.max_contact_error
+        and abs(normalize_angle(pose.theta - contact.heading)) <= config.max_heading_error
+    )
 
 
 def corrected_map_from_odom(
@@ -123,6 +134,8 @@ def validate_config(config: RecalibrationConfig) -> None:
         'recalibrate.contact_progress': config.contact_progress,
         'recalibrate.contact_margin': config.contact_margin,
         'recalibrate.max_approach': config.max_approach,
+        'recalibrate.max_contact_error': config.max_contact_error,
+        'recalibrate.max_heading_error': config.max_heading_error,
     }
     invalid = [
         name
@@ -131,6 +144,8 @@ def validate_config(config: RecalibrationConfig) -> None:
     ]
     if invalid:
         raise ValueError(f"parameters must be positive: {', '.join(invalid)}")
+    if config.max_contact_error >= config.max_approach:
+        raise ValueError('contact error window must be smaller than the approach budget')
     # Below this ratio a moving robot fails to travel its own progress
     # threshold within the window, so free travel would be read as contact.
     travelled = config.approach_speed * config.contact_window

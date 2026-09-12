@@ -29,6 +29,7 @@ from galileo_hal_sim.recalibration import (
     ContactVerdict,
     corrected_map_from_odom,
     is_within_reach,
+    plausible_contact,
     RecalibrationConfig,
     validate_config,
 )
@@ -112,7 +113,8 @@ def test_the_commanded_budget_covers_the_believed_gap_plus_the_margin() -> None:
 
 def test_loss_of_progress_is_contact_and_completion_is_its_absence() -> None:
     """The docking translation is read as a statement about the wall."""
-    assert classify_approach(MotionOutcome.BLOCKED) is ContactVerdict.CONTACT
+    assert classify_approach(MotionOutcome.BLOCKED) is ContactVerdict.UNCONFIRMED
+    assert classify_approach(MotionOutcome.BLOCKED, plausible=True) is ContactVerdict.INFERRED
     assert (
         classify_approach(MotionOutcome.SUCCEEDED) is ContactVerdict.NO_CONTACT
     )
@@ -210,3 +212,10 @@ def test_recalibration_waits_for_its_exact_published_revision() -> None:
 
     assert not HalSim._await_published_correction(current, 5)
     assert HalSim._await_published_correction(complete, 5)
+
+
+def test_early_and_off_angle_stalls_do_not_establish_contact() -> None:
+    """A blocked robot far from the intended face must not be relocated there."""
+    assert not plausible_contact(Pose(0.5, 1.0, math.pi), WEST, PROFILE)
+    assert not plausible_contact(Pose(0.13, 1.0, math.pi - 0.3), WEST, PROFILE)
+    assert plausible_contact(Pose(0.13, 1.0, math.pi - 0.02), WEST, PROFILE)

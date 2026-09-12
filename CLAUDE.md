@@ -49,8 +49,9 @@
 | ADR-013/014 | Capacités honnêtes et **bringups sim/robot séparés** pour ne jamais installer Gazebo sur le robot. |
 | ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G474** ; aucune boucle moteur fermée par le Pi. |
 | ADR-019 | La simulation publie une **odométrie qui dérive** ; la vérité terrain Gazebo n'est jamais republiée. |
-| ADR-020 | Un contact mur fixe **la normale au mur et le cap, jamais la tangentielle** ; correction entièrement dans `map → odom` ; `NO_CONTACT` si rien n'est touché. |
+| ADR-020 | Accostage borné ; v0.2/ADR-022 : correction nominale inférée, incertitude conservée, jamais la tangentielle. |
 | ADR-021 | `galileo_navigation` planifie des waypoints et **propage tel quel** le résultat du HAL ; il ne décide pas quand recaler. |
+| ADR-022 | Lease HAL pour toute manœuvre, permissions indépendantes, attentes bornées, pose atomique avec révision ; accostage sensorless inféré. |
 
 ## 5. Stack & matériel (détail : `docs/hardware.md`)
 
@@ -95,7 +96,7 @@
 - `docs/frames.md` — ownership des poses, TF publics et topics privés simulation.
 - `docs/hardware.md` — Pi, base, capteurs, MCU, cartes, bus.
 - `docs/decisions.md` — journal ADR (décisions + raisons + alternatives rejetées).
-- `docs/hal_contract.md` — contrat HAL v0.1 (actions/services/topics/QoS/sûreté).
+- `docs/hal_contract.md` — contrat HAL v0.2 (actions/services/topics/QoS/sûreté).
 - `docs/can_catalog.md` — principe + gabarit du catalogue CAN (source unique → codegen).
 - `docs/conventions.md` — discipline anti-rechute + conventions de code/dépôt.
 - `docs/roadmap.md` — ordre de construction par phases (sim-first) + récup/jeter de l'ancien.

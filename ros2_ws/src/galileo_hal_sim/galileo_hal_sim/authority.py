@@ -1,0 +1,129 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Session-bound motion ownership and independent expiring safety permits."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from typing import Dict, Iterable, Tuple
+import uuid
+
+
+@dataclass
+class Permit:
+    """Latest permission from one configured safety source."""
+
+    sequence: int = -1
+    allowed: bool = False
+    deadline: float = 0.0
+
+
+class MotionAuthority:
+    """Guard a complete maneuver; callers serialize access with the HAL lock."""
+
+    def __init__(self, sources: Iterable[str], max_duration: float = 1.0) -> None:
+        if not math.isfinite(max_duration) or max_duration <= 0.0:
+            raise ValueError('authority max duration must be finite and positive')
+        self.session = str(uuid.uuid4())
+        self.max_duration = max_duration
+        self.lease = ''
+        self.lease_deadline = 0.0
+        self.generation = 0
+        self.permits: Dict[str, Permit] = {name: Permit() for name in sources}
+        self._causes: Tuple[str, ...] = tuple(sorted(self.permits))
+
+    def refresh(self, now: float) -> None:
+        """Expire ownership and remember every interruption across rearming."""
+        if self.lease and now >= self.lease_deadline:
+            self.lease = ''
+            self.generation += 1
+        causes = tuple(sorted(
+            name for name, permit in self.permits.items()
+            if not permit.allowed or now >= permit.deadline
+        ))
+        if set(causes) - set(self._causes):
+            self.generation += 1
+        self._causes = causes
+
+    def causes(self, now: float) -> Tuple[str, ...]:
+        """Return each independent cause preventing motion."""
+        self.refresh(now)
+        return self._causes
+
+    def permits_goal(self, lease: str, now: float) -> bool:
+        """Require current ownership and every configured permission."""
+        self.refresh(now)
+        return lease == self.lease and not self._causes
+
+    def deadline(self, now: float) -> float:
+        """Return the last instant at which current authority can drive."""
+        self.refresh(now)
+        if self._causes:
+            return now
+        deadlines = [permit.deadline for permit in self.permits.values()]
+        if self.lease:
+            deadlines.append(self.lease_deadline)
+        return min(deadlines, default=math.inf)
+
+    def lease_request(
+        self, operation: int, session: str, lease: str,
+        duration: float, motion_active: bool, now: float,
+    ) -> Tuple[bool, str]:
+        """Acquire, renew, release or query without reviving an expired token."""
+        self.refresh(now)
+        if session != self.session:
+            return False, 'backend session changed'
+        if operation == 3:
+            return True, 'current ownership'
+        if operation in (0, 1) and (
+            not math.isfinite(duration) or not 0.0 < duration <= self.max_duration
+        ):
+            return False, 'invalid lease duration'
+        if operation == 0:
+            if motion_active or self.lease or self._causes:
+                return False, 'motion authority is unavailable'
+            self.lease = str(uuid.uuid4())
+            self.lease_deadline = now + duration
+            self.generation += 1
+            return True, 'lease acquired'
+        if not lease or lease != self.lease:
+            return False, 'lease is absent, expired or owned by another client'
+        if operation == 1:
+            self.lease_deadline = now + duration
+            return True, 'lease renewed'
+        if operation == 2:
+            self.lease = ''
+            self.lease_deadline = now
+            self.generation += 1
+            return True, 'lease released; any active motion is inhibited'
+        return False, 'unknown lease operation'
+
+    def set_permit(
+        self, session: str, source: str, sequence: int,
+        allowed: bool, duration: float, now: float,
+    ) -> Tuple[bool, str]:
+        """Apply only a newer, session-matching update from a required source."""
+        self.refresh(now)
+        if session != self.session or source not in self.permits:
+            return False, 'unknown source or backend session'
+        permit = self.permits[source]
+        if sequence <= permit.sequence:
+            return False, 'old permit sequence'
+        if not math.isfinite(duration) or not 0.0 < duration <= self.max_duration:
+            return False, 'invalid permit duration'
+        self.permits[source] = Permit(sequence, allowed, now + duration)
+        self.refresh(now)
+        return True, 'permit updated'

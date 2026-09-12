@@ -32,8 +32,8 @@ contract can report `BLOCKED`.
 
 **This ground truth is never republished.** The simulation HAL integrates its
 increments through a configured error model (distance scale, gyro bias) and
-publishes the result, so the public estimate drifts exactly like real free wheels
-and a real gyro. The estimate starts at the origin of `odom`, and `map -> odom`
+publishes the result, so the public estimate exhibits wheel-scale and gyro-bias
+drift. This provisional model is not a complete real-sensor error model. The estimate starts at the origin of `odom`, and `map -> odom`
 carries the configured starting pose until a `Recalibrate` corrects it.
 Consumers above the HAL therefore see a robot that is progressively wrong about
 where it is — which is the only honest way to develop navigation and strategy
@@ -44,10 +44,31 @@ coincides exactly with the `field.yaml` boundary and the corrected pose follows
 from the configuration alone, with no hidden thickness term (ADR-020).
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, and `/sim/cmd_vel`
-interfaces are below the HAL boundary. Higher packages must only consume public
-HAL actions, services, `/odom`, and TF.
+interfaces are below the HAL boundary. Higher packages consume public HAL
+actions, services and `localization/state`. `/odom` and TF remain available for
+standard ROS consumers; navigation uses the coherent state message and checks
+both source age and monotonic reception age.
 
 The real motor firmware must retain two distinct states: continuous local
 odometry and the corrected table pose (or equivalent correction transform). The
 Pi does not re-run the EKF; it only publishes the firmware state using ROS frame
 semantics.
+
+
+## Session, uncertainty and namespaces (v0.2)
+
+`localization/state` contains the table pose and `map_from_odom` from one sample,
+with source stamp, backend session, correction revision and planar error bounds.
+A recalibration result is a publication barrier; clients must still observe the
+returned session/revision themselves before using it. Sensorless corrections
+move the nominal pose but preserve the prior error envelope. Their evidence is
+`CONTACT_INFERRED`, never confirmed wall identity or exact heading.
+
+`namespace:=team/robot` prefixes topics and frames (`team/robot/map`, etc.),
+remaps `/clock`, `/tf` and `/tf_static`, and isolates Gazebo through a partition.
+This supports independent simulator instances, each with its own world and
+clock; it is not a shared-world multi-robot simulation.
+
+Public timestamps use ROS measurement time. Deadlines and freshness watchdogs
+use steady time. A source-clock reset is a session fault, not a new increment
+that can silently update the old pose.

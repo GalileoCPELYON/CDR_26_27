@@ -14,7 +14,9 @@
 
 """Semantic validation for configuration-generated Gazebo assets."""
 
+from dataclasses import replace
 import importlib.util
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -74,3 +76,36 @@ def test_authoritative_config_generates_valid_models() -> None:
                 text=True,
                 timeout=10.0,
             )
+
+
+def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -> None:
+    config = load_project_config(*installed_config_paths())
+    robot = replace(
+        config.robot,
+        footprint={**config.robot.footprint, 'front_contact_offset': 0.13},
+        caster={**config.robot.caster, 'radius': 0.02},
+    )
+    config = replace(config, robot=robot)
+    model = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings=config.robot_xacro_mappings(),
+    )
+    base = next(link for link in model.getElementsByTagName('link')
+                if link.getAttribute('name') == 'base_link')
+    collision = base.getElementsByTagName('collision')[0]
+    origin = collision.getElementsByTagName('origin')[0]
+    center = [float(v) for v in origin.getAttribute('xyz').split()]
+    assert math.isclose(center[0] + robot.footprint['length_x'] / 2.0, robot.bumper_offset)
+    assert math.isclose(center[2] + robot.drive['wheel_radius']
+                        - robot.footprint['height_z'] / 2.0,
+                        robot.footprint['ground_clearance'])
+    assert robot.footprint_radius >= math.hypot(
+        robot.bumper_offset, robot.footprint['width_y'] / 2.0,
+    )
+    caster_joints = [joint for joint in model.getElementsByTagName('joint')
+                     if 'caster' in joint.getAttribute('name')]
+    assert len(caster_joints) == 2
+    for joint in caster_joints:
+        z = float(joint.getElementsByTagName('origin')[0].getAttribute('xyz').split()[2])
+        assert math.isclose(z + robot.drive['wheel_radius'], robot.caster['radius'])
