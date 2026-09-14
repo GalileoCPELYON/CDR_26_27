@@ -117,6 +117,10 @@ class HalSim(Node):
         self._rotate_server: Optional[ActionServer] = None
         self._translate_server: Optional[ActionServer] = None
         self._recalibrate_server: Optional[ActionServer] = None
+        # Flipped only once all four servers exist. Reporting READY from the
+        # first one would advertise a HAL whose remaining servers are still
+        # being built.
+        self._actions_ready = False
 
         # Every periodic or streaming callback owns a mutually exclusive group:
         # they must run concurrently with each other, but never concurrently
@@ -126,6 +130,7 @@ class HalSim(Node):
         pose_callbacks = MutuallyExclusiveCallbackGroup()
         health_callbacks = MutuallyExclusiveCallbackGroup()
         estop_callbacks = MutuallyExclusiveCallbackGroup()
+        readiness_callbacks = MutuallyExclusiveCallbackGroup()
         command_qos = QoSProfile(
             depth=1,
             # A velocity heartbeat must never back-pressure odometry or e-stop
@@ -211,6 +216,12 @@ class HalSim(Node):
             0.1,
             self._publish_health,
             callback_group=health_callbacks,
+            clock=self._steady_clock,
+        )
+        self.create_timer(
+            self._control_period,
+            self._advertise_when_ready,
+            callback_group=readiness_callbacks,
             clock=self._steady_clock,
         )
         self._publish_health()
@@ -299,7 +310,6 @@ class HalSim(Node):
             self._local_bounds.advance(sample.planar_distance, elapsed)
             self._map_bounds.advance(sample.planar_distance, elapsed)
             self._invalid_odom_received = False
-        self._ensure_action_servers()
 
     def _publish_latest_public_pose(self) -> None:
         """Publish REP-105 state without blocking raw odometry ingestion."""
@@ -432,6 +442,22 @@ class HalSim(Node):
             ]
         )
 
+    def _advertise_when_ready(self) -> None:
+        """Advertise motion actions off the odometry path, once it is fresh."""
+        # Building four action servers creates a dozen RMW entities and takes
+        # hundreds of milliseconds. Doing it from inside the odometry callback
+        # froze ingestion for that whole time, because odometry runs on a
+        # mutually exclusive group: the HAL announced READY and then rejected
+        # the very first goal for odometry older than its own freshness budget.
+        # On its own group the construction can no longer starve the very
+        # measurement it is waiting for.
+        if self._actions_ready:
+            return
+        pose, age = self._pose_snapshot()
+        if pose is None or age > self._odom_stale_timeout:
+            return
+        self._ensure_action_servers()
+
     def _ensure_action_servers(self) -> None:
         """Advertise motion actions exactly once, after odometry is available."""
         with self._action_lock:
@@ -474,6 +500,7 @@ class HalSim(Node):
                 cancel_callback=self._accept_cancel,
                 callback_group=callbacks,
             )
+            self._actions_ready = True
             self.get_logger().info('Motion action servers are READY')
         self._publish_health()
 
@@ -1034,7 +1061,7 @@ class HalSim(Node):
             estopped = self._motion.estopped
             motion_active = self._motion.reserved
             fault_detail = self._motion.fault
-        actions_available = self._goto_server is not None
+        actions_available = self._actions_ready
 
         message = HalStatus()
         message.backend = 'sim'

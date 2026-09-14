@@ -52,6 +52,8 @@
 | ADR-020 | Accostage borné ; v0.2/ADR-022 : correction nominale inférée, incertitude conservée, jamais la tangentielle. |
 | ADR-021 | `galileo_navigation` planifie des waypoints et **propage tel quel** le résultat du HAL ; il ne décide pas quand recaler. |
 | ADR-022 | Lease HAL pour toute manœuvre, permissions indépendantes, attentes bornées, pose atomique avec révision ; accostage sensorless inféré. |
+| ADR-023 | `MotionOutcome` réserve **zéro** (`UNKNOWN`) : un résultat non renseigné, ou contredit par le statut ROS, n'est jamais lu « succès ». |
+| ADR-024 | Le HAL publie ses serveurs d'action sur un timer dédié, hors du chemin de l'odométrie, et `READY` n'est annoncé qu'une fois les quatre créés. |
 
 ## 5. Stack & matériel (détail : `docs/hardware.md`)
 

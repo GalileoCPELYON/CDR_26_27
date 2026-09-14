@@ -497,3 +497,73 @@ explicites, namespace ROS et partition Gazebo paramétrables. Aucun paquet vide
 n'est créé pour simuler la présence du CAN, de la perception ou de la stratégie.
 Voir `hal_contract.md` pour le contrat courant et `stack_hardening.md` pour les
 limites et portes d'entrée des fonctionnalités futures.
+
+---
+
+## ADR-023 — `MotionOutcome` réserve zéro : `UNKNOWN` n'est jamais un succès
+
+**Décision.** `MotionOutcome.UNKNOWN = 0` ; toutes les autres constantes sont
+décalées d'un rang. Aucun backend n'émet délibérément `UNKNOWN`. Tout
+consommateur traite `UNKNOWN`, ainsi qu'un `SUCCEEDED` contredit par le statut
+ROS du goal, comme un échec dont l'issue réelle est inconnue.
+
+**Contexte.** `SUCCEEDED` valait zéro depuis la fondation. Un message ROS non
+renseigné arrive à zéro : un résultat d'action livré vide — goal terminé par la
+couche action sans que le backend ait écrit son verdict, processus qui meurt en
+cours de route — se lisait donc « mouvement réussi ». `galileo_navigation`
+enchaînait alors sur le waypoint suivant en se croyant arrivée.
+
+**Raisons.**
+- **La valeur par défaut doit être l'échec.** Sur un robot autonome, ce qu'un
+  bug produit gratuitement ne doit jamais être ce qui autorise la suite de la
+  mission.
+- **Deux autorités, une seule vérité.** Le statut ROS du goal et le code métier
+  décrivent le même événement. Quand ils se contredisent, aucun des deux n'est
+  digne de confiance : la navigation rend `INTERNAL_ERROR`.
+- **Gratuit maintenant, impossible plus tard.** Les quinze constantes sont
+  référencées par symbole partout — aucun littéral numérique dans le dépôt — donc
+  le décalage est mécanique tant qu'aucun firmware ne les grave. Après la
+  Phase 4, le catalogue CAN et les cartes les porteraient.
+
+**Alternative rejetée.** *Garder la numérotation et ne vérifier que le statut
+ROS côté client* : cela répare le seul consommateur d'aujourd'hui et laisse le
+piège armé pour la stratégie, les outils et le futur HIL, qui liront tous ce
+même message. Le coût évité — un décalage de constantes — est très inférieur au
+risque conservé.
+
+**Conséquence.** Toute reconstruction doit repartir d'un workspace propre : un
+`install/` périmé mélangé à un paquet neuf décoderait les verdicts décalés d'un
+rang, sans erreur visible.
+
+---
+
+## ADR-024 — Le HAL publie ses serveurs d'action hors du chemin de l'odométrie
+
+**Décision.** Les quatre serveurs d'action sont créés par un timer dédié, sur son
+propre groupe de callbacks, et seulement une fois l'odométrie **fraîche**. Un
+drapeau unique ne bascule qu'après la création des quatre, et c'est lui qui
+autorise l'état `READY`.
+
+**Contexte.** La création se faisait depuis `_on_raw_odom`. Elle bâtit une
+douzaine d'entités RMW et prend plusieurs centaines de millisecondes ; comme
+l'odométrie tourne sur un groupe mutuellement exclusif, l'ingestion restait gelée
+pendant toute la durée. Le HAL annonçait `READY` avec une pose déjà plus vieille
+que son propre budget de fraîcheur, puis rejetait le tout premier goal du client.
+L'acceptation Gazebo l'a montré : « Motion action servers are READY », puis
+« odometry age 0.311s exceeds 0.250s » trois millisecondes plus tard.
+
+**Raisons.**
+- **Une annonce de disponibilité ne doit pas consommer ce qu'elle annonce.** La
+  construction ne peut plus affamer la mesure dont dépend l'admission.
+- **`READY` est une promesse, pas une étape.** L'ancien état lisait
+  `_goto_server is not None`, vrai dès le premier serveur créé : le HAL se
+  déclarait prêt au milieu de sa propre construction. L'état intermédiaire est
+  désormais `INITIALIZING`, qui est la vérité.
+
+**Alternative rejetée.** *Allonger `safety.odom_stale_timeout` pour absorber la
+durée de construction* : cela dégraderait en permanence la garantie de fraîcheur
+du contrat pour contourner un problème de démarrage.
+
+**Conséquence.** Un simulateur durablement plus lent que le budget de fraîcheur
+n'annonce plus du tout ses actions au lieu de les annoncer puis de tout refuser ;
+`HalStatus` distingue explicitement `INITIALIZING` de `DEGRADED`.

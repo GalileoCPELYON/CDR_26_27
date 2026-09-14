@@ -22,6 +22,7 @@ import threading
 import time
 from typing import Any, List, Optional, Tuple
 
+from action_msgs.msg import GoalStatus
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
 from galileo_interfaces.action import GoToPose, NavigateTo
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
@@ -385,7 +386,33 @@ class Navigation(Node):
         tx.result = tx.handle.get_result_async()
         outcome = self._await(tx.result, self._waypoint_timeout, lambda: self._tick(tx, goal))
         tx.unsettled = False
-        return int(outcome.result.outcome.code), str(outcome.result.outcome.detail)
+        return self._hal_verdict(outcome)
+
+    @staticmethod
+    def _hal_verdict(response: Any) -> Tuple[int, str]:
+        """Read a HAL result without trusting a message the backend never filled."""
+        status = int(response.status)
+        code = int(response.result.outcome.code)
+        detail = str(response.result.outcome.detail)
+        if code == MotionOutcome.UNKNOWN:
+            # Zero is what an unset message carries. The action layer
+            # terminated the goal without the backend writing a verdict into
+            # it, so what the motion did is genuinely unknown — and the one
+            # reading that may never be produced is "succeeded" (ADR-023).
+            return (
+                MotionOutcome.INTERNAL_ERROR,
+                'the HAL returned no verdict for the waypoint (ROS goal status '
+                f'{status}); what the motion did is unknown',
+            )
+        if code == MotionOutcome.SUCCEEDED and status != GoalStatus.STATUS_SUCCEEDED:
+            # Two authorities describing the same event disagree, so neither is
+            # trustworthy. Reporting the optimistic one would drive on.
+            return (
+                MotionOutcome.INTERNAL_ERROR,
+                'the HAL claimed the waypoint succeeded on a goal the action '
+                f'layer terminated with status {status}',
+            )
+        return code, detail
 
     def _publish_feedback(
         self, goal: Any, index: int, route: List[Pose], waypoint: Pose,

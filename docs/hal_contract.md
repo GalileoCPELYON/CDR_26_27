@@ -174,9 +174,18 @@ processus du même hôte de simulation ; ce n'est pas un format de trame CAN.
 
 Toute sortie d'action publie zéro. `SUCCEEDED` et `CONTACT_INFERRED` terminent
 avec le statut ROS succeeded ; `CANCELED` avec canceled ; les autres échecs avec
-aborted. `PREEMPTED` reste réservé, sans producteur actuel. Les nouvelles causes
-sont `HAL_REJECTED`, `AUTHORITY_LOST`, `TRANSPORT_LOST`, `CONTACT_UNCONFIRMED` et
-`POSE_CHANGED`. Les constantes existantes ne sont pas renumérotées.
+aborted. `PREEMPTED` reste réservé, sans producteur actuel. Les causes
+d'admission et de transport ont leurs propres codes : `HAL_REJECTED`,
+`AUTHORITY_LOST`, `TRANSPORT_LOST`, `CONTACT_UNCONFIRMED` et `POSE_CHANGED`.
+
+`MotionOutcome.UNKNOWN` occupe la valeur **zéro** et n'est jamais émis
+délibérément (ADR-023). Un message ROS non renseigné arrive à zéro : tant que
+`SUCCEEDED` valait 0, un résultat d'action livré vide — goal terminé par la
+couche action sans que le backend ait écrit son verdict — se lisait « mouvement
+réussi ». Tout consommateur doit traiter `UNKNOWN` comme un échec, ainsi qu'un
+`SUCCEEDED` que le statut ROS du goal contredit : deux autorités qui décrivent
+le même événement et se contredisent ne sont dignes de confiance ni l'une ni
+l'autre.
 
 ## Frontière matérielle
 

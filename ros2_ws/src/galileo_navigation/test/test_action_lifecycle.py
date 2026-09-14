@@ -20,6 +20,7 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
+from action_msgs.msg import GoalStatus
 from galileo_config.geometry import Pose
 from galileo_interfaces.action import NavigateTo
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
@@ -147,3 +148,36 @@ def test_route_requires_observed_correction_and_matching_session() -> None:
     assert Navigation._admit_route(node, goal) == GoalResponse.REJECT
     goal.expected_session_id = 'current'
     assert Navigation._admit_route(node, goal) == GoalResponse.ACCEPT
+
+
+def _response(status: int, code: int, detail: str = 'done') -> Any:
+    return SimpleNamespace(
+        status=status, result=SimpleNamespace(outcome=SimpleNamespace(code=code, detail=detail)),
+    )
+
+
+def test_an_unfilled_result_is_never_read_as_success() -> None:
+    """Zero is the value of a message nobody wrote, not a completed motion."""
+    code, detail = Navigation._hal_verdict(
+        _response(GoalStatus.STATUS_ABORTED, MotionOutcome.UNKNOWN, ''),
+    )
+    assert code == MotionOutcome.INTERNAL_ERROR
+    assert 'no verdict' in detail
+
+
+def test_success_is_refused_when_the_action_layer_disagrees() -> None:
+    """Two authorities contradicting each other make neither trustworthy."""
+    code, _ = Navigation._hal_verdict(
+        _response(GoalStatus.STATUS_ABORTED, MotionOutcome.SUCCEEDED),
+    )
+    assert code == MotionOutcome.INTERNAL_ERROR
+
+
+def test_a_consistent_verdict_is_propagated_untranslated() -> None:
+    """Strategy must tell an obstacle from a timeout without guessing."""
+    assert Navigation._hal_verdict(
+        _response(GoalStatus.STATUS_SUCCEEDED, MotionOutcome.SUCCEEDED, 'ok'),
+    ) == (MotionOutcome.SUCCEEDED, 'ok')
+    assert Navigation._hal_verdict(
+        _response(GoalStatus.STATUS_ABORTED, MotionOutcome.BLOCKED, 'obstacle'),
+    ) == (MotionOutcome.BLOCKED, 'obstacle')

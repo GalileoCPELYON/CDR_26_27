@@ -16,11 +16,44 @@
 
 import math
 from pathlib import Path
+import subprocess
+import sys
 from types import MappingProxyType
 
 from galileo_config import installed_config_paths, load_project_config
 import pytest
 import yaml  # type: ignore[import-untyped]
+
+
+def test_planar_geometry_imports_without_the_configuration_stack() -> None:
+    """The pure domain maths must stay usable outside a sourced workspace."""
+    # The calibration tools and the CAN catalog codegen consume this geometry
+    # without ament, PyYAML or jsonschema. A re-export in __init__ that loads
+    # the configuration module eagerly drags all three back in, silently, for
+    # every consumer. The probe measures what the import *adds*, not what the
+    # interpreter already holds: a dev machine, a Mac container and the Pi do
+    # not start Python with the same site hooks.
+    probe = (
+        'import sys;'
+        'before = set(sys.modules);'
+        'import galileo_config.geometry;'
+        'import galileo_config.walls;'
+        'added = set(sys.modules) - before;'
+        "assert not [name for name in added if name.split('.')[0] in "
+        "{'jsonschema', 'yaml', 'ament_index_python'}], sorted(added);"
+        "assert 'galileo_config.configuration' not in added, sorted(added)"
+    )
+    subprocess.run([sys.executable, '-c', probe], check=True, timeout=120)
+
+
+def test_the_configuration_loader_is_still_reachable_from_the_package() -> None:
+    """Laziness may not cost the launches their documented import."""
+    import galileo_config
+
+    assert galileo_config.load_project_config is load_project_config
+    assert 'load_project_config' in dir(galileo_config)
+    with pytest.raises(AttributeError):
+        getattr(galileo_config, 'no_such_name')
 
 
 def test_installed_configuration_is_valid_and_blue_is_generated() -> None:
