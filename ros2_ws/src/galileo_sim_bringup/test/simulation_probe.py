@@ -101,7 +101,16 @@ def gazebo_model_pose(model_name: str = 'galileo') -> Pose:
         text=True,
         timeout=5.0,
     )
-    document = json.loads(completed.stdout)
+    # `--num 1` bounds the subscription, not the flush: on a topic published at
+    # the physics rate, gz regularly emits a second message before shutting
+    # down, and the two JSON documents arrive concatenated. Decoding the stream
+    # as a single document turned that race into "Extra data" and failed the
+    # acceptance on a healthy simulator. Every message carries the same world,
+    # so the first one answers the question.
+    stream = completed.stdout.lstrip()
+    if not stream:
+        raise AssertionError('gz topic returned no pose/info message')
+    document, _ = json.JSONDecoder().raw_decode(stream)
     model = next(
         (item for item in document.get('pose', ()) if item.get('name') == model_name),
         None,
