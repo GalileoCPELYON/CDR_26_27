@@ -7,5 +7,6 @@
   "workspaceFolder": "/workspace",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "remoteUser": "galileo",
+  "updateRemoteUserUID": true,
   "postCreateCommand": "rosdep update && sudo rosdep install --from-paths ros2_ws/src --ignore-src -r -y"
 }

@@ -39,6 +39,30 @@ colcon test --event-handlers console_direct+
 colcon test-result --verbose
 ```
 
+### Diagnostiquer `Permission denied: log`
+
+Le conteneur doit lancer `colcon` avec `galileo`, et cet utilisateur doit
+pouvoir écrire dans le workspace monté. Après une reconstruction du Dev
+Container, vérifier :
+
+```bash
+id
+stat -c '%A %u:%g %n' /workspace /workspace/ros2_ws/log
+mkdir /workspace/ros2_ws/log/.permission_probe && rmdir /workspace/ros2_ws/log/.permission_probe
+```
+
+Si le dernier test échoue, vérifier sur l'hôte :
+
+```bash
+stat -f '%Sp %Su:%Sg %N' ros2_ws/log
+```
+
+Un répertoire possédé par `root` peut être réparé par son propriétaire avec
+`sudo chown -R "$(id -u):$(id -g)" ros2_ws/log` (ou en supprimant `ros2_ws/log`,
+qui est un artefact ignoré par Git), puis le Dev Container doit être
+reconstruit. `updateRemoteUserUID` aligne explicitement l'UID de `galileo` sur
+celui de l'utilisateur local quand le runtime Dev Container le permet.
+
 ## Démarrer le POC
 
 ```bash
