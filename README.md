@@ -164,6 +164,107 @@ ros2 launch galileo_robot_bringup robot.launch.py
 Il échoue volontairement et explicitement tant que le firmware et le HAL CAN ne
 sont pas implémentés et validés.
 
+## Piloter le robot à la main
+
+### Ouvrir un second shell dans le MÊME conteneur
+
+Deux `docker run` séparés ne partagent pas le graphe ROS : chacun a sa pile
+réseau, et les commandes n'atteindront jamais le simulateur. Il faut un
+`docker exec` sur le conteneur qui fait déjà tourner le bringup.
+
+```bash
+# Terminal 1 : le simulateur
+tools/run_docker.sh
+source /opt/ros/lyrical/setup.bash && source ros2_ws/install/setup.bash
+ros2 launch galileo_sim_bringup robot.launch.py gui:=false
+
+# Terminal 2, sur l'hôte : entrer dans ce conteneur
+docker exec -it "$(docker ps -lq)" bash
+source /opt/ros/lyrical/setup.bash && source /workspace/ros2_ws/install/setup.bash
+```
+
+### Regarder ce que le robot croit
+
+```bash
+ros2 topic echo /localization/state --once   # pose table, révision, incertitude
+ros2 topic echo /hal/status --once           # état, session, lease, causes d'inhibition
+ros2 action list
+```
+
+`/localization/state` est l'autorité sur la pose, pas `/odom` : lui seul porte la
+correction appliquée par le dernier recalage.
+
+### Naviguer vers une pose
+
+```bash
+ros2 action send_goal --feedback /navigation/navigate_to \
+  galileo_interfaces/action/NavigateTo "{target: {x: 1.2, y: 0.6, theta: 0.0}}"
+```
+
+La navigation prend et rend elle-même sa lease HAL ; il n'y a rien à acquérir.
+Les champs non renseignés prennent leur défaut : session courante acceptée,
+aucune barrière de révision, budget de route par défaut.
+
+### Recaler contre un mur
+
+Deux conditions d'admission, sinon le goal est rejeté :
+
+- le mur visé doit être à **moins de `max_approach` (0,50 m)** devant le robot ;
+- le disque circonscrit de l'empreinte (**0,166 m**) doit tenir là où il se
+  trouve, puisque le HAL commence par pivoter face au mur.
+
+Donc on navigue d'abord près du bord, puis on accoste. Le HAL se met en cap tout
+seul : le goal ne porte que le bord visé.
+
+```bash
+# Se placer à ~0,28 m du bord sud, loin des autres murs.
+ros2 action send_goal --feedback /navigation/navigate_to \
+  galileo_interfaces/action/NavigateTo "{target: {x: 1.5, y: 0.40, theta: 0.0}}"
+
+# Accoster. wall : 0=NORTH, 1=SOUTH, 2=EAST, 3=WEST.
+ros2 action send_goal --feedback /motion/recalibrate \
+  galileo_interfaces/action/Recalibrate "{wall: 1}"
+
+# Vérifier l'effet : correction_revision incrémenté, last_contact_wall à 1,
+# contact_evidence à 1 (CONTACT_INFERRED).
+ros2 topic echo /localization/state --once
+```
+
+Un mur ne fixe que la **normale et le cap**, jamais la coordonnée le long de
+lui-même. Pour borner les deux axes il en faut deux perpendiculaires, en
+reculant entre les deux — un robot resté collé au mur n'a plus le dégagement de
+rotation exigé plus haut :
+
+```bash
+ros2 action send_goal /motion/translate \
+  galileo_interfaces/action/Translate "{distance: -0.15}"
+ros2 action send_goal --feedback /navigation/navigate_to \
+  galileo_interfaces/action/NavigateTo "{target: {x: 0.45, y: 0.80, theta: 3.14159}}"
+ros2 action send_goal --feedback /motion/recalibrate \
+  galileo_interfaces/action/Recalibrate "{wall: 3}"
+```
+
+### Primitives et arrêt d'urgence
+
+```bash
+ros2 action send_goal /motion/rotate    galileo_interfaces/action/Rotate    "{angle: 1.5708}"
+ros2 action send_goal /motion/translate galileo_interfaces/action/Translate "{distance: 0.25}"
+ros2 action send_goal /motion/go_to_pose galileo_interfaces/action/GoToPose \
+  "{target: {x: 1.0, y: 1.0, theta: 0.0}}"
+
+ros2 service call /emergency_stop galileo_interfaces/srv/EmergencyStop "{engage: true}"
+ros2 service call /emergency_stop galileo_interfaces/srv/EmergencyStop "{engage: false}"
+```
+
+> **`Motion rejected: ownership or safety permit missing`** signifie qu'une autre
+> couche détient la lease HAL — typiquement une route `NavigateTo` encore en
+> cours. Ces appels directs passent avec un `lease_id` vide, qui n'est accepté
+> que tant que personne ne possède la manœuvre. Attendre la fin de la route, ou
+> l'annuler, puis réessayer.
+
+Si le bringup a été lancé avec `namespace:=team/robot`, préfixer tous les noms
+ci-dessus par `/team/robot`.
+
 ## Contrat public actuel
 
 - actions `/motion/go_to_pose`, `/motion/rotate`, `/motion/translate` et
