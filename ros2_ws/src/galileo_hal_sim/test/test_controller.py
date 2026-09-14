@@ -63,7 +63,7 @@ def test_controller_phases_match_the_public_action_contract() -> None:
 def test_negative_translation_commands_reverse_without_turning() -> None:
     controller = MotionController(controller_config())
     start = Pose(1.0, 1.0, 0.2)
-    controller.start_translate(start, -0.5, now=0.0, timeout=10.0)
+    controller.start_translate(start, -0.5, now=0.0)
     step = controller.step(start, now=0.01)
     assert step.state == StepState.RUNNING
     assert step.phase == Phase.TRANSLATE
@@ -75,7 +75,7 @@ def test_negative_translation_commands_reverse_without_turning() -> None:
 def test_translation_progress_is_projected_on_initial_heading() -> None:
     controller = MotionController(controller_config())
     start = Pose(1.0, 1.0, math.pi / 2.0)
-    controller.start_translate(start, 0.5, now=0.0, timeout=10.0)
+    controller.start_translate(start, 0.5, now=0.0)
     step = controller.step(Pose(1.0, 1.25, math.pi / 2.0), now=0.2)
     assert step.distance_remaining == pytest.approx(0.25)
 
@@ -85,7 +85,7 @@ def test_translation_heading_correction_has_its_own_safe_limit() -> None:
         controller_config(translation_heading_w_max=0.25)
     )
     start = Pose(1.0, 1.0, 0.0)
-    controller.start_translate(start, 0.5, now=0.0, timeout=10.0)
+    controller.start_translate(start, 0.5, now=0.0)
 
     step = controller.step(Pose(1.0, 1.0, 0.5), now=0.01)
 
@@ -97,24 +97,16 @@ def test_stall_is_reported_within_configured_window() -> None:
     config = controller_config(stall_window=0.6, min_linear_progress=0.005)
     controller = MotionController(config)
     start = Pose(1.0, 1.0, 0.0)
-    controller.start_translate(start, 0.5, now=10.0, timeout=10.0)
+    controller.start_translate(start, 0.5, now=10.0)
     assert controller.step(start, now=10.59).state == StepState.RUNNING
     assert controller.step(start, now=10.61).state == StepState.BLOCKED
-
-
-def test_total_timeout_does_not_restart_per_phase() -> None:
-    controller = MotionController(controller_config())
-    start = Pose(1.0, 1.0, math.pi)
-    target = Pose(2.0, 1.0, 0.0)
-    controller.start_goto(start, target, now=20.0, timeout=1.0)
-    assert controller.step(start, now=21.01).state == StepState.TIMEOUT
 
 
 def test_goto_transitions_from_initial_rotation_to_translation() -> None:
     controller = MotionController(controller_config())
     start = Pose(1.0, 1.0, 0.0)
     target = Pose(2.0, 1.0, math.pi / 2.0)
-    controller.start_goto(start, target, now=0.0, timeout=15.0)
+    controller.start_goto(start, target, now=0.0)
     step = controller.step(start, now=0.01)
     assert step.phase == Phase.TRANSLATE
     assert step.command.linear > 0.0

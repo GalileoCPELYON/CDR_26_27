@@ -23,7 +23,6 @@ import math
 from galileo_config.geometry import compose_pose, inverse_pose, normalize_angle, Pose
 from galileo_config.walls import WallContact
 from galileo_hal_sim.controller import ControllerConfig
-from galileo_interfaces.msg import MotionOutcome
 
 
 @dataclass(frozen=True)
@@ -38,8 +37,8 @@ class RecalibrationConfig:
     contact_progress: float
     contact_margin: float
     max_approach: float
-    max_contact_error: float = 0.12
-    max_heading_error: float = 0.15
+    max_contact_error: float
+    max_heading_error: float
 
 
 class ContactVerdict(Enum):
@@ -92,13 +91,15 @@ def approach_distance(
     return contact.remaining_approach(pose) + config.contact_margin
 
 
-def classify_approach(approach_code: int, plausible: bool = False) -> ContactVerdict:
+def classify_approach(
+    *, blocked: bool, succeeded: bool, plausible: bool = False,
+) -> ContactVerdict:
     """Read the docking translation as a statement about the wall."""
     # Loss of progress establishes an obstruction, never its identity.
     # Only the configured docking envelope permits a sensorless inference.
-    if approach_code == MotionOutcome.BLOCKED:
+    if blocked:
         return ContactVerdict.INFERRED if plausible else ContactVerdict.UNCONFIRMED
-    if approach_code == MotionOutcome.SUCCEEDED:
+    if succeeded:
         return ContactVerdict.NO_CONTACT
     return ContactVerdict.PROPAGATE
 

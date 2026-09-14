@@ -16,11 +16,13 @@
 
 from __future__ import annotations
 
+from functools import partial
 import glob
 import hashlib
 import os
 import re
 import tempfile
+from typing import Any
 
 from ament_index_python.packages import (
     get_package_prefix,
@@ -57,6 +59,29 @@ def _critical_process_handler(
         OnProcessExit(
             target_action=process,
             on_exit=[EmitEvent(event=Shutdown(reason=reason))],
+        )
+    )
+
+
+def _shutdown_on_failure(
+    event: Any,
+    _context: LaunchContext,
+    reason: str,
+) -> list:
+    """Keep successful one-shot setup processes from stopping the bringup."""
+    if event.returncode == 0:
+        return []
+    return [EmitEvent(event=Shutdown(reason=f'{reason} (exit {event.returncode})'))]
+
+
+def _one_shot_handler(
+    process: Node,
+    reason: str,
+) -> RegisterEventHandler:
+    return RegisterEventHandler(
+        OnProcessExit(
+            target_action=process,
+            on_exit=partial(_shutdown_on_failure, reason=reason),
         )
     )
 
@@ -248,6 +273,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             use_sim_time,
         ],
     )
+    readiness = Node(
+        namespace=namespace,
+        remappings=ros_remappings,
+        additional_env=simulation_env,
+        package='galileo_hal_sim',
+        executable='wait_ready',
+        name='hal_readiness_check',
+        output='screen',
+        parameters=[{'timeout': 10.0}, use_sim_time],
+    )
     navigation = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_navigation',
@@ -276,6 +311,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     )
     critical = [
         (gazebo, 'Gazebo server exited'),
+        (state_publisher, 'robot state publisher exited'),
         (watchdog, 'simulation command watchdog exited'),
         (clock_bridge, 'simulation clock bridge exited'),
         (odometry_bridge, 'simulation odometry bridge exited'),
@@ -297,6 +333,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         command_bridge,
         watchdog,
         hal,
+        readiness,
         navigation,
     ]
     if gazebo_gui is not None:
@@ -305,6 +342,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     # Every handler is registered before any process starts.
     return [
         cleanup,
+        _one_shot_handler(spawn, 'robot spawn failed'),
+        _one_shot_handler(readiness, 'HAL did not become ready'),
         *(_critical_process_handler(process, reason) for process, reason in critical),
         *processes,
     ]

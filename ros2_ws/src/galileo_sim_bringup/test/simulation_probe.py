@@ -16,8 +16,10 @@
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
+import subprocess
 import time
 from typing import Optional, Tuple
 
@@ -42,6 +44,7 @@ class SimulationProbe(ContractProbe):
         super().__init__()
         self.last_command: Optional[Tuple[float, float]] = None
         self.true_pose: Optional[Pose] = None
+        self.true_speed = math.inf
         self._configured_start = configured_start
         self._table_from_raw: Optional[Pose] = None
         command_qos = QoSProfile(
@@ -72,14 +75,63 @@ class SimulationProbe(ContractProbe):
             theta=yaw_from_quaternion(message.pose.pose.orientation),
         )
         # The robot is spawned at the configured start, so the first sample
-        # pins the simulator frame to table coordinates whatever origin Gazebo
-        # reports. Checks compare distances, so a constant offset here cancels.
+        # pins the odometry frame to table coordinates. Absolute spawn is
+        # checked independently through Gazebo's world pose topic below.
         if self._table_from_raw is None:
             self._table_from_raw = compose_pose(
                 self._configured_start,
                 inverse_pose(raw),
             )
         self.true_pose = compose_pose(self._table_from_raw, raw)
+        self.true_speed = (
+            math.hypot(message.twist.twist.linear.x, message.twist.twist.linear.y)
+            + abs(message.twist.twist.angular.z)
+        )
+
+
+def gazebo_model_pose(model_name: str = 'galileo') -> Pose:
+    """Read an absolute model pose directly from Gazebo transport."""
+    completed = subprocess.run(
+        [
+            'gz', 'topic', '--echo', '--topic', '/world/table/pose/info',
+            '--num', '1', '--json-output',
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+    )
+    document = json.loads(completed.stdout)
+    model = next(
+        (item for item in document.get('pose', ()) if item.get('name') == model_name),
+        None,
+    )
+    if model is None:
+        raise AssertionError(f'Gazebo model {model_name!r} is absent from pose/info')
+    position = model.get('position', {})
+    orientation = model.get('orientation', {})
+    x = float(orientation.get('x', 0.0))
+    y = float(orientation.get('y', 0.0))
+    z = float(orientation.get('z', 0.0))
+    w = float(orientation.get('w', 1.0))
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    return Pose(
+        x=float(position.get('x', 0.0)),
+        y=float(position.get('y', 0.0)),
+        theta=yaw,
+    )
+
+
+def assert_gazebo_spawn(expected: Pose, tolerance: float = 0.005) -> None:
+    """Fail when the physical model did not start at the configured table pose."""
+    actual = gazebo_model_pose()
+    assert math.hypot(actual.x - expected.x, actual.y - expected.y) <= tolerance, (
+        f'Gazebo spawned at {actual}, expected {expected}'
+    )
+    assert abs(math.atan2(
+        math.sin(actual.theta - expected.theta),
+        math.cos(actual.theta - expected.theta),
+    )) <= tolerance, f'Gazebo spawned at {actual}, expected {expected}'
 
 
 def hal_parameter(*path: str) -> float:

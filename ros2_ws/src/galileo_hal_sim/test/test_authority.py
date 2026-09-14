@@ -18,7 +18,7 @@ from galileo_hal_sim.authority import MotionAuthority
 
 
 def test_expired_or_released_ownership_cannot_be_revived() -> None:
-    authority = MotionAuthority([])
+    authority = MotionAuthority([], 1.0)
     assert authority.lease_request(0, authority.session, '', 0.8, False, 0.0)[0]
     token = authority.lease
     generation = authority.generation
@@ -33,7 +33,7 @@ def test_expired_or_released_ownership_cannot_be_revived() -> None:
 
 
 def test_release_inhibits_an_active_motion_without_allowing_token_reuse() -> None:
-    authority = MotionAuthority([])
+    authority = MotionAuthority([], 1.0)
     authority.lease_request(0, authority.session, '', 1.0, False, 0.0)
     token, generation = authority.lease, authority.generation
     assert authority.lease_request(2, authority.session, token, 0.0, True, 0.1)[0]
@@ -43,7 +43,7 @@ def test_release_inhibits_an_active_motion_without_allowing_token_reuse() -> Non
 
 
 def test_every_required_permit_must_be_fresh_and_independently_cleared() -> None:
-    authority = MotionAuthority(['match', 'perception'])
+    authority = MotionAuthority(['match', 'perception'], 1.0)
     assert authority.causes(0.0) == ('match', 'perception')
     assert authority.set_permit(authority.session, 'match', 1, True, 1.0, 0.0)[0]
     assert authority.causes(0.1) == ('perception',)
@@ -60,7 +60,7 @@ def test_every_required_permit_must_be_fresh_and_independently_cleared() -> None
 
 
 def test_tokens_are_session_bound_and_duration_is_bounded() -> None:
-    authority = MotionAuthority([])
+    authority = MotionAuthority([], 1.0)
     assert not authority.lease_request(0, 'old', '', 0.5, False, 0.0)[0]
     for duration in (-1.0, 0.0, 1.01, float('nan'), float('inf')):
         assert not authority.lease_request(0, authority.session, '', duration, False, 0.0)[0]

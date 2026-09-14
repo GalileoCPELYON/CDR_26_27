@@ -31,7 +31,7 @@ from galileo_interfaces.action import NavigateTo, Recalibrate, Translate
 from galileo_interfaces.msg import MotionOutcome
 import rclpy
 from rclpy.action import ActionClient
-from simulation_probe import SimulationProbe, true_pose
+from simulation_probe import assert_gazebo_spawn, SimulationProbe, true_pose
 
 
 # The route is written for yellow and mirrored for blue by galileo_config, so
@@ -193,8 +193,8 @@ def _run_routine(
     )
 
 
-def run_waypoint_routine(start_side: str) -> None:
-    """Prove the routine misses its target without a wall contact, and hits it with one."""
+def run_waypoint_routine(start_side: str, recalibrate: bool) -> None:
+    """Run one controlled routine from a fresh simulator spawn."""
     config = load_project_config(*installed_config_paths())
     start = config.field.start_pose(start_side)
     route, final = _route(config, start_side)
@@ -210,52 +210,35 @@ def run_waypoint_routine(start_side: str) -> None:
             20.0,
             'public pose and simulator ground truth',
         )
+        assert_gazebo_spawn(start)
         assert navigate.wait_for_server(timeout_sec=20.0)
         assert probe.recalibrate.wait_for_server(timeout_sec=10.0)
 
-        # The corrected routine runs first, from the spawn pose. Running it
-        # second would make it inherit the error of the uncorrected run on top
-        # of its own, and a docking margin sized for one routine cannot absorb
-        # two: the approach would honestly report NO_CONTACT and the test would
-        # be measuring the margin instead of the recalibration.
-        corrected_error, corrected_heading = _run_routine(
+        position_error, heading_error = _run_routine(
             probe,
             navigate,
             route,
             final,
             stages,
             backoff,
-            recalibrate=True,
-        )
-        # The same waypoints again, this time with nothing to correct the
-        # estimate, starting from the pose the corrected run just left behind.
-        drifting_error, drifting_heading = _run_routine(
-            probe,
-            navigate,
-            route,
-            final,
-            stages,
-            backoff,
-            recalibrate=False,
+            recalibrate=recalibrate,
         )
         report = (
-            f'without recalibration: {drifting_error:.4f} m / '
-            f'{drifting_heading:.4f} rad; with recalibration: '
-            f'{corrected_error:.4f} m / {corrected_heading:.4f} rad; '
+            f'recalibration={recalibrate}: {position_error:.4f} m / '
+            f'{heading_error:.4f} rad; '
             f'tolerance {MISSION_TOLERANCE:.4f} m / '
             f'{MISSION_HEADING_TOLERANCE:.4f} rad'
         )
         print(f'waypoint routine [{start_side}] {report}', flush=True)
 
-        assert drifting_error > MISSION_TOLERANCE, (
-            'the routine reached its target without any wall contact, so it '
-            f'cannot prove recalibration is needed ({report})'
-        )
-        assert corrected_error <= MISSION_TOLERANCE, report
-        assert corrected_heading <= MISSION_HEADING_TOLERANCE, report
-        assert (
-            drifting_error >= MIN_CORRECTION_RATIO * corrected_error
-        ), report
+        if recalibrate:
+            assert position_error <= MISSION_TOLERANCE, report
+            assert heading_error <= MISSION_HEADING_TOLERANCE, report
+        else:
+            # Each arm starts from the same configured spawn in its own Gazebo
+            # process. Missing by twice the accepted corrected tolerance proves
+            # a useful separation without sharing state between test arms.
+            assert position_error >= MIN_CORRECTION_RATIO * MISSION_TOLERANCE, report
     finally:
         probe.destroy_node()
         if rclpy.ok():

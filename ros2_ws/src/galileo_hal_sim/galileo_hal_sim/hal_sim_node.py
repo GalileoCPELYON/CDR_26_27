@@ -32,29 +32,26 @@ from galileo_config.geometry import (
 )
 from galileo_config.walls import Wall, wall_contact, WallContact
 from galileo_hal_sim.authority import MotionAuthority
+from galileo_hal_sim.configuration import declare_parameters, load_configuration
 from galileo_hal_sim.controller import (
-    ControllerConfig,
     ControlStep,
     evaluate_motion_safety,
     MotionController,
     SafetyStop,
     StepState,
 )
+from galileo_hal_sim.motion_state import MotionState
 from galileo_hal_sim.odometry import (
     DriftingOdometry,
-    OdometryErrorModel,
     OdometrySample,
 )
 from galileo_hal_sim.recalibration import (
-    approach_controller_config,
     approach_distance,
     classify_approach,
     ContactVerdict,
     corrected_map_from_odom,
     is_within_reach,
     plausible_contact,
-    RecalibrationConfig,
-    validate_config as validate_recalibration_config,
 )
 from galileo_hal_sim.uncertainty import ErrorBounds
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
@@ -85,11 +82,12 @@ class HalSim(Node):
         self._declare_parameters()
         self._load_parameters()
 
-        self._authority = MotionAuthority(self._permit_sources)
-        self._motion_authority_generation = 0
+        self._authority = MotionAuthority(
+            self._permit_sources, MotionLease.Request.MAX_DURATION,
+        )
+        self._motion = MotionState()
         self._command_sequence = 0
         self._source_reset = False
-        self._motion_deadline = math.inf
         error_profile = {
             'distance_fraction': abs(1.0 - 1.0 / self._error_model.distance_scale) + 0.01,
             'heading_rate': abs(self._error_model.heading_drift_rate) + 0.001,
@@ -114,11 +112,6 @@ class HalSim(Node):
         self._published_stamp: Optional[Tuple[int, int]] = None
         self._correction_revision = 0
         self._published_correction_revision = -1
-        self._motion_reserved = False
-        self._estopped = False
-        self._estop_generation = 0
-        self._motion_estop_generation = 0
-        self._fault_detail = ''
         self._invalid_odom_received = False
         self._goto_server: Optional[ActionServer] = None
         self._rotate_server: Optional[ActionServer] = None
@@ -204,10 +197,9 @@ class HalSim(Node):
         )
         self._stop()
         self._publish_estop_state()
-        # Deadlines stay on the steady clock and on time.monotonic(): the HAL
-        # contract is backend neutral, so the simulated backend must age
-        # odometry and expire motions exactly like the future CAN backend will.
-        # The bringup therefore leaves use_sim_time false for this node.
+        # Public timestamps and source-age checks use ROS time. Deadlines stay
+        # on the steady clock so pausing /clock cannot preserve authority or a
+        # live motor command indefinitely.
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(
             self._control_period,
@@ -227,189 +219,37 @@ class HalSim(Node):
         )
 
     def _declare_parameters(self) -> None:
-        self.declare_parameter('safety.required_permits', rclpy.Parameter.Type.STRING_ARRAY)
-        self.declare_parameter('frames.map', 'map')
-        self.declare_parameter('frames.odom', 'odom')
-        self.declare_parameter('frames.base', 'base_footprint')
-        self.declare_parameter('field.length_x', 0.0)
-        self.declare_parameter('field.width_y', 0.0)
-        self.declare_parameter('robot.footprint_radius', 0.0)
-        self.declare_parameter('robot.bumper_offset', 0.0)
-        self.declare_parameter('start_pose.x', 0.0)
-        self.declare_parameter('start_pose.y', 0.0)
-        self.declare_parameter('start_pose.theta', 0.0)
-        self.declare_parameter('control.period', 0.0)
-        self.declare_parameter('control.feedback_period', 0.0)
-        self.declare_parameter('control.v_max', 0.0)
-        self.declare_parameter('control.w_max', 0.0)
-        self.declare_parameter('control.v_min', 0.0)
-        self.declare_parameter('control.w_min', 0.0)
-        self.declare_parameter('control.k_lin', 0.0)
-        self.declare_parameter('control.k_ang', 0.0)
-        self.declare_parameter('control.translation_heading_w_max', 0.0)
-        self.declare_parameter('control.dist_tolerance', 0.0)
-        self.declare_parameter('control.angle_tolerance', 0.0)
-        self.declare_parameter('odometry.distance_scale', 0.0)
-        self.declare_parameter('odometry.heading_drift_rate', 0.0)
-        self.declare_parameter('safety.odom_stale_timeout', 0.0)
-        self.declare_parameter('safety.stall_window', 0.0)
-        self.declare_parameter('safety.min_linear_progress', 0.0)
-        self.declare_parameter('safety.min_angular_progress', 0.0)
-        self.declare_parameter('recalibrate.approach_speed', 0.0)
-        self.declare_parameter('recalibrate.contact_window', 0.0)
-        self.declare_parameter('recalibrate.contact_progress', 0.0)
-        self.declare_parameter('recalibrate.contact_margin', 0.0)
-        self.declare_parameter('recalibrate.max_approach', 0.0)
-        self.declare_parameter('recalibrate.max_contact_error', 0.12)
-        self.declare_parameter('recalibrate.max_heading_error', 0.15)
-        for wall in ('north', 'south', 'east', 'west'):
-            self.declare_parameter(f'docking.{wall}.min', 0.0)
-            self.declare_parameter(f'docking.{wall}.max', 0.0)
-        self.declare_parameter('timeout.rotate', 0.0)
-        self.declare_parameter('timeout.translate', 0.0)
-        self.declare_parameter('timeout.go_to_pose', 0.0)
-        self.declare_parameter('timeout.recalibrate', 0.0)
+        declare_parameters(self)
 
     def _load_parameters(self) -> None:
         def value(name: str) -> Any:
+            if name == 'safety.required_permits':
+                return self.get_parameter_or(name).value or ()
             return self.get_parameter(name).value
 
-        self._docking = {
-            index: (float(value(f'docking.{wall}.min')), float(value(f'docking.{wall}.max')))
-            for index, wall in enumerate(('north', 'south', 'east', 'west'))
-        }
-        self._permit_sources = list(self.get_parameter_or('safety.required_permits').value or [])
-        self._map_frame = str(value('frames.map'))
-        self._odom_frame = str(value('frames.odom'))
-        self._base_frame = str(value('frames.base'))
-        self._field_length = float(value('field.length_x'))
-        self._field_width = float(value('field.width_y'))
-        self._footprint_radius = float(value('robot.footprint_radius'))
-        self._bumper_offset = float(value('robot.bumper_offset'))
-        self._start_pose = Pose(
-            x=float(value('start_pose.x')),
-            y=float(value('start_pose.y')),
-            theta=float(value('start_pose.theta')),
-        )
-        self._control_period = float(value('control.period'))
-        self._feedback_period = float(value('control.feedback_period'))
-        self._odom_stale_timeout = float(value('safety.odom_stale_timeout'))
-        self._rotate_timeout = float(value('timeout.rotate'))
-        self._translate_timeout = float(value('timeout.translate'))
-        self._goto_timeout = float(value('timeout.go_to_pose'))
-        self._recalibrate_timeout = float(value('timeout.recalibrate'))
-        self._error_model = OdometryErrorModel(
-            distance_scale=float(value('odometry.distance_scale')),
-            heading_drift_rate=float(value('odometry.heading_drift_rate')),
-        )
-        self._controller_config = ControllerConfig(
-            v_max=float(value('control.v_max')),
-            w_max=float(value('control.w_max')),
-            v_min=float(value('control.v_min')),
-            w_min=float(value('control.w_min')),
-            k_lin=float(value('control.k_lin')),
-            k_ang=float(value('control.k_ang')),
-            translation_heading_w_max=float(
-                value('control.translation_heading_w_max')
-            ),
-            dist_tolerance=float(value('control.dist_tolerance')),
-            angle_tolerance=float(value('control.angle_tolerance')),
-            stall_window=float(value('safety.stall_window')),
-            min_linear_progress=float(value('safety.min_linear_progress')),
-            min_angular_progress=float(value('safety.min_angular_progress')),
-        )
-        self._recalibration_config = RecalibrationConfig(
-            approach_speed=float(value('recalibrate.approach_speed')),
-            contact_window=float(value('recalibrate.contact_window')),
-            contact_progress=float(value('recalibrate.contact_progress')),
-            contact_margin=float(value('recalibrate.contact_margin')),
-            max_approach=float(value('recalibrate.max_approach')),
-            max_contact_error=float(value('recalibrate.max_contact_error')),
-            max_heading_error=float(value('recalibrate.max_heading_error')),
-        )
-        self._approach_config = approach_controller_config(
-            self._controller_config,
-            self._recalibration_config,
-        )
-        self._validate_configuration()
-
-    def _validate_configuration(self) -> None:
-        numeric_positive = {
-            'field.length_x': self._field_length,
-            'field.width_y': self._field_width,
-            'robot footprint radius': self._footprint_radius,
-            'robot.bumper_offset': self._bumper_offset,
-            'control.period': self._control_period,
-            'control.feedback_period': self._feedback_period,
-            'safety.odom_stale_timeout': self._odom_stale_timeout,
-            'odometry.distance_scale': self._error_model.distance_scale,
-            'timeout.rotate': self._rotate_timeout,
-            'timeout.translate': self._translate_timeout,
-            'timeout.go_to_pose': self._goto_timeout,
-            'timeout.recalibrate': self._recalibrate_timeout,
-            'control.v_max': self._controller_config.v_max,
-            'control.w_max': self._controller_config.w_max,
-            'control.k_lin': self._controller_config.k_lin,
-            'control.k_ang': self._controller_config.k_ang,
-            'control.translation_heading_w_max': (
-                self._controller_config.translation_heading_w_max
-            ),
-            'control.dist_tolerance': self._controller_config.dist_tolerance,
-            'control.angle_tolerance': self._controller_config.angle_tolerance,
-            'safety.stall_window': self._controller_config.stall_window,
-            'safety.min_linear_progress': (
-                self._controller_config.min_linear_progress
-            ),
-            'safety.min_angular_progress': (
-                self._controller_config.min_angular_progress
-            ),
-        }
-        invalid = [
-            name
-            for name, item in numeric_positive.items()
-            if not math.isfinite(item) or item <= 0.0
-        ]
-        if invalid:
-            invalid_list = ', '.join(invalid)
-            raise ValueError(f'parameters must be positive: {invalid_list}')
-        if not math.isfinite(self._controller_config.v_min):
-            raise ValueError('control.v_min must be finite')
-        if not math.isfinite(self._controller_config.w_min):
-            raise ValueError('control.w_min must be finite')
-        if not math.isfinite(self._error_model.heading_drift_rate):
-            raise ValueError('odometry.heading_drift_rate must be finite')
-        if self._controller_config.v_min > self._controller_config.v_max:
-            raise ValueError('control.v_min must not exceed control.v_max')
-        if self._controller_config.w_min > self._controller_config.w_max:
-            raise ValueError('control.w_min must not exceed control.w_max')
-        if self._controller_config.v_min < 0.0:
-            raise ValueError('control.v_min must not be negative')
-        if self._controller_config.w_min < 0.0:
-            raise ValueError('control.w_min must not be negative')
-        if (
-            self._controller_config.translation_heading_w_max
-            > self._controller_config.w_max
-        ):
-            raise ValueError(
-                'translation heading correction must not exceed control.w_max'
-            )
-        if 2.0 * self._footprint_radius >= min(
-            self._field_length,
-            self._field_width,
-        ):
-            raise ValueError('robot footprint does not fit inside the field')
-        if not is_pose_within_field(
-            self._start_pose,
-            self._field_length,
-            self._field_width,
-            self._footprint_radius,
-        ):
-            raise ValueError('configured starting pose is outside field bounds')
-        if self._bumper_offset >= self._footprint_radius:
-            raise ValueError(
-                'robot.bumper_offset must stay inside the footprint radius'
-            )
-        validate_recalibration_config(self._recalibration_config)
+        config = load_configuration(value)
+        self._docking = config.docking
+        self._permit_sources = config.permit_sources
+        self._map_frame = config.map_frame
+        self._odom_frame = config.odom_frame
+        self._base_frame = config.base_frame
+        self._field_length = config.field_length
+        self._field_width = config.field_width
+        self._footprint_radius = config.footprint_radius
+        self._bumper_offset = config.bumper_offset
+        self._start_pose = config.start_pose
+        self._control_period = config.control_period
+        self._feedback_period = config.feedback_period
+        self._odom_stale_timeout = config.odom_stale_timeout
+        self._command_timeout = config.command_timeout
+        self._rotate_timeout = config.rotate_timeout
+        self._translate_timeout = config.translate_timeout
+        self._goto_timeout = config.goto_timeout
+        self._recalibrate_timeout = config.recalibrate_timeout
+        self._error_model = config.error_model
+        self._controller_config = config.controller
+        self._recalibration_config = config.recalibration
+        self._approach_config = config.approach_controller
 
     def _on_raw_odom(self, message: Odometry) -> None:
         if self._source_reset:
@@ -456,8 +296,8 @@ class HalSim(Node):
             self._pose_monotonic = time.monotonic()
             self._latest_sample = sample
             self._latest_stamp = message.header.stamp
-            self._local_bounds.advance(sample.linear * elapsed, elapsed)
-            self._map_bounds.advance(sample.linear * elapsed, elapsed)
+            self._local_bounds.advance(sample.planar_distance, elapsed)
+            self._map_bounds.advance(sample.planar_distance, elapsed)
             self._invalid_odom_received = False
         self._ensure_action_servers()
 
@@ -481,7 +321,8 @@ class HalSim(Node):
             if published == self._published_stamp:
                 return
             state = self._localization_message()
-        self._publish_public_pose(sample, stamp, correction)
+            covariance = self._local_bounds.covariance()
+        self._publish_public_pose(sample, stamp, correction, covariance)
         self._localization_pub.publish(state)
         with self._pose_lock:
             self._published_stamp = published
@@ -503,7 +344,13 @@ class HalSim(Node):
         message.error_bound_x = self._map_bounds.x
         message.error_bound_y = self._map_bounds.y
         message.error_bound_theta = self._map_bounds.theta
-        message.valid = time.monotonic() - self._pose_monotonic <= self._odom_stale_timeout
+        source_now = self.get_clock().now().nanoseconds * 1e-9
+        source_age = source_now - _stamp_seconds(self._latest_stamp)
+        message.valid = (
+            source_now > 0.0
+            and -0.1 <= source_age <= self._odom_stale_timeout
+            and time.monotonic() - self._pose_monotonic <= self._odom_stale_timeout
+        )
         message.last_contact_wall = self._last_contact_wall
         message.contact_evidence = (
             LocalizationState.CONTACT_INFERRED if self._last_contact_wall >= 0
@@ -517,12 +364,12 @@ class HalSim(Node):
         with self._state_lock:
             response.accepted, response.detail = self._authority.lease_request(
                 int(request.operation), request.session_id, request.lease_id,
-                float(request.duration), self._motion_reserved, time.monotonic(),
+                float(request.duration), self._motion.reserved, time.monotonic(),
             )
             response.session_id = self._authority.session
             response.lease_id = self._authority.lease
             response.remaining = max(0.0, self._authority.lease_deadline - time.monotonic())
-            response.motion_active = self._motion_reserved
+            response.motion_active = self._motion.reserved
         if request.operation == MotionLease.Request.RELEASE and response.accepted:
             self._stop()
         return response
@@ -532,7 +379,10 @@ class HalSim(Node):
         if request.allowed:
             issued = float(request.issued_at.sec) + float(request.issued_at.nanosec) * 1e-9
             age = time.time() - issued
-            if not math.isfinite(duration) or not 0.0 <= age < duration <= 1.0:
+            if (
+                not math.isfinite(duration)
+                or not 0.0 <= age < duration <= SetMotionPermit.Request.MAX_DURATION
+            ):
                 response.accepted = False
                 response.detail = 'permit grant is stale, future-dated or invalid'
                 return response
@@ -551,6 +401,7 @@ class HalSim(Node):
         sample: OdometrySample,
         stamp: Any,
         correction: Pose,
+        covariance: list[float],
     ) -> None:
         output = Odometry()
         output.header.stamp = stamp
@@ -562,8 +413,7 @@ class HalSim(Node):
         output.pose.pose.orientation.w = math.cos(sample.pose.theta / 2.0)
         output.twist.twist.linear.x = sample.linear
         output.twist.twist.angular.z = sample.angular
-        with self._pose_lock:
-            output.pose.covariance = self._local_bounds.covariance()
+        output.pose.covariance = covariance
         output.twist.covariance = [0.0] * 36
         for index, variance in ((0, 0.0009), (7, 0.0009), (35, 0.0001),
                                 (14, 1e6), (21, 1e6), (28, 1e6)):
@@ -633,21 +483,36 @@ class HalSim(Node):
             float(request.target.y),
             float(request.target.theta),
         )
+        pose, _ = self._pose_snapshot()
+        valid = is_pose_within_field(
+            target,
+            self._field_length,
+            self._field_width,
+            self._footprint_radius,
+        )
+        if valid and pose is not None:
+            distance = math.hypot(target.x - pose.x, target.y - pose.y)
+            first_heading = (
+                target.theta
+                if distance <= self._controller_config.dist_tolerance
+                else math.atan2(target.y - pose.y, target.x - pose.x)
+            )
+            valid = self._rotation_has_clearance(
+                pose, normalize_angle(first_heading - pose.theta),
+            )
         return self._reserve_if(
-            is_pose_within_field(
-                target,
-                self._field_length,
-                self._field_width,
-                self._footprint_radius,
-            ),
+            valid,
             'GoToPose target is invalid or outside field bounds',
             request.lease_id,
         )
 
     def _admit_rotate(self, request: Rotate.Goal) -> GoalResponse:
+        pose, _ = self._pose_snapshot()
+        angle = float(request.angle)
         return self._reserve_if(
-            math.isfinite(float(request.angle)),
-            'Rotate angle must be finite',
+            math.isfinite(angle) and pose is not None
+            and self._rotation_has_clearance(pose, angle),
+            'Rotate angle is invalid or the robot needs wall clearance',
             request.lease_id,
         )
 
@@ -685,7 +550,10 @@ class HalSim(Node):
         tangent = (pose.x if int(request.wall) < 2 else pose.y) if pose else math.inf
         return self._reserve_if(
             pose is not None and lower <= tangent <= upper
-            and is_within_reach(pose, contact, self._recalibration_config),
+            and is_within_reach(pose, contact, self._recalibration_config)
+            and self._rotation_has_clearance(
+                pose, normalize_angle(contact.heading - pose.theta),
+            ),
             'Recalibrate pose is outside the docking zone or approach budget; '
             'navigate closer to the edge first',
             request.lease_id,
@@ -697,6 +565,17 @@ class HalSim(Node):
             self._field_width,
             Wall(wall),
             self._bumper_offset,
+        )
+
+    def _rotation_has_clearance(self, pose: Pose, angle: float) -> bool:
+        """Require the conservative turning circle for a meaningful rotation."""
+        if abs(normalize_angle(angle)) <= self._controller_config.angle_tolerance:
+            return True
+        return is_pose_within_field(
+            pose,
+            self._field_length,
+            self._field_width,
+            self._footprint_radius,
         )
 
     def _reserve_if(
@@ -716,21 +595,19 @@ class HalSim(Node):
             if not self._authority.permits_goal(lease_id, time.monotonic()):
                 self.get_logger().warning('Motion rejected: ownership or safety permit missing')
                 return GoalResponse.REJECT
-            if self._fault_detail:
+            if self._motion.fault:
                 self.get_logger().warning(
-                    f'Motion rejected: HAL is faulted ({self._fault_detail}); '
+                    f'Motion rejected: HAL is faulted ({self._motion.fault}); '
                     'source resets require restart; other faults require e-stop acknowledgement'
                 )
                 return GoalResponse.REJECT
-            if self._estopped:
+            if self._motion.estopped:
                 self.get_logger().warning('Motion rejected: emergency stop is active')
                 return GoalResponse.REJECT
-            if self._motion_reserved:
+            if self._motion.reserved:
                 self.get_logger().warning('Motion rejected: another goal is active')
                 return GoalResponse.REJECT
-            self._motion_reserved = True
-            self._motion_estop_generation = self._estop_generation
-            self._motion_authority_generation = self._authority.generation
+            self._motion.reserve(self._authority.generation)
         self._publish_health()
         return GoalResponse.ACCEPT
 
@@ -751,10 +628,11 @@ class HalSim(Node):
         # forgotten on the others.
         try:
             with self._state_lock:
-                self._motion_deadline = time.monotonic() + {
+                timeout = {
                     'GoToPose': self._goto_timeout, 'Rotate': self._rotate_timeout,
                     'Translate': self._translate_timeout, 'Recalibrate': self._recalibrate_timeout,
                 }[label]
+                self._motion.start(timeout, time.monotonic())
             code, detail = run()
             if isinstance(result, Recalibrate.Result):
                 with self._pose_lock:
@@ -789,7 +667,7 @@ class HalSim(Node):
         def run() -> Tuple[int, str]:
             controller = MotionController(self._controller_config)
             start_motion(
-                controller, self._require_pose(), self.get_clock().now().nanoseconds * 1e-9,
+                controller, self._require_pose(), self._latest_measurement_seconds(),
             )
             return self._run_controller(goal_handle, controller, feedback)
 
@@ -806,7 +684,7 @@ class HalSim(Node):
                 float(goal_handle.request.target.y),
                 float(goal_handle.request.target.theta),
             )
-            controller.start_goto(pose, target, now, self._goto_timeout)
+            controller.start_goto(pose, target, now)
 
         def feedback(step: ControlStep) -> None:
             message = GoToPose.Feedback()
@@ -833,7 +711,6 @@ class HalSim(Node):
                 pose,
                 float(goal_handle.request.angle),
                 now,
-                self._rotate_timeout,
             )
 
         def feedback(step: ControlStep) -> None:
@@ -859,7 +736,6 @@ class HalSim(Node):
                 pose,
                 float(goal_handle.request.distance),
                 now,
-                self._translate_timeout,
             )
 
         def feedback(step: ControlStep) -> None:
@@ -889,10 +765,6 @@ class HalSim(Node):
         # the travel budget are both derived here from the table geometry and
         # the current estimate.
         contact = self._wall_contact(int(goal_handle.request.wall))
-        # One monotonic budget for the whole action, split across both phases:
-        # a per-phase timeout would let a slow approach run twice as long as
-        # the contract advertises.
-        deadline = time.monotonic() + self._recalibrate_timeout
 
         def feedback(phase: int) -> Callable[[ControlStep], None]:
             def publish(step: ControlStep) -> None:
@@ -909,8 +781,7 @@ class HalSim(Node):
         facing.start_rotate(
             pose,
             normalize_angle(contact.heading - pose.theta),
-            self.get_clock().now().nanoseconds * 1e-9,
-            deadline - time.monotonic(),
+            self._latest_measurement_seconds(),
         )
         code, detail = self._run_controller(
             goal_handle,
@@ -926,8 +797,7 @@ class HalSim(Node):
         approach.start_translate(
             pose,
             budget,
-            self.get_clock().now().nanoseconds * 1e-9,
-            deadline - time.monotonic(),
+            self._latest_measurement_seconds(),
         )
         code, detail = self._run_controller(
             goal_handle,
@@ -939,8 +809,12 @@ class HalSim(Node):
         lower, upper = self._docking[wall]
         tangent = contact_pose.x if wall < 2 else contact_pose.y
         verdict = classify_approach(
-            code, lower <= tangent <= upper
-            and plausible_contact(contact_pose, contact, self._recalibration_config),
+            blocked=code == MotionOutcome.BLOCKED,
+            succeeded=code == MotionOutcome.SUCCEEDED,
+            plausible=(
+                lower <= tangent <= upper
+                and plausible_contact(contact_pose, contact, self._recalibration_config)
+            ),
         )
         if verdict is ContactVerdict.UNCONFIRMED:
             return (
@@ -1032,17 +906,22 @@ class HalSim(Node):
             with self._state_lock:
                 self._authority.refresh(time.monotonic())
                 authority_lost = (
-                    self._authority.generation != self._motion_authority_generation
+                    self._authority.generation != self._motion.authority_generation
                     or bool(self._authority.causes(time.monotonic()))
                 )
-                faulted = bool(self._fault_detail)
-                estop_active = self._estopped
+                faulted = bool(self._motion.fault)
+                fault_generation_changed = (
+                    self._motion.fault_generation
+                    != self._motion.reserved_fault_generation
+                )
+                estop_active = self._motion.estopped
                 estop_generation_changed = (
-                    self._estop_generation != self._motion_estop_generation
+                    self._motion.estop_generation
+                    != self._motion.reserved_estop_generation
                 )
             if authority_lost:
                 return MotionOutcome.AUTHORITY_LOST, 'motion ownership or a safety permit expired'
-            if faulted:
+            if faulted or fault_generation_changed:
                 return MotionOutcome.INTERNAL_ERROR, 'latched HAL fault'
             pose, age = self._pose_snapshot()
             safety = evaluate_motion_safety(
@@ -1063,9 +942,9 @@ class HalSim(Node):
                     f'{self._odom_stale_timeout:.3f}s',
                 )
             now = time.monotonic()
-            if now >= self._motion_deadline:
+            if now >= self._motion.deadline:
                 return MotionOutcome.TIMEOUT, 'total monotonic action deadline exceeded'
-            step = controller.step(pose, self.get_clock().now().nanoseconds * 1e-9)
+            step = controller.step(pose, self._latest_measurement_seconds())
             self._publish_command(step.command.linear, step.command.angular)
             if step.state == StepState.RUNNING:
                 if now - last_feedback >= self._feedback_period:
@@ -1086,17 +965,12 @@ class HalSim(Node):
         response: EmergencyStop.Response,
     ) -> EmergencyStop.Response:
         with self._state_lock:
-            self._estopped = bool(request.engage)
-            if request.engage:
-                self._estop_generation += 1
-                cleared_fault = ''
-            else:
-                # Ordinary faults can be acknowledged; a source-clock reset
-                # needs a new backend session and pose initialization.
-                cleared_fault = '' if self._source_reset else self._fault_detail
-                if not self._source_reset:
-                    self._fault_detail = ''
-            response.active = self._estopped
+            # Ordinary faults can be acknowledged; a source-clock reset needs
+            # a new backend session and pose initialization.
+            cleared_fault = self._motion.set_estop(
+                bool(request.engage), clear_fault=not self._source_reset,
+            )
+            response.active = self._motion.estopped
         if request.engage:
             self._stop()
             self.get_logger().warning('Software emergency stop engaged')
@@ -1111,7 +985,7 @@ class HalSim(Node):
     def _publish_estop_state(self) -> None:
         message = Bool()
         with self._state_lock:
-            message.data = self._estopped
+            message.data = self._motion.estopped
         self._estop_pub.publish(message)
 
     def _publish_health(self) -> None:
@@ -1157,9 +1031,9 @@ class HalSim(Node):
         with self._pose_lock:
             invalid_odom = self._invalid_odom_received
         with self._state_lock:
-            estopped = self._estopped
-            motion_active = self._motion_reserved
-            fault_detail = self._fault_detail
+            estopped = self._motion.estopped
+            motion_active = self._motion.reserved
+            fault_detail = self._motion.fault
         actions_available = self._goto_server is not None
 
         message = HalStatus()
@@ -1201,7 +1075,7 @@ class HalSim(Node):
 
     def _record_fault(self, detail: str) -> None:
         with self._state_lock:
-            self._fault_detail = detail
+            self._motion.record_fault(detail)
         self._stop()
         self._publish_health()
 
@@ -1216,9 +1090,23 @@ class HalSim(Node):
         with self._pose_lock:
             pose = self._pose
             stamp = self._pose_monotonic
+            source_stamp = self._latest_stamp
         if pose is None:
             return None, math.inf
-        return pose, time.monotonic() - stamp
+        reception_age = time.monotonic() - stamp
+        if source_stamp is None:
+            return pose, math.inf
+        source_now = self.get_clock().now().nanoseconds * 1e-9
+        source_age = source_now - _stamp_seconds(source_stamp)
+        if source_now <= 0.0 or source_age < -0.1:
+            return pose, math.inf
+        return pose, max(reception_age, source_age)
+
+    def _latest_measurement_seconds(self) -> float:
+        with self._pose_lock:
+            if self._latest_stamp is None:
+                raise RuntimeError('odometry measurement time is unavailable')
+            return _stamp_seconds(self._latest_stamp)
 
     def _require_pose(self) -> Pose:
         pose, _ = self._pose_snapshot()
@@ -1229,8 +1117,7 @@ class HalSim(Node):
     def _finish_motion(self) -> None:
         self._stop()
         with self._state_lock:
-            self._motion_reserved = False
-            self._motion_deadline = math.inf
+            self._motion.finish()
         self._publish_health()
 
     def _publish_command(self, linear: float = 0.0, angular: float = 0.0) -> None:
@@ -1239,20 +1126,20 @@ class HalSim(Node):
         with self._state_lock:
             now = time.monotonic()
             self._authority.refresh(now)
-            inhibited = self._estopped or bool(self._fault_detail) or bool(
+            inhibited = self._motion.estopped or bool(self._motion.fault) or bool(
                 self._authority.causes(now)
             ) or (
-                self._motion_reserved and (
-                    self._estop_generation != self._motion_estop_generation
-                    or self._authority.generation != self._motion_authority_generation
-                )
+                self._motion.reserved
+                and self._motion.interrupted(self._authority.generation)
             )
             message = DriveCommand()
             message.session_id = self._authority.session
             self._command_sequence += 1
             message.sequence = self._command_sequence
             message.valid_until = min(
-                now + 0.15, self._authority.deadline(now), self._motion_deadline,
+                now + self._command_timeout,
+                self._authority.deadline(now),
+                self._motion.deadline,
             )
             message.linear = 0.0 if inhibited else float(linear)
             message.angular = 0.0 if inhibited else float(angular)

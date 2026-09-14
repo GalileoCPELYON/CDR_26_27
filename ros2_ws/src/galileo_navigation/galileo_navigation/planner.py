@@ -28,15 +28,11 @@ class RouteConfig:
     """Shape of the routes the planner is allowed to produce."""
 
     max_segment_length: float
-    arrival_tolerance: float
 
 
 def validate_route_config(config: RouteConfig) -> None:
     """Reject a configuration that could not produce a finite route."""
-    values = {
-        'route.max_segment_length': config.max_segment_length,
-        'route.arrival_tolerance': config.arrival_tolerance,
-    }
+    values = {'route.max_segment_length': config.max_segment_length}
     invalid = [
         name
         for name, value in values.items()
@@ -44,11 +40,6 @@ def validate_route_config(config: RouteConfig) -> None:
     ]
     if invalid:
         raise ValueError(f"parameters must be positive: {', '.join(invalid)}")
-    if config.arrival_tolerance >= config.max_segment_length:
-        raise ValueError(
-            'route.arrival_tolerance must stay below '
-            'route.max_segment_length'
-        )
 
 
 def plan_straight_route(
@@ -67,9 +58,6 @@ def plan_straight_route(
     dx = target.x - start.x
     dy = target.y - start.y
     distance = math.hypot(dx, dy)
-    if distance <= config.arrival_tolerance:
-        # Already standing there: the route is the final heading alone.
-        return [target]
     segments = max(1, math.ceil(distance / config.max_segment_length))
     heading = math.atan2(dy, dx)
     route = [

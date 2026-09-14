@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 from typing import Any
 
 from ament_index_python.packages import get_package_share_directory
@@ -48,6 +49,17 @@ def test_every_gazebo_executable_resolves() -> None:
     for name in (launch.SERVER_EXECUTABLE, launch.GUI_EXECUTABLE):
         resolved = launch._gazebo_executable(name)
         assert os.access(resolved, os.X_OK), f'{name} resolved to {resolved}'
+
+
+def test_one_shot_launch_processes_only_shutdown_on_failure() -> None:
+    launch = _launch_module()
+    assert launch._shutdown_on_failure(
+        SimpleNamespace(returncode=0), None, 'setup failed',
+    ) == []
+    actions = launch._shutdown_on_failure(
+        SimpleNamespace(returncode=7), None, 'setup failed',
+    )
+    assert len(actions) == 1
 
 
 def test_authoritative_config_generates_valid_models() -> None:

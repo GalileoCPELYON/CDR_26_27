@@ -99,8 +99,10 @@ Les consommateurs utilisent uniquement :
 - `/motion/rotate` ;
 - `/motion/translate` ;
 - `/motion/recalibrate` ;
+- `/motion/lease` et `/motion/permit` ;
 - `/emergency_stop` ;
-- `/odom`, `/tf`, `/hal/status` et `/diagnostics`.
+- `/localization/state`, `/odom`, `/tf`, `/hal/status`,
+  `/emergency_stop/active` et `/diagnostics`.
 
 Les interfaces `/sim/*` sont privées. Les utiliser depuis une couche métier
 couplerait cette couche à Gazebo et détruirait l’interchangeabilité du backend.
@@ -141,8 +143,10 @@ flowchart LR
 ### `galileo_interfaces`
 
 Définit l’API stable : actions, services et messages. Les résultats des actions
-utilisent `MotionOutcome` : `SUCCEEDED`, `CANCELED`, `BLOCKED`, `TIMEOUT`,
-`ESTOPPED`, `ODOM_STALE`, `INTERNAL_ERROR`, `PREEMPTED` ou `NO_CONTACT`.
+utilisent `MotionOutcome`; les fichiers d'interface en définissent les constantes
+et [`hal_contract.md`](hal_contract.md) en définit les comportements. Cette
+source couvre notamment les résultats de transport, propriété, pose et contact
+ajoutés en v0.2 sans recopier ici une liste susceptible de dériver.
 `NavigateTo` appartient au contrat des couches hautes ; les quatre autres
 actions de mouvement appartiennent à la frontière HAL.
 

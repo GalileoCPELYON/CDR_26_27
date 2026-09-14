@@ -27,6 +27,7 @@ from galileo_interfaces.action import GoToPose, NavigateTo
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_interfaces.srv import MotionLease
 from galileo_navigation.planner import plan_straight_route, RouteConfig, validate_route_config
+from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
@@ -100,14 +101,15 @@ class Navigation(Node):
         )
 
     def _declare_parameters(self) -> None:
+        read_only = ParameterDescriptor(
+            read_only=True,
+            description='Loaded at startup; restart the node to apply a new value.',
+        )
         for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
-                     'route.max_segment_length', 'route.arrival_tolerance',
-                     'waypoint_timeout'):
-            self.declare_parameter(name, 0.0)
-        self.declare_parameter('route.timeout', 90.0)
-        self.declare_parameter('pose_timeout', 0.5)
-        self.declare_parameter('transport_timeout', 0.5)
-        self.declare_parameter('lease_duration', 0.8)
+                     'route.max_segment_length', 'route.timeout',
+                     'waypoint_timeout', 'pose_timeout', 'transport_timeout',
+                     'lease_duration'):
+            self.declare_parameter(name, 0.0, read_only)
 
     def _load_parameters(self) -> None:
         def value(name: str) -> float:
@@ -121,17 +123,15 @@ class Navigation(Node):
         self._pose_timeout = value('pose_timeout')
         self._transport_timeout = value('transport_timeout')
         self._lease_duration = value('lease_duration')
-        self._route_config = RouteConfig(
-            value('route.max_segment_length'), value('route.arrival_tolerance'),
-        )
+        self._route_config = RouteConfig(value('route.max_segment_length'))
         for name, item in vars(self).copy().items():
             if name in ('_field_length', '_field_width', '_footprint_radius',
                         '_waypoint_timeout', '_route_timeout', '_pose_timeout',
                         '_transport_timeout', '_lease_duration'):
                 if not math.isfinite(item) or item <= 0.0:
                     raise ValueError(f'{name} must be finite and positive')
-        if self._lease_duration > 1.0:
-            raise ValueError('lease_duration must not exceed the HAL maximum of 1 second')
+        if self._lease_duration > MotionLease.Request.MAX_DURATION:
+            raise ValueError('lease_duration exceeds MotionLease.MAX_DURATION')
         validate_route_config(self._route_config)
 
     @staticmethod

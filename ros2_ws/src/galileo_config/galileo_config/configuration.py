@@ -20,9 +20,9 @@ from dataclasses import dataclass
 import json
 import math
 import os
-from typing import Any, Dict, Tuple
+from types import MappingProxyType
+from typing import Any, Dict, Mapping, Tuple
 
-from ament_index_python.packages import get_package_share_directory
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact as _wall_contact, WallContact
 from jsonschema import Draft7Validator
@@ -38,10 +38,14 @@ class FieldConfig:
 
     length_x: float
     width_y: float
-    symmetry_axis_x: float
     border_height_z: float
     yellow_start: Pose
-    docking: Dict[str, Tuple[float, float]]
+    docking: Mapping[str, Tuple[float, float]]
+
+    @property
+    def symmetry_axis_x(self) -> float:
+        """Return the centre line implied by the rectangular table length."""
+        return self.length_x / 2.0
 
     def start_pose(self, side: str) -> Pose:
         """Return the configured pose or its generated table-symmetry mirror."""
@@ -71,18 +75,24 @@ class FieldConfig:
 class RobotConfig:
     """Mechanically meaningful robot geometry used by model and backends."""
 
-    footprint: Dict[str, float]
-    drive: Dict[str, float]
-    odometry: Dict[str, float]
-    mass: Dict[str, float]
-    caster: Dict[str, float]
-    lidar: Dict[str, float]
+    footprint: Mapping[str, float]
+    drive: Mapping[str, float]
+    odometry: Mapping[str, float]
+    mass: Mapping[str, float]
+    caster: Mapping[str, float]
+    lidar: Mapping[str, float]
 
     @property
     def footprint_radius(self) -> float:
         """Return the robot-centre clearance that holds for any heading."""
         reach_x = max(self.bumper_offset, self.footprint['length_x'] - self.bumper_offset)
-        return math.hypot(reach_x, 0.5 * self.footprint['width_y'])
+        body = math.hypot(reach_x, 0.5 * self.footprint['width_y'])
+        wheels = math.hypot(
+            self.drive['wheel_radius'],
+            0.5 * (self.drive['wheel_separation'] + self.drive['wheel_width']),
+        )
+        casters = abs(self.caster['x_offset']) + self.caster['radius']
+        return max(body, wheels, casters)
 
     @property
     def bumper_offset(self) -> float:
@@ -164,6 +174,8 @@ class ProjectConfig:
 
 def installed_config_paths() -> Tuple[str, str]:
     """Return installed authoritative field and robot configuration paths."""
+    from ament_index_python.packages import get_package_share_directory
+
     share = get_package_share_directory('galileo_config')
     return (
         os.path.join(share, 'config', 'field.yaml'),
@@ -174,6 +186,8 @@ def installed_config_paths() -> Tuple[str, str]:
 def _load_and_validate(path: str, schema_name: str) -> Dict[str, Any]:
     if not os.path.isfile(path):
         raise ValueError(f'configuration file does not exist: {path}')
+    from ament_index_python.packages import get_package_share_directory
+
     share = get_package_share_directory('galileo_config')
     schema_path = os.path.join(share, 'schema', schema_name)
     with open(path, encoding='utf-8') as stream:
@@ -205,14 +219,12 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
     field_values = field_doc['field']
     start_values = field_doc['start_pose']['yellow']
     field = FieldConfig(
-        docking={name: (float(span[0]), float(span[1]))
-                 for name, span in field_doc['docking'].items()},
+        docking=MappingProxyType({
+            name: (float(span[0]), float(span[1]))
+            for name, span in field_doc['docking'].items()
+        }),
         length_x=_finite_float(field_values['length_x'], 'field.length_x'),
         width_y=_finite_float(field_values['width_y'], 'field.width_y'),
-        symmetry_axis_x=_finite_float(
-            field_values['symmetry_axis_x'],
-            'field.symmetry_axis_x',
-        ),
         border_height_z=_finite_float(
             field_values['border_height_z'],
             'field.border_height_z',
@@ -225,22 +237,22 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
     )
     robot_values = robot_doc['robot']
     robot = RobotConfig(
-        footprint=_float_mapping(robot_values['footprint']),
-        drive=_float_mapping(robot_values['drive']),
-        odometry=_float_mapping(robot_values['odometry']),
-        mass=_float_mapping(robot_values['mass']),
-        caster=_float_mapping(robot_values['caster']),
-        lidar=_float_mapping(robot_values['sensors']['lidar']),
+        footprint=_immutable_float_mapping(robot_values['footprint']),
+        drive=_immutable_float_mapping(robot_values['drive']),
+        odometry=_immutable_float_mapping(robot_values['odometry']),
+        mass=_immutable_float_mapping(robot_values['mass']),
+        caster=_immutable_float_mapping(robot_values['caster']),
+        lidar=_immutable_float_mapping(robot_values['sensors']['lidar']),
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
 
 
-def _float_mapping(values: Dict[str, Any]) -> Dict[str, float]:
-    return {
+def _immutable_float_mapping(values: Dict[str, Any]) -> Mapping[str, float]:
+    return MappingProxyType({
         name: _finite_float(value, name)
         for name, value in values.items()
-    }
+    })
 
 
 def _finite_float(value: Any, name: str) -> float:
@@ -251,13 +263,6 @@ def _finite_float(value: Any, name: str) -> float:
 
 
 def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
-    if not 0.0 < field.symmetry_axis_x < field.length_x:
-        raise ValueError('field.symmetry_axis_x must lie inside the table')
-    expected_axis = field.length_x / 2.0
-    if not math.isclose(field.symmetry_axis_x, expected_axis, abs_tol=1e-9):
-        raise ValueError('field symmetry axis must bisect field.length_x')
-    if robot.drive['wheel_separation'] > robot.footprint['width_y']:
-        raise ValueError('drive wheel separation exceeds robot footprint width')
     if robot.caster['x_offset'] >= robot.footprint['length_x'] / 2.0:
         raise ValueError('caster x offset lies outside the footprint')
     for wall, (lower, upper) in field.docking.items():

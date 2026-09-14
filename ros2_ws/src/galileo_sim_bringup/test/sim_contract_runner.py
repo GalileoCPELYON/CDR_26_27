@@ -33,6 +33,7 @@ from galileo_interfaces.action import Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
 import rclpy
 from simulation_probe import (
+    assert_gazebo_spawn,
     believed_pose,
     hal_parameter,
     SimulationProbe,
@@ -76,6 +77,19 @@ def _spawn_obstacle(x: float, y: float) -> None:
             '-world', 'table', '-string', obstacle,
             '-name', 'contract_obstacle', '-x', str(x), '-y', str(y),
             '-z', '0.10',
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+    )
+
+
+def _delete_obstacle() -> None:
+    subprocess.run(
+        [
+            'ros2', 'run', 'ros_gz_sim', 'remove', '--ros-args',
+            '-p', 'world:=table', '-p', 'entity_name:=contract_obstacle',
         ],
         check=True,
         capture_output=True,
@@ -148,7 +162,7 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     # Derived from the authoritative footprint so a mechanical update cannot
     # silently spawn the obstacle inside the robot or out of contact range.
     obstacle_distance = (
-        config.robot.footprint['length_x'] / 2.0
+        config.robot.bumper_offset
         + OBSTACLE_THICKNESS_X / 2.0
         + OBSTACLE_CLEARANCE
     )
@@ -216,6 +230,21 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     assert estopped_result.outcome.code == MotionOutcome.ESTOPPED
     probe.call_estop(False)
 
+    services = dict(probe.get_service_names_and_types())
+    assert not any(
+        endpoint in type_name
+        for types in services.values()
+        for type_name in types
+        for endpoint in ('SetActuator', 'SetLeds')
+    )
+
+    _delete_obstacle()
+    probe.wait_for(
+        lambda: probe.status is not None and probe.status.state == HalStatus.READY,
+        2.0,
+        'fresh odometry after obstacle removal',
+    )
+
     # Kill the actual HAL while it is commanding motion. This runs last because
     # the action servers intentionally disappear; the independent watchdog and
     # bridge must remain alive long enough to prove the physical command stops.
@@ -227,12 +256,16 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
         probe.translate.send_goal_async(process_loss_goal),
     )
     assert process_loss_handle.accepted
+    truth_before_motion = probe.true_pose
+    assert truth_before_motion is not None
     probe.wait_for(
         lambda: probe.last_command is not None
         and probe.last_command[0] >= motion_started
-        and probe.last_command[1] > 0.0,
-        1.0,
-        'nonzero command before HAL process loss',
+        and probe.last_command[1] > 0.0
+        and probe.true_pose is not None
+        and travelled(truth_before_motion, probe.true_pose) >= 0.02,
+        2.0,
+        'actual robot movement before HAL process loss',
     )
     process_loss_started = time.monotonic()
     os.kill(_hal_process_id(), signal.SIGKILL)
@@ -245,6 +278,18 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     )
     assert probe.last_command is not None
     assert probe.last_command[0] - process_loss_started <= 0.2
+    probe.wait_for(
+        lambda: probe.true_speed <= 0.01,
+        1.0,
+        'physical robot settling after watchdog stop',
+    )
+    settled_pose = probe.true_pose
+    assert settled_pose is not None
+    stop_observation_deadline = time.monotonic() + 0.3
+    while time.monotonic() < stop_observation_deadline:
+        rclpy.spin_once(probe, timeout_sec=0.02)
+    assert probe.true_pose is not None
+    assert travelled(settled_pose, probe.true_pose) <= 0.01
 
 
 def run_simulation_contract(start_side: str) -> None:
@@ -255,6 +300,12 @@ def run_simulation_contract(start_side: str) -> None:
     rclpy.init()
     probe = SimulationProbe(start)
     try:
+        probe.wait_for(
+            lambda: probe.true_pose is not None,
+            20.0,
+            'simulator ground truth',
+        )
+        assert_gazebo_spawn(start)
         measurement = run_hal_contract(
             probe,
             {'x': start.x, 'y': start.y, 'theta': start.theta},

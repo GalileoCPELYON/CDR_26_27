@@ -5,10 +5,11 @@
       # HAL, donc réaligne le cap : plus le segment est long, plus l'erreur de
       # cap accumulée se transforme en écart latéral avant d'être corrigée.
       max_segment_length: 0.6
-      # En deçà, la cible est considérée atteinte en position : l'itinéraire se
-      # réduit au cap final.
-      arrival_tolerance: 0.02
+      timeout: 90.0
     # Attente d'une réponse du HAL sur un waypoint. Volontairement supérieure au
     # timeout.go_to_pose du backend : ici on ne borne pas le mouvement (le HAL
     # s'en charge), on détecte un backend qui ne répond plus du tout.
     waypoint_timeout: 25.0
+    pose_timeout: 0.5
+    transport_timeout: 0.5
+    lease_duration: 0.8

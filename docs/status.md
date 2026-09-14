@@ -38,16 +38,20 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
   `ros2 launch galileo_sim_bringup robot.launch.py gui:=false`.
-- Sortie de n’importe quel processus critique — Gazebo, ponts, watchdog **et
-  HAL** — coupe le bringup entier. Seul le test de contrat, qui tue le HAL
+- Sortie de n’importe quel processus critique — Gazebo, state publisher, ponts,
+  watchdog **et HAL** — coupe le bringup entier. Le spawner est vérifié sur son
+  code de sortie et une sonde one-shot borne à 10 s l'atteinte de `HAL READY`.
+  Seul le test de contrat, qui tue le HAL
   volontairement pour prouver l’arrêt watchdog, passe `hal_critical:=false`.
 - Suite de contrat backend-neutre et acceptation Gazebo headless, **exécutée sur
   les deux couleurs** (jaune et son miroir bleu généré) : mouvements, marche
   arrière, obstacle, concurrence, annulation, e-stop, dérive d'odométrie
-  mesurée, **erreur de pose mesurée avant et après un contact mur**, et crash
-  réel du HAL avec arrêt watchdog mesuré.
+  mesurée, pose absolue de spawn contrôlée directement dans Gazebo, **erreur de
+  pose mesurée avant et après un contact mur**, et crash réel du HAL avec arrêt
+  physique mesuré après stabilisation du robot.
 - **Routine de waypoints de bout en bout**, en Gazebo headless et sur les deux
-  couleurs : les **mêmes** waypoints sont parcourus avec puis sans recalage, et
+  couleurs : chaque variante part d'un simulateur neuf, les **mêmes** waypoints
+  sont parcourus avec ou sans recalage, et
   l'erreur est mesurée sur la vérité terrain du simulateur à l'arrivée. Sans
   contact mur, la routine **manque** sa tolérance de mission ; avec deux
   contacts perpendiculaires, elle la tient avec une amélioration minimale exigée d’un facteur deux. C'est la vérification qui rend la dérive ADR-019 et sa correction
@@ -84,8 +88,8 @@ robot réel. Ils ne sont pas une spécification.
 |---|---|
 | Écart de cap réel après contact mur | ≈ 0,002 rad |
 | Erreur de cap accumulée avant l'accostage, corrigée par le contact | ≈ 0,05 rad |
-| Erreur de position à l'arrivée, routine **sans** recalage | 0,0926 – 0,1263 m |
-| Erreur de position à l'arrivée, routine **avec** recalage | 0,0105 – 0,0189 m |
+| Erreur de position à l'arrivée, routine **sans** recalage | 0,0960 – 0,1179 m |
+| Erreur de position à l'arrivée, routine **avec** recalage | 0,0117 – 0,0166 m |
 
 ## Limite externe observée
 

@@ -14,10 +14,13 @@
 
 """Tests for the pure wall-recalibration logic of the simulation HAL."""
 
+from dataclasses import replace
 import math
+from pathlib import Path
 import threading
 from typing import cast
 
+from ament_index_python.packages import get_package_share_directory
 from galileo_config.geometry import compose_pose, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_sim.controller import ControllerConfig
@@ -33,8 +36,8 @@ from galileo_hal_sim.recalibration import (
     RecalibrationConfig,
     validate_config,
 )
-from galileo_interfaces.msg import MotionOutcome
 import pytest
+import yaml  # type: ignore[import-untyped]
 
 
 BASE = ControllerConfig(
@@ -51,12 +54,30 @@ BASE = ControllerConfig(
     min_linear_progress=0.005,
     min_angular_progress=0.02,
 )
+
+
+def test_installed_profile_is_internally_consistent() -> None:
+    path = Path(
+        get_package_share_directory('galileo_hal_sim'), 'config', 'hal_sim.yaml',
+    )
+    with path.open(encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    common = document['/**']['ros__parameters']
+    hal = document['/**/hal_sim']['ros__parameters']
+    watchdog = document['/**/sim_command_watchdog']['ros__parameters']
+    assert common['command_timeout'] > hal['control']['period']
+    assert common['command_timeout'] > watchdog['check_period']
+    validate_config(RecalibrationConfig(**hal['recalibrate']))
+
+
 PROFILE = RecalibrationConfig(
     approach_speed=0.12,
     contact_window=0.4,
     contact_progress=0.004,
     contact_margin=0.20,
     max_approach=0.50,
+    max_contact_error=0.12,
+    max_heading_error=0.15,
 )
 WEST = wall_contact(3.0, 2.0, Wall.WEST, 0.125)
 NORTH = wall_contact(3.0, 2.0, Wall.NORTH, 0.125)
@@ -113,20 +134,19 @@ def test_the_commanded_budget_covers_the_believed_gap_plus_the_margin() -> None:
 
 def test_loss_of_progress_is_contact_and_completion_is_its_absence() -> None:
     """The docking translation is read as a statement about the wall."""
-    assert classify_approach(MotionOutcome.BLOCKED) is ContactVerdict.UNCONFIRMED
-    assert classify_approach(MotionOutcome.BLOCKED, plausible=True) is ContactVerdict.INFERRED
+    assert classify_approach(
+        blocked=True, succeeded=False,
+    ) is ContactVerdict.UNCONFIRMED
+    assert classify_approach(
+        blocked=True, succeeded=False, plausible=True,
+    ) is ContactVerdict.INFERRED
     assert (
-        classify_approach(MotionOutcome.SUCCEEDED) is ContactVerdict.NO_CONTACT
+        classify_approach(blocked=False, succeeded=True)
+        is ContactVerdict.NO_CONTACT
     )
-    for code in (
-        MotionOutcome.CANCELED,
-        MotionOutcome.TIMEOUT,
-        MotionOutcome.ESTOPPED,
-        MotionOutcome.ODOM_STALE,
-        MotionOutcome.INTERNAL_ERROR,
-        MotionOutcome.PREEMPTED,
-    ):
-        assert classify_approach(code) is ContactVerdict.PROPAGATE
+    assert classify_approach(
+        blocked=False, succeeded=False,
+    ) is ContactVerdict.PROPAGATE
 
 
 def test_the_correction_lands_entirely_in_the_table_transform() -> None:
@@ -179,23 +199,16 @@ def test_an_undetectable_contact_profile_is_rejected() -> None:
 
     with pytest.raises(ValueError, match='too large for the configured'):
         validate_config(
-            RecalibrationConfig(
+            replace(
+                PROFILE,
                 approach_speed=0.02,
                 contact_window=0.1,
                 contact_progress=0.05,
-                contact_margin=0.2,
-                max_approach=0.5,
             )
         )
     with pytest.raises(ValueError, match='must be positive'):
         validate_config(
-            RecalibrationConfig(
-                approach_speed=0.0,
-                contact_window=0.4,
-                contact_progress=0.004,
-                contact_margin=0.2,
-                max_approach=0.5,
-            )
+            replace(PROFILE, approach_speed=0.0)
         )
 
 

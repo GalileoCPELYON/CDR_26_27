@@ -36,12 +36,14 @@ du HAL.
 
 `galileo_navigation` expose **`NavigateTo`** sur `/navigation/navigate_to` :
 une pose cible, une route en ligne droite découpée en segments bornés, et le
-`MotionOutcome` du HAL **propagé tel quel** (ADR-021). Il lit la pose publique
-par TF (`map → base_footprint`) et n'a aucune connaissance du backend actif. Il
+code `MotionOutcome` du HAL conservé, avec un détail enrichi du contexte de
+route (ADR-021). Il lit le snapshot cohérent `localization/state` et n'a aucune
+connaissance du backend actif. Il
 ne décide **pas** quand recaler : cet arbitrage appartient à l'appelant.
 **Flux d'état (montant)** : le HAL publie l'odométrie continue
-`odom → base_footprint` sur `/odom`, la correction `map → odom` sur TF et son
-état sur `/hal/status`. Les futures couches consomment uniquement cet état
+`odom → base_footprint` sur `/odom`, la correction `map → odom` sur TF, le
+snapshot métier `localization/state` et son état sur `/hal/status`. Les futures
+couches consomment uniquement cet état
 public. En simulation, l'odométrie Gazebo reste privée sous `/sim/*`.
 
 ---

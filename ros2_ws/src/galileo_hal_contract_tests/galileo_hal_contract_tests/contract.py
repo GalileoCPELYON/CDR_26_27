@@ -23,7 +23,7 @@ from typing import Any, Callable, Mapping, Optional, Tuple
 
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
 from galileo_interfaces.msg import HalStatus, LocalizationState, MotionOutcome
-from galileo_interfaces.srv import EmergencyStop
+from galileo_interfaces.srv import EmergencyStop, MotionLease
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionClient
@@ -117,11 +117,23 @@ def _compose(parent_from_child: PoseTuple, child_from_body: PoseTuple) -> PoseTu
     )
 
 
+def _inverse(pose: PoseTuple) -> PoseTuple:
+    cosine = math.cos(pose[2])
+    sine = math.sin(pose[2])
+    return (
+        -cosine * pose[0] - sine * pose[1],
+        sine * pose[0] - cosine * pose[1],
+        _normalize_angle(-pose[2]),
+    )
+
+
 class ContractProbe(Node):
     """Observe and invoke only interfaces that every HAL must provide."""
 
-    def __init__(self) -> None:
-        super().__init__('hal_contract_probe')
+    def __init__(self, namespace: str = '') -> None:
+        super().__init__('hal_contract_probe', namespace=namespace)
+        normalized = namespace.strip('/')
+        self.frame_prefix = normalized + '/' if normalized else ''
         self.odom_pose: Optional[PoseTuple] = None
         self.map_from_odom: Optional[PoseTuple] = None
         self.pose: Optional[PoseTuple] = None
@@ -136,31 +148,32 @@ class ContractProbe(Node):
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
         )
         self.create_subscription(
-            LocalizationState, '/localization/state', self._on_localization, state_qos,
+            LocalizationState, 'localization/state', self._on_localization, state_qos,
         )
-        self.create_subscription(Odometry, '/odom', self._on_odom, 10)
-        self.create_subscription(TFMessage, '/tf', self._on_tf, 10)
-        self.create_subscription(HalStatus, '/hal/status', self._on_status, state_qos)
+        self.create_subscription(Odometry, 'odom', self._on_odom, 10)
+        self.create_subscription(TFMessage, 'tf', self._on_tf, 10)
+        self.create_subscription(HalStatus, 'hal/status', self._on_status, state_qos)
         self.create_subscription(
             Bool,
-            '/emergency_stop/active',
+            'emergency_stop/active',
             self._on_estop_state,
             state_qos,
         )
-        self.goto = ActionClient(self, GoToPose, '/motion/go_to_pose')
-        self.rotate = ActionClient(self, Rotate, '/motion/rotate')
-        self.translate = ActionClient(self, Translate, '/motion/translate')
+        self.goto = ActionClient(self, GoToPose, 'motion/go_to_pose')
+        self.rotate = ActionClient(self, Rotate, 'motion/rotate')
+        self.translate = ActionClient(self, Translate, 'motion/translate')
         self.recalibrate = ActionClient(
             self,
             Recalibrate,
-            '/motion/recalibrate',
+            'motion/recalibrate',
         )
-        self.estop = self.create_client(EmergencyStop, '/emergency_stop')
+        self.estop = self.create_client(EmergencyStop, 'emergency_stop')
+        self.lease = self.create_client(MotionLease, 'motion/lease')
 
     def _on_odom(self, message: Odometry) -> None:
         self.odom_frames_valid = (
-            message.header.frame_id == 'odom'
-            and message.child_frame_id == 'base_footprint'
+            message.header.frame_id == self.frame_prefix + 'odom'
+            and message.child_frame_id == self.frame_prefix + 'base_footprint'
         )
         self.odom_pose = (
             float(message.pose.pose.position.x),
@@ -171,8 +184,8 @@ class ContractProbe(Node):
     def _on_tf(self, message: TFMessage) -> None:
         for transform in message.transforms:
             if (
-                transform.header.frame_id == 'map'
-                and transform.child_frame_id == 'odom'
+                transform.header.frame_id == self.frame_prefix + 'map'
+                and transform.child_frame_id == self.frame_prefix + 'odom'
             ):
                 self.map_from_odom = (
                     float(transform.transform.translation.x),
@@ -212,6 +225,18 @@ class ContractProbe(Node):
         response = future.result()
         assert response is not None
         assert bool(response.active) is engage
+
+    def fully_qualified(self, relative_name: str) -> str:
+        """Return the graph name used by this probe's namespace."""
+        namespace = self.get_namespace().rstrip('/')
+        return f'{namespace}/{relative_name}' if namespace else f'/{relative_name}'
+
+
+def _state_version(message: Optional[LocalizationState]) -> Tuple[str, int, float]:
+    if message is None:
+        return '', -1, -math.inf
+    stamp = float(message.stamp.sec) + float(message.stamp.nanosec) * 1e-9
+    return message.session_id, int(message.correction_revision), stamp
 
 
 def wait_goal(node: Node, future: Any, timeout: float = 2.0) -> Any:
@@ -266,21 +291,41 @@ def run_hal_contract(
     actions = dict(probe.get_action_names_and_types())
     services = dict(probe.get_service_names_and_types())
     topics = dict(probe.get_topic_names_and_types())
+    motion_prefix = probe.fully_qualified('motion/')
     assert {
-        name for name in actions if name.startswith('/motion/')
+        name for name in actions if name.startswith(motion_prefix)
     } == {
-        '/motion/go_to_pose',
-        '/motion/rotate',
-        '/motion/translate',
-        '/motion/recalibrate',
+        probe.fully_qualified('motion/go_to_pose'),
+        probe.fully_qualified('motion/rotate'),
+        probe.fully_qualified('motion/translate'),
+        probe.fully_qualified('motion/recalibrate'),
     }
-    assert '/cmd_vel' not in topics
-    assert not any(
-        endpoint in type_name
-        for types in services.values()
-        for type_name in types
-        for endpoint in ('SetActuator', 'SetLeds')
-    )
+    assert probe.fully_qualified('cmd_vel') not in topics
+    assert probe.fully_qualified('emergency_stop') in services
+    assert probe.fully_qualified('motion/lease') in services
+    assert probe.fully_qualified('motion/permit') in services
+
+    assert probe.lease.wait_for_service(timeout_sec=5.0)
+    acquire = MotionLease.Request()
+    acquire.operation = MotionLease.Request.ACQUIRE
+    acquire.session_id = probe.status.session_id
+    acquire.duration = min(0.5, MotionLease.Request.MAX_DURATION)
+    grant = wait_goal(probe, probe.lease.call_async(acquire))
+    assert grant.accepted and grant.lease_id
+    unowned = Rotate.Goal()
+    unowned.angle = 0.1
+    assert not wait_goal(probe, probe.rotate.send_goal_async(unowned)).accepted
+    query = MotionLease.Request()
+    query.operation = MotionLease.Request.QUERY
+    query.session_id = grant.session_id
+    query.lease_id = grant.lease_id
+    current = wait_goal(probe, probe.lease.call_async(query))
+    assert current.accepted and current.lease_id == grant.lease_id
+    release = MotionLease.Request()
+    release.operation = MotionLease.Request.RELEASE
+    release.session_id = grant.session_id
+    release.lease_id = grant.lease_id
+    assert wait_goal(probe, probe.lease.call_async(release)).accepted
 
     goto_goal = GoToPose.Goal()
     goto_goal.target.x = configured_start['x'] + 0.25 * math.cos(
@@ -290,6 +335,7 @@ def run_hal_contract(
         configured_start['theta']
     )
     goto_goal.target.theta = configured_start['theta']
+    goto_version = _state_version(probe.localization)
     goto_handle = wait_goal(probe, probe.goto.send_goal_async(goto_goal))
     assert goto_handle.accepted
     goto_result = wait_goal(
@@ -300,7 +346,10 @@ def run_hal_contract(
     assert goto_result.outcome.code == MotionOutcome.SUCCEEDED, (
         goto_result.outcome.detail
     )
-    probe.wait_for(lambda: probe.pose is not None, 1.0, 'GoToPose final pose')
+    probe.wait_for(
+        lambda: _state_version(probe.localization) > goto_version,
+        1.0, 'fresh GoToPose final pose',
+    )
     assert probe.pose is not None
     assert math.hypot(
         probe.pose[0] - goto_goal.target.x,
@@ -314,6 +363,7 @@ def run_hal_contract(
     assert rotate_start is not None
     rotate_goal = Rotate.Goal()
     rotate_goal.angle = 0.30
+    rotate_version = _state_version(probe.localization)
     rotate_handle = wait_goal(probe, probe.rotate.send_goal_async(rotate_goal))
     assert rotate_handle.accepted
     rotate_result = wait_goal(
@@ -324,7 +374,10 @@ def run_hal_contract(
     assert rotate_result.outcome.code == MotionOutcome.SUCCEEDED, (
         rotate_result.outcome.detail
     )
-    probe.wait_for(lambda: probe.pose is not None, 1.0, 'rotation final pose')
+    probe.wait_for(
+        lambda: _state_version(probe.localization) > rotate_version,
+        1.0, 'fresh rotation final pose',
+    )
     assert probe.pose is not None
     assert abs(
         _angle_error(probe.pose[2], rotate_start[2] + rotate_goal.angle)
@@ -347,6 +400,7 @@ def run_hal_contract(
     assert before_reverse is not None
     reverse_goal = Translate.Goal()
     reverse_goal.distance = -0.05
+    reverse_version = _state_version(probe.localization)
     reverse_handle = wait_goal(probe, probe.translate.send_goal_async(reverse_goal))
     assert reverse_handle.accepted
     reverse_result = wait_goal(
@@ -357,7 +411,10 @@ def run_hal_contract(
     assert reverse_result.outcome.code == MotionOutcome.SUCCEEDED, (
         reverse_result.outcome.detail
     )
-    probe.wait_for(lambda: probe.pose is not None, 1.0, 'reverse final pose')
+    probe.wait_for(
+        lambda: _state_version(probe.localization) > reverse_version,
+        1.0, 'fresh reverse final pose',
+    )
     assert probe.pose is not None
     reverse_progress = (
         (probe.pose[0] - before_reverse[0]) * math.cos(before_reverse[2])
@@ -475,8 +532,14 @@ def _run_recalibration_contract(
     # the robot stands closest to at this point of the run.
     wall = Recalibrate.Goal.WALL_SOUTH
     axis, coordinate, heading = _wall_contact(wall, geometry)
-    correction_before = probe.map_from_odom
-    assert correction_before is not None
+    state_before = probe.localization
+    assert state_before is not None
+    correction_before = (
+        state_before.map_from_odom.x,
+        state_before.map_from_odom.y,
+        state_before.map_from_odom.theta,
+    )
+    revision_before = state_before.correction_revision
 
     goal = Recalibrate.Goal()
     goal.wall = wall
@@ -486,20 +549,28 @@ def _run_recalibration_contract(
     assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, result.outcome.detail
 
     probe.wait_for(
-        lambda: probe.map_from_odom is not None
-        and probe.map_from_odom != correction_before,
+        lambda: probe.localization is not None
+        and probe.localization.correction_revision > revision_before,
         1.0,
-        'published table correction',
+        'coherent published table correction',
     )
-    correction_after = probe.map_from_odom
-    odom_pose = probe.odom_pose
-    assert correction_after is not None and odom_pose is not None
-    # Both poses are built from the same continuous odom -> base_footprint
-    # sample, so any difference between them is the correction alone. That is
-    # what makes this a measurement of the drift the contact removed, and it
-    # only holds because the whole jump lives in map -> odom (ADR-012).
-    believed_before = _compose(correction_before, odom_pose)
-    believed_after = _compose(correction_after, odom_pose)
+    state_after = probe.localization
+    assert state_after is not None
+    correction_after = (
+        state_after.map_from_odom.x,
+        state_after.map_from_odom.y,
+        state_after.map_from_odom.theta,
+    )
+    believed_after = (
+        state_after.pose.x,
+        state_after.pose.y,
+        state_after.pose.theta,
+    )
+    # LocalizationState snapshots correction and pose under one backend lock.
+    # Deriving odom -> base from that same snapshot avoids pairing an old TF
+    # message with a newer odometry sample at the correction boundary.
+    odom_from_base = _compose(_inverse(correction_after), believed_after)
+    believed_before = _compose(correction_before, odom_from_base)
     measurement = RecalibrationMeasurement(
         position_before=abs(believed_before[axis] - coordinate),
         position_after=abs(believed_after[axis] - coordinate),

@@ -34,7 +34,7 @@ class Permit:
 class MotionAuthority:
     """Guard a complete maneuver; callers serialize access with the HAL lock."""
 
-    def __init__(self, sources: Iterable[str], max_duration: float = 1.0) -> None:
+    def __init__(self, sources: Iterable[str], max_duration: float) -> None:
         if not math.isfinite(max_duration) or max_duration <= 0.0:
             raise ValueError('authority max duration must be finite and positive')
         self.session = str(uuid.uuid4())

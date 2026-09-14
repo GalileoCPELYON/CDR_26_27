@@ -21,6 +21,7 @@ import time
 
 from galileo_interfaces.msg import DriveCommand
 from geometry_msgs.msg import Twist
+from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
@@ -32,12 +33,18 @@ class CommandWatchdog(Node):
 
     def __init__(self) -> None:
         super().__init__('sim_command_watchdog')
-        self.declare_parameter('command_timeout', 0.0)
-        self.declare_parameter('check_period', 0.0)
+        read_only = ParameterDescriptor(
+            read_only=True,
+            description='Loaded at startup; restart the node to apply a new value.',
+        )
+        self.declare_parameter('command_timeout', 0.0, read_only)
+        self.declare_parameter('check_period', 0.0, read_only)
         self._timeout = float(self.get_parameter('command_timeout').value)
         period = float(self.get_parameter('check_period').value)
         if not all(math.isfinite(v) and v > 0.0 for v in (self._timeout, period)):
             raise ValueError('watchdog timing must be loaded from hal_sim.yaml')
+        if period >= self._timeout:
+            raise ValueError('check_period must be shorter than command_timeout')
         # Already due: until the HAL proves it is alive, the output stays zero.
         self._deadline = time.monotonic()
         self._expired = True

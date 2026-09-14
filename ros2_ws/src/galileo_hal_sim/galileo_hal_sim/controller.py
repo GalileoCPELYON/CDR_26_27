@@ -46,7 +46,6 @@ class StepState(Enum):
     RUNNING = 'running'
     SUCCEEDED = 'succeeded'
     BLOCKED = 'blocked'
-    TIMEOUT = 'timeout'
 
 
 class SafetyStop(Enum):
@@ -138,7 +137,6 @@ class MotionController:
         self._config = config
         self._kind = ''
         self._phase = Phase.ROTATE_INIT
-        self._deadline = 0.0
         self._target_pose: Optional[Pose] = None
         self._rotation_target = 0.0
         self._translation_start: Optional[Pose] = None
@@ -146,33 +144,25 @@ class MotionController:
         self._translation_distance = 0.0
         self._progress: Optional[_ProgressMonitor] = None
 
-    @property
-    def phase(self) -> Phase:
-        """Return the current phase."""
-        return self._phase
-
-    def start_rotate(self, pose: Pose, relative_angle: float, now: float, timeout: float) -> None:
+    def start_rotate(self, pose: Pose, relative_angle: float, now: float) -> None:
         """Start a relative shortest-path rotation."""
         self._kind = 'rotate'
         self._phase = Phase.ROTATE_FINAL
-        self._deadline = now + timeout
         self._rotation_target = normalize_angle(pose.theta + relative_angle)
         self._reset_progress(now, abs(normalize_angle(self._rotation_target - pose.theta)))
 
-    def start_translate(self, pose: Pose, distance: float, now: float, timeout: float) -> None:
+    def start_translate(self, pose: Pose, distance: float, now: float) -> None:
         """Start a signed translation while retaining the initial heading."""
         self._kind = 'translate'
         self._phase = Phase.TRANSLATE
-        self._deadline = now + timeout
         self._translation_start = pose
         self._translation_heading = pose.theta
         self._translation_distance = distance
         self._reset_progress(now, abs(distance))
 
-    def start_goto(self, pose: Pose, target: Pose, now: float, timeout: float) -> None:
+    def start_goto(self, pose: Pose, target: Pose, now: float) -> None:
         """Start a three-phase point-to-point move."""
         self._kind = 'goto'
-        self._deadline = now + timeout
         self._target_pose = target
         distance = math.hypot(target.x - pose.x, target.y - pose.y)
         if distance <= self._config.dist_tolerance:
@@ -184,8 +174,6 @@ class MotionController:
 
     def step(self, pose: Pose, now: float) -> ControlStep:
         """Advance the active motion by one controller iteration."""
-        if now >= self._deadline:
-            return self._terminal(StepState.TIMEOUT)
         if self._phase in (Phase.ROTATE_INIT, Phase.ROTATE_FINAL):
             return self._step_rotation(pose, now)
         return self._step_translation(pose, now)
@@ -267,11 +255,6 @@ class MotionController:
     def _begin_goto_translation(self, pose: Pose, now: float) -> None:
         assert self._target_pose is not None
         self._phase = Phase.TRANSLATE
-        self._translation_start = pose
-        self._translation_heading = math.atan2(
-            self._target_pose.y - pose.y,
-            self._target_pose.x - pose.x,
-        )
         remaining = math.hypot(
             self._target_pose.x - pose.x,
             self._target_pose.y - pose.y,

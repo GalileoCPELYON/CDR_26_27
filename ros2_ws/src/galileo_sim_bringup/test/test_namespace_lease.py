@@ -15,24 +15,20 @@
 """Prove namespaced topics, frame IDs and owner-loss stopping in live Gazebo."""
 
 import os
-import time
 import unittest
 
 from ament_index_python.packages import get_package_share_directory
-from galileo_hal_contract_tests import wait_goal
+from galileo_config import installed_config_paths, load_project_config
+from galileo_hal_contract_tests import ContractProbe, run_hal_contract, wait_goal
 from galileo_interfaces.action import Translate
-from galileo_interfaces.msg import LocalizationState, MotionOutcome
+from galileo_interfaces.msg import MotionOutcome
 from galileo_interfaces.srv import MotionLease
 from geometry_msgs.msg import Twist
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 import launch_testing.actions
-from nav_msgs.msg import Odometry
 import rclpy
-from rclpy.action import ActionClient
-from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
 
 
 def generate_test_description() -> LaunchDescription:
@@ -50,48 +46,49 @@ class TestNamespaceAndLease(unittest.TestCase):
     """A lost owner stops the actual drive without needing action cancellation."""
 
     def test_owner_loss(self) -> None:
+        config = load_project_config(*installed_config_paths())
+        start = config.field.start_pose('yellow')
         rclpy.init()
-        node = Node('ownership_probe', namespace='isolation/robot')
-        states, odometry, commands = [], [], []
-        node.create_subscription(
-            LocalizationState, 'localization/state', states.append,
-            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
-        )
-        node.create_subscription(Odometry, 'odom', odometry.append, 10)
-        node.create_subscription(Twist, 'sim/cmd_vel', commands.append, 10)
-        lease = node.create_client(MotionLease, 'motion/lease')
-        move = ActionClient(node, Translate, 'motion/translate')
+        probe = ContractProbe(namespace='isolation/robot')
+        commands = []
+        probe.create_subscription(Twist, 'sim/cmd_vel', commands.append, 10)
         try:
-            deadline = time.monotonic() + 20.0
-            while time.monotonic() < deadline and not (states and odometry):
-                rclpy.spin_once(node, timeout_sec=0.05)
-            assert states and odometry
-            assert odometry[-1].header.frame_id == 'isolation/robot/odom'
-            assert odometry[-1].child_frame_id == 'isolation/robot/base_footprint'
-            assert move.wait_for_server(timeout_sec=5.0)
-            assert lease.wait_for_service(timeout_sec=5.0)
+            run_hal_contract(
+                probe,
+                {'x': start.x, 'y': start.y, 'theta': start.theta},
+                {
+                    'length_x': config.field.length_x,
+                    'width_y': config.field.width_y,
+                    'bumper_offset': config.robot.bumper_offset,
+                },
+            )
+            assert probe.localization is not None
             request = MotionLease.Request()
             request.operation = MotionLease.Request.ACQUIRE
-            request.session_id, request.duration = states[-1].session_id, 0.8
-            grant = wait_goal(node, lease.call_async(request))
+            request.session_id = probe.localization.session_id
+            request.duration = 0.8
+            grant = wait_goal(probe, probe.lease.call_async(request))
             assert grant.accepted and grant.lease_id
             goal = Translate.Goal()
             goal.distance, goal.lease_id = 1.0, grant.lease_id
-            handle = wait_goal(node, move.send_goal_async(goal))
+            handle = wait_goal(probe, probe.translate.send_goal_async(goal))
             assert handle.accepted
             intruder = Translate.Goal()
             intruder.distance = 0.1
-            assert not wait_goal(node, move.send_goal_async(intruder)).accepted
-            result = wait_goal(node, handle.get_result_async(), timeout=3.0).result
+            assert not wait_goal(
+                probe, probe.translate.send_goal_async(intruder),
+            ).accepted
+            result = wait_goal(probe, handle.get_result_async(), timeout=3.0).result
             assert result.outcome.code == MotionOutcome.AUTHORITY_LOST
             # Drain the command subscription after the terminal result; delivery
             # on another DDS topic need not precede delivery of the action result.
-            deadline = time.monotonic() + 0.3
-            while time.monotonic() < deadline:
-                rclpy.spin_once(node, timeout_sec=0.02)
+            probe.wait_for(
+                lambda: bool(commands)
+                and commands[-1].linear.x == commands[-1].angular.z == 0.0,
+                0.4, 'zero drive command after owner loss',
+            )
             assert commands and any(abs(c.linear.x) > 0.0 for c in commands)
             assert commands[-1].linear.x == commands[-1].angular.z == 0.0
         finally:
-            move.destroy()
-            node.destroy_node()
+            probe.destroy_node()
             rclpy.shutdown()

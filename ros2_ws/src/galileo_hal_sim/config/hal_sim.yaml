@@ -1,3 +1,8 @@
+/**:
+  ros__parameters:
+    # Canonical private-command expiry consumed by HAL and watchdog.
+    command_timeout: 0.15
+
 /**/hal_sim:
   ros__parameters:
     control:
@@ -51,5 +56,4 @@
 
 /**/sim_command_watchdog:
   ros__parameters:
-    command_timeout: 0.15
     check_period: 0.02

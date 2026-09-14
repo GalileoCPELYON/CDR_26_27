@@ -8,11 +8,10 @@
   <license>Apache-2.0</license>
 
   <depend>rclpy</depend>
+  <depend>rcl_interfaces</depend>
   <depend>galileo_config</depend>
   <depend>galileo_interfaces</depend>
-  <depend>geometry_msgs</depend>
   <depend>std_srvs</depend>
-  <depend>std_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

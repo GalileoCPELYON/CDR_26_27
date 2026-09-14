@@ -32,8 +32,19 @@ sys.path.insert(0, str(Path(__file__).parent))
 from waypoint_routine_runner import run_waypoint_routine  # noqa: E402
 
 
-@launch_testing.parametrize('start_side', ['yellow', 'blue'])
-def generate_test_description(start_side: str) -> LaunchDescription:
+@launch_testing.parametrize(
+    'start_side,recalibrate',
+    [
+        ('yellow', False),
+        ('yellow', True),
+        ('blue', False),
+        ('blue', True),
+    ],
+)
+def generate_test_description(
+    start_side: str,
+    recalibrate: bool,
+) -> LaunchDescription:
     """Launch the supported simulation entry point before active tests."""
     share = get_package_share_directory('galileo_sim_bringup')
     bringup = IncludeLaunchDescription(
@@ -51,5 +62,5 @@ def generate_test_description(start_side: str) -> LaunchDescription:
 class TestWaypointRoutine(unittest.TestCase):
     """Drive a waypoint routine that only a wall contact can complete."""
 
-    def test_routine(self, start_side: str) -> None:
-        run_waypoint_routine(start_side)
+    def test_routine(self, start_side: str, recalibrate: bool) -> None:
+        run_waypoint_routine(start_side, recalibrate)

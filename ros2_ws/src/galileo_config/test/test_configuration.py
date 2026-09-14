@@ -16,6 +16,7 @@
 
 import math
 from pathlib import Path
+from types import MappingProxyType
 
 from galileo_config import installed_config_paths, load_project_config
 import pytest
@@ -60,6 +61,31 @@ def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
     }
     assert config.world_xacro_mappings()['headless'] == 'false'
     assert config.world_xacro_mappings(headless=True)['headless'] == 'true'
+
+
+def test_loaded_configuration_is_deeply_immutable() -> None:
+    config = load_project_config(*installed_config_paths())
+
+    assert isinstance(config.robot.drive, MappingProxyType)
+    with pytest.raises(TypeError):
+        config.robot.drive['wheel_radius'] = 99.0  # type: ignore[index]
+
+
+def test_wheels_and_caster_contribute_to_the_turning_envelope(tmp_path: Path) -> None:
+    field_path, robot_path = installed_config_paths()
+    with open(robot_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    document['robot']['drive']['wheel_separation'] = 0.4
+    document['robot']['drive']['wheel_width'] = 0.04
+    changed_path = tmp_path / 'wide_robot.yaml'
+    changed_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+
+    config = load_project_config(field_path, str(changed_path))
+    expected_wheel_reach = math.hypot(
+        config.robot.drive['wheel_radius'],
+        (config.robot.drive['wheel_separation'] + config.robot.drive['wheel_width']) / 2.0,
+    )
+    assert config.robot.footprint_radius >= expected_wheel_reach
 
 
 def test_high_lidar_visual_rests_on_the_chassis() -> None:

@@ -2,6 +2,7 @@
 # provide fresh permission. Clearing one cause never clears another.
 # Issuance time in synchronized SYSTEM/UTC time, never simulated /clock.
 # Allowed grants expire duration seconds after issuance, including transport delay.
+float32 MAX_DURATION=1.0
 builtin_interfaces/Time issued_at
 string session_id
 string source

@@ -23,6 +23,7 @@ from typing import Any, cast
 from galileo_config.geometry import Pose
 from galileo_hal_sim.authority import MotionAuthority
 from galileo_hal_sim.hal_sim_node import HalSim
+from galileo_hal_sim.motion_state import MotionState
 from galileo_hal_sim.odometry import DriftingOdometry, OdometryErrorModel
 from galileo_hal_sim.uncertainty import ErrorBounds
 from galileo_hal_sim.watchdog_node import CommandWatchdog
@@ -43,10 +44,9 @@ def test_no_command_can_overtake_an_acknowledged_estop() -> None:
 
     logger = SimpleNamespace(info=lambda _: None, warning=lambda _: None)
     node: Any = SimpleNamespace(
-        _state_lock=threading.Lock(), _authority=MotionAuthority([]),
-        _estopped=False, _fault_detail='', _source_reset=False,
-        _motion_reserved=True, _motion_estop_generation=0, _estop_generation=0,
-        _motion_authority_generation=0, _command_sequence=0, _motion_deadline=math.inf,
+        _state_lock=threading.Lock(), _authority=MotionAuthority([], 1.0),
+        _motion=MotionState(reserved=True), _source_reset=False,
+        _command_sequence=0, _command_timeout=0.15,
         _cmd_pub=SimpleNamespace(publish=publish), get_logger=lambda: logger,
         _publish_estop_state=lambda: None, _publish_health=lambda: None,
     )
@@ -70,6 +70,60 @@ def test_no_command_can_overtake_an_acknowledged_estop() -> None:
     assert acknowledged.is_set()
     HalSim._publish_command(node, 0.4)
     assert output == [0.4, 0.0, 0.0]
+
+
+def test_acknowledging_a_fault_cannot_resume_the_reserved_motion() -> None:
+    output: list[float] = []
+    logger = SimpleNamespace(info=lambda _: None, warning=lambda _: None)
+    node: Any = SimpleNamespace(
+        _state_lock=threading.Lock(), _authority=MotionAuthority([], 1.0),
+        _motion=MotionState(reserved=True), _source_reset=False,
+        _command_sequence=0, _command_timeout=0.15,
+        _cmd_pub=SimpleNamespace(publish=lambda message: output.append(message.linear)),
+        get_logger=lambda: logger, _publish_estop_state=lambda: None,
+        _publish_health=lambda: None,
+    )
+    node._stop = lambda: HalSim._publish_command(node)
+
+    HalSim._record_fault(node, 'transient hardware fault')
+    request = EmergencyStop.Request()
+    request.engage = False
+    HalSim._on_emergency_stop(node, request, EmergencyStop.Response())
+    HalSim._publish_command(node, 0.4)
+
+    assert node._motion.fault == ''
+    assert node._motion.fault_generation == 1
+    assert output == [0.0, 0.0]
+
+
+def test_pose_freshness_includes_the_measurement_source_timestamp() -> None:
+    now = time.monotonic()
+    ros_now = 20.0
+    clock = SimpleNamespace(
+        now=lambda: SimpleNamespace(nanoseconds=int(ros_now * 1e9)),
+    )
+    stamp = SimpleNamespace(sec=19, nanosec=0)
+    node: Any = SimpleNamespace(
+        _pose_lock=threading.Lock(), _pose=Pose(1.0, 1.0, 0.0),
+        _pose_monotonic=now, _latest_stamp=stamp, get_clock=lambda: clock,
+    )
+
+    _, age = HalSim._pose_snapshot(node)
+    assert age == 1.0
+    node._latest_stamp = SimpleNamespace(sec=21, nanosec=0)
+    _, age = HalSim._pose_snapshot(node)
+    assert math.isinf(age)
+
+
+def test_meaningful_rotation_requires_the_full_turning_envelope() -> None:
+    node: Any = SimpleNamespace(
+        _field_length=3.0, _field_width=2.0, _footprint_radius=0.2,
+        _controller_config=SimpleNamespace(angle_tolerance=0.02),
+    )
+
+    assert not HalSim._rotation_has_clearance(node, Pose(0.1, 1.0, 0.0), 0.5)
+    assert HalSim._rotation_has_clearance(node, Pose(0.1, 1.0, 0.0), 0.01)
+    assert HalSim._rotation_has_clearance(node, Pose(1.0, 1.0, 0.0), 0.5)
 
 
 def test_duplicate_and_reordered_measurements_never_refresh_odometry() -> None:
@@ -143,7 +197,7 @@ def test_delayed_or_old_session_commands_cannot_restart_the_drive() -> None:
 
 
 def test_delayed_permission_cannot_rearm_a_required_guard() -> None:
-    authority = MotionAuthority(['match'])
+    authority = MotionAuthority(['match'], 1.0)
     node: Any = SimpleNamespace(_state_lock=threading.Lock(), _authority=authority)
     request = SetMotionPermit.Request()
     request.session_id, request.source = authority.session, 'match'
@@ -171,8 +225,9 @@ def test_sensorless_recentering_preserves_previous_error_envelope() -> None:
 def test_estop_rearm_cannot_acknowledge_a_source_clock_reset() -> None:
     warnings: list[str] = []
     node: Any = SimpleNamespace(
-        _state_lock=threading.Lock(), _estopped=True,
-        _source_reset=True, _fault_detail='source clock reset',
+        _state_lock=threading.Lock(),
+        _motion=MotionState(estopped=True, fault='source clock reset'),
+        _source_reset=True,
         get_logger=lambda: SimpleNamespace(warning=warnings.append, info=lambda _: None),
         _publish_estop_state=lambda: None, _publish_health=lambda: None,
     )
@@ -180,5 +235,5 @@ def test_estop_rearm_cannot_acknowledge_a_source_clock_reset() -> None:
     request.engage = False
     response = HalSim._on_emergency_stop(node, request, EmergencyStop.Response())
     assert not response.active
-    assert node._fault_detail == 'source clock reset'
+    assert node._motion.fault == 'source clock reset'
     assert not any('Cleared latched fault' in message for message in warnings)

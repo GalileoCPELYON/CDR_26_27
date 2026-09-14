@@ -25,7 +25,7 @@ from galileo_navigation import (
 import pytest
 
 
-CONFIG = RouteConfig(max_segment_length=0.6, arrival_tolerance=0.02)
+CONFIG = RouteConfig(max_segment_length=0.6)
 
 
 def test_a_short_leg_is_a_single_waypoint() -> None:
@@ -127,6 +127,4 @@ def test_an_unusable_route_configuration_is_rejected() -> None:
     validate_route_config(CONFIG)
 
     with pytest.raises(ValueError, match='must be positive'):
-        validate_route_config(RouteConfig(0.0, 0.02))
-    with pytest.raises(ValueError, match='arrival_tolerance must stay below'):
-        validate_route_config(RouteConfig(0.05, 0.05))
+        validate_route_config(RouteConfig(0.0))
