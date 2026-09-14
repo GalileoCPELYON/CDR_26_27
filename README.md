@@ -22,6 +22,15 @@ testée et l’inventaire des paquets. Ce n’est pas une reconstruction bit à 
 
 ```bash
 docker build -t galileo-ros -f .devcontainer/Dockerfile .
+tools/run_docker.sh
+```
+
+`tools/run_docker.sh` bind-mounts le dépôt et forwarde X11 quand un
+`DISPLAY` est disponible, pour que `gui:=true` puisse ouvrir le client
+Gazebo. Sans display, il retombe silencieusement sur `gui:=false`. Pour un
+`docker run` minimal sans GUI :
+
+```bash
 docker run --rm -it -v "$PWD:/workspace" -w /workspace galileo-ros
 ```
 

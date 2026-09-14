@@ -22,7 +22,22 @@ RUN apt-get update \
 # multi-process graph and avoids Fast DDS shared-memory stalls in Docker Desktop.
 ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 
-RUN useradd --create-home --shell /bin/bash galileo \
+# Default to uid/gid 1000, the common first-user id on Linux hosts, so files
+# created in the bind-mounted /workspace stay owned by the host user instead
+# of drifting to a container-only id. Override with --build-arg on hosts
+# where the developer's uid/gid differs (check with `id -u`/`id -g`).
+# The base image ships a built-in "ubuntu" user that already holds uid/gid
+# 1000 — displace whichever user/group currently owns the target ids before
+# creating galileo, so useradd doesn't silently fall back to 1001+.
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+RUN existing_user="$(getent passwd "${USER_UID}" | cut -d: -f1)"; \
+    if [ -n "${existing_user}" ]; then userdel -r "${existing_user}" 2>/dev/null || true; fi \
+    && existing_group="$(getent group "${USER_GID}" | cut -d: -f1)"; \
+    if [ -n "${existing_group}" ]; then groupdel "${existing_group}" 2>/dev/null || true; fi \
+    && groupadd --gid "${USER_GID}" galileo \
+    && useradd --create-home --shell /bin/bash --uid "${USER_UID}" --gid "${USER_GID}" galileo \
     && echo 'galileo ALL=(root) NOPASSWD:ALL' > /etc/sudoers.d/galileo \
     && chmod 0440 /etc/sudoers.d/galileo
 
