@@ -23,7 +23,7 @@ datent de juin 2026 ; les ADR suivantes suivent l'évolution de la fondation.
 
 **On reviendrait dessus si** : passage à des MCU CAN-FD **et** volonté d'exposer des types ROS2 natifs sur les MCU, **ou** abandon du bus partagé.
 
-**Conséquence.** On maintient un **catalogue CAN** comme source unique (cf. `can_catalog.md`) ; idéalement généré (DBC/yaml → structs firmware + mapping pont) pour récupérer l'avantage « source unique » de micro-ROS.
+**Conséquence.** On maintient un **catalogue CAN** comme source unique (cf. [`reference/can-catalog.md`](../reference/can-catalog.md)) ; idéalement généré (DBC/yaml → structs firmware + mapping pont) pour récupérer l'avantage « source unique » de micro-ROS.
 
 ---
 
@@ -64,7 +64,7 @@ angle→distance→angle), `Rotate`, `Translate` et `Recalibrate`. **Pas** de fl
 `cmd_vel`/`Twist` public. La sémantique de correction de `Recalibrate` a été
 figée en ADR-020 avant que le backend simulation ne la serve.
 
-**Raisons.** Le STM32 exécute un PID 3 temps point-à-point localement. Les actions (annulables, avec feedback de phase/progression) collent à des moves longs et précis ; un flux de vitesse serait un décalage avec ce modèle. Voir `hal_contract.md`.
+**Raisons.** Le STM32 exécute un PID 3 temps point-à-point localement. Les actions (annulables, avec feedback de phase/progression) collent à des moves longs et précis ; un flux de vitesse serait un décalage avec ce modèle. Voir le [contrat HAL](../reference/hal-contract.md).
 
 ---
 
@@ -113,7 +113,7 @@ Aucune valeur n'est répétée dans le monde Gazebo ni dans cette ADR.
 
 **Décision.** Un dépôt unique : `ros2_ws/` (paquets), `firmware/`, `docs/`, `tools/`. Préfixe `galileo_`. Dépendances qui pointent vers `galileo_interfaces`. **Pas de paquet-dieu.**
 
-**Raisons.** L'ancien repo concentrait l'intégration dans un seul paquet/launch (`my_robot_pi`, 8 dépendances). On compose par launch, pas par couplage de code. Voir `lessons_old_repo.md`.
+**Raisons.** L'ancien repo concentrait l'intégration dans un seul paquet/launch (`my_robot_pi`, 8 dépendances). On compose par launch, pas par couplage de code. Les règles qui en découlent sont dans les [conventions](../project/conventions.md).
 
 ---
 
@@ -121,7 +121,7 @@ Aucune valeur n'est répétée dans le monde Gazebo ni dans cette ADR.
 
 **Décision.** Le contrat de mouvement (`GoToPose`, `Recalibrate`) utilise un message **`galileo_interfaces/Pose2D`** (`float64 x, y, theta`) défini dans `galileo_interfaces`, et **non** `geometry_msgs/Pose2D`.
 
-**Raisons.** `geometry_msgs/Pose2D` a été **retiré** de ROS 2 (absent sur Lyrical Luth ; vérifié à l'install — `ros2 interface show geometry_msgs/msg/Pose2D` échoue). Le robot est strictement **planaire** (repère table), donc un type 2D dédié est plus juste qu'un `Pose` 3D et supprime toute dépendance à un type déprécié. Mis à jour dans `hal_contract.md`.
+**Raisons.** `geometry_msgs/Pose2D` a été **retiré** de ROS 2 (absent sur Lyrical Luth ; vérifié à l'install — `ros2 interface show geometry_msgs/msg/Pose2D` échoue). Le robot est strictement **planaire** (repère table), donc un type 2D dédié est plus juste qu'un `Pose` 3D et supprime toute dépendance à un type déprécié. Mis à jour dans le [contrat HAL](../reference/hal-contract.md).
 
 **Alternative rejetée.** `geometry_msgs/Pose` (3D) : surdimensionné pour un mouvement plan, et oblige à manipuler quaternions là où un cap `theta` suffit.
 
@@ -310,7 +310,7 @@ ancrait `map → odom` une fois puis recopiait la pose Gazebo.
 - Les seuils de blocage sont calibrés sur la progression observée ; sans bruit,
   ils ne rencontrent jamais le cas réel où le bruit ressemble à du progrès.
 - La dérive non corrigée est un défaut identifié de l'ancien robot
-  (`lessons_old_repo.md`). La reproduire en simulation est le seul moyen de la
+  (retour d’expérience de l’ancien dépôt). La reproduire en simulation est le seul moyen de la
   traiter avant la compétition plutôt que pendant.
 
 **Déterministe, sans aléa.** Le modèle n'utilise aucun générateur pseudo-aléatoire :
@@ -367,7 +367,7 @@ choses différentes.
 déplacées **à l'extérieur** de `[0, length_x] × [0, width_y]`. Sans cela, une
 demi-épaisseur de bordure (10 mm) se serait glissée entre `field.yaml` et la
 pose corrigée, c'est-à-dire exactement la dérive doc↔valeur que
-`conventions.md` interdit. `galileo_config` refuse en plus toute géométrie où le
+les [conventions](../project/conventions.md) interdisent. `galileo_config` refuse en plus toute géométrie où le
 châssis passerait **au-dessus** des bordures : le contact serait alors
 mécaniquement impossible et chaque recalage échouerait silencieusement.
 
@@ -495,8 +495,9 @@ le scénario simulé, pas l'identification d'un mur dans toutes les situations.
 **Évolution.** Schémas de configuration v2, garde au sol et face de contact
 explicites, namespace ROS et partition Gazebo paramétrables. Aucun paquet vide
 n'est créé pour simuler la présence du CAN, de la perception ou de la stratégie.
-Voir `hal_contract.md` pour le contrat courant et `stack_hardening.md` pour les
-limites et portes d'entrée des fonctionnalités futures.
+Voir le [contrat HAL](../reference/hal-contract.md) pour le comportement courant
+et [l’état du projet](../project/status.md) pour les garanties validées et les
+limites restantes.
 
 ---
 

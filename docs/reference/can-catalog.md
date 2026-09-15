@@ -12,7 +12,7 @@ Le catalogue CAN est **le HAL au niveau fil**. Pour éviter la dérive entre fir
 - les structs/parseurs côté **firmware** (G474, G0B1) ;
 - le **mapping** côté pont `galileo_hal_can` (trame CAN ↔ action/topic ROS2).
 
-Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'avantage « source unique de vérité » qu'aurait offert micro-ROS (cf. `decisions.md` ADR-001).
+Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'avantage « source unique de vérité » qu'aurait offert micro-ROS (cf. [`design/decisions.md`](../design/decisions.md), ADR-001).
 
 ## Contraintes CAN classique (8 octets)
 

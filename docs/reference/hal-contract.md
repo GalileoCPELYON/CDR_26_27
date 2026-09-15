@@ -192,7 +192,8 @@ l'autre.
 Le futur STM32G474 possède PID, phases de mouvement, estimation, détection de
 blocage et watchdog moteur. Le Pi adapte le protocole transactionnel, les
 horloges et les diagnostics. Reboot ou reconnexion ne reprend aucun ancien goal.
-Les exigences de protocole et les extensions futures sont dans
-[stack_hardening.md](stack_hardening.md). `SetActuator` et `SetLeds` sont générés
+Les exigences de protocole et les extensions futures sont dans le
+[catalogue CAN](can-catalog.md) et la [roadmap](../project/roadmap.md).
+`SetActuator` et `SetLeds` sont générés
 mais non servis ; le bringup robot échoue explicitement tant que CAN et firmware
 ne sont pas implémentés.

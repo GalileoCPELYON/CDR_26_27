@@ -7,7 +7,8 @@
 - **Raspberry Pi 5**, ROS 2 **Lyrical Luth**.
 - DDS isolé en loopback recommandé pendant le match (déterminisme réseau ; le WiFi de salle ne perturbe pas le temps-réel). À reprendre de l'ancien déploiement (bonne idée).
 - Le **Pi est un nœud du bus CAN** : HAT CAN (ex. MCP2515 SPI, ou MCP2518FD si FD) ou adaptateur USB-CAN, exposé via **SocketCAN**.
-- Interface distante = **dashboard HTTP** via AP WiFi (à réécrire proprement, cf. `lessons_old_repo.md`).
+- Interface distante = **dashboard HTTP** via AP WiFi, à réécrire proprement
+  selon les [conventions](../project/conventions.md).
 
 ## Base roulante
 
@@ -28,13 +29,13 @@
 | Actionneurs | **STM32G0B1** | Esclave CAN simple | servos, pompes (selon thème) |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
 
-Pourquoi G474 (vs ancien ESP32/F446) : FDCAN, accélérateurs **CORDIC/FMAC**, timers moteur + HRTIM, M4F@170 MHz. Détail et alternatives : `decisions.md` ADR-002.
+Pourquoi G474 (vs ancien ESP32/F446) : FDCAN, accélérateurs **CORDIC/FMAC**, timers moteur + HRTIM, M4F@170 MHz. Détail et alternatives : [`design/decisions.md`](../design/decisions.md), ADR-002.
 
 ## Bus CAN
 
 - **CAN classique** aujourd'hui ; matériel **FDCAN-ready** (G4/G0).
 - **Attention bus mixte** : classique et FD ne cohabitent pas. Pour passer au FD : **tous** les nœuds FDCAN (Pi compris). Sinon, configurer les G4/G0 en mode classique.
-- Les cartes parlent un **catalogue de trames** défini dans `firmware/can_catalog/` (cf. `can_catalog.md`) — **pas** de micro-ROS sur les MCU.
+- Les cartes parlent un **catalogue de trames** défini dans `firmware/can_catalog/` (cf. [`can-catalog.md`](can-catalog.md)) — **pas** de micro-ROS sur les MCU.
 
 ## Firmware
 

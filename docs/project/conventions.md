@@ -1,6 +1,8 @@
 # Conventions & discipline anti-rechute
 
-Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret de l'ancien repo (cf. `lessons_old_repo.md`). Claude Code doit les respecter et refuser de les contourner sans discussion explicite.
+Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret
+observé dans l’ancien dépôt. Les outils de contribution doivent les respecter et
+refuser de les contourner sans discussion explicite.
 
 ## Code & branches
 
@@ -46,12 +48,12 @@ Ces règles ne sont **pas optionnelles** : chacune répare un défaut concret de
 
 ## Documentation
 
-- Toute décision d'architecture → entrée dans `docs/decisions.md` (ADR), avec alternatives rejetées.
-- Tout changement du contrat HAL → mis à jour dans `docs/hal_contract.md` **et** répercuté sim + can.
-- Garder `CLAUDE.md` à jour comme point d'entrée.
+- Toute décision d'architecture → entrée dans `docs/design/decisions.md` (ADR), avec alternatives rejetées.
+- Tout changement du contrat HAL → mis à jour dans `docs/reference/hal-contract.md` **et** répercuté sim + can.
+- Garder `CLAUDE.md` et `docs/README.md` à jour comme points d'entrée.
 
 ## Style ROS 2
 
 - Préfixe paquets : `galileo_`.
-- Noms, sémantique et autorités de frames documentés dans `docs/frames.md`.
+- Noms, sémantique et autorités de frames documentés dans `docs/reference/frames.md`.
 - Python : `ament_python` + docstrings (l'ancien code Python était clair, à conserver comme standard). C++ là où le temps-réel/perf le justifie (perception LiDAR, feuilles BT).

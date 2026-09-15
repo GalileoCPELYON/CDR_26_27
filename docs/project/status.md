@@ -117,5 +117,6 @@ et des modèles générés.
 Reconstruire tous les packages et redémarrer les participants ROS. Les schémas
 `field.yaml` et `robot.yaml` passent à la version 2 : zones d'accostage, garde au
 sol et face de contact deviennent explicites. Les nouveaux champs d'action et
-services sont détaillés dans `hal_contract.md`. Le bilan de correction de la
-revue est dans [stack_hardening.md](stack_hardening.md).
+services sont détaillés dans le [contrat HAL](../reference/hal-contract.md).
+Les garanties validées et les limites actives restent consignées ici ; les
+rapports ponctuels appartiennent à l’historique Git.

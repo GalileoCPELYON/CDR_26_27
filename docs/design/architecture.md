@@ -1,13 +1,10 @@
 # Guide de l’architecture logicielle
 
-Ce document explique l’architecture à un développeur qui ne connaît pas encore
-le projet. Il complète :
-
-- [`architecture.md`](architecture.md), qui décrit la structure de référence ;
-- [`decisions.md`](decisions.md), qui justifie les décisions structurantes ;
-- [`hal_contract.md`](hal_contract.md), qui spécifie précisément le contrat HAL ;
-- [`status.md`](status.md), seule source de vérité sur les capacités réellement
-  implémentées.
+Ce document est la vue d’ensemble canonique pour un développeur qui ne connaît
+pas encore le projet. Il complète le [journal des décisions](decisions.md), le
+[contrat HAL](../reference/hal-contract.md) et
+[l’état courant](../project/status.md), seule source de vérité sur les capacités
+réellement implémentées.
 
 Les blocs en pointillés dans les diagrammes représentent la cible future. Ils ne
 doivent pas être interprétés comme des composants déjà disponibles.
@@ -144,7 +141,7 @@ flowchart LR
 
 Définit l’API stable : actions, services et messages. Les résultats des actions
 utilisent `MotionOutcome`; les fichiers d'interface en définissent les constantes
-et [`hal_contract.md`](hal_contract.md) en définit les comportements. Cette
+et le [contrat HAL](../reference/hal-contract.md) en définit les comportements. Cette
 source couvre notamment les résultats de transport, propriété, pose et contact
 ajoutés en v0.2 sans recopier ici une liste susceptible de dériver.
 `NavigateTo` appartient au contrat des couches hautes ; les quatre autres
@@ -268,7 +265,8 @@ une approche complète sans blocage donne `NO_CONTACT`.
 
 Le résultat fournit session et révision. Le consommateur attend d'observer cette
 révision dans `localization/state` avant d'utiliser la nouvelle pose. Le contrat
-courant et les modalités de lease sont détaillés dans `hal_contract.md` (v0.2).
+courant et les modalités de lease sont détaillés dans le
+[contrat HAL](../reference/hal-contract.md) (v0.2).
 
 ## 6. Répartition Raspberry Pi / STM32
 
@@ -493,7 +491,8 @@ Avant d’ajouter une fonctionnalité :
    doivent le partager ;
 5. implémenter une vraie capacité avant de créer ou d’annoncer son paquet ;
 6. garder PID, EKF, détection de blocage et watchdog moteur sur le STM32 ;
-7. mettre l’état changeant uniquement dans [`status.md`](status.md).
+7. mettre l’état changeant uniquement dans
+   [`project/status.md`](../project/status.md).
 
 Ces invariants sont plus importants que l’organisation exacte des fichiers : ce
 sont eux qui permettent à la base software-only de devenir un robot réel sans

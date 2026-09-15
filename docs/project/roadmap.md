@@ -7,7 +7,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ### Phase 0 — Fondations
 - **POC implémenté.** Monorepo, `ros2_ws/`, environnement Lyrical reproductible,
   CI (`colcon build`/`test`/lint), `CLAUDE.md` + `docs/`.
-- **`galileo_interfaces`** : les actions/services/topics du contrat HAL (cf. `hal_contract.md`).
+- **`galileo_interfaces`** : les actions/services/topics du [contrat HAL](../reference/hal-contract.md).
 - `galileo_config` : `field.yaml` et `robot.yaml` versionnés, validés par schéma,
   avec génération de la pose miroir et des mappings Xacro.
 - *Jalon* : `galileo_interfaces` compile ; le contrat est figé (v0).

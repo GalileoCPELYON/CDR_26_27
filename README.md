@@ -4,13 +4,15 @@ Fondation ROS 2 software-only du robot principal Galileo. Le POC valide dans
 Gazebo un contrat HAL qui sera implémenté plus tard par le backend CAN, sans
 modifier les couches navigation, stratégie ou match.
 
-L’état exécutable courant est dans [`docs/status.md`](docs/status.md), les
-décisions dans [`docs/decisions.md`](docs/decisions.md), et le contrat public
-dans [`docs/hal_contract.md`](docs/hal_contract.md).
+L’état exécutable courant est dans
+[`docs/project/status.md`](docs/project/status.md), les décisions dans
+[`docs/design/decisions.md`](docs/design/decisions.md), et le contrat public
+dans [`docs/reference/hal-contract.md`](docs/reference/hal-contract.md).
 
 Pour une visite guidée destinée aux développeurs, avec les flux d’exécution et
 les diagrammes de la transition simulation → réel, voir
-[`docs/architecture_guide.md`](docs/architecture_guide.md).
+[`docs/design/architecture.md`](docs/design/architecture.md). L’index complet
+et la responsabilité de chaque document sont dans [`docs/README.md`](docs/README.md).
 
 ## Environnement de développement
 
@@ -285,6 +287,6 @@ configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et
 `galileo_config/config/robot.yaml`; les réglages du contrôleur simulé et de son
 watchdog sont séparés dans `galileo_hal_sim/config/hal_sim.yaml`.
 
-Le contrat v0.2 exige une reconstruction de tous les participants. Voir
-[le bilan de durcissement](docs/stack_hardening.md) pour les corrections,
-la migration et les limites restant à valider sur matériel.
+Le contrat v0.2 exige une reconstruction de tous les participants. Les limites
+actuelles et les capacités restant à valider sur matériel sont suivies dans
+[`docs/project/status.md`](docs/project/status.md).
