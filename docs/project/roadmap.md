@@ -27,11 +27,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   serveur simulation, test de contrat étendu.
 - `galileo_navigation` : pose cible → waypoints (ligne droite segmentée),
   exécutés uniquement par les actions publiques du HAL (ADR-021).
-- `galileo_localization` : **paquet toujours non créé**, conformément à la règle
-  ci-dessous. Le HAL possède la pose et ADR-012 interdit une seconde estimation
-  sur le Pi ; décider quand recaler appartient pour l'instant à l'appelant. Ce
-  paquet ne se justifiera que le jour où il orchestre vraiment quelque chose
-  (séquencer les recalages, arbitrer la confiance).
+- `galileo_localization` : créé pour la séquence de départ (ADR-025), qui
+  séquence deux recalages et arbitre leur crédibilité. Le HAL garde la pose
+  (ADR-012) ; en match, décider quand recaler appartient encore à l'appelant.
 - *Jalon atteint* : la routine de waypoints tourne en Gazebo headless sur les
   deux couleurs et **échoue sans recalage, réussit avec** ; l'écart est mesuré
   sur la vérité terrain et vérifié en CI.

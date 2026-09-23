@@ -73,6 +73,9 @@ trames reste un travail firmware/Pi à réaliser avant activation matérielle :
 - documenter conversion d'horloge, incertitude de synchronisation, wrap des
   compteurs et ordre de priorité arrêt/annulation/commande ; ne pas copier un
   timestamp monotone Python dans une horloge MCU indépendante ;
+- servir `InitializePose` : réinitialiser l'état du G474 sur la pose déclarée
+  (correction et enveloppe, révision incrémentée), refuser pendant un mouvement
+  ou sans la propriété courante, et ne répondre qu'une fois l'état publié ;
 - rendre les résultats terminaux consultables après une réponse perdue ;
   une reconnexion réconcilie puis reste arrêtée, sans replay automatique ;
 - tester ces propriétés avec pertes, doublons, réordonnancement, reboot et

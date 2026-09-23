@@ -3,7 +3,10 @@
   "$id": "https://galileo.local/schema/field-v2.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "field", "start_pose", "docking"],
+  "required": [
+    "schema_version", "field", "start_pose", "start_zone", "start_calibration",
+    "docking"
+  ],
   "properties": {
     "schema_version": {"const": 2},
     "field": {
@@ -71,9 +74,53 @@
       "properties": {
         "yellow": {"$ref": "#/definitions/pose"}
       }
+    },
+    "start_zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["yellow"],
+      "properties": {
+        "yellow": {"$ref": "#/definitions/zone"}
+      }
+    },
+    "start_calibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["placement", "contacts"],
+      "properties": {
+        "placement": {"$ref": "#/definitions/pose"},
+        "contacts": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["wall", "staging"],
+            "properties": {
+              "wall": {"enum": ["north", "south", "east", "west"]},
+              "staging": {"$ref": "#/definitions/pose"}
+            }
+          }
+        }
+      }
     }
   },
   "definitions": {
+    "span": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"type": "number", "minimum": 0}
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": {"$ref": "#/definitions/span"},
+        "y": {"$ref": "#/definitions/span"}
+      }
+    },
     "pose": {
       "type": "object",
       "additionalProperties": false,

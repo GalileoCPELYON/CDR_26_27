@@ -64,3 +64,16 @@ def test_tokens_are_session_bound_and_duration_is_bounded() -> None:
     assert not authority.lease_request(0, 'old', '', 0.5, False, 0.0)[0]
     for duration in (-1.0, 0.0, 1.01, float('nan'), float('inf')):
         assert not authority.lease_request(0, authority.session, '', duration, False, 0.0)[0]
+
+
+def test_ownership_for_a_pose_declaration_ignores_missing_safety_permits() -> None:
+    """Declaring a pose moves nothing, so a withheld permit must not block it."""
+    authority = MotionAuthority(['match'], 1.0)
+    assert authority.owns('', 0.0)
+    assert not authority.permits_goal('', 0.0)
+    authority.set_permit(authority.session, 'match', 1, True, 1.0, 0.0)
+    authority.lease_request(0, authority.session, '', 1.0, False, 0.0)
+    token = authority.lease
+    assert authority.owns(token, 0.5)
+    assert not authority.owns('', 0.5)
+    assert not authority.owns(token, 1.5)

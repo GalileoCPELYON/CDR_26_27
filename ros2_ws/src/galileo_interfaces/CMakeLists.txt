@@ -22,6 +22,7 @@ set(srv_files
   "srv/EmergencyStop.srv"
   "srv/MotionLease.srv"
   "srv/SetMotionPermit.srv"
+  "srv/InitializePose.srv"
 )
 set(action_files
   "action/GoToPose.action"
@@ -29,6 +30,7 @@ set(action_files
   "action/Translate.action"
   "action/Recalibrate.action"
   "action/NavigateTo.action"
+  "action/CalibrateStart.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

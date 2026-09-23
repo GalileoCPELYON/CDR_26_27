@@ -117,21 +117,25 @@ flowchart LR
     SIMULATION["galileo_simulation<br/>assets Gazebo"]
     HALSIM["galileo_hal_sim<br/>backend actuel"]
     NAVIGATION["galileo_navigation<br/>planification actuelle"]
+    LOCALIZATION["galileo_localization<br/>séquence de départ"]
     CONTRACTTESTS["galileo_hal_contract_tests<br/>tests boîte noire"]
     SIMBRINGUP["galileo_sim_bringup<br/>composition simulation"]
     ROBOTBRINGUP["galileo_robot_bringup<br/>cible matérielle future"]
 
     INTERFACES --> HALSIM
     INTERFACES --> NAVIGATION
+    INTERFACES --> LOCALIZATION
     INTERFACES --> CONTRACTTESTS
     CONFIG --> HALSIM
     CONFIG --> NAVIGATION
+    CONFIG --> LOCALIZATION
     CONFIG --> DESCRIPTION
     CONFIG --> SIMULATION
     DESCRIPTION --> SIMBRINGUP
     SIMULATION --> SIMBRINGUP
     HALSIM --> SIMBRINGUP
     NAVIGATION --> SIMBRINGUP
+    LOCALIZATION --> SIMBRINGUP
     CONTRACTTESTS --> SIMBRINGUP
     CONFIG -.-> ROBOTBRINGUP
     INTERFACES -.-> ROBOTBRINGUP
@@ -150,9 +154,11 @@ actions de mouvement appartiennent à la frontière HAL.
 ### `galileo_config`
 
 Charge et valide les données autoritaires. La table et les poses de départ
-vivent dans `field.yaml`; la géométrie mécanique vit dans `robot.yaml`. La pose
-bleue, les waypoints et les murs visés sont générés par symétrie depuis le côté
-jaune. La géométrie de contact mur est partagée par tous les backends.
+vivent dans `field.yaml`, avec la salle du trône et les accostages de la
+séquence de départ ; la géométrie mécanique vit dans `robot.yaml`. La pose
+bleue, la zone, les waypoints et les murs visés sont générés par symétrie depuis
+le côté jaune, dont la pose nominale de coin de la séquence. La géométrie
+de contact mur est partagée par tous les backends.
 
 ### `galileo_description` et `galileo_simulation`
 
@@ -174,6 +180,16 @@ connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
 `MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
 réconcilie le goal HAL avant de libérer la route. Si le transport manque, la
 lease expire indépendamment et la navigation exige une récupération explicite.
+
+### `galileo_localization`
+
+Expose `/localization/calibrate_start`, la séquence de départ annexe
+(ADR-025). Elle déclare au HAL la pose nominale du robot posé près du coin de
+table, rejoint chaque pose d'approche par `NavigateTo`, accoste par `Recalibrate`, juge
+la correction obtenue contre l'enveloppe publiée juste avant, puis rejoint la
+pose de départ. Elle n'estime rien : le HAL reste propriétaire de la pose. Elle
+prend une lease pour ses propres mouvements HAL et la rend avant chaque route,
+que la navigation possède.
 
 ### `galileo_hal_contract_tests`
 

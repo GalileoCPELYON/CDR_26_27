@@ -21,10 +21,15 @@ import json
 import math
 import os
 from types import MappingProxyType
-from typing import Any, Dict, Mapping, Tuple
+from typing import Any, Dict, List, Mapping, Tuple
 
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
-from galileo_config.walls import Wall, wall_contact as _wall_contact, WallContact
+from galileo_config.walls import (
+    ContactAxis,
+    Wall,
+    wall_contact as _wall_contact,
+    WallContact,
+)
 from jsonschema import Draft7Validator
 import yaml  # type: ignore[import-untyped]
 
@@ -33,13 +38,32 @@ EXPECTED_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
+class Zone:
+    """Axis-aligned table rectangle whose bounds belong to it."""
+
+    x_min: float
+    x_max: float
+    y_min: float
+    y_max: float
+
+    def contains(self, x: float, y: float) -> bool:
+        """Return whether a table point lies inside the zone."""
+        return self.x_min <= x <= self.x_max and self.y_min <= y <= self.y_max
+
+
+@dataclass(frozen=True)
 class FieldConfig:
-    """Table geometry and canonical yellow starting pose."""
+    """Table geometry and canonical yellow starting data."""
 
     length_x: float
     width_y: float
     border_height_z: float
     yellow_start: Pose
+    yellow_start_zone: Zone
+    # Nominal hand placement near the table corner, then the ordered
+    # (edge, staging pose) contacts of the start sequence, for yellow.
+    yellow_placement: Pose
+    yellow_calibration: Tuple[Tuple[Wall, Pose], ...]
     docking: Mapping[str, Tuple[float, float]]
 
     @property
@@ -49,12 +73,36 @@ class FieldConfig:
 
     def start_pose(self, side: str) -> Pose:
         """Return the configured pose or its generated table-symmetry mirror."""
-        normalized_side = side.lower()
-        if normalized_side == 'yellow':
+        if _is_yellow(side):
             return self.yellow_start
-        if normalized_side != 'blue':
-            raise ValueError("start_side must be 'yellow' or 'blue'")
         return self.mirror(self.yellow_start)
+
+    def start_zone(self, side: str) -> Zone:
+        """Return the configured start zone or its generated mirror."""
+        zone = self.yellow_start_zone
+        if _is_yellow(side):
+            return zone
+        return Zone(
+            2.0 * self.symmetry_axis_x - zone.x_max,
+            2.0 * self.symmetry_axis_x - zone.x_min,
+            zone.y_min,
+            zone.y_max,
+        )
+
+    def corner_placement(self, side: str) -> Pose:
+        """Return where the operator places the robot before the start sequence."""
+        if _is_yellow(side):
+            return self.yellow_placement
+        return self.mirror(self.yellow_placement)
+
+    def calibration_stages(self, side: str) -> Tuple[Tuple[Wall, Pose], ...]:
+        """Return the start-sequence contacts, mirrored for blue."""
+        if _is_yellow(side):
+            return self.yellow_calibration
+        return tuple(
+            (wall.mirrored(), self.mirror(staging))
+            for wall, staging in self.yellow_calibration
+        )
 
     def mirror(self, pose: Pose) -> Pose:
         """Reflect a table pose about the field symmetry axis."""
@@ -99,6 +147,23 @@ class RobotConfig:
         """Return the reference-point to front-face distance used on contact."""
         return self.footprint['front_contact_offset']
 
+    @property
+    def rear_reach(self) -> float:
+        """Return the reference-point to rear-face distance."""
+        return self.footprint['length_x'] - self.bumper_offset
+
+    def footprint_corners(self, pose: Pose) -> List[Tuple[float, float]]:
+        """Return the table coordinates of the rectangular chassis corners."""
+        cosine = math.cos(pose.theta)
+        sine = math.sin(pose.theta)
+        half_width = self.footprint['width_y'] / 2.0
+        return [
+            (pose.x + cosine * along - sine * across,
+             pose.y + sine * along + cosine * across)
+            for along in (self.bumper_offset, -self.rear_reach)
+            for across in (half_width, -half_width)
+        ]
+
 
 @dataclass(frozen=True)
 class ProjectConfig:
@@ -122,6 +187,33 @@ class ProjectConfig:
                for wall, span in self.field.docking.items()
                for index, bound in enumerate(('min', 'max'))},
         }
+
+    def localization_parameters(self) -> Dict[str, Any]:
+        """Return both colours' start sequences, already mirrored."""
+        # The colour is chosen per goal, not at launch: the future match layer
+        # reads it from the robot. Mirroring stays here, in the one place that
+        # owns table symmetry.
+        values: Dict[str, Any] = {
+            'field.length_x': self.field.length_x,
+            'field.width_y': self.field.width_y,
+            'robot.footprint_radius': self.robot.footprint_radius,
+        }
+        for side in ('yellow', 'blue'):
+            stages = self.field.calibration_stages(side)
+            for name, pose in (
+                ('placement', self.field.corner_placement(side)),
+                ('start', self.field.start_pose(side)),
+            ):
+                values.update({
+                    f'{side}.{name}.x': pose.x,
+                    f'{side}.{name}.y': pose.y,
+                    f'{side}.{name}.theta': pose.theta,
+                })
+            values[f'{side}.stages.walls'] = [int(wall) for wall, _ in stages]
+            values[f'{side}.stages.x'] = [staging.x for _, staging in stages]
+            values[f'{side}.stages.y'] = [staging.y for _, staging in stages]
+            values[f'{side}.stages.theta'] = [staging.theta for _, staging in stages]
+        return values
 
     def navigation_parameters(self) -> Dict[str, float]:
         """Return the table bounds navigation needs, and nothing else."""
@@ -172,6 +264,13 @@ class ProjectConfig:
         return {name: str(value) for name, value in values.items()}
 
 
+def _is_yellow(side: str) -> bool:
+    normalized_side = side.lower()
+    if normalized_side not in ('yellow', 'blue'):
+        raise ValueError("start_side must be 'yellow' or 'blue'")
+    return normalized_side == 'yellow'
+
+
 def installed_config_paths() -> Tuple[str, str]:
     """Return installed authoritative field and robot configuration paths."""
     from ament_index_python.packages import get_package_share_directory
@@ -218,6 +317,8 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
     robot_doc = _load_and_validate(robot_path, 'robot.schema.json')
     field_values = field_doc['field']
     start_values = field_doc['start_pose']['yellow']
+    zone_values = field_doc['start_zone']['yellow']
+    calibration = field_doc['start_calibration']
     field = FieldConfig(
         docking=MappingProxyType({
             name: (float(span[0]), float(span[1]))
@@ -233,6 +334,19 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             x=_finite_float(start_values['x'], 'start_pose.yellow.x'),
             y=_finite_float(start_values['y'], 'start_pose.yellow.y'),
             theta=_finite_float(start_values['theta'], 'start_pose.yellow.theta'),
+        ),
+        yellow_start_zone=Zone(*(
+            _finite_float(value, f'start_zone.yellow.{axis}')
+            for axis in ('x', 'y')
+            for value in zone_values[axis]
+        )),
+        yellow_placement=_pose(calibration['placement'], 'start_calibration.placement'),
+        yellow_calibration=tuple(
+            (
+                Wall[contact['wall'].upper()],
+                _pose(contact['staging'], 'start_calibration.contacts.staging'),
+            )
+            for contact in calibration['contacts']
         ),
     )
     robot_values = robot_doc['robot']
@@ -253,6 +367,10 @@ def _immutable_float_mapping(values: Dict[str, Any]) -> Mapping[str, float]:
         name: _finite_float(value, name)
         for name, value in values.items()
     })
+
+
+def _pose(values: Mapping[str, Any], name: str) -> Pose:
+    return Pose(*(_finite_float(values[axis], f'{name}.{axis}') for axis in ('x', 'y', 'theta')))
 
 
 def _finite_float(value: Any, name: str) -> float:
@@ -289,3 +407,46 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
             robot.footprint_radius,
         ):
             raise ValueError(f'{side} starting pose is outside robot-centre bounds')
+    _validate_start_sequence(field, robot)
+
+
+def _validate_start_sequence(field: FieldConfig, robot: RobotConfig) -> None:
+    zone = field.yellow_start_zone
+    if not (0.0 <= zone.x_min < zone.x_max <= field.length_x
+            and 0.0 <= zone.y_min < zone.y_max <= field.width_y):
+        raise ValueError('start zone must be a non-empty rectangle on the table')
+    for side in ('yellow', 'blue'):
+        # The rules check the vertical projection, so the whole chassis must
+        # fit, not only its reference point.
+        if not all(
+            field.start_zone(side).contains(x, y)
+            for x, y in robot.footprint_corners(field.start_pose(side))
+        ):
+            raise ValueError(f'{side} starting pose footprint leaves the start zone')
+        # The first contact begins with a turn on the spot, so the nominal
+        # placement needs the whole turning circle; the envelope around it is
+        # checked by the sequence, which owns that tolerance.
+        if not is_pose_within_field(
+            field.corner_placement(side), field.length_x, field.width_y,
+            robot.footprint_radius,
+        ):
+            raise ValueError(f'{side} corner placement has no turning clearance')
+        for wall, staging in field.calibration_stages(side):
+            if not is_pose_within_field(
+                staging, field.length_x, field.width_y, robot.footprint_radius,
+            ):
+                raise ValueError(f'{side} {wall.name} staging pose has no turning clearance')
+            lower, upper = field.docking[wall.name.lower()]
+            contact = field.wall_contact(wall, robot.bumper_offset)
+            tangent = staging.y if contact.axis is ContactAxis.X else staging.x
+            if not lower <= tangent <= upper:
+                raise ValueError(f'{side} {wall.name} staging pose is outside its docking span')
+    axes = {
+        field.wall_contact(wall, robot.bumper_offset).axis
+        for wall, _ in field.yellow_calibration
+    }
+    if axes != {ContactAxis.X, ContactAxis.Y}:
+        raise ValueError(
+            'the start sequence needs two perpendicular edges: one contact never '
+            'fixes the coordinate along its wall'
+        )

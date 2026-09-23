@@ -19,6 +19,7 @@ from pathlib import Path
 import subprocess
 import sys
 from types import MappingProxyType
+from typing import Any
 
 from galileo_config import installed_config_paths, load_project_config
 import pytest
@@ -105,7 +106,7 @@ def test_loaded_configuration_is_deeply_immutable() -> None:
 
 
 def test_wheels_and_caster_contribute_to_the_turning_envelope(tmp_path: Path) -> None:
-    field_path, robot_path = installed_config_paths()
+    _, robot_path = installed_config_paths()
     with open(robot_path, encoding='utf-8') as stream:
         document = yaml.safe_load(stream)
     document['robot']['drive']['wheel_separation'] = 0.4
@@ -113,7 +114,15 @@ def test_wheels_and_caster_contribute_to_the_turning_envelope(tmp_path: Path) ->
     changed_path = tmp_path / 'wide_robot.yaml'
     changed_path.write_text(yaml.safe_dump(document), encoding='utf-8')
 
-    config = load_project_config(field_path, str(changed_path))
+    def clear_the_corner(field: Any) -> None:
+        # A wider robot turns on a larger circle: the corner placement and the
+        # first staging must move out with it, or loading rightly fails.
+        calibration = field['start_calibration']
+        calibration['placement']['x'] = calibration['placement']['y'] = 0.30
+        calibration['contacts'][0]['staging']['x'] = 0.30
+        calibration['contacts'][0]['staging']['y'] = 0.30
+
+    config = load_project_config(_write_field(tmp_path, clear_the_corner), str(changed_path))
     expected_wheel_reach = math.hypot(
         config.robot.drive['wheel_radius'],
         (config.robot.drive['wheel_separation'] + config.robot.drive['wheel_width']) / 2.0,
@@ -172,3 +181,68 @@ def test_nonfinite_yaml_value_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match='must be finite'):
         load_project_config(str(invalid_path), robot_path)
+
+
+def _write_field(tmp_path: Path, edit: Any) -> str:
+    field_path, _ = installed_config_paths()
+    with open(field_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    edit(document)
+    changed_path = tmp_path / 'changed_field.yaml'
+    changed_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    return str(changed_path)
+
+
+def test_corner_placement_must_leave_room_to_turn(tmp_path: Path) -> None:
+    """The first contact starts with a turn on the spot, next to two walls."""
+    def edit(document: Any) -> None:
+        document['start_calibration']['placement']['y'] = 0.12
+
+    with pytest.raises(ValueError, match='corner placement has no turning clearance'):
+        load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
+
+
+def test_blue_start_sequence_is_the_generated_mirror() -> None:
+    config = load_project_config(*installed_config_paths())
+    yellow = config.field.corner_placement('yellow')
+    blue = config.field.corner_placement('blue')
+
+    assert math.isclose(yellow.x + blue.x, config.field.length_x)
+    assert blue.y == yellow.y
+    assert math.isclose(abs(blue.theta), math.pi)
+    for (yellow_wall, yellow_staging), (blue_wall, blue_staging) in zip(
+        config.field.calibration_stages('yellow'),
+        config.field.calibration_stages('blue'),
+    ):
+        assert blue_wall is yellow_wall.mirrored()
+        assert math.isclose(yellow_staging.x + blue_staging.x, config.field.length_x)
+    parameters = config.localization_parameters()
+    assert parameters['blue.stages.walls'] == [
+        int(wall) for wall, _ in config.field.calibration_stages('blue')
+    ]
+
+
+def test_start_pose_footprint_must_fit_in_the_start_zone(tmp_path: Path) -> None:
+    def edit(document: Any) -> None:
+        document['start_pose']['yellow']['y'] = 0.80
+
+    with pytest.raises(ValueError, match='starting pose footprint leaves the start zone'):
+        load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
+
+
+def test_start_sequence_needs_two_perpendicular_edges(tmp_path: Path) -> None:
+    def edit(document: Any) -> None:
+        document['start_calibration']['contacts'][1] = {
+            'wall': 'north', 'staging': {'x': 0.40, 'y': 1.60, 'theta': 1.57},
+        }
+
+    with pytest.raises(ValueError, match='two perpendicular edges'):
+        load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
+
+
+def test_staging_pose_must_lie_in_its_docking_span(tmp_path: Path) -> None:
+    def edit(document: Any) -> None:
+        document['start_calibration']['contacts'][0]['staging']['x'] = 2.95
+
+    with pytest.raises(ValueError, match='staging pose'):
+        load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])

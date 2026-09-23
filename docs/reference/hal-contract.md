@@ -101,6 +101,27 @@ attend la publication de la révision avant de répondre. L'appelant doit ensuit
 **observer cette révision dans sa propre souscription** avant de consommer la
 pose : des topics DDS différents n'offrent pas un ordre global de livraison.
 
+## Déclaration de pose
+
+`localization/initialize` (`InitializePose`) déclare la pose table d'un robot
+posé à la main, avec l'enveloppe d'erreur que l'opérateur garantit. Toute la
+correction est réécrite dans `map -> odom` ; l'odométrie locale reste continue.
+La révision de correction est incrémentée, et le HAL ne répond qu'une fois la
+pose déclarée publiée. Comme après un recalage, l'appelant observe cette
+révision dans sa propre souscription avant de consommer la pose.
+
+Une déclaration n'est pas une mesure : l'enveloppe publiée devient exactement
+celle déclarée, et aucun contact n'est mémorisé (`contact_evidence` revient à
+`CONTACT_NONE`). Seul le point de référence doit être sur la table : un robot
+posé contre un bord est plus près que son rayon de rotation, et l'admission des
+mouvements continue d'exiger ce dégagement avant de pivoter.
+
+La déclaration est refusée pendant un mouvement, pour une pose ou une enveloppe
+non finie, hors de l'aire de jeu, après un reset de source, avec une session
+périmée, ou sans la lease courante (`lease_id` vide seulement si personne ne
+possède le HAL). Les permissions de sécurité ne sont pas exigées : déclarer ne
+déplace rien, et l'opérateur pose le robot pendant que le match l'interdit.
+
 ## Pose publique et fraîcheur
 
 | Interface | Sémantique |

@@ -18,6 +18,8 @@ if(BUILD_TESTING)
   add_launch_test(test/test_namespace_lease.py TIMEOUT 120)
   # Four isolated launches compare both colours with and without wall contact.
   add_launch_test(test/test_waypoint_routine.py TIMEOUT 600)
+  # Both colours, each from its table corner in a fresh simulator.
+  add_launch_test(test/test_start_calibration.py TIMEOUT 400)
 endif()
 
 ament_package()

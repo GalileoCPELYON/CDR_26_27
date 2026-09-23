@@ -68,6 +68,14 @@ class MotionAuthority:
         self.refresh(now)
         return lease == self.lease and not self._causes
 
+    def owns(self, lease: str, now: float) -> bool:
+        """Return whether ``lease`` is the current ownership, unowned included."""
+        # Unlike permits_goal, safety permits are not required: declaring a
+        # pose moves nothing, and an operator places the robot while the match
+        # layer still forbids motion.
+        self.refresh(now)
+        return lease == self.lease
+
     def deadline(self, now: float) -> float:
         """Return the last instant at which current authority can drive."""
         self.refresh(now)

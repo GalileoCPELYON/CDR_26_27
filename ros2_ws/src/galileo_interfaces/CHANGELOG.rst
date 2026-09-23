@@ -2,6 +2,12 @@
 Changelog for package galileo_interfaces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add InitializePose: declare a hand-placed table pose and its error envelope to the HAL.
+* Add CalibrateStart: on-demand start sequence from near the table corner.
+* Add MotionOutcome.CALIBRATION_INCONSISTENT for a contact the sequence rejects.
+
 0.2.0 (2026-09-11)
 ------------------
 * Breaking ROS contract update: rebuild and restart all participants.

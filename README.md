@@ -121,7 +121,7 @@ Une fois dans le conteneur, workspace construit et `install/setup.bash` sourcé 
 # Logique pure, linters et types — quelques dizaines de secondes.
 colcon test --packages-skip galileo_sim_bringup
 
-# Acceptation Gazebo headless seule, les deux couleurs — ~4 min 30.
+# Acceptation Gazebo headless seule, les deux couleurs — plusieurs minutes.
 colcon test --packages-select galileo_sim_bringup
 
 # Un seul paquet.
@@ -167,7 +167,9 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=false start_side:=yellow
 ```
 
 Utiliser `gui:=true` pour l’interface Gazebo et `start_side:=blue` pour la pose
-miroir générée depuis la configuration. `namespace:=team/robot` préfixe les
+miroir générée depuis la configuration. `placement:=corner` fait apparaître le
+robot près du coin de table, là où on le pose avant la séquence de départ ; le HAL croit toujours être à la pose de départ tant que la séquence ne
+l'a pas déclaré. `namespace:=team/robot` préfixe les
 interfaces et isole ce simulateur dans sa propre partition Gazebo. Le futur point d’entrée matériel est
 séparé afin que l’image robot ne dépende jamais de Gazebo :
 
@@ -262,6 +264,100 @@ d'un trajet rectiligne restant dans les bornes de la table. S'il est impossible
 à établir ou si le HAL refuse le recul, la route échoue : la navigation ne
 force jamais la rotation. Ce mécanisme ne détecte pas les obstacles mobiles.
 
+### Séquence de départ
+
+Séquence annexe, à lancer pendant les trois minutes de préparation (ou à tout
+moment pour se recaler) : le robot, posé à la main près du coin de table, se
+recale sur deux murs puis se gare au centre de sa salle du trône. Aujourd'hui
+elle ne tourne qu'en simulation ; le bringup robot échoue tant que le HAL CAN
+n'existe pas.
+
+**1. Poser le robot.** Près du coin de table **sud** de sa couleur (jaune :
+coin x = 0, y = 0 ; bleu : coin x = 3 m, y = 0), **face à la table**, à l'œil,
+**sans toucher les murs** :
+
+```
+   y ▲                         jaune, vu de dessus
+     │
+     │   ┌──────────┐
+     │   │  robot ─►│  face à la table (+x)
+     │   └──────────┘
+     │ ≥4 cm   ≥6 cm entre le flanc et le mur sud
+     └──────────────────────► x
+   coin (0, 0)
+```
+
+- au moins **~4 cm** entre l'arrière et le mur ouest (est pour le bleu), et
+  **~6 cm** entre le flanc et le mur sud ; plus près, le robot ne peut pas
+  pivoter sans frotter ;
+- viser la pose nominale : **8,5 cm** derrière, **10 cm** sur le flanc, droit ;
+  la séquence tolère ±4 cm et ±6° autour ;
+- le bleu est le miroir exact : même coin sud, arrière contre le mur est.
+
+Ce coin est l'**écurie** : poser les PAMI une fois que le robot l'a quittée. Le
+chemin vers le mur sud puis la salle du trône doit être libre (Graal compris :
+le poser après la séquence).
+
+**2. Lancer le système.** En simulation, `placement:=corner` fait apparaître le
+robot à la pose nominale ; le HAL croit encore être à la pose de départ, comme
+un vrai robot qu'on vient de poser :
+
+```bash
+ros2 launch galileo_sim_bringup robot.launch.py gui:=true start_side:=yellow placement:=corner
+```
+
+Attendre `Start calibration is READY` dans les logs.
+
+**3. Déclencher la séquence**, depuis un second shell (voir plus haut) :
+
+```bash
+# side : 0 = jaune, 1 = bleu.
+ros2 action send_goal --feedback /localization/calibrate_start \
+  galileo_interfaces/action/CalibrateStart "{side: 0}"
+```
+
+**4. Suivre le feedback.** `step` indique l'étape, `wall` le mur visé
+(0 = nord, 1 = sud, 2 = est, 3 = ouest) :
+
+| `step` | Ce que fait le robot |
+|---|---|
+| 0 | déclare au HAL la pose nominale de coin ; ne bouge pas |
+| 1 | rejoint la pose d'approche du mur `wall` |
+| 2 | pivote face au mur `wall` et l'accoste lentement |
+| 3 | quitte le dernier mur et rejoint la pose de départ |
+
+Ordre : mur sud sur place, puis mur de sa couleur à hauteur de la salle du
+trône, puis pose de départ. Le budget total est de 90 s.
+
+**5. Vérifier.** Le résultat doit porter `code: 1` (`SUCCEEDED`) et `pose`
+proche de (0,25 ; 1,0 ; 0) en jaune, (2,75 ; 1,0 ; π) en bleu. Contrôler :
+
+```bash
+ros2 topic echo /localization/state --once
+# correction_revision a augmenté, last_contact_wall = mur de la couleur (3 ou 2)
+```
+
+Sur la vraie table, vérifier à l'œil que le robot est entièrement dans la
+salle du trône, puis poser Graal et PAMI.
+
+**6. En cas d'échec**, le robot s'arrête là où il est. Lire `outcome.detail`,
+reposer le robot près du coin (étape 1) puis relancer (étape 3) : la pose
+déclarée remplace l'ancienne estimation.
+
+| `code` | Signification | Que faire |
+|---|---|---|
+| 16 `CALIBRATION_INCONSISTENT` | un contact a déplacé la pose plus que la tolérance ne l'explique : arrêt sur un PAMI, une pierre, ou robot posé trop loin de la pose nominale | dégager le chemin, reposer plus près de la pose nominale |
+| 13 `CONTACT_UNCONFIRMED` | le HAL a bloqué trop loin du mur ou de travers | idem |
+| 9 `NO_CONTACT` | le mur n'a jamais été touché : robot posé bien plus loin que prévu | reposer près du coin |
+| 10 `HAL_REJECTED` | déclaration ou mouvement refusé : autre client qui tient le HAL, robot trop près d'un mur pour pivoter | attendre la fin de l'autre manœuvre, reposer avec plus de marge |
+| 5 `ESTOPPED` | arrêt d'urgence | réarmer l'e-stop puis relancer |
+| 4 `TIMEOUT` | budget de 90 s dépassé | relancer |
+| 2 `CANCELED` | annulation (Ctrl+C dans `send_goal`) | relancer quand prêt |
+
+Pose nominale, murs et approches : `start_calibration` dans
+`ros2_ws/src/galileo_config/config/field.yaml`. Tolérances et budget :
+`ros2_ws/src/galileo_localization/config/start_calibration.yaml`.
+
 ### Primitives et arrêt d'urgence
 
 ```bash
@@ -294,9 +390,12 @@ ci-dessus par `/team/robot`.
 - `/localization/state` (pose cohérente, session, révision, incertitude),
   `/odom`, `/hal/status`, `/diagnostics` et TF REP-105
   `map -> odom -> base_footprint -> base_link` ;
+- service `/localization/initialize` : déclaration d'une pose posée à la main ;
 - au-dessus du HAL, action `/navigation/navigate_to` : une pose cible devient
   une route bornée de waypoints exécutée par `GoToPose` sous une lease.
-  `/navigation/recover` réarme après une perte de transport réconciliée.
+  `/navigation/recover` réarme après une perte de transport réconciliée ;
+- action `/localization/calibrate_start` : séquence de départ annexe depuis le
+  coin de table.
 
 Les topics `/sim/*` sont strictement privés au backend simulation. La
 configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et

@@ -1,0 +1,18 @@
+# Déclare la pose table d'un robot que l'opérateur vient de poser à la main.
+# Toute la correction est réécrite dans map -> odom ; odom -> base_footprint
+# reste continu (ADR-012). La déclaration n'est pas une mesure : l'enveloppe
+# d'erreur publiée devient exactement celle fournie ici, et aucun contact n'est
+# mémorisé. Refusé pendant un mouvement, hors de l'aire de jeu, après un reset
+# de source, ou sans la lease courante.
+galileo_interfaces/Pose2D pose   # repère table, centre du robot dans l'aire de jeu
+float64 error_bound_x            # m, fini et >= 0
+float64 error_bound_y            # m, fini et >= 0
+float64 error_bound_theta        # rad, fini et >= 0
+string session_id                # session HAL courante
+string lease_id                  # vide seulement si personne ne possède le HAL
+---
+bool accepted
+string detail
+string session_id
+uint64 correction_revision       # révision publiée portant la pose déclarée
+builtin_interfaces/Time stamp

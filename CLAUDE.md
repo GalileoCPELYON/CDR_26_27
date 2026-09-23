@@ -18,9 +18,9 @@
   public, le HAL simulation (recalage mur inclus), le watchdog, le monde Gazebo,
   la navigation par waypoints et le bringup sont en place. Voir
   **`docs/project/status.md`**, source unique de l'état réellement disponible.
-- Les paquets stratégie, match, perception et CAN ne sont pas encore créés, et
-  `galileo_localization` reste volontairement absent. Ne pas leur inventer de
-  scaffold ou de faux comportement pour compléter la pile visuellement.
+- Les paquets stratégie, match, perception et CAN ne sont pas encore créés.
+  `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
+  inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
 
 ## 3. Comment aider sur ce dépôt (instructions Claude Code)
@@ -54,6 +54,7 @@
 | ADR-022 | Lease HAL pour toute manœuvre, permissions indépendantes, attentes bornées, pose atomique avec révision ; accostage sensorless inféré. |
 | ADR-023 | `MotionOutcome` réserve **zéro** (`UNKNOWN`) : un résultat non renseigné, ou contredit par le statut ROS, n'est jamais lu « succès ». |
 | ADR-024 | Le HAL publie ses serveurs d'action sur un timer dédié, hors du chemin de l'odométrie, et `READY` n'est annoncé qu'une fois les quatre créés. |
+| ADR-025 | Séquence de départ annexe : pose de coin **déclarée** au HAL (`InitializePose`), deux bords perpendiculaires, contact incohérent **rejeté**, orchestrée par `galileo_localization`. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -76,7 +77,7 @@
 │   ├── galileo_hal_can/        # futur pont SocketCAN (réel)┐ même contrat
 │   ├── galileo_hal_sim/        # pont Gazebo (sim)          ┘ un seul actif
 │   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
-│   ├── galileo_localization/   # futur : orchestration autour de la pose HAL
+│   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
 │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
 │   ├── galileo_navigation/     # pose cible → waypoints
 │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés

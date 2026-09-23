@@ -18,7 +18,8 @@ map -> odom -> base_footprint -> base_link -> laser
 `/odom` uses `nav_msgs/Odometry` with `header.frame_id=odom` and
 `child_frame_id=base_footprint`. `odom -> base_footprint` is continuous.
 `map -> odom` contains the table correction and **jumps on every successful wall
-recalibration**; it is the only public transform allowed to jump, which is what
+recalibration or pose declaration** (`localization/initialize`); it is the only
+public transform allowed to jump, which is what
 lets a consumer measure the error a contact removed from a single continuous
 odometry sample. `robot_state_publisher` owns the fixed transforms from
 `base_footprint` downward.
@@ -34,7 +35,8 @@ contract can report `BLOCKED`.
 increments through a configured error model (distance scale, gyro bias) and
 publishes the result, so the public estimate exhibits wheel-scale and gyro-bias
 drift. This provisional model is not a complete real-sensor error model. The estimate starts at the origin of `odom`, and `map -> odom`
-carries the configured starting pose until a `Recalibrate` corrects it.
+carries the configured starting pose until a `Recalibrate` corrects it or an
+operator declares where the robot was placed.
 Consumers above the HAL therefore see a robot that is progressively wrong about
 where it is — which is the only honest way to develop navigation and strategy
 before the real chassis exists.

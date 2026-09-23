@@ -568,3 +568,70 @@ du contrat pour contourner un problème de démarrage.
 **Conséquence.** Un simulateur durablement plus lent que le budget de fraîcheur
 n'annonce plus du tout ses actions au lieu de les annoncer puis de tout refuser ;
 `HalStatus` distingue explicitement `INITIALIZING` de `DEGRADED`.
+
+
+---
+
+## ADR-025 — Séquence de départ : déclaration de pose et deux bords, orchestrées par `galileo_localization`
+
+**Décision.** Le HAL expose un service `localization/initialize`
+(`InitializePose`) : l'opérateur, ou une couche au-dessus, **déclare** la pose
+table d'un robot posé à la main et l'enveloppe d'erreur qu'il garantit. Le paquet
+`galileo_localization` est créé et sert l'action `localization/calibrate_start`
+(`CalibrateStart`). Elle déclare la pose nominale de coin, accoste deux bords
+perpendiculaires via `NavigateTo` et `Recalibrate`, **juge chaque contact**, puis
+rejoint la pose de départ. Un contact que le HAL accepte mais que la séquence
+contredit termine en `CALIBRATION_INCONSISTENT`.
+
+**Contexte.** Au départ, le robot est posé à l'œil à quelques centimètres du
+coin de table sud de sa couleur, face à la table, sans toucher les murs ; le bleu
+est le miroir exact. Plaqué contre deux murs, il ne pourrait plus pivoter : sa
+demi-diagonale (0,166 m) dépasse sa demi-largeur (0,11 m), et un robot
+différentiel collé par le flanc ne peut que glisser le long du mur. La pose
+nominale laisse donc le cercle de rotation entier sur la table, enveloppe
+déclarée comprise. La salle du trône n'a qu'un vrai mur ; ses autres côtés sont
+des lignes. Le HAL ne connaissait jusqu'ici que la pose de départ configurée au
+lancement : un robot déplacé à la main ne pouvait pas être re-déclaré, donc
+aucune séquence n'était relançable.
+
+**Raisons.**
+- **La déclaration est une primitive HAL, pas une estimation parallèle.** Elle
+  réécrit `map → odom` comme un recalage (ADR-012) ; le HAL reste l'unique
+  propriétaire de la pose. Sur le robot réel, elle deviendra une commande de
+  réinitialisation de l'état du G474.
+- **Une déclaration n'est pas une mesure.** L'enveloppe publiée devient
+  exactement celle déclarée, et aucun contact n'est mémorisé. La séquence doit
+  donc encore accoster.
+- **Rejeter l'incohérent là où l'information existe.** Le HAL accepte tout arrêt
+  plausible dans sa fenêtre de 0,18 m ; il ne sait pas d'où vient le robot. La
+  séquence le sait : elle a déclaré l'enveloppe et l'a regardée grandir. Une
+  correction qui en sort est un arrêt sur autre chose (PAMI, pierre), et une fois
+  le cap fixé par un premier bord, le second ne peut plus corriger que la dérive.
+  Croire un tel contact déplacerait la pose d'un coup ; s'arrêter et faire
+  reposer le robot est l'issue honnête.
+- **L'ordre limite la dérive.** Le dernier contact est le plus proche de la pose
+  de départ : le cap final vient du trajet le plus court. Ce qui reste est
+  l'erreur d'échelle sur la remontée depuis le bord sud, qu'aucun ordre ne
+  supprime et que seule la calibration des roues d'odométrie réduira.
+- **Le paquet orchestre, il n'estime pas.** C'est la condition fixée par ADR-021
+  pour créer `galileo_localization` : il séquence des recalages et arbitre leur
+  crédibilité, sans seconde estimation sur le Pi.
+
+**Alternatives rejetées.**
+- *Pose de coin comme `start_pose` au lancement* : la séquence ne serait correcte
+  qu'une fois, juste après le démarrage, et jamais relançable.
+- *Robot plaqué contre les deux murs du coin* : pose plus précise, mais il faudrait
+  une primitive HAL de sortie en arc pour s'en dégager.
+- *Faire juger la cohérence par le HAL* : il faudrait lui passer l'historique de
+  la manœuvre, que le goal `Recalibrate` ne porte volontairement pas (ADR-018).
+- *Réessayer automatiquement un contact incohérent* : ce qui a arrêté le robot
+  est peut-être encore là. Le temps de préparation permet de reposer le robot.
+
+**Conséquence.** `field.yaml` porte la salle du trône (`start_zone`), la pose
+nominale de coin et la liste ordonnée des accostages (`start_calibration`) du
+côté jaune ; le bleu est généré. Le chargement vérifie que l'empreinte **entière**
+de départ tient dans la zone, que la pose de coin permet de pivoter et que les
+deux bords sont perpendiculaires ; la séquence vérifie au démarrage que toute
+l'enveloppe déclarée le permet aussi. Le coin est l'écurie jaune : les PAMI y
+sont posés une fois la séquence partie. Le futur
+HAL CAN devra servir `InitializePose` avec la même sémantique.

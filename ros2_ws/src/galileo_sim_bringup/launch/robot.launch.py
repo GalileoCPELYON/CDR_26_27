@@ -139,10 +139,19 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     simulation_env = {'GZ_PARTITION': partition} if namespace else {}
     ros_remappings = [('/clock', 'clock'), ('/tf', 'tf'), ('/tf_static', 'tf_static')]
     start_side = LaunchConfiguration('start_side').perform(context).lower()
+    placement = LaunchConfiguration('placement').perform(context).lower()
+    if placement not in ('start', 'corner'):
+        raise RuntimeError("placement must be exactly 'start' or 'corner'")
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
     start = config.field.start_pose(start_side)
+    # The HAL always boots believing the configured start pose. A robot spawned
+    # in the corner is only known there once the start sequence declares it,
+    # exactly as on the real table.
+    spawn_pose = (
+        start if placement == 'start' else config.field.corner_placement(start_side)
+    )
 
     simulation_share = get_package_share_directory('galileo_simulation')
     description_share = get_package_share_directory('galileo_description')
@@ -213,8 +222,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         arguments=[
             '-topic', 'robot_description', '-name', model_name,
-            '-x', str(start.x), '-y', str(start.y), '-z', '0.0',
-            '-Y', str(start.theta),
+            '-x', str(spawn_pose.x), '-y', str(spawn_pose.y), '-z', '0.0',
+            '-Y', str(spawn_pose.theta),
         ],
     )
     clock_bridge = Node(
@@ -299,6 +308,22 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             use_sim_time,
         ],
     )
+    start_calibration = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_localization',
+        executable='start_calibration',
+        name='start_calibration',
+        output='screen',
+        parameters=[
+            os.path.join(
+                get_package_share_directory('galileo_localization'),
+                'config',
+                'start_calibration.yaml',
+            ),
+            config.localization_parameters(),
+            use_sim_time,
+        ],
+    )
     cleanup = RegisterEventHandler(
         OnShutdown(
             on_shutdown=[
@@ -317,6 +342,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (odometry_bridge, 'simulation odometry bridge exited'),
         (command_bridge, 'simulation command bridge exited'),
         (navigation, 'navigation exited'),
+        (start_calibration, 'start calibration exited'),
     ]
     # The HAL owns motion, the e-stop and the public pose: losing it must take
     # the bringup down rather than leave a half-up simulation. Only the contract
@@ -335,6 +361,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         hal,
         readiness,
         navigation,
+        start_calibration,
     ]
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))
@@ -365,6 +392,12 @@ def generate_launch_description() -> LaunchDescription:
                 'start_side',
                 default_value='yellow',
                 description='yellow or its generated blue mirror',
+            ),
+            DeclareLaunchArgument(
+                'placement',
+                default_value='start',
+                description='spawn at the start pose, or near the table corner '
+                'where the operator places the robot before the start sequence',
             ),
             DeclareLaunchArgument('field_config', default_value=field_path),
             DeclareLaunchArgument('robot_config', default_value=robot_path),

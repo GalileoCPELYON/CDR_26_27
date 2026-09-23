@@ -1,0 +1,31 @@
+# Séquence de départ annexe, déclenchable à tout moment. L'opérateur pose le
+# robot à quelques centimètres du coin de table sud de sa couleur, face à la
+# table, sans toucher les murs. La séquence déclare la pose nominale de ce coin
+# au HAL avec une enveloppe couvrant une pose à l'œil, accoste deux bords
+# perpendiculaires, vérifie que chaque contact est cohérent avec ce qui était
+# attendu, puis rejoint la pose de départ configurée. Relancer suppose d'avoir
+# reposé le robot près de ce coin : la pose déclarée remplace l'estimation.
+# Goal
+uint8 SIDE_YELLOW=0
+uint8 SIDE_BLUE=1
+uint8 side
+float32 timeout              # budget total en secondes monotones ; 0 = défaut configuré
+---
+# Result
+# Les codes des couches déléguées (HAL, navigation) sont propagés tels quels.
+# CALIBRATION_INCONSISTENT signale un contact accepté par le HAL mais contredit
+# par la séquence : la pose courante n'est alors pas digne de confiance.
+galileo_interfaces/MotionOutcome outcome
+galileo_interfaces/Pose2D pose   # dernière pose table publiée par le HAL
+string session_id
+uint64 correction_revision
+---
+# Feedback
+uint8 STEP_DECLARE_PLACEMENT=0
+uint8 STEP_REACH_STAGING=1
+uint8 STEP_DOCK=2
+uint8 STEP_REACH_START=3
+uint8 step
+uint8 wall                   # bord de l'étape d'accostage en cours (constantes Recalibrate)
+uint16 contact_index         # accostage en cours, à partir de 0
+uint16 contact_count

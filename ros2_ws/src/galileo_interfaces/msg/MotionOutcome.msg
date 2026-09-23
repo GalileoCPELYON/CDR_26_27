@@ -27,6 +27,10 @@ uint8 CONTACT_UNCONFIRMED=13
 uint8 POSE_CHANGED=14
 # Successful sensorless docking inference; never a confirmed contact measurement.
 uint8 CONTACT_INFERRED=15
+# CalibrateStart seulement : un contact accepté par le HAL contredit la pose
+# déclarée ou le contact précédent au-delà des tolérances configurées. La pose
+# courante n'est pas digne de confiance ; reposer le robot puis relancer.
+uint8 CALIBRATION_INCONSISTENT=16
 
 uint8 code
 string detail

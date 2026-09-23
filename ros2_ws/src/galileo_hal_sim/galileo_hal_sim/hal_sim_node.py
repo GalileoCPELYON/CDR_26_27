@@ -40,6 +40,7 @@ from galileo_hal_sim.controller import (
     SafetyStop,
     StepState,
 )
+from galileo_hal_sim.initialization import declaration_error, declared_map_from_odom
 from galileo_hal_sim.motion_state import MotionState
 from galileo_hal_sim.odometry import (
     DriftingOdometry,
@@ -56,7 +57,12 @@ from galileo_hal_sim.recalibration import (
 from galileo_hal_sim.uncertainty import ErrorBounds
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
 from galileo_interfaces.msg import DriveCommand, HalStatus, LocalizationState, MotionOutcome
-from galileo_interfaces.srv import EmergencyStop, MotionLease, SetMotionPermit
+from galileo_interfaces.srv import (
+    EmergencyStop,
+    InitializePose,
+    MotionLease,
+    SetMotionPermit,
+)
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 import rclpy
@@ -88,12 +94,12 @@ class HalSim(Node):
         self._motion = MotionState()
         self._command_sequence = 0
         self._source_reset = False
-        error_profile = {
+        self._error_profile = {
             'distance_fraction': abs(1.0 - 1.0 / self._error_model.distance_scale) + 0.01,
             'heading_rate': abs(self._error_model.heading_drift_rate) + 0.001,
         }
-        self._local_bounds = ErrorBounds(**error_profile)
-        self._map_bounds = ErrorBounds(**error_profile)
+        self._local_bounds = ErrorBounds(**self._error_profile)
+        self._map_bounds = ErrorBounds(**self._error_profile)
         self._last_contact_wall = -1
         self._last_contact_stamp: Any = None
         self._pose_lock = threading.Lock()
@@ -102,8 +108,9 @@ class HalSim(Node):
         self._pose: Optional[Pose] = None
         self._pose_monotonic = 0.0
         # The whole table correction lives here. It starts as the configured
-        # starting pose and only ever moves through a wall recalibration, so
-        # odom -> base_footprint stays continuous (ADR-012, ADR-020).
+        # starting pose and only ever moves through a wall recalibration or an
+        # operator declaration, so odom -> base_footprint stays continuous
+        # (ADR-012, ADR-020).
         self._map_from_odom = self._start_pose
         self._odometry = DriftingOdometry(self._error_model)
         self._latest_sample: Optional[OdometrySample] = None
@@ -199,6 +206,12 @@ class HalSim(Node):
         self.create_service(
             SetMotionPermit, 'motion/permit', self._on_permit,
             callback_group=authority_callbacks,
+        )
+        # Its own group: the reply waits for the declared pose to be published,
+        # and lease renewals must not queue behind that wait.
+        self.create_service(
+            InitializePose, 'localization/initialize', self._on_initialize_pose,
+            callback_group=MutuallyExclusiveCallbackGroup(),
         )
         self._stop()
         self._publish_estop_state()
@@ -405,6 +418,71 @@ class HalSim(Node):
         if response.accepted and not request.allowed:
             self._stop()
         return response
+
+    def _on_initialize_pose(self, request: Any, response: Any) -> Any:
+        pose = Pose(float(request.pose.x), float(request.pose.y), float(request.pose.theta))
+        bounds = (
+            float(request.error_bound_x),
+            float(request.error_bound_y),
+            float(request.error_bound_theta),
+        )
+        response.accepted = False
+        response.detail = declaration_error(
+            pose, bounds, self._field_length, self._field_width,
+        ) or ''
+        revision = -1
+        if not response.detail:
+            # The state lock is held across the pose update so no goal can be
+            # admitted between the ownership check and the new correction.
+            with self._state_lock:
+                if request.session_id != self._authority.session:
+                    response.detail = 'backend session changed'
+                elif self._source_reset:
+                    response.detail = 'odometry source reset: restart the backend'
+                elif self._motion.reserved:
+                    response.detail = 'a motion is active'
+                elif not self._authority.owns(request.lease_id, time.monotonic()):
+                    response.detail = 'lease is absent, expired or owned by another client'
+                else:
+                    revision = self._declare_pose(pose, bounds)
+                    if revision < 0:
+                        response.detail = 'no odometry sample to anchor the declaration'
+        if revision >= 0:
+            response.accepted = self._await_published_correction(revision)
+            response.detail = (
+                'declared pose published' if response.accepted
+                else 'declared pose was not published within the odometry freshness budget'
+            )
+            self.get_logger().info(
+                f'Operator declared the table pose x={pose.x:.3f} y={pose.y:.3f} '
+                f'theta={pose.theta:.3f}'
+            )
+        else:
+            self.get_logger().warning(f'Pose declaration rejected: {response.detail}')
+        with self._pose_lock:
+            response.session_id = self._authority.session
+            response.correction_revision = self._correction_revision
+            if self._latest_stamp is not None:
+                response.stamp = self._latest_stamp
+        return response
+
+    def _declare_pose(self, pose: Pose, bounds: Tuple[float, float, float]) -> int:
+        """Replace the table correction; return the new revision, or -1."""
+        with self._pose_lock:
+            sample = self._latest_sample
+            if sample is None:
+                return -1
+            self._map_from_odom = declared_map_from_odom(pose, sample.pose)
+            self._pose = compose_pose(self._map_from_odom, sample.pose)
+            # A declaration is not a measurement: the envelope is exactly what
+            # the operator vouches for, and no wall contact is remembered.
+            self._map_bounds = ErrorBounds(
+                x=bounds[0], y=bounds[1], theta=bounds[2], **self._error_profile,
+            )
+            self._last_contact_wall = -1
+            self._last_contact_stamp = None
+            self._correction_revision += 1
+            return self._correction_revision
 
     def _publish_public_pose(
         self,

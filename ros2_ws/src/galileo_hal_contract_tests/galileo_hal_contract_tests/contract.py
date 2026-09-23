@@ -23,7 +23,7 @@ from typing import Any, Callable, Mapping, Optional, Tuple
 
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
 from galileo_interfaces.msg import HalStatus, LocalizationState, MotionOutcome
-from galileo_interfaces.srv import EmergencyStop, MotionLease
+from galileo_interfaces.srv import EmergencyStop, InitializePose, MotionLease
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionClient
@@ -44,6 +44,12 @@ RECALIBRATION_BACKOFF = 0.20
 # itself sets the nominal pose only; sensorless evidence retains uncertainty.
 CONTACT_SETTLING = 0.005
 CONTACT_SETTLING_ANGLE = 0.02
+# Envelope the contract declares with the current estimate. The robot stands
+# still meanwhile, so the published envelope may only have grown by drift over
+# the reply delay.
+DECLARED_POSITION_BOUND = 0.02
+DECLARED_HEADING_BOUND = 0.05
+DECLARATION_SETTLING = 0.005
 
 
 @dataclass(frozen=True)
@@ -169,6 +175,7 @@ class ContractProbe(Node):
         )
         self.estop = self.create_client(EmergencyStop, 'emergency_stop')
         self.lease = self.create_client(MotionLease, 'motion/lease')
+        self.initialize = self.create_client(InitializePose, 'localization/initialize')
 
     def _on_odom(self, message: Odometry) -> None:
         self.odom_frames_valid = (
@@ -304,6 +311,7 @@ def run_hal_contract(
     assert probe.fully_qualified('emergency_stop') in services
     assert probe.fully_qualified('motion/lease') in services
     assert probe.fully_qualified('motion/permit') in services
+    assert probe.fully_qualified('localization/initialize') in services
 
     assert probe.lease.wait_for_service(timeout_sec=5.0)
     acquire = MotionLease.Request()
@@ -315,6 +323,10 @@ def run_hal_contract(
     unowned = Rotate.Goal()
     unowned.angle = 0.1
     assert not wait_goal(probe, probe.rotate.send_goal_async(unowned)).accepted
+    assert probe.initialize.wait_for_service(timeout_sec=5.0)
+    assert probe.localization is not None
+    foreign_declaration = _declaration(probe.localization)
+    assert not wait_goal(probe, probe.initialize.call_async(foreign_declaration)).accepted
     query = MotionLease.Request()
     query.operation = MotionLease.Request.QUERY
     query.session_id = grant.session_id
@@ -326,6 +338,7 @@ def run_hal_contract(
     release.session_id = grant.session_id
     release.lease_id = grant.lease_id
     assert wait_goal(probe, probe.lease.call_async(release)).accepted
+    _run_pose_declaration_contract(probe)
 
     goto_goal = GoToPose.Goal()
     goto_goal.target.x = configured_start['x'] + 0.25 * math.cos(
@@ -490,6 +503,57 @@ def run_hal_contract(
     assert not nonfinite_handle.accepted
 
     return _run_recalibration_contract(probe, configured_start, geometry)
+
+
+def _declaration(state: LocalizationState) -> InitializePose.Request:
+    """Build a declaration of the current estimate, which moves nothing."""
+    request = InitializePose.Request()
+    request.session_id = state.session_id
+    request.pose.x = state.pose.x
+    request.pose.y = state.pose.y
+    request.pose.theta = state.pose.theta
+    request.error_bound_x = DECLARED_POSITION_BOUND
+    request.error_bound_y = DECLARED_POSITION_BOUND
+    request.error_bound_theta = DECLARED_HEADING_BOUND
+    return request
+
+
+def _run_pose_declaration_contract(probe: ContractProbe) -> None:
+    """Check that a declared pose is published with the declared envelope."""
+    state = probe.localization
+    assert state is not None
+    off_table = _declaration(state)
+    off_table.pose.x = -1.0
+    assert not wait_goal(probe, probe.initialize.call_async(off_table)).accepted
+    invalid_bounds = _declaration(state)
+    invalid_bounds.error_bound_theta = math.nan
+    assert not wait_goal(probe, probe.initialize.call_async(invalid_bounds)).accepted
+
+    # Re-declaring the current estimate keeps the rest of the contract on the
+    # geometry, and on the drift, it would otherwise have seen.
+    request = _declaration(state)
+    reply = wait_goal(probe, probe.initialize.call_async(request))
+    assert reply.accepted, reply.detail
+    assert reply.session_id == state.session_id
+    assert reply.correction_revision > state.correction_revision
+    probe.wait_for(
+        lambda: probe.localization is not None
+        and probe.localization.correction_revision >= reply.correction_revision,
+        1.0, 'published pose declaration',
+    )
+    declared = probe.localization
+    assert declared is not None
+    assert math.hypot(
+        declared.pose.x - request.pose.x, declared.pose.y - request.pose.y,
+    ) <= DECLARATION_SETTLING
+    assert abs(_angle_error(declared.pose.theta, request.pose.theta)) <= DECLARATION_SETTLING
+    for published, requested in (
+        (declared.error_bound_x, DECLARED_POSITION_BOUND),
+        (declared.error_bound_y, DECLARED_POSITION_BOUND),
+        (declared.error_bound_theta, DECLARED_HEADING_BOUND),
+    ):
+        assert requested <= published <= requested + DECLARATION_SETTLING, declared
+    assert declared.contact_evidence == LocalizationState.CONTACT_NONE
 
 
 def _run_recalibration_contract(
