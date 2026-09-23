@@ -22,6 +22,15 @@ et utilise explicitement Cyclone DDS, comme la CI et la future image robot.
 Les paquets apt restent évolutifs ; la CI archive l’ID de l’image effectivement
 testée et l’inventaire des paquets. Ce n’est pas une reconstruction bit à bit.
 
+Avec VS Code et l’extension Dev Containers : ouvrir le dépôt, puis
+`Ctrl+Shift+P` → **Dev Containers: Reopen in Container**. Chaque terminal
+interactif du conteneur source ROS et, une fois construit, `ros2_ws/install`.
+Sous Linux, le socket X11 et `DISPLAY` de l’hôte sont transmis, donc
+`gui:=true` ouvre le client Gazebo. Sous macOS, cette transmission ne vise pas
+XQuartz : utiliser `tools/run_docker.sh` pour la GUI.
+
+Sans VS Code :
+
 ```bash
 docker build -t galileo-ros -f .devcontainer/Dockerfile .
 tools/run_docker.sh
