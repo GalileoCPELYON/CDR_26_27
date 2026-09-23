@@ -1060,7 +1060,14 @@ class HalSim(Node):
             if step.state == StepState.SUCCEEDED:
                 return MotionOutcome.SUCCEEDED, 'motion completed'
             if step.state == StepState.BLOCKED:
-                return MotionOutcome.BLOCKED, 'insufficient motion progress'
+                # The phase and residuals tell an obstacle mid-translation
+                # from a rotation that never settles inside its tolerance.
+                return (
+                    MotionOutcome.BLOCKED,
+                    f'insufficient motion progress during {step.phase.name.lower()} '
+                    f'(distance remaining {step.distance_remaining:.3f} m, '
+                    f'angle remaining {step.angle_remaining:.3f} rad)',
+                )
             return MotionOutcome.TIMEOUT, 'total action timeout exceeded'
         return MotionOutcome.INTERNAL_ERROR, 'ROS context stopped'
 

@@ -187,7 +187,7 @@ class MotionController:
                 return self.step(pose, now)
             return self._terminal(StepState.SUCCEEDED)
         if self._is_stalled(now, remaining, self._config.min_angular_progress):
-            return self._terminal(StepState.BLOCKED)
+            return self._terminal(StepState.BLOCKED, angle_remaining=error)
         angular = clamp(
             self._config.k_ang * error,
             -self._config.w_max,
@@ -231,7 +231,11 @@ class MotionController:
                 return self.step(pose, now)
             return self._terminal(StepState.SUCCEEDED)
         if self._is_stalled(now, remaining, self._config.min_linear_progress):
-            return self._terminal(StepState.BLOCKED)
+            return self._terminal(
+                StepState.BLOCKED,
+                distance_remaining=direction * remaining,
+                angle_remaining=normalize_angle(desired_heading - pose.theta),
+            )
 
         linear_magnitude = clamp(
             self._config.k_lin * remaining,
@@ -280,5 +284,14 @@ class MotionController:
             self._config.stall_window,
         )
 
-    def _terminal(self, state: StepState) -> ControlStep:
-        return ControlStep(state=state, command=Velocity(), phase=self._phase)
+    def _terminal(
+        self, state: StepState, distance_remaining: float = 0.0, angle_remaining: float = 0.0,
+    ) -> ControlStep:
+        # A stop always commands zero; the residuals only say where it happened.
+        return ControlStep(
+            state=state,
+            command=Velocity(),
+            phase=self._phase,
+            distance_remaining=distance_remaining,
+            angle_remaining=angle_remaining,
+        )
