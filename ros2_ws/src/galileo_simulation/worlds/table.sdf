@@ -61,7 +61,20 @@
         <visual name="visual">
           <geometry><plane><normal>0 0 1</normal><size>${field_length_x} ${field_width_y}</size></plane></geometry>
           <pose>${field_length_x/2.0} ${field_width_y/2.0} 0 0 0 0</pose>
-          <material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.4 0.4 0.42 1</diffuse></material>
+          <!-- Plan de table du règlement Eurobot 2027 (bêta 0.4, figure 8
+               p. 16), tourné pour que l'origine (0,0) du plan soit en bas à
+               gauche : x vers la droite, y vers le haut, comme ce monde. -->
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+            <pbr>
+              <metal>
+                <albedo_map>$(find galileo_simulation)/media/table_2027.jpg</albedo_map>
+                <metalness>0.0</metalness>
+                <roughness>1.0</roughness>
+              </metal>
+            </pbr>
+          </material>
         </visual>
       </link>
     </model>

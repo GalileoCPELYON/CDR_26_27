@@ -7,7 +7,7 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY worlds
+install(DIRECTORY media worlds
   DESTINATION share/${PROJECT_NAME}
 )
 
