@@ -117,6 +117,33 @@
     </joint>
   </xacro:macro>
 
+  <!-- Flèche visuelle vers +x sur le dessus, devant le LiDAR : aide à lire le
+       cap en simulation. Sans collision ni masse. -->
+  <xacro:property name="arrow_z" value="${body_z-wheel_radius+base_z+0.001}"/>
+  <xacro:property name="arrow_tip_x" value="${body_x+0.4*base_x}"/>
+  <xacro:property name="arrow_tail_x" value="${body_x+0.15*base_x}"/>
+  <xacro:property name="arrow_width" value="${0.06*base_y}"/>
+  <xacro:property name="arrow_head_length" value="${0.2*base_y}"/>
+  <xacro:property name="arrow_head_offset" value="${arrow_head_length/2.0*cos(pi/4)}"/>
+  <xacro:macro name="arrow_head_bar" params="reflect">
+    <visual>
+      <origin xyz="${arrow_tip_x-arrow_head_offset} ${reflect*arrow_head_offset} ${arrow_z}"
+              rpy="0 0 ${-reflect*pi/4}"/>
+      <geometry><box size="${arrow_head_length} ${arrow_width} 0.002"/></geometry>
+      <material name="arrow_mat"><color rgba="1 1 1 1"/></material>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="arrow">
+    <visual>
+      <origin xyz="${(arrow_tip_x+arrow_tail_x)/2.0} 0 ${arrow_z}" rpy="0 0 0"/>
+      <geometry><box size="${arrow_tip_x-arrow_tail_x} ${arrow_width} 0.002"/></geometry>
+      <material name="arrow_mat"><color rgba="1 1 1 1"/></material>
+    </visual>
+    <xacro:arrow_head_bar reflect="1"/>
+    <xacro:arrow_head_bar reflect="-1"/>
+  </xacro:macro>
+
   <!-- ============ Corps ============ -->
   <!-- Root sans inertie pour KDL ; origine au sol sous l'axe des roues. -->
   <link name="base_footprint"/>
@@ -133,6 +160,7 @@
       <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
     </collision>
     <xacro:box_inertia m="${base_mass}" x="${base_x}" y="${base_y}" z="${base_z}"/>
+    <xacro:arrow/>
   </link>
 
   <joint name="base_footprint_joint" type="fixed">
