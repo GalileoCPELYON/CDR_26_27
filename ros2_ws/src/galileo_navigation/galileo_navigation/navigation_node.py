@@ -115,7 +115,7 @@ class Navigation(Node):
             description='Loaded at startup; restart the node to apply a new value.',
         )
         for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
-                     'route.max_segment_length', 'route.departure_clearance',
+                     'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
                      'lease_duration'):
@@ -134,7 +134,6 @@ class Navigation(Node):
         self._transport_timeout = value('transport_timeout')
         self._lease_duration = value('lease_duration')
         self._route_config = RouteConfig(
-            value('route.max_segment_length'),
             value('route.departure_clearance'),
             value('route.max_departure_length'),
         )
@@ -376,7 +375,7 @@ class Navigation(Node):
                 return code, f'wall departure: {detail}'
             start = self._await_departure_pose(goal, tx, state)
         target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
-        route = plan_straight_route(start, target, self._route_config)
+        route = plan_straight_route(start, target)
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
             self._tick(tx, goal)

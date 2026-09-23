@@ -27,6 +27,7 @@ from typing import Any
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 import xacro
+import yaml  # type: ignore[import-untyped]
 
 
 def _launch_module() -> Any:
@@ -74,6 +75,21 @@ def test_authoritative_config_generates_valid_models() -> None:
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings=config.robot_xacro_mappings(),
     )
+    drive = next(
+        plugin for plugin in robot.getElementsByTagName('plugin')
+        if plugin.getAttribute('name') == 'gz::sim::systems::DiffDrive'
+    )
+    hal_config = Path(
+        get_package_share_directory('galileo_hal_sim'), 'config', 'hal_sim.yaml',
+    )
+    control = yaml.safe_load(hal_config.read_text(encoding='utf-8'))[
+        '/**/hal_sim'
+    ]['ros__parameters']['control']
+    for axis in ('linear', 'angular'):
+        gazebo_cap = float(drive.getElementsByTagName(
+            f'max_{axis}_acceleration',
+        )[0].firstChild.nodeValue)
+        assert control[f'{axis}_accel_max'] <= gazebo_cap
 
     with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
         world_path = Path(temp, 'table.sdf')

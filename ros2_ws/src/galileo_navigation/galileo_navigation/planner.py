@@ -28,7 +28,6 @@ from galileo_config.walls import Wall
 class RouteConfig:
     """Shape of the routes the planner is allowed to produce."""
 
-    max_segment_length: float
     departure_clearance: float
     max_departure_length: float
 
@@ -36,7 +35,6 @@ class RouteConfig:
 def validate_route_config(config: RouteConfig) -> None:
     """Reject a configuration that could not produce a finite route."""
     values = {
-        'route.max_segment_length': config.max_segment_length,
         'route.departure_clearance': config.departure_clearance,
         'route.max_departure_length': config.max_departure_length,
     }
@@ -114,28 +112,12 @@ def plan_wall_departure(
 def plan_straight_route(
     start: Pose,
     target: Pose,
-    config: RouteConfig,
 ) -> List[Pose]:
-    """Return the waypoints leading from ``start`` to ``target``."""
-    # The straight line is the whole plan for now: the table is empty until
-    # galileo_perception exists, and a planner that invents detours nobody can
-    # yet observe would be untestable. What the split buys today is real: each
-    # waypoint re-aims the robot, so heading error stops compounding over the
-    # whole leg.
+    """Return one continuous straight leg to the target pose."""
+    # A split on the same line creates a full stop at every artificial point:
+    # each GoToPose action must finish before navigation can send the next one.
+    # The HAL corrects heading toward the target throughout translation, so
+    # intermediate points do not improve this straight route.
     if not is_finite_pose(start) or not is_finite_pose(target):
         raise ValueError('route endpoints must be finite')
-    dx = target.x - start.x
-    dy = target.y - start.y
-    distance = math.hypot(dx, dy)
-    segments = max(1, math.ceil(distance / config.max_segment_length))
-    heading = math.atan2(dy, dx)
-    route = [
-        Pose(
-            x=start.x + dx * index / segments,
-            y=start.y + dy * index / segments,
-            theta=heading,
-        )
-        for index in range(1, segments)
-    ]
-    route.append(target)
-    return route
+    return [target]

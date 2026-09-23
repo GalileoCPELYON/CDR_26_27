@@ -25,8 +25,8 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   (ADR-019) ; le recalage mur est la seule chose qui la corrige, donc il
   conditionne toute chaîne de waypoints. Sémantique de contact figée en ADR-020,
   serveur simulation, test de contrat étendu.
-- `galileo_navigation` : pose cible → waypoints (ligne droite segmentée),
-  exécutés uniquement par les actions publiques du HAL (ADR-021).
+- `galileo_navigation` : pose cible → ligne droite continue en un `GoToPose`,
+  exécutée uniquement par les actions publiques du HAL (ADR-027).
 - `galileo_localization` : créé pour la séquence de départ (ADR-025), qui
   séquence deux recalages et arbitre leur crédibilité. Le HAL garde la pose
   (ADR-012) ; en match, décider quand recaler appartient encore à l'appelant.

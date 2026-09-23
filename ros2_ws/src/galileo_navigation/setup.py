@@ -20,7 +20,7 @@ setup(
     zip_safe=True,
     maintainer='Équipe Galileo',
     maintainer_email='maxime.barthomeuf@gmail.com',
-    description='Navigation : pose cible vers waypoints, exécutés par les actions HAL.',
+    description='Navigation : une ligne droite continue vers la pose cible via le HAL.',
     license='Apache-2.0',
     extras_require={
         'test': [

@@ -414,6 +414,8 @@ contrat.
 
 > Révisé par ADR-022 : les assertions de contact certain, de lecture TF et
 > d’attente terminale non bornée ci-dessous décrivent la décision historique.
+> Révisé par ADR-027 : le découpage d'une ligne droite en `GoToPose` successifs
+> a été supprimé pour éviter les arrêts intermédiaires.
 
 
 **Décision.** `galileo_navigation` transforme une pose cible en **liste de
@@ -720,3 +722,30 @@ préparation.
 cibles tactiles font au moins 60 px et l'interface tient dans 800 × 480. Le
 bringup simulation lance l'écran sur demande (`hmi:=true`), hors des processus
 critiques ; le bringup robot le lancera en plein écran quand il existera.
+
+
+---
+
+## ADR-027 — Ligne droite continue et vitesse à variation bornée
+
+**Constat.** Le découpage à 0,6 m d'une seule ligne droite lançait plusieurs
+`GoToPose` successifs. Chaque action freinait à son point terminal, publiait
+zéro et attendait son résultat avant la suivante. Pour le trajet de
+`(0,25 ; 1,0)` à `(1,2 ; 0,6)`, cela ajoutait un arrêt à `(0,725 ; 0,8)`.
+Le renouvellement de lease ne change pas la génération d'autorité ; le
+watchdog coupe après 150 ms sans commande encore valide.
+
+**Décision.** Tant que le plan est une seule ligne droite, la navigation
+envoie un `GoToPose` unique vers la pose finale. La translation du HAL corrige
+le cap vers la cible à partir de chaque nouvelle pose. En simulation, les
+vitesses linéaire et angulaire ont des variations bornées et une vitesse de
+freinage bornée par la distance résiduelle. Le futur firmware moteur applique
+les mêmes propriétés avec des limites mesurées sur le robot. Une annulation,
+une perte d'autorité, un défaut ou un arrêt d'urgence coupent la commande
+immédiatement ; la sûreté ne dépend jamais d'une rampe d'arrêt.
+
+**Portée.** Le contrôleur en trois temps garde une rotation initiale et une
+orientation finale. La ligne droite ne comporte plus de freinage puis relance
+au milieu. Des parcours avec plusieurs points traversants nécessiteront une
+action de suivi de trajectoire qui possède toute la route et gère sa vitesse
+aux virages ; enchaîner des `GoToPose` y recréerait le même problème.

@@ -43,6 +43,8 @@ class SimulationProbe(ContractProbe):
     def __init__(self, configured_start: Pose) -> None:
         super().__init__()
         self.last_command: Optional[Tuple[float, float]] = None
+        self.record_drive = False
+        self.drive_samples: list[Tuple[float, float, float]] = []
         self.true_pose: Optional[Pose] = None
         self.true_speed = math.inf
         self._configured_start = configured_start
@@ -67,6 +69,10 @@ class SimulationProbe(ContractProbe):
     def _on_command(self, message: Twist) -> None:
         magnitude = abs(message.linear.x) + abs(message.angular.z)
         self.last_command = (time.monotonic(), magnitude)
+        if self.record_drive and self.true_pose is not None:
+            self.drive_samples.append((
+                self.true_pose.x, self.true_pose.y, float(message.linear.x),
+            ))
 
     def _on_truth(self, message: Odometry) -> None:
         raw = Pose(

@@ -43,7 +43,7 @@ Pourquoi G474 (vs ancien ESP32/F446) : FDCAN, accélérateurs **CORDIC/FMAC**, t
 ## Firmware
 
 - Projets STM32 dans `firmware/` (hors colcon), un par carte.
-- La carte moteurs exécute en local : génération des pas, lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
+- La carte moteurs exécute en local : génération des pas, lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Pendant la translation de `GoToPose`, elle corrige le cap vers la cible à partir de la pose courante et applique des limites d'accélération et de freinage calibrées. Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
 - **Source unique** du protocole : `firmware/can_catalog/` → génère structs firmware **et** mapping du pont (`galileo_hal_can`).
 
 ## Sécurité / homologation (à intégrer tôt)

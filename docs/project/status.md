@@ -22,8 +22,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Localisation cohérente** : pose table, correction, session, révision, date
   source et enveloppes d'erreur dans `localization/state`. Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
-- **Navigation** : ligne droite segmentée exécutée par `GoToPose` sous une lease
-  pour toute la route. Après contact contre un mur, recul droit calculé et borné
+- **Navigation** : ligne droite exécutée en un seul `GoToPose` sous une lease,
+  sans arrêt artificiel entre segments. Le HAL simulation borne les variations
+  de vitesse et corrige le cap pendant la translation. Le HAL CAN devra reprendre
+  cette sémantique avec des limites calibrées sur la mécanique. La lease couvre
+  toute la route. Après contact contre un mur, recul droit calculé et borné
   sous cette même lease si la pose courante manque de dégagement pour tourner ;
   nouvelle pose observée avant les waypoints. Attentes bornées, nettoyage sur
   exception et annulation, expiration indépendante puis récupération explicite
@@ -88,7 +91,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | `SetActuator` / `SetLeds` | Interfaces générées, aucun service | Phase 5 |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
-| Évitement d'obstacle dans la navigation | La route est une ligne droite segmentée ; aucun contournement | Phase 3, avec `galileo_perception` |
+| Évitement d'obstacle dans la navigation | La route est une ligne droite ; aucun contournement ni trajectoire continue multi-points | Phase 3, avec `galileo_perception` |
 | Capteur LiDAR simulé | Le lien `laser` existe, mais aucun `<sensor>` ni `/scan` | Phase 3 |
 | Stratégie, match, perception | Paquets non créés | Phase 3 |
 | Firmware et e-stop matériel | Non implémentés | Phase 4 |
@@ -107,8 +110,8 @@ robot réel. Ils ne sont pas une spécification.
 |---|---|
 | Écart de cap réel après contact mur | ≈ 0,002 rad |
 | Erreur de cap accumulée avant l'accostage, corrigée par le contact | ≈ 0,05 rad |
-| Erreur de position à l'arrivée, routine **sans** recalage | 0,0962 – 0,1168 m |
-| Erreur de position à l'arrivée, routine **avec** recalage et recul automatique | 0,0095 – 0,0179 m |
+| Erreur de position à l'arrivée, routine **sans** recalage | 0,0741 – 0,0743 m |
+| Erreur de position à l'arrivée, routine **avec** recalage et recul automatique | 0,0125 – 0,0169 m |
 
 ## Limite externe observée
 

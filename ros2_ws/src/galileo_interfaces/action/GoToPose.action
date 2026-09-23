@@ -1,4 +1,6 @@
-# Déplacement point-à-point en 3 temps : rotation initiale -> translation -> rotation finale.
+# Déplacement point-à-point en 3 temps : rotation initiale -> translation avec
+# correction continue du cap vers la cible et vitesse à variation bornée ->
+# rotation finale. Les arrêts de sûreté coupent immédiatement la commande.
 # Goal
 galileo_interfaces/Pose2D target   # cible en repère table
 string lease_id             # empty only for unowned diagnostic motion

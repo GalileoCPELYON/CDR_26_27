@@ -38,6 +38,8 @@ def controller_config(**overrides: float) -> ControllerConfig:
         'w_min': 0.06,
         'k_lin': 1.5,
         'k_ang': 3.0,
+        'linear_accel_max': 0.8,
+        'angular_accel_max': 4.0,
         'translation_heading_w_max': 0.5,
         'dist_tolerance': 0.015,
         'angle_tolerance': 0.02,
@@ -87,7 +89,7 @@ def test_translation_heading_correction_has_its_own_safe_limit() -> None:
     start = Pose(1.0, 1.0, 0.0)
     controller.start_translate(start, 0.5, now=0.0)
 
-    step = controller.step(Pose(1.0, 1.0, 0.5), now=0.01)
+    step = controller.step(Pose(1.0, 1.0, 0.5), now=0.1)
 
     assert step.command.linear > 0.0
     assert step.command.angular == pytest.approx(-0.25)
@@ -99,7 +101,9 @@ def test_stall_is_reported_within_configured_window() -> None:
     start = Pose(1.0, 1.0, 0.0)
     controller.start_translate(start, 0.5, now=10.0)
     assert controller.step(start, now=10.59).state == StepState.RUNNING
-    assert controller.step(start, now=10.61).state == StepState.BLOCKED
+    blocked = controller.step(start, now=10.61)
+    assert blocked.state == StepState.BLOCKED
+    assert blocked.command.linear == blocked.command.angular == 0.0
 
 
 def test_goto_transitions_from_initial_rotation_to_translation() -> None:
@@ -110,6 +114,49 @@ def test_goto_transitions_from_initial_rotation_to_translation() -> None:
     step = controller.step(start, now=0.01)
     assert step.phase == Phase.TRANSLATE
     assert step.command.linear > 0.0
+
+
+def test_direct_leg_reaches_goal_with_a_continuous_bounded_command() -> None:
+    """The reported route travels through its old midpoint without braking."""
+    config = controller_config()
+    controller = MotionController(config)
+    pose = Pose(0.25, 1.0, 0.0)
+    target = Pose(1.2, 0.6, 0.0)
+    controller.start_goto(pose, target, now=0.0)
+    previous = (0.0, 0.0)
+    translating = []
+    passed_midpoint = False
+
+    for tick in range(1, 1001):
+        now = tick * 0.02
+        step = controller.step(pose, now)
+        if step.state == StepState.SUCCEEDED:
+            break
+        assert step.state == StepState.RUNNING
+        assert abs(step.command.linear - previous[0]) <= (
+            config.linear_accel_max * 0.02 + 1e-9
+        )
+        assert abs(step.command.angular - previous[1]) <= (
+            config.angular_accel_max * 0.02 + 1e-9
+        )
+        previous = (step.command.linear, step.command.angular)
+        if step.phase == Phase.TRANSLATE:
+            translating.append(step.command.linear)
+            if pose.x >= 0.725:
+                passed_midpoint = True
+                assert step.command.linear > 0.0
+        pose = Pose(
+            pose.x + step.command.linear * math.cos(pose.theta) * 0.02,
+            pose.y + step.command.linear * math.sin(pose.theta) * 0.02,
+            normalize_angle(pose.theta + step.command.angular * 0.02),
+        )
+    else:
+        pytest.fail('direct goal did not converge within 20 seconds')
+
+    assert passed_midpoint and translating
+    assert all(speed > 0.0 for speed in translating)
+    assert math.hypot(target.x - pose.x, target.y - pose.y) <= config.dist_tolerance
+    assert abs(normalize_angle(target.theta - pose.theta)) <= config.angle_tolerance
 
 
 def test_conservative_field_bounds_account_for_footprint() -> None:

@@ -151,7 +151,7 @@ def test_failed_wall_departure_never_sends_a_waypoint() -> None:
     node: Any = SimpleNamespace(
         _tick=lambda *_: None, _snapshot=lambda: state,
         _field_length=3.0, _field_width=2.0,
-        _footprint_radius=0.1665, _route_config=RouteConfig(0.6, 0.05, 0.25),
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
         _drive_departure=lambda *_: (MotionOutcome.BLOCKED, 'rear path blocked'),
         _drive_waypoint=lambda *_: sent.append(True),
         get_logger=lambda: SimpleNamespace(info=lambda _: None),
@@ -191,7 +191,7 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
         _tick=lambda *_: None, _snapshot=lambda: observed[0],
         _seconds=Navigation._seconds, _transport_timeout=0.1,
         _field_length=3.0, _field_width=2.0,
-        _footprint_radius=0.1665, _route_config=RouteConfig(0.6, 0.05, 0.25),
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
         _drive_departure=depart,
         _await_departure_pose=lambda *args: Navigation._await_departure_pose(node, *args),
         _publish_feedback=lambda *_: None,
@@ -206,8 +206,7 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
     assert code == MotionOutcome.SUCCEEDED
     assert len(departures) == 1 and departures[0][0] < 0.0
     assert departures[0][1] == 'route-lease'
-    assert len(waypoints) == 2
-    assert waypoints[0].y == pytest.approx(0.81)
+    assert waypoints == [Pose(1.0, 1.4, 0.0)]
 
 
 def test_wall_departure_requires_a_new_public_pose() -> None:
@@ -217,7 +216,7 @@ def test_wall_departure_requires_a_new_public_pose() -> None:
         _tick=lambda *_: None, _snapshot=lambda: state,
         _seconds=Navigation._seconds, _transport_timeout=0.01,
         _field_length=3.0, _field_width=2.0,
-        _footprint_radius=0.1665, _route_config=RouteConfig(0.6, 0.05, 0.25),
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
     )
     with pytest.raises(RouteStopped) as caught:
         Navigation._await_departure_pose(

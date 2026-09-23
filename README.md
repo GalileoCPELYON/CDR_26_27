@@ -235,6 +235,8 @@ ros2 action send_goal --feedback /navigation/navigate_to \
 La navigation prend et rend elle-même sa lease HAL ; il n'y a rien à acquérir.
 Les champs non renseignés prennent leur défaut : session courante acceptée,
 aucune barrière de révision, budget de route par défaut.
+Sur cette ligne droite, le feedback annonce un seul waypoint, la cible finale :
+le robot la rejoint sans freiner à un point intermédiaire.
 
 ### Recaler contre un mur
 
@@ -462,7 +464,7 @@ ci-dessus par `/team/robot`.
   `map -> odom -> base_footprint -> base_link` ;
 - service `/localization/initialize` : déclaration d'une pose posée à la main ;
 - au-dessus du HAL, action `/navigation/navigate_to` : une pose cible devient
-  une route bornée de waypoints exécutée par `GoToPose` sous une lease.
+  un mouvement rectiligne continu exécuté par un `GoToPose` sous une lease.
   `/navigation/recover` réarme après une perte de transport réconciliée ;
 - action `/localization/calibrate_start` : séquence de départ annexe depuis le
   coin de table.

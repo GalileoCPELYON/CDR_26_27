@@ -179,8 +179,8 @@ software-only.
 
 ### `galileo_navigation`
 
-Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state`, découpe la ligne
-droite vers la cible en segments bornés puis les exécute via `GoToPose`. Il ne
+Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state` et
+envoie une ligne droite vers la cible en un seul `GoToPose`, sans arrêt intermédiaire. Il ne
 connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
 `MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
 réconcilie le goal HAL avant de libérer la route. Si le transport manque, la
@@ -278,7 +278,7 @@ stateDiagram-v2
     Arret --> [*]
 ```
 
-Le timeout de 15 secondes couvre les trois phases. Il n’est jamais redémarré au
+Le timeout de 25 secondes couvre les trois phases. Il n’est jamais redémarré au
 passage à la phase suivante.
 
 ### `Rotate`

@@ -1,20 +1,15 @@
 /**/navigation:
   ros__parameters:
     route:
-      # Longueur maximale d'un segment. Chaque waypoint relance le 3 temps du
-      # HAL, donc réaligne le cap : plus le segment est long, plus l'erreur de
-      # cap accumulée se transforme en écart latéral avant d'être corrigée.
-      max_segment_length: 0.6
       # Après contact, le centre est trop près du mur pour pivoter. Recul droit
       # sous la lease de route, puis nouvelle pose avant de tourner. La marge
       # absorbe la tolérance d'arrêt de 0,015 m du contrôleur en simulation.
       departure_clearance: 0.05
       max_departure_length: 0.25
       timeout: 90.0
-    # Attente d'une réponse du HAL sur un waypoint. Volontairement supérieure au
-    # timeout.go_to_pose du backend : ici on ne borne pas le mouvement (le HAL
-    # s'en charge), on détecte un backend qui ne répond plus du tout.
-    waypoint_timeout: 25.0
+    # Supérieure au timeout.go_to_pose du HAL : détecte un backend muet après
+    # la fin de sa propre limite de mouvement.
+    waypoint_timeout: 35.0
     pose_timeout: 0.5
     transport_timeout: 0.5
     lease_duration: 0.8

@@ -16,6 +16,10 @@
       w_min: 0.06
       k_lin: 1.5
       k_ang: 3.0
+      # Valeurs provisoires : Gazebo DiffDrive accepte au plus 2,0 m/s² et
+      # 4,0 rad/s² ; le profil du firmware réel sera calibré sur la mécanique.
+      linear_accel_max: 0.8
+      angular_accel_max: 4.0
       translation_heading_w_max: 0.5
       dist_tolerance: 0.015
       angle_tolerance: 0.02
@@ -49,7 +53,9 @@
     timeout:
       rotate: 5.0
       translate: 10.0
-      go_to_pose: 15.0
+      # Une ligne droite traverse désormais la table en un seul goal ; garder
+      # une marge pour les deux rotations et un Gazebo plus lent que le réel.
+      go_to_pose: 25.0
       # Cap + accostage complet (max_approach + contact_margin) à vitesse
       # d'accostage, avec la marge d'un simulateur sous le temps réel.
       recalibrate: 25.0

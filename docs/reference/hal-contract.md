@@ -13,7 +13,7 @@ Les noms ci-dessous sont relatifs au namespace du robot. À la racine,
 
 | Action | Goal métier | Comportement |
 |---|---|---|
-| `motion/go_to_pose` | `target` en `map` | Rotation initiale, translation avec maintien du cap, rotation finale |
+| `motion/go_to_pose` | `target` en `map` | Rotation initiale, translation avec correction continue du cap vers la cible, rotation finale |
 | `motion/rotate` | `angle` relatif | Chemin court modulo `2*pi` |
 | `motion/translate` | `distance` signée | Cap capturé au départ ; une distance négative fait reculer |
 | `motion/recalibrate` | `wall` | Orientation vers le bord puis accostage lent et borné |
@@ -23,6 +23,16 @@ Un goal concurrent, non fini, hors limites, sans odométrie fraîche ou sans
 permission est rejeté avant exécution. Le HAL annonce les actions après sa
 première mesure valide. Un rejet ROS n'identifie pas sa cause : la navigation
 rapporte `HAL_REJECTED`, jamais un obstacle inventé.
+
+Sur la ligne droite planifiée, `NavigateTo` envoie un seul `GoToPose` : le HAL
+réévalue le cap vers la cible à partir de la pose courante pendant toute la
+translation. Il borne les variations des vitesses linéaire et angulaire et
+freine avant la tolérance d'arrivée. Le firmware moteur devra respecter ces
+propriétés avec des limites calibrées sur le châssis ; les nombres de
+`hal_sim.yaml` ne sont que provisoires. Un arrêt de sûreté coupe immédiatement
+la commande, sans rampe. Les futurs parcours avec changements de direction
+demanderont une primitive de trajectoire continue avant d'ajouter des points
+intermédiaires traversants.
 
 `motion/lease` (`MotionLease`) réserve le HAL pour une **manœuvre complète**, y
 compris les intervalles entre actions. Le client lit `session_id` dans l'état

@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, IntEnum
 import math
 from typing import Optional
@@ -78,6 +78,8 @@ class ControllerConfig:
     w_min: float
     k_lin: float
     k_ang: float
+    linear_accel_max: float
+    angular_accel_max: float
     translation_heading_w_max: float
     dist_tolerance: float
     angle_tolerance: float
@@ -143,9 +145,12 @@ class MotionController:
         self._translation_heading = 0.0
         self._translation_distance = 0.0
         self._progress: Optional[_ProgressMonitor] = None
+        self._last_command = Velocity()
+        self._last_command_time = 0.0
 
     def start_rotate(self, pose: Pose, relative_angle: float, now: float) -> None:
         """Start a relative shortest-path rotation."""
+        self._reset_command(now)
         self._kind = 'rotate'
         self._phase = Phase.ROTATE_FINAL
         self._rotation_target = normalize_angle(pose.theta + relative_angle)
@@ -153,6 +158,7 @@ class MotionController:
 
     def start_translate(self, pose: Pose, distance: float, now: float) -> None:
         """Start a signed translation while retaining the initial heading."""
+        self._reset_command(now)
         self._kind = 'translate'
         self._phase = Phase.TRANSLATE
         self._translation_start = pose
@@ -162,6 +168,7 @@ class MotionController:
 
     def start_goto(self, pose: Pose, target: Pose, now: float) -> None:
         """Start a three-phase point-to-point move."""
+        self._reset_command(now)
         self._kind = 'goto'
         self._target_pose = target
         distance = math.hypot(target.x - pose.x, target.y - pose.y)
@@ -175,8 +182,30 @@ class MotionController:
     def step(self, pose: Pose, now: float) -> ControlStep:
         """Advance the active motion by one controller iteration."""
         if self._phase in (Phase.ROTATE_INIT, Phase.ROTATE_FINAL):
-            return self._step_rotation(pose, now)
-        return self._step_translation(pose, now)
+            desired = self._step_rotation(pose, now)
+        else:
+            desired = self._step_translation(pose, now)
+        if desired.state != StepState.RUNNING:
+            self._reset_command(now)
+            return desired
+        elapsed = max(0.0, now - self._last_command_time)
+        linear_delta = self._config.linear_accel_max * elapsed
+        angular_delta = self._config.angular_accel_max * elapsed
+        command = Velocity(
+            linear=clamp(
+                desired.command.linear,
+                self._last_command.linear - linear_delta,
+                self._last_command.linear + linear_delta,
+            ),
+            angular=clamp(
+                desired.command.angular,
+                self._last_command.angular - angular_delta,
+                self._last_command.angular + angular_delta,
+            ),
+        )
+        self._last_command = command
+        self._last_command_time = now
+        return replace(desired, command=command)
 
     def _step_rotation(self, pose: Pose, now: float) -> ControlStep:
         error = normalize_angle(self._rotation_target - pose.theta)
@@ -184,17 +213,19 @@ class MotionController:
         if remaining <= self._config.angle_tolerance:
             if self._kind == 'goto' and self._phase == Phase.ROTATE_INIT:
                 self._begin_goto_translation(pose, now)
-                return self.step(pose, now)
+                return self._step_translation(pose, now)
             return self._terminal(StepState.SUCCEEDED)
         if self._is_stalled(now, remaining, self._config.min_angular_progress):
             return self._terminal(StepState.BLOCKED, angle_remaining=error)
-        angular = clamp(
-            self._config.k_ang * error,
-            -self._config.w_max,
-            self._config.w_max,
+        braking_speed = math.sqrt(
+            2.0 * self._config.angular_accel_max
+            * max(0.0, remaining - self._config.angle_tolerance)
         )
-        if abs(angular) < self._config.w_min:
-            angular = math.copysign(self._config.w_min, error)
+        angular = math.copysign(min(
+            clamp(self._config.k_ang * remaining, self._config.w_min,
+                  self._config.w_max),
+            braking_speed,
+        ), error)
         return ControlStep(
             state=StepState.RUNNING,
             command=Velocity(angular=angular),
@@ -228,7 +259,7 @@ class MotionController:
         if remaining <= self._config.dist_tolerance:
             if self._kind == 'goto':
                 self._begin_final_rotation(pose, now)
-                return self.step(pose, now)
+                return self._step_rotation(pose, now)
             return self._terminal(StepState.SUCCEEDED)
         if self._is_stalled(now, remaining, self._config.min_linear_progress):
             return self._terminal(
@@ -237,10 +268,14 @@ class MotionController:
                 angle_remaining=normalize_angle(desired_heading - pose.theta),
             )
 
-        linear_magnitude = clamp(
-            self._config.k_lin * remaining,
-            self._config.v_min,
-            self._config.v_max,
+        braking_speed = math.sqrt(
+            2.0 * self._config.linear_accel_max
+            * max(0.0, remaining - self._config.dist_tolerance)
+        )
+        linear_magnitude = min(
+            clamp(self._config.k_lin * remaining, self._config.v_min,
+                  self._config.v_max),
+            braking_speed,
         )
         heading_error = normalize_angle(desired_heading - pose.theta)
         angular = clamp(
@@ -274,6 +309,10 @@ class MotionController:
 
     def _reset_progress(self, now: float, remaining: float) -> None:
         self._progress = _ProgressMonitor(now, remaining)
+
+    def _reset_command(self, now: float) -> None:
+        self._last_command = Velocity()
+        self._last_command_time = now
 
     def _is_stalled(self, now: float, remaining: float, required: float) -> bool:
         assert self._progress is not None

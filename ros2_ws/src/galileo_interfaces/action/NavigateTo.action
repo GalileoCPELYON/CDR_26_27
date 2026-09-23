@@ -1,6 +1,6 @@
-# Navigation : pose cible -> itinéraire de waypoints, exécuté uniquement par
-# les actions de mouvement publiques du HAL. Le planificateur ne connaît ni le
-# backend actif ni le détail de l'asservissement (ADR-021).
+# Navigation : pose cible -> route exécutée uniquement par les actions de
+# mouvement publiques du HAL. Une ligne droite est un seul GoToPose pour éviter
+# un arrêt artificiel en chemin. Le planificateur ignore le backend actif.
 # Goal
 galileo_interfaces/Pose2D target   # cible en repère table
 string expected_session_id   # empty accepts the current session

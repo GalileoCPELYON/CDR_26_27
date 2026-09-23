@@ -93,7 +93,16 @@ def _stages(
     ]
 
 
-def _navigate(probe: SimulationProbe, client: ActionClient, target: Pose) -> None:
+def _navigate(
+    probe: SimulationProbe,
+    client: ActionClient,
+    target: Pose,
+    check_continuity: bool = False,
+) -> None:
+    start = true_pose(probe) if check_continuity else None
+    if check_continuity:
+        probe.drive_samples.clear()
+        probe.record_drive = True
     goal = NavigateTo.Goal()
     assert probe.localization is not None
     goal.expected_session_id = probe.localization.session_id
@@ -108,9 +117,20 @@ def _navigate(probe: SimulationProbe, client: ActionClient, target: Pose) -> Non
         handle.get_result_async(),
         timeout=NAVIGATE_TIMEOUT,
     ).result
+    probe.record_drive = False
     assert result.outcome.code == MotionOutcome.SUCCEEDED, (
         f'{target}: {result.outcome.detail}'
     )
+    if start is not None:
+        length = math.hypot(target.x - start.x, target.y - start.y)
+        direction = ((target.x - start.x) / length, (target.y - start.y) / length)
+        interior = [
+            speed for x, y, speed in probe.drive_samples
+            if 0.4 < (x - start.x) * direction[0]
+            + (y - start.y) * direction[1] < length - 0.4
+        ]
+        assert len(interior) >= 10, 'too few interior drive samples'
+        assert min(interior) > 0.02, 'robot stopped inside a straight leg'
 
 
 def _square_up(probe: SimulationProbe, wall: Wall) -> None:
@@ -147,8 +167,8 @@ def _run_routine(
     recalibrate: bool,
 ) -> Tuple[float, float]:
     """Drive the routine and return the true position and heading error."""
-    for waypoint in route:
-        _navigate(probe, client, waypoint)
+    for index, waypoint in enumerate(route):
+        _navigate(probe, client, waypoint, check_continuity=index == 0)
     if recalibrate:
         for wall, staging in stages:
             _navigate(probe, client, staging)

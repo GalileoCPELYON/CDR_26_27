@@ -3,7 +3,7 @@
 <package format="3">
   <name>galileo_navigation</name>
   <version>0.2.0</version>
-  <description>Navigation : pose cible vers waypoints, exécutés par les actions publiques du HAL.</description>
+  <description>Navigation : une ligne droite continue vers la pose cible via le HAL.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
 
