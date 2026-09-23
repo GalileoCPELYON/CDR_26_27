@@ -21,6 +21,11 @@ case "$(uname -s)" in
       # gui:=false.
       xhost +local:docker >/dev/null 2>&1 || true
       DOCKER_ARGS+=(-e "DISPLAY=$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix)
+      # Mesa otherwise picks up the host GPU through the X server's DRI3,
+      # and a virtual GPU (VirtualBox SVGA3D) leaves Gazebo's ogre2 viewport
+      # black. llvmpipe always renders; on a host with a real GPU, run with
+      # LIBGL_ALWAYS_SOFTWARE=0 to trade that safety for speed.
+      DOCKER_ARGS+=(-e "LIBGL_ALWAYS_SOFTWARE=${LIBGL_ALWAYS_SOFTWARE:-1}")
     else
       echo "tools/run_docker.sh: no DISPLAY, GUI (gui:=true) will not work" >&2
     fi

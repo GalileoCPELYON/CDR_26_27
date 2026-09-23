@@ -26,8 +26,11 @@ Avec VS Code et l’extension Dev Containers : ouvrir le dépôt, puis
 `Ctrl+Shift+P` → **Dev Containers: Reopen in Container**. Chaque terminal
 interactif du conteneur source ROS et, une fois construit, `ros2_ws/install`.
 Sous Linux, le socket X11 et `DISPLAY` de l’hôte sont transmis, donc
-`gui:=true` ouvre le client Gazebo. Sous macOS, cette transmission ne vise pas
-XQuartz : utiliser `tools/run_docker.sh` pour la GUI.
+`gui:=true` ouvre le client Gazebo. Le conteneur force le rendu OpenGL logiciel
+(`LIBGL_ALWAYS_SOFTWARE=1`) : il n’a pas accès au GPU de l’hôte, et les GPU
+virtuels (VMware SVGA3D notamment) affichent une vue 3D noire avec Ogre2.
+Sous macOS, cette transmission ne vise pas XQuartz : utiliser
+`tools/run_docker.sh` pour la GUI.
 
 Sans VS Code :
 
