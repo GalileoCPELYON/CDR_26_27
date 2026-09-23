@@ -24,10 +24,15 @@ from typing import Any, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
-from galileo_interfaces.action import GoToPose, NavigateTo
+from galileo_interfaces.action import GoToPose, NavigateTo, Translate
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_interfaces.srv import MotionLease
-from galileo_navigation.planner import plan_straight_route, RouteConfig, validate_route_config
+from galileo_navigation.planner import (
+    plan_straight_route,
+    plan_wall_departure,
+    RouteConfig,
+    validate_route_config,
+)
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
@@ -83,6 +88,9 @@ class Navigation(Node):
         self._goto = ActionClient(
             self, GoToPose, 'motion/go_to_pose', callback_group=self._client_callbacks,
         )
+        self._translate = ActionClient(
+            self, Translate, 'motion/translate', callback_group=self._client_callbacks,
+        )
         self._lease_client = self.create_client(
             MotionLease, 'motion/lease', callback_group=self._client_callbacks,
         )
@@ -107,7 +115,8 @@ class Navigation(Node):
             description='Loaded at startup; restart the node to apply a new value.',
         )
         for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
-                     'route.max_segment_length', 'route.timeout',
+                     'route.max_segment_length', 'route.departure_clearance',
+                     'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
                      'lease_duration'):
             self.declare_parameter(name, 0.0, read_only)
@@ -124,7 +133,11 @@ class Navigation(Node):
         self._pose_timeout = value('pose_timeout')
         self._transport_timeout = value('transport_timeout')
         self._lease_duration = value('lease_duration')
-        self._route_config = RouteConfig(value('route.max_segment_length'))
+        self._route_config = RouteConfig(
+            value('route.max_segment_length'),
+            value('route.departure_clearance'),
+            value('route.max_departure_length'),
+        )
         for name, item in vars(self).copy().items():
             if name in ('_field_length', '_field_width', '_footprint_radius',
                         '_waypoint_timeout', '_route_timeout', '_pose_timeout',
@@ -168,16 +181,12 @@ class Navigation(Node):
             return None
         return message
 
-    def _table_pose(self) -> Optional[Pose]:
-        state = self._snapshot()
-        if state is None:
-            return None
-        return Pose(state.pose.x, state.pose.y, state.pose.theta)
-
     def _advertise_when_ready(self) -> None:
         if self._server is not None or self._snapshot() is None:
             return
-        if not self._goto.server_is_ready() or not self._lease_client.service_is_ready():
+        if (not self._goto.server_is_ready()
+                or not self._translate.server_is_ready()
+                or not self._lease_client.service_is_ready()):
             return
         self._server = ActionServer(
             self, NavigateTo, 'navigation/navigate_to',
@@ -352,8 +361,20 @@ class Navigation(Node):
 
     def _drive_route(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)
-        start = self._table_pose()
-        assert start is not None
+        state = self._snapshot()
+        assert state is not None
+        start = Pose(state.pose.x, state.pose.y, state.pose.theta)
+        departure = plan_wall_departure(
+            start, state.last_contact_wall,
+            self._field_length, self._field_width, self._footprint_radius,
+            self._route_config,
+        )
+        if departure is not None:
+            self.get_logger().info(f'Backing away from wall by {-departure:.3f} m')
+            code, detail = self._drive_departure(goal, departure, tx)
+            if code != MotionOutcome.SUCCEEDED:
+                return code, f'wall departure: {detail}'
+            start = self._await_departure_pose(goal, tx, state)
         target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
         route = plan_straight_route(start, target, self._route_config)
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
@@ -365,6 +386,39 @@ class Navigation(Node):
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
         return MotionOutcome.SUCCEEDED, 'route completed'
 
+    def _drive_departure(
+        self, goal: Any, distance: float, tx: RouteTransaction,
+    ) -> Tuple[int, str]:
+        motion = Translate.Goal()
+        motion.distance = distance
+        motion.lease_id = tx.lease
+        return self._drive_hal_motion(goal, tx, self._translate, motion, 'wall departure')
+
+    def _await_departure_pose(
+        self, goal: Any, tx: RouteTransaction, previous: LocalizationState,
+    ) -> Pose:
+        """Consume a newer public pose before planning the first turn."""
+        deadline = time.monotonic() + self._transport_timeout
+        latest: Optional[LocalizationState] = None
+        while time.monotonic() < deadline:
+            self._tick(tx, goal)
+            state = self._snapshot()
+            if state is not None and self._seconds(state) > self._seconds(previous):
+                latest = state
+                pose = Pose(state.pose.x, state.pose.y, state.pose.theta)
+                if is_pose_within_field(
+                    pose, self._field_length, self._field_width,
+                    self._footprint_radius + self._route_config.departure_clearance / 2.0,
+                ):
+                    return pose
+            time.sleep(0.02)
+        if latest is None:
+            raise RouteStopped(MotionOutcome.ODOM_STALE, 'no new pose after wall departure')
+        raise RouteStopped(
+            MotionOutcome.INTERNAL_ERROR,
+            'HAL reported wall departure complete, but turning clearance was not observed',
+        )
+
     def _drive_waypoint(
         self, goal: Any, waypoint: Pose, tx: RouteTransaction,
     ) -> Tuple[int, str]:
@@ -373,16 +427,22 @@ class Navigation(Node):
             waypoint.x, waypoint.y, waypoint.theta,
         )
         motion.lease_id = tx.lease
+        return self._drive_hal_motion(goal, tx, self._goto, motion, 'the waypoint')
+
+    def _drive_hal_motion(
+        self, goal: Any, tx: RouteTransaction, client: Any, motion: Any, label: str,
+    ) -> Tuple[int, str]:
+        """Use one bounded, cancellable transaction path for every HAL action."""
         tx.handle, tx.result = None, None
         tx.unsettled = True
-        tx.pending = self._goto.send_goal_async(motion)
+        tx.pending = client.send_goal_async(motion)
         tx.handle = self._await(
             tx.pending, self._transport_timeout, lambda: self._tick(tx, goal),
         )
         if not tx.handle.accepted:
             tx.handle = None
             tx.unsettled = False
-            return MotionOutcome.HAL_REJECTED, 'HAL rejected the waypoint'
+            return MotionOutcome.HAL_REJECTED, f'HAL rejected {label}'
         tx.result = tx.handle.get_result_async()
         outcome = self._await(tx.result, self._waypoint_timeout, lambda: self._tick(tx, goal))
         tx.unsettled = False
@@ -401,7 +461,7 @@ class Navigation(Node):
             # reading that may never be produced is "succeeded" (ADR-023).
             return (
                 MotionOutcome.INTERNAL_ERROR,
-                'the HAL returned no verdict for the waypoint (ROS goal status '
+                'the HAL returned no verdict for the motion (ROS goal status '
                 f'{status}); what the motion did is unknown',
             )
         if code == MotionOutcome.SUCCEEDED and status != GoalStatus.STATUS_SUCCEEDED:
@@ -409,7 +469,7 @@ class Navigation(Node):
             # trustworthy. Reporting the optimistic one would drive on.
             return (
                 MotionOutcome.INTERNAL_ERROR,
-                'the HAL claimed the waypoint succeeded on a goal the action '
+                'the HAL claimed motion succeeded on a goal the action '
                 f'layer terminated with status {status}',
             )
         return code, detail

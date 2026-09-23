@@ -22,9 +22,11 @@ from typing import Any
 
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import Pose
+from galileo_config.walls import Wall
 from galileo_interfaces.action import NavigateTo
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_navigation.navigation_node import Navigation, RouteStopped, RouteTransaction
+from galileo_navigation.planner import RouteConfig
 import pytest
 from rclpy.action import GoalResponse
 
@@ -73,6 +75,7 @@ def test_exception_after_acceptance_retains_handle_for_cleanup() -> None:
         _tick=lambda *_: None, _lease_request=lambda *_: release,
         get_logger=lambda: SimpleNamespace(warning=lambda _: None),
     )
+    node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     with pytest.raises(RuntimeError, match='result transport fault'):
         Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx)
     assert tx.handle is admitted.result() and tx.unsettled
@@ -104,9 +107,123 @@ def test_rejection_does_not_claim_an_obstacle() -> None:
         _goto=SimpleNamespace(send_goal_async=lambda _: reply), _await=Navigation._await,
         _transport_timeout=0.1, _tick=lambda *_: None,
     )
+    node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     code, _ = Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx)
     assert code == MotionOutcome.HAL_REJECTED
     assert not tx.unsettled
+
+
+def test_wall_departure_uses_the_route_lease_and_propagates_failure() -> None:
+    sent = []
+
+    def send(motion: Any) -> Future[Any]:
+        sent.append(motion)
+        return admitted
+
+    admitted: Future[Any] = Future()
+    terminal: Future[Any] = Future()
+    terminal.set_result(_response(GoalStatus.STATUS_ABORTED, MotionOutcome.BLOCKED))
+    admitted.set_result(SimpleNamespace(
+        accepted=True, get_result_async=lambda: terminal,
+    ))
+    node: Any = SimpleNamespace(
+        _translate=SimpleNamespace(send_goal_async=send),
+        _await=Navigation._await, _transport_timeout=0.1, _waypoint_timeout=0.1,
+        _tick=lambda *_: None, _hal_verdict=Navigation._hal_verdict,
+    )
+    node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
+    tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
+
+    code, detail = Navigation._drive_departure(node, SimpleNamespace(), -0.10, tx)
+
+    assert sent[0].distance == pytest.approx(-0.10)
+    assert sent[0].lease_id == 'route-lease'
+    assert code == MotionOutcome.BLOCKED and detail == 'done'
+    assert not tx.unsettled
+
+
+def test_failed_wall_departure_never_sends_a_waypoint() -> None:
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.125, -1.5707963267948966
+    state.last_contact_wall = int(Wall.SOUTH)
+    goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.2, 0.6, 0.0)))
+    sent = []
+    node: Any = SimpleNamespace(
+        _tick=lambda *_: None, _snapshot=lambda: state,
+        _field_length=3.0, _field_width=2.0,
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.6, 0.05, 0.25),
+        _drive_departure=lambda *_: (MotionOutcome.BLOCKED, 'rear path blocked'),
+        _drive_waypoint=lambda *_: sent.append(True),
+        get_logger=lambda: SimpleNamespace(info=lambda _: None),
+    )
+
+    code, detail = Navigation._drive_route(
+        node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0),
+    )
+
+    assert code == MotionOutcome.BLOCKED
+    assert detail == 'wall departure: rear path blocked'
+    assert not sent
+
+
+def test_successful_wall_departure_replans_from_observed_pose() -> None:
+    contact = LocalizationState()
+    contact.pose.x, contact.pose.y, contact.pose.theta = 1.0, 0.125, -1.5707963267948966
+    contact.last_contact_wall = int(Wall.SOUTH)
+    contact.stamp.sec = 1
+    cleared = LocalizationState()
+    cleared.pose.x, cleared.pose.y, cleared.pose.theta = 1.0, 0.22, contact.pose.theta
+    cleared.stamp.sec = 2
+    observed = [contact]
+    departures: list[tuple[float, str]] = []
+    waypoints: list[Pose] = []
+
+    def depart(_goal: Any, distance: float, tx: RouteTransaction) -> tuple[int, str]:
+        departures.append((distance, tx.lease))
+        observed[0] = cleared
+        return MotionOutcome.SUCCEEDED, 'motion completed'
+
+    def drive(_goal: Any, waypoint: Pose, _tx: RouteTransaction) -> tuple[int, str]:
+        waypoints.append(waypoint)
+        return MotionOutcome.SUCCEEDED, 'ok'
+
+    node: Any = SimpleNamespace(
+        _tick=lambda *_: None, _snapshot=lambda: observed[0],
+        _seconds=Navigation._seconds, _transport_timeout=0.1,
+        _field_length=3.0, _field_width=2.0,
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.6, 0.05, 0.25),
+        _drive_departure=depart,
+        _await_departure_pose=lambda *args: Navigation._await_departure_pose(node, *args),
+        _publish_feedback=lambda *_: None,
+        _drive_waypoint=drive,
+        get_logger=lambda: SimpleNamespace(info=lambda _: None),
+    )
+    goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.0, 1.4, 0.0)))
+    tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
+
+    code, _ = Navigation._drive_route(node, goal, tx)
+
+    assert code == MotionOutcome.SUCCEEDED
+    assert len(departures) == 1 and departures[0][0] < 0.0
+    assert departures[0][1] == 'route-lease'
+    assert len(waypoints) == 2
+    assert waypoints[0].y == pytest.approx(0.81)
+
+
+def test_wall_departure_requires_a_new_public_pose() -> None:
+    state = LocalizationState()
+    state.stamp.sec = 1
+    node: Any = SimpleNamespace(
+        _tick=lambda *_: None, _snapshot=lambda: state,
+        _seconds=Navigation._seconds, _transport_timeout=0.01,
+        _field_length=3.0, _field_width=2.0,
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.6, 0.05, 0.25),
+    )
+    with pytest.raises(RouteStopped) as caught:
+        Navigation._await_departure_pose(
+            node, SimpleNamespace(), RouteTransaction('session', 0, 1.0), state,
+        )
+    assert caught.value.code == MotionOutcome.ODOM_STALE
 
 
 def test_old_source_stamp_is_rejected_even_when_just_received() -> None:

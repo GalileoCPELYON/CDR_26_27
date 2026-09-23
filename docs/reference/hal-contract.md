@@ -138,6 +138,17 @@ HAL. Elle n'évite pas les obstacles. Le goal porte `expected_session_id`,
 configurée). La navigation lit `localization/state`, acquiert une lease pour
 toute la route et ne possède jamais plus d'un renouvellement en attente.
 
+Après un contact mur, si la pose actuelle est encore trop proche du mur
+mémorisé pour pivoter, la navigation calcule un recul droit borné vers
+l'intérieur. Elle vérifie que ce recul éloigne du mur de contact, ne rase pas
+un autre bord, et reste sous `route.max_departure_length`. Elle exécute alors
+`Translate` sous la même lease, attend une nouvelle pose publique avec une
+marge de rotation, puis planifie les waypoints depuis cette pose. Le mur
+mémorisé n'est qu'un indice : aucun état « collé au mur » n'est verrouillé. En
+l'absence de recul géométriquement admissible, le HAL conserve son autorité
+d'admission ; la navigation n'essaie jamais de forcer un virage refusé. Cette
+géométrie ne remplace pas la perception d'obstacles, encore absente.
+
 Le budget du goal borne l’exécution ; le résultat peut arriver ensuite pendant
 l’arrêt et la réconciliation, eux aussi bornés. Chaque attente d’admission, de
 résultat, de renouvellement et de nettoyage est

@@ -16,8 +16,12 @@
 
 from galileo_navigation.planner import (
     plan_straight_route,
+    plan_wall_departure,
     RouteConfig,
     validate_route_config,
 )
 
-__all__ = ['RouteConfig', 'plan_straight_route', 'validate_route_config']
+__all__ = [
+    'RouteConfig', 'plan_straight_route', 'plan_wall_departure',
+    'validate_route_config',
+]

@@ -23,8 +23,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   source et enveloppes d'erreur dans `localization/state`. Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
 - **Navigation** : ligne droite segmentée exécutée par `GoToPose` sous une lease
-  pour toute la route. Attentes bornées, nettoyage sur exception et annulation,
-  expiration indépendante puis récupération explicite si le transport est perdu.
+  pour toute la route. Après contact contre un mur, recul droit calculé et borné
+  sous cette même lease si la pose courante manque de dégagement pour tourner ;
+  nouvelle pose observée avant les waypoints. Attentes bornées, nettoyage sur
+  exception et annulation, expiration indépendante puis récupération explicite
+  si le transport est perdu. Aucun évitement d'obstacle n'est revendiqué.
 - **Permissions indépendantes** : les sources configurées doivent toutes fournir
   un accord frais. Aucun composant match/perception n'est simulé par un stub ;
   la liste de sources est vide dans le POC actuel.
@@ -51,7 +54,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   physique mesuré après stabilisation du robot.
 - **Routine de waypoints de bout en bout**, en Gazebo headless et sur les deux
   couleurs : chaque variante part d'un simulateur neuf, les **mêmes** waypoints
-  sont parcourus avec ou sans recalage, et
+  sont parcourus avec ou sans recalage, sans recul manuel entre recalage et
+  navigation, et
   l'erreur est mesurée sur la vérité terrain du simulateur à l'arrivée. Sans
   contact mur, la routine **manque** sa tolérance de mission ; avec deux
   contacts perpendiculaires, elle la tient avec une amélioration minimale exigée d’un facteur deux. C'est la vérification qui rend la dérive ADR-019 et sa correction
@@ -88,8 +92,8 @@ robot réel. Ils ne sont pas une spécification.
 |---|---|
 | Écart de cap réel après contact mur | ≈ 0,002 rad |
 | Erreur de cap accumulée avant l'accostage, corrigée par le contact | ≈ 0,05 rad |
-| Erreur de position à l'arrivée, routine **sans** recalage | 0,0960 – 0,1179 m |
-| Erreur de position à l'arrivée, routine **avec** recalage | 0,0117 – 0,0166 m |
+| Erreur de position à l'arrivée, routine **sans** recalage | 0,0962 – 0,1168 m |
+| Erreur de position à l'arrivée, routine **avec** recalage et recul automatique | 0,0095 – 0,0179 m |
 
 ## Limite externe observée
 

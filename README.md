@@ -233,18 +233,22 @@ ros2 topic echo /localization/state --once
 ```
 
 Un mur ne fixe que la **normale et le cap**, jamais la coordonnée le long de
-lui-même. Pour borner les deux axes il en faut deux perpendiculaires, en
-reculant entre les deux — un robot resté collé au mur n'a plus le dégagement de
-rotation exigé plus haut :
+lui-même. Pour borner les deux axes il en faut deux perpendiculaires. Après le
+premier contact, la navigation effectue elle-même, si la pose courante le
+nécessite, un recul borné sous sa lease avant de tourner. On peut donc envoyer
+directement le prochain goal de navigation :
 
 ```bash
-ros2 action send_goal /motion/translate \
-  galileo_interfaces/action/Translate "{distance: -0.15}"
 ros2 action send_goal --feedback /navigation/navigate_to \
   galileo_interfaces/action/NavigateTo "{target: {x: 0.45, y: 0.80, theta: 3.14159}}"
 ros2 action send_goal --feedback /motion/recalibrate \
   galileo_interfaces/action/Recalibrate "{wall: 3}"
 ```
+
+Le recul automatique dépend d'une pose fraîche, du dernier mur de contact et
+d'un trajet rectiligne restant dans les bornes de la table. S'il est impossible
+à établir ou si le HAL refuse le recul, la route échoue : la navigation ne
+force jamais la rotation. Ce mécanisme ne détecte pas les obstacles mobiles.
 
 ### Primitives et arrêt d'urgence
 

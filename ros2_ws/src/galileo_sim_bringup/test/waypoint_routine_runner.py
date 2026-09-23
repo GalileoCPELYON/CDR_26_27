@@ -27,7 +27,7 @@ from galileo_config import (
 from galileo_config.geometry import normalize_angle, Pose
 from galileo_config.walls import Wall
 from galileo_hal_contract_tests import wait_goal
-from galileo_interfaces.action import NavigateTo, Recalibrate, Translate
+from galileo_interfaces.action import NavigateTo, Recalibrate
 from galileo_interfaces.msg import MotionOutcome
 import rclpy
 from rclpy.action import ActionClient
@@ -64,9 +64,6 @@ RECALIBRATION_STAGES = (
 # fails the acceptance instead of quietly weakening it.
 MISSION_TOLERANCE = 0.035
 MISSION_HEADING_TOLERANCE = 0.05
-# Free space left between the footprint and the wall after backing off, so the
-# next in-place rotation cannot scrub the edge.
-WALL_TURNING_CLEARANCE = 0.05
 # A pass that only just separates the two runs is not evidence. The corrected
 # run must land comfortably inside what the uncorrected one misses by.
 MIN_CORRECTION_RATIO = 2.0
@@ -94,17 +91,6 @@ def _stages(
         (wall.mirrored(), config.field.mirror(staging))
         for wall, staging in RECALIBRATION_STAGES
     ]
-
-
-def _wall_backoff(config: ProjectConfig) -> float:
-    """Return the reverse travel that frees the robot to turn again."""
-    # The footprint's circumscribed radius reaches further than the bumper, so
-    # a robot left touching the wall would sweep its own corner into it.
-    return (
-        config.robot.footprint_radius
-        - config.robot.bumper_offset
-        + WALL_TURNING_CLEARANCE
-    )
 
 
 def _navigate(probe: SimulationProbe, client: ActionClient, target: Pose) -> None:
@@ -152,28 +138,12 @@ def _square_up(probe: SimulationProbe, wall: Wall) -> None:
     )
 
 
-def _back_off(probe: SimulationProbe, distance: float) -> None:
-    goal = Translate.Goal()
-    goal.distance = -distance
-    handle = wait_goal(probe, probe.translate.send_goal_async(goal), timeout=5.0)
-    assert handle.accepted, 'backing off the wall was rejected'
-    result = wait_goal(
-        probe,
-        handle.get_result_async(),
-        timeout=RECALIBRATE_TIMEOUT,
-    ).result
-    assert result.outcome.code == MotionOutcome.SUCCEEDED, (
-        result.outcome.detail
-    )
-
-
 def _run_routine(
     probe: SimulationProbe,
     client: ActionClient,
     route: List[Pose],
     final: Pose,
     stages: List[Tuple[Wall, Pose]],
-    backoff: float,
     recalibrate: bool,
 ) -> Tuple[float, float]:
     """Drive the routine and return the true position and heading error."""
@@ -183,7 +153,7 @@ def _run_routine(
         for wall, staging in stages:
             _navigate(probe, client, staging)
             _square_up(probe, wall)
-            _back_off(probe, backoff)
+            # The next NavigateTo must obtain its own turning clearance.
     _navigate(probe, client, final)
     probe.wait_for(lambda: probe.true_pose is not None, 2.0, 'ground truth')
     reached = true_pose(probe)
@@ -199,7 +169,6 @@ def run_waypoint_routine(start_side: str, recalibrate: bool) -> None:
     start = config.field.start_pose(start_side)
     route, final = _route(config, start_side)
     stages = _stages(config, start_side)
-    backoff = _wall_backoff(config)
 
     rclpy.init()
     probe = SimulationProbe(start)
@@ -220,7 +189,6 @@ def run_waypoint_routine(start_side: str, recalibrate: bool) -> None:
             route,
             final,
             stages,
-            backoff,
             recalibrate=recalibrate,
         )
         report = (
