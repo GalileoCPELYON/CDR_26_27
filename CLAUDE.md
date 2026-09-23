@@ -55,6 +55,7 @@
 | ADR-023 | `MotionOutcome` réserve **zéro** (`UNKNOWN`) : un résultat non renseigné, ou contredit par le statut ROS, n'est jamais lu « succès ». |
 | ADR-024 | Le HAL publie ses serveurs d'action sur un timer dédié, hors du chemin de l'odométrie, et `READY` n'est annoncé qu'une fois les quatre créés. |
 | ADR-025 | Séquence de départ annexe : pose de coin **déclarée** au HAL (`InitializePose`), deux bords perpendiculaires, contact incohérent **rejeté**, orchestrée par `galileo_localization`. |
+| ADR-026 | Écran tactile opérateur `galileo_hmi` : Qt natif sur le Pi, client des interfaces publiques uniquement, **jamais** de départ de match ni de rôle de sûreté. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -82,7 +83,9 @@
 │   ├── galileo_navigation/     # pose cible → waypoints
 │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
 │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
+│   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
 │   ├── galileo_simulation/     # assets Gazebo privés
+│   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
 │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
 │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
 ├── firmware/                   # projets STM32 (hors colcon)

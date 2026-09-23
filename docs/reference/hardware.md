@@ -9,6 +9,9 @@
 - Le **Pi est un nœud du bus CAN** : HAT CAN (ex. MCP2515 SPI, ou MCP2518FD si FD) ou adaptateur USB-CAN, exposé via **SocketCAN**.
 - Interface distante = **dashboard HTTP** via AP WiFi, à réécrire proprement
   selon les [conventions](../project/conventions.md).
+- **Écran tactile ~6 pouces** relié au Pi (DSI, ou HDMI + USB tactile) :
+  interface opérateur locale `galileo_hmi` (ADR-026), prévue pour 800 × 480 au
+  minimum. Modèle non choisi.
 
 ## Base roulante
 

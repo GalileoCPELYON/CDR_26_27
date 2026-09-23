@@ -10,6 +10,7 @@ RUN apt-get update \
         python3-pytest \
         ros-dev-tools \
         ros-lyrical-launch-testing-ament-cmake \
+        ros-lyrical-python-qt-binding \
         ros-lyrical-rmw-cyclonedds-cpp \
         ros-lyrical-robot-state-publisher \
         ros-lyrical-ros-gz \

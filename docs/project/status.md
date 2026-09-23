@@ -69,6 +69,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Acceptation Gazebo sur les deux couleurs, depuis une pose d'apparition tirée
   au hasard dans l'enveloppe déclarée, puis relance : jugée sur la vérité
   terrain, pose atteinte et empreinte entière dans la zone à chaque fois.
+- **Écran opérateur** `galileo_hmi` (ADR-026), dans une fenêtre en simulation
+  (`hmi:=true`) : état du HAL et pose, choix de la couleur, séquence de départ
+  depuis le coin ou relance, étape en cours, échec traduit en consigne, arrêt
+  logiciel et réarmement, réinitialisation. En simulation, changer d'équipe ou
+  réinitialiser repose le robot près du bon coin (`sim/place_robot`). Logique
+  d'affichage testée sans Qt ; boutons testés hors écran. Pas encore de cycle de match ni de lancement sur le robot réel.
 - Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
   headless sur runners natifs `amd64`/`arm64` et construction de l’image
   multiarchitecture. La CI archive l’ID de l’image et son inventaire de paquets.

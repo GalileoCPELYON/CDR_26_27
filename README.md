@@ -166,13 +166,27 @@ source ros2_ws/install/setup.bash
 ros2 launch galileo_sim_bringup robot.launch.py gui:=false start_side:=yellow
 ```
 
-Utiliser `gui:=true` pour l’interface Gazebo et `start_side:=blue` pour la pose
-miroir générée depuis la configuration. `placement:=corner` fait apparaître le
-robot à une pose tirée au hasard près du coin de table, comme une pose à la main
-avant la séquence de départ ; le HAL croit toujours être à la pose de départ tant que la séquence ne
-l'a pas déclaré. `namespace:=team/robot` préfixe les
-interfaces et isole ce simulateur dans sa propre partition Gazebo. Le futur point d’entrée matériel est
-séparé afin que l’image robot ne dépende jamais de Gazebo :
+Arguments du bringup simulation :
+
+| Argument | Valeurs | Défaut | Effet |
+|---|---|---|---|
+| `gui` | `true` / `false` | `true` | Ouvre la fenêtre Gazebo ; `false` = headless, le mode testé en CI. |
+| `start_side` | `yellow` / `blue` | `yellow` | Couleur de départ : pose de départ que le HAL croit au lancement, apparition, couleur initiale de l'écran. Le bleu est le miroir généré. |
+| `placement` | `start` / `corner` | `start` | `start` : le robot apparaît à la pose de départ, au centre de la salle du trône. `corner` : il apparaît à une pose tirée au hasard près du coin de table (±4 cm, ±0,1 rad), comme une pose à la main avant la [séquence de départ](#séquence-de-départ). Dans les deux cas, le HAL croit être à la pose de départ tant que la séquence n'a pas déclaré le coin. |
+| `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
+| `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
+| `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
+| `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
+| `field_config`, `robot_config` | chemins | fichiers installés de `galileo_config` | Autres `field.yaml` / `robot.yaml`, validés au chargement. |
+
+Exemple pour jouer la séquence de départ avec l'écran :
+
+```bash
+ros2 launch galileo_sim_bringup robot.launch.py gui:=true start_side:=blue placement:=corner hmi:=true
+```
+
+Le futur point d’entrée matériel est séparé afin que l’image robot ne dépende
+jamais de Gazebo :
 
 ```bash
 ros2 launch galileo_robot_bringup robot.launch.py
@@ -383,6 +397,36 @@ simulation) sont dans
 Pose nominale, murs et approches : `start_calibration` dans
 `ros2_ws/src/galileo_config/config/field.yaml`. Tolérances et budget :
 `ros2_ws/src/galileo_localization/config/start_calibration.yaml`.
+
+### Écran opérateur
+
+L'écran tactile du robot (ADR-026) s'ouvre dans une fenêtre en simulation :
+
+```bash
+ros2 launch galileo_sim_bringup robot.launch.py gui:=true placement:=corner hmi:=true
+
+# Ou seul, contre un bringup déjà lancé ; fullscreen:=true pour le vrai écran.
+ros2 run galileo_hmi operator_screen --ros-args -p fullscreen:=false
+```
+
+Choisir la couleur, poser le robot, puis **Calibrer depuis le coin**. Pendant
+la séquence, l'écran affiche l'étape et propose **Annuler** ; à la fin, il
+affiche le succès, ou le code d'échec et la consigne. **Relancer sur
+place** n'apparaît qu'après une séquence qui a laissé la pose digne de
+confiance. Le bouton **ARRÊT** engage l'arrêt logiciel, puis devient
+**Réarmer** ; il ne remplace pas l'arrêt d'urgence matériel. Fermer l'écran
+n'arrête rien d'autre.
+
+En simulation, **changer d'équipe** téléporte le robot près du coin de la
+nouvelle couleur, à une pose tirée au hasard comme une vraie pose à la main.
+**Réinitialiser** annule la séquence en cours, attend son arrêt, repose le
+robot près du coin de la couleur choisie et remet l'écran au départ ; il ne
+réarme pas l'arrêt logiciel. La téléportation est refusée pendant un
+mouvement. Sur le vrai robot, ces deux gestes restent à faire à la main : le
+service de simulation `sim/place_robot` n'y existe pas.
+
+L'image doit contenir `python_qt_binding` : reconstruire le conteneur après
+cette mise à jour du `Dockerfile`.
 
 ### Primitives et arrêt d'urgence
 

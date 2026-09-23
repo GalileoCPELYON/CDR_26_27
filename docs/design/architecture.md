@@ -118,6 +118,8 @@ flowchart LR
     HALSIM["galileo_hal_sim<br/>backend actuel"]
     NAVIGATION["galileo_navigation<br/>planification actuelle"]
     LOCALIZATION["galileo_localization<br/>séquence de départ"]
+    HMI["galileo_hmi<br/>écran opérateur"]
+    SIMOPERATOR["galileo_sim_operator<br/>mains de l'opérateur (sim)"]
     CONTRACTTESTS["galileo_hal_contract_tests<br/>tests boîte noire"]
     SIMBRINGUP["galileo_sim_bringup<br/>composition simulation"]
     ROBOTBRINGUP["galileo_robot_bringup<br/>cible matérielle future"]
@@ -125,6 +127,7 @@ flowchart LR
     INTERFACES --> HALSIM
     INTERFACES --> NAVIGATION
     INTERFACES --> LOCALIZATION
+    INTERFACES --> HMI
     INTERFACES --> CONTRACTTESTS
     CONFIG --> HALSIM
     CONFIG --> NAVIGATION
@@ -136,6 +139,8 @@ flowchart LR
     HALSIM --> SIMBRINGUP
     NAVIGATION --> SIMBRINGUP
     LOCALIZATION --> SIMBRINGUP
+    HMI --> SIMBRINGUP
+    SIMOPERATOR --> SIMBRINGUP
     CONTRACTTESTS --> SIMBRINGUP
     CONFIG -.-> ROBOTBRINGUP
     INTERFACES -.-> ROBOTBRINGUP
@@ -190,6 +195,24 @@ la correction obtenue contre l'enveloppe publiée juste avant, puis rejoint la
 pose de départ. Elle n'estime rien : le HAL reste propriétaire de la pose. Elle
 prend une lease pour ses propres mouvements HAL et la rend avant chaque route,
 que la navigation possède.
+
+### `galileo_hmi`
+
+L'écran tactile opérateur (ADR-026), application Qt qui est aussi le nœud
+`operator_screen`. Il affiche l'état du HAL et la pose, fait choisir la
+couleur, lance ou relance `/localization/calibrate_start`, suit son étape et
+traduit son résultat en consigne. Il peut engager et réarmer l'arrêt logiciel.
+Il ne parle qu'aux interfaces publiques, ne décide rien que le reste du système
+attende, et son arrêt n'arrête rien d'autre. Ce qu'il permet dans chaque état
+est une fonction pure, séparée de l'affichage Qt.
+
+### `galileo_sim_operator`
+
+Simulation uniquement : les mains de l'opérateur. Le service privé
+`sim/place_robot` téléporte le robot à une pose tirée au hasard près du coin de
+sa couleur, dans l'enveloppe que déclare la séquence de départ, et refuse
+pendant un mouvement. Le launch tire la pose d'apparition avec la même
+fonction. Jamais installé sur le robot.
 
 ### `galileo_hal_contract_tests`
 

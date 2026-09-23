@@ -23,6 +23,7 @@ set(srv_files
   "srv/MotionLease.srv"
   "srv/SetMotionPermit.srv"
   "srv/InitializePose.srv"
+  "srv/SimPlaceRobot.srv"
 )
 set(action_files
   "action/GoToPose.action"

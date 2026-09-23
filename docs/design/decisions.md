@@ -643,3 +643,80 @@ deux bords sont perpendiculaires ; la séquence vérifie au démarrage que toute
 l'enveloppe déclarée le permet aussi. Le coin est l'écurie jaune : les PAMI y
 sont posés une fois la séquence partie. Le futur
 HAL CAN devra servir `InitializePose` avec la même sémantique.
+
+
+---
+
+## ADR-026 — Écran tactile opérateur : `galileo_hmi`, client des interfaces publiques
+
+**Décision.** Le robot porte un écran tactile (~6 pouces) relié au Raspberry Pi 5
+(DSI ou HDMI + USB tactile). Il est servi par le paquet `galileo_hmi` : une
+application **Qt native** en Python (`python_qt_binding`, comme `rqt`), qui est
+aussi un nœud ROS, `operator_screen`. Elle ne parle qu'aux interfaces publiques
+et n'importe aucun paquet métier. La même application tourne dans une fenêtre sur
+le PC contre la simulation, et en plein écran sur le Pi.
+
+**Ce que l'écran fait (v1, sans `galileo_match`).**
+- **État permanent** (bandeau) : état du HAL, e-stop, pose estimée et son
+  incertitude, révision de correction.
+- **Préparation** : choix de la couleur, puis lancement de la séquence de
+  départ, « robot posé au coin » (`PLACED_AT_CORNER`). « Relancer sur
+  place » (`KEEP_ESTIMATE`) n'est proposé qu'après une séquence de la session
+  HAL courante qui a laissé la pose digne de confiance : succès, annulation,
+  blocage, délai, arrêt ou autorité perdue. Jamais après un contact incohérent
+  ou non confirmé, une absence de contact ou une pose périmée.
+- **Séquence en cours** : étape et mur visé, bouton d'annulation.
+- **Résultat** : succès, ou code d'échec traduit en consigne opérateur
+  (« reposer le robot près du coin », « réarmer l'arrêt »…).
+- **Arrêt logiciel** toujours visible (`emergency_stop`), avec réarmement.
+- **Réinitialiser** : annule la séquence en cours, attend son arrêt et remet
+  l'écran au départ. Il ne réarme jamais l'arrêt logiciel.
+- **En simulation seulement**, changer d'équipe ou réinitialiser repose aussi le
+  robot près du coin de la couleur, via le service privé `sim/place_robot` de
+  `galileo_sim_operator` : les mains de l'opérateur dans Gazebo. Sur le robot
+  réel, ce service n'existe pas et l'opérateur déplace le robot lui-même ;
+  l'écran ne connaît pas Gazebo, il appelle le service seulement s'il répond.
+
+**Ce que l'écran ne fait jamais.**
+- **Pas de départ de match.** Le départ reste à la tirette : aucun bouton
+  « GO ».
+- **Pas d'arrêt d'urgence principal.** L'arrêt d'urgence reste matériel ; le
+  bouton de l'écran s'ajoute à lui, il ne le remplace pas.
+- **Pas d'état qui n'existe que dans l'écran.** La couleur choisie ne vit dans
+  l'écran que tant que `galileo_match` n'existe pas ; elle passera ensuite à
+  `galileo_match`, seule autorité, que l'écran ne fera que régler.
+- **Pas de rôle de sûreté.** Le processus n'est pas critique : s'il plante, le
+  robot, le HAL et le futur match continuent. Le bringup ne s'arrête pas pour
+  lui.
+
+**Cible future, avec `galileo_match`.** La machine à états du match vit dans
+`galileo_match`, pas dans l'écran : initialisation → couleur choisie → recalé →
+armé (tirette insérée) → match → fin et arrêt. L'écran l'affiche et en
+déclenche les transitions de préparation. Une fois le robot armé, il passe en
+**lecture seule** : le règlement interdit de toucher le robot après la
+préparation.
+
+**Raisons.**
+- **Qt natif plutôt que page web** : moins de pièces (ni navigateur ni pont
+  WebSocket), démarrage plus fiable sur le Pi, et `python_qt_binding` est déjà
+  une dépendance ROS standard.
+- **Écran relié au Pi plutôt que carte CAN dédiée** : rien de plus sur le bus,
+  et l'interface est au même endroit que ROS.
+- **Client des interfaces publiques** : l'écran se développe dès maintenant
+  contre la simulation. Il ne crée aucun couplage : on peut le réécrire sans
+  toucher au reste.
+- **Logique séparée de l'affichage** : ce que l'écran permet dans chaque état
+  (boutons actifs, textes, consignes) est une fonction pure, testée sans Qt ni
+  ROS ; la couche Qt se contente d'afficher.
+
+**Alternatives rejetées.**
+- *Page web en mode kiosque + rosbridge* : plus facile à styliser et consultable
+  depuis un téléphone, mais un navigateur et un pont de plus à démarrer et à
+  maintenir sur le robot.
+- *Mettre la machine à états du match dans l'écran* : un plantage de l'interface
+  bloquerait le match.
+
+**Conséquence.** L'image de développement installe `python_qt_binding`. Les
+cibles tactiles font au moins 60 px et l'interface tient dans 800 × 480. Le
+bringup simulation lance l'écran sur demande (`hmi:=true`), hors des processus
+critiques ; le bringup robot le lancera en plein écran quand il existera.

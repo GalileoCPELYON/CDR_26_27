@@ -43,6 +43,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   filtre arène de l'ancien repo, mais **fail-safe** : l'ancien republiait le scan
   brut sur erreur TF.
 - `galileo_match` : cycle de match (tirette **simulée**, couleur/symétrie, timer, freeze).
+- `galileo_hmi` : l'écran opérateur v1 (ADR-026) sert déjà la séquence de départ ;
+  il passera sur `galileo_match` pour la couleur et l'armement, et en lecture
+  seule une fois le robot armé.
 - `galileo_strategy` : moteur BT + primitives agnostiques + un arbre XML « bidon » (waypoints).
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
@@ -51,6 +54,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - `galileo_hal_can` : pont SocketCAN implémentant **le même contrat**.
 - *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
 - Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `tools/`).
+- Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.
 - *Jalon* : le robot réel exécute la routine de waypoints.
 
 ### Phase 5 — Actionneurs & thème 2027

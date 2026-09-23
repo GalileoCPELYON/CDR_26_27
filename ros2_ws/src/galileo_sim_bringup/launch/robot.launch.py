@@ -16,7 +16,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from functools import partial
 import glob
 import hashlib
@@ -30,7 +29,8 @@ from ament_index_python.packages import (
     get_package_prefix,
     get_package_share_directory,
 )
-from galileo_config import installed_config_paths, load_project_config, Pose
+from galileo_config import installed_config_paths, load_project_config
+from galileo_sim_operator.placement import hand_placement
 from launch import LaunchContext, LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -103,11 +103,8 @@ def _remove_temporary_world(
     return []
 
 
-def _hand_placement(nominal: Pose, seed: str) -> Pose:
-    """Draw where an operator's hand actually puts the robot near its corner."""
-    # Uniform inside the very envelope the start sequence declares to the HAL,
-    # read from its own configuration, so the simulation can never exercise a
-    # placement the sequence does not claim to handle.
+def _placement_envelope() -> tuple[float, float]:
+    """Read the hand-placement envelope the start sequence declares to the HAL."""
     config_path = os.path.join(
         get_package_share_directory('galileo_localization'),
         'config',
@@ -116,15 +113,7 @@ def _hand_placement(nominal: Pose, seed: str) -> Pose:
     with open(config_path, encoding='utf-8') as stream:
         document = yaml.safe_load(stream)
     envelope = document['/**/start_calibration']['ros__parameters']['placement']
-    position = float(envelope['position_bound'])
-    heading = float(envelope['heading_bound'])
-    draw = random.Random(seed or None)
-    return replace(
-        nominal,
-        x=nominal.x + draw.uniform(-position, position),
-        y=nominal.y + draw.uniform(-position, position),
-        theta=nominal.theta + draw.uniform(-heading, heading),
-    )
+    return float(envelope['position_bound']), float(envelope['heading_bound'])
 
 
 def _gazebo_executable(name: str) -> str:
@@ -168,6 +157,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     ros_remappings = [('/clock', 'clock'), ('/tf', 'tf'), ('/tf_static', 'tf_static')]
     start_side = LaunchConfiguration('start_side').perform(context).lower()
     placement = LaunchConfiguration('placement').perform(context).lower()
+    hmi_value = LaunchConfiguration('hmi').perform(context).lower()
+    if hmi_value not in ('true', 'false'):
+        raise RuntimeError("hmi must be exactly 'true' or 'false'")
     if placement not in ('start', 'corner'):
         raise RuntimeError("placement must be exactly 'start' or 'corner'")
     field_path = LaunchConfiguration('field_config').perform(context)
@@ -177,11 +169,13 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     # The HAL always boots believing the configured start pose. A robot spawned
     # near the corner is only known there once the start sequence declares it,
     # and then only to within the envelope, exactly as on the real table.
+    seed = LaunchConfiguration('placement_seed').perform(context)
+    position_bound, heading_bound = _placement_envelope()
     spawn_pose = start
     if placement == 'corner':
-        spawn_pose = _hand_placement(
+        spawn_pose = hand_placement(
             config.field.corner_placement(start_side),
-            LaunchConfiguration('placement_seed').perform(context),
+            position_bound, heading_bound, random.Random(seed or None),
         )
 
     simulation_share = get_package_share_directory('galileo_simulation')
@@ -397,6 +391,35 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))
         processes.append(gazebo_gui)
+    # The operator's hands exist only in simulation: the screen offers to move
+    # the robot only when this service answers. Not critical either.
+    processes.append(Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_sim_operator',
+        executable='sim_operator',
+        name='sim_operator',
+        output='screen',
+        parameters=[{
+            'model': model_name,
+            'seed': seed,
+            'envelope.position_bound': position_bound,
+            'envelope.heading_bound': heading_bound,
+            **{f'{side}.placement.{axis}': getattr(
+                config.field.corner_placement(side), axis)
+               for side in ('yellow', 'blue') for axis in ('x', 'y', 'theta')},
+        }],
+    ))
+    if hmi_value == 'true':
+        # Deliberately not critical (ADR-026): closing or crashing the operator
+        # screen must never take the robot down with it.
+        processes.append(Node(
+            namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+            package='galileo_hmi',
+            executable='operator_screen',
+            name='operator_screen',
+            output='screen',
+            parameters=[{'side': start_side}],
+        ))
     # Every handler is registered before any process starts.
     return [
         LogInfo(msg=(
@@ -433,6 +456,11 @@ def generate_launch_description() -> LaunchDescription:
                 default_value='start',
                 description='spawn at the start pose, or at a random hand placement '
                 'near the table corner, before the start sequence',
+            ),
+            DeclareLaunchArgument(
+                'hmi',
+                default_value='false',
+                description='open the operator touch screen in a window',
             ),
             DeclareLaunchArgument(
                 'placement_seed',

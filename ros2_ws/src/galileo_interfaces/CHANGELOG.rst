@@ -8,6 +8,7 @@ Forthcoming
 * Add CalibrateStart: on-demand start sequence from near the table corner, or
   rerun from the current estimate.
 * Add MotionOutcome.CALIBRATION_INCONSISTENT for a contact the sequence rejects.
+* Add simulation-private SimPlaceRobot: the operator's hands in Gazebo.
 
 0.2.0 (2026-09-11)
 ------------------
