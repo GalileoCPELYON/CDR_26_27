@@ -64,9 +64,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   le robot posé à l'œil près du coin de table déclare cette pose au HAL
   (`localization/initialize`), accoste le bord sud puis le bord de sa couleur,
   rejette un contact que l'enveloppe déclarée ne peut pas expliquer
-  (`CALIBRATION_INCONSISTENT`), puis se gare à la pose de départ. Relançable à
-  tout moment en reposant le robot. Acceptation Gazebo sur les deux couleurs,
-  jugée sur la vérité terrain : pose atteinte et empreinte entière dans la zone.
+  (`CALIBRATION_INCONSISTENT`), puis se gare à la pose de départ. Relançable
+  depuis l'estimation courante (`KEEP_ESTIMATE`) ou après avoir reposé le robot.
+  Acceptation Gazebo sur les deux couleurs, depuis une pose d'apparition tirée
+  au hasard dans l'enveloppe déclarée, puis relance : jugée sur la vérité
+  terrain, pose atteinte et empreinte entière dans la zone à chaque fois.
 - Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
   headless sur runners natifs `amd64`/`arm64` et construction de l’image
   multiarchitecture. La CI archive l’ID de l’image et son inventaire de paquets.

@@ -50,6 +50,7 @@ SIDES = {
     CalibrateStart.Goal.SIDE_YELLOW: 'yellow',
     CalibrateStart.Goal.SIDE_BLUE: 'blue',
 }
+PLACEMENTS = (CalibrateStart.Goal.PLACED_AT_CORNER, CalibrateStart.Goal.KEEP_ESTIMATE)
 FLOAT_PARAMETERS = (
     'field.length_x', 'field.width_y', 'robot.footprint_radius',
     'placement.position_bound', 'placement.heading_bound',
@@ -84,7 +85,7 @@ class SequenceRun:
 
 
 class StartCalibration(Node):
-    """Declare the corner placement, dock two edges, then park at the start pose."""
+    """Declare or keep the pose, dock two edges, then park at the start pose."""
 
     def __init__(self) -> None:
         super().__init__('start_calibration')
@@ -251,7 +252,10 @@ class StartCalibration(Node):
         self.get_logger().info('Start calibration is READY')
 
     def _admit(self, request: CalibrateStart.Goal) -> GoalResponse:
-        if (request.side not in self._plans or not math.isfinite(request.timeout)
+        # An unset placement is refused: guessing it would either declare a
+        # corner pose the robot is not at, or trust an estimate nobody vouched for.
+        if (request.side not in self._plans or request.placement not in PLACEMENTS
+                or not math.isfinite(request.timeout)
                 or request.timeout < 0.0 or self._snapshot() is None):
             return GoalResponse.REJECT
         with self._run_lock:
@@ -305,10 +309,11 @@ class StartCalibration(Node):
         run.session = self._require_state().session_id
         count = len(plan.stages)
 
-        self._feedback(run, CalibrateStart.Feedback.STEP_DECLARE_PLACEMENT, 0, 0, count)
-        self._acquire(run)
-        self._await_revision(run, self._declare(run, plan.placement))
-        self._release(run)
+        if run.goal.request.placement == CalibrateStart.Goal.PLACED_AT_CORNER:
+            self._feedback(run, CalibrateStart.Feedback.STEP_DECLARE_PLACEMENT, 0, 0, count)
+            self._acquire(run)
+            self._await_revision(run, self._declare(run, plan.placement))
+            self._release(run)
 
         heading_fixed = False
         for index, (wall, staging) in enumerate(plan.stages):

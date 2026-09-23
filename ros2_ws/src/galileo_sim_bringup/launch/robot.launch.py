@@ -16,10 +16,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import partial
 import glob
 import hashlib
 import os
+import random
 import re
 import tempfile
 from typing import Any
@@ -28,12 +30,13 @@ from ament_index_python.packages import (
     get_package_prefix,
     get_package_share_directory,
 )
-from galileo_config import installed_config_paths, load_project_config
+from galileo_config import installed_config_paths, load_project_config, Pose
 from launch import LaunchContext, LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     EmitEvent,
     ExecuteProcess,
+    LogInfo,
     OpaqueFunction,
     RegisterEventHandler,
 )
@@ -42,6 +45,7 @@ from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 import xacro
+import yaml  # type: ignore[import-untyped]
 
 
 # Gazebo names the windowed client gz-sim-gui-client, not gz-sim-gui. Only the
@@ -99,6 +103,30 @@ def _remove_temporary_world(
     return []
 
 
+def _hand_placement(nominal: Pose, seed: str) -> Pose:
+    """Draw where an operator's hand actually puts the robot near its corner."""
+    # Uniform inside the very envelope the start sequence declares to the HAL,
+    # read from its own configuration, so the simulation can never exercise a
+    # placement the sequence does not claim to handle.
+    config_path = os.path.join(
+        get_package_share_directory('galileo_localization'),
+        'config',
+        'start_calibration.yaml',
+    )
+    with open(config_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    envelope = document['/**/start_calibration']['ros__parameters']['placement']
+    position = float(envelope['position_bound'])
+    heading = float(envelope['heading_bound'])
+    draw = random.Random(seed or None)
+    return replace(
+        nominal,
+        x=nominal.x + draw.uniform(-position, position),
+        y=nominal.y + draw.uniform(-position, position),
+        theta=nominal.theta + draw.uniform(-heading, heading),
+    )
+
+
 def _gazebo_executable(name: str) -> str:
     """Resolve a Gazebo executable without the child-spawning ``gz`` wrapper."""
     prefix = get_package_prefix('gz_sim_vendor')
@@ -147,11 +175,14 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     config = load_project_config(field_path, robot_path)
     start = config.field.start_pose(start_side)
     # The HAL always boots believing the configured start pose. A robot spawned
-    # in the corner is only known there once the start sequence declares it,
-    # exactly as on the real table.
-    spawn_pose = (
-        start if placement == 'start' else config.field.corner_placement(start_side)
-    )
+    # near the corner is only known there once the start sequence declares it,
+    # and then only to within the envelope, exactly as on the real table.
+    spawn_pose = start
+    if placement == 'corner':
+        spawn_pose = _hand_placement(
+            config.field.corner_placement(start_side),
+            LaunchConfiguration('placement_seed').perform(context),
+        )
 
     simulation_share = get_package_share_directory('galileo_simulation')
     description_share = get_package_share_directory('galileo_description')
@@ -368,6 +399,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         processes.append(gazebo_gui)
     # Every handler is registered before any process starts.
     return [
+        LogInfo(msg=(
+            f'Robot spawned at x={spawn_pose.x:.3f} y={spawn_pose.y:.3f} '
+            f'theta={spawn_pose.theta:.3f} ({placement})'
+        )),
         cleanup,
         _one_shot_handler(spawn, 'robot spawn failed'),
         _one_shot_handler(readiness, 'HAL did not become ready'),
@@ -396,8 +431,13 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 'placement',
                 default_value='start',
-                description='spawn at the start pose, or near the table corner '
-                'where the operator places the robot before the start sequence',
+                description='spawn at the start pose, or at a random hand placement '
+                'near the table corner, before the start sequence',
+            ),
+            DeclareLaunchArgument(
+                'placement_seed',
+                default_value='',
+                description='seed of the random corner placement; empty draws a new one',
             ),
             DeclareLaunchArgument('field_config', default_value=field_path),
             DeclareLaunchArgument('robot_config', default_value=robot_path),

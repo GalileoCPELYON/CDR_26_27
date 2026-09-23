@@ -627,6 +627,14 @@ aucune séquence n'était relançable.
 - *Réessayer automatiquement un contact incohérent* : ce qui a arrêté le robot
   est peut-être encore là. Le temps de préparation permet de reposer le robot.
 
+**Relance.** Le goal dit d'où part le robot : `PLACED_AT_CORNER` déclare la pose
+de coin, `KEEP_ESTIMATE` garde l'estimation courante pour relancer la séquence
+après un succès sans le reposer. Zéro est réservé et refusé, comme pour
+`MotionOutcome` (ADR-023) : un goal non renseigné ne doit ni déclarer une pose
+de coin à un robot garé ailleurs, ni faire confiance à une estimation que
+personne n'a garantie. En simulation, `placement:=corner` tire la pose
+d'apparition dans l'enveloppe même que déclare la séquence.
+
 **Conséquence.** `field.yaml` porte la salle du trône (`start_zone`), la pose
 nominale de coin et la liste ordonnée des accostages (`start_calibration`) du
 côté jaune ; le bleu est généré. Le chargement vérifie que l'empreinte **entière**

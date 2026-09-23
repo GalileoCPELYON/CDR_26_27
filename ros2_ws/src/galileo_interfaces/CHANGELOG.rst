@@ -5,7 +5,8 @@ Changelog for package galileo_interfaces
 Forthcoming
 -----------
 * Add InitializePose: declare a hand-placed table pose and its error envelope to the HAL.
-* Add CalibrateStart: on-demand start sequence from near the table corner.
+* Add CalibrateStart: on-demand start sequence from near the table corner, or
+  rerun from the current estimate.
 * Add MotionOutcome.CALIBRATION_INCONSISTENT for a contact the sequence rejects.
 
 0.2.0 (2026-09-11)

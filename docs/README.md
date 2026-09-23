@@ -28,6 +28,8 @@ les commandes de lancement.
 - [Frames](reference/frames.md) — repères, propriété de pose et namespaces.
 - [Matériel](reference/hardware.md) — calcul, base, capteurs, cartes et bus.
 - [Catalogue CAN](reference/can-catalog.md) — exigences du futur protocole filaire.
+- [Tests de la séquence de départ](reference/tests-sequence-depart.md) — commandes
+  pour vérifier chaque cas, automatique et manuel.
 
 ## Pilotage du projet
 

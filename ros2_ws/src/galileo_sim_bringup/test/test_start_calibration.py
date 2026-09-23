@@ -44,13 +44,16 @@ def generate_test_description(start_side: str) -> LaunchDescription:
             'gui': 'false',
             'start_side': start_side,
             'placement': 'corner',
+            # Fixed per colour so a CI failure can be replayed; the draw is
+            # still an arbitrary point of the envelope, not the nominal pose.
+            'placement_seed': f'start-calibration-{start_side}',
         }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 
 
 class TestStartCalibration(unittest.TestCase):
-    """Calibrate on two edges from the corner placement and park in the zone."""
+    """Calibrate from a hand placement, rerun, and park in the zone each time."""
 
     def test_sequence(self, start_side: str) -> None:
         run_start_calibration(start_side)

@@ -168,7 +168,8 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=false start_side:=yellow
 
 Utiliser `gui:=true` pour l’interface Gazebo et `start_side:=blue` pour la pose
 miroir générée depuis la configuration. `placement:=corner` fait apparaître le
-robot près du coin de table, là où on le pose avant la séquence de départ ; le HAL croit toujours être à la pose de départ tant que la séquence ne
+robot à une pose tirée au hasard près du coin de table, comme une pose à la main
+avant la séquence de départ ; le HAL croit toujours être à la pose de départ tant que la séquence ne
 l'a pas déclaré. `namespace:=team/robot` préfixe les
 interfaces et isole ce simulateur dans sa propre partition Gazebo. Le futur point d’entrée matériel est
 séparé afin que l’image robot ne dépende jamais de Gazebo :
@@ -299,29 +300,35 @@ chemin vers le mur sud puis la salle du trône doit être libre (Graal compris :
 le poser après la séquence).
 
 **2. Lancer le système.** En simulation, `placement:=corner` fait apparaître le
-robot à la pose nominale ; le HAL croit encore être à la pose de départ, comme
-un vrai robot qu'on vient de poser :
+robot à une pose **tirée au hasard** dans la tolérance (±4 cm, ±6°) autour de la
+pose nominale, comme une vraie pose à l'œil ; le HAL croit encore être à la pose
+de départ, comme un vrai robot qu'on vient de poser :
 
 ```bash
 ros2 launch galileo_sim_bringup robot.launch.py gui:=true start_side:=yellow placement:=corner
 ```
 
-Attendre `Start calibration is READY` dans les logs.
+La pose tirée est affichée (`Robot spawned at ...`). Pour rejouer exactement la
+même, ajouter `placement_seed:=<n'importe quel texte>`. Attendre
+`Start calibration is READY` dans les logs.
 
 **3. Déclencher la séquence**, depuis un second shell (voir plus haut) :
 
 ```bash
-# side : 0 = jaune, 1 = bleu.
+# side : 0 = jaune, 1 = bleu. placement : 1 = robot posé près du coin.
 ros2 action send_goal --feedback /localization/calibrate_start \
-  galileo_interfaces/action/CalibrateStart "{side: 0}"
+  galileo_interfaces/action/CalibrateStart "{side: 0, placement: 1}"
 ```
+
+`placement` est obligatoire : un goal sans lui est refusé, pour ne jamais
+déclarer une pose de coin à un robot qui n'y est pas.
 
 **4. Suivre le feedback.** `step` indique l'étape, `wall` le mur visé
 (0 = nord, 1 = sud, 2 = est, 3 = ouest) :
 
 | `step` | Ce que fait le robot |
 |---|---|
-| 0 | déclare au HAL la pose nominale de coin ; ne bouge pas |
+| 0 | déclare au HAL la pose nominale de coin ; ne bouge pas (seulement avec `placement: 1`) |
 | 1 | rejoint la pose d'approche du mur `wall` |
 | 2 | pivote face au mur `wall` et l'accoste lentement |
 | 3 | quitte le dernier mur et rejoint la pose de départ |
@@ -340,9 +347,24 @@ ros2 topic echo /localization/state --once
 Sur la vraie table, vérifier à l'œil que le robot est entièrement dans la
 salle du trône, puis poser Graal et PAMI.
 
-**6. En cas d'échec**, le robot s'arrête là où il est. Lire `outcome.detail`,
-reposer le robot près du coin (étape 1) puis relancer (étape 3) : la pose
-déclarée remplace l'ancienne estimation.
+**6. Relancer après une séquence réussie.** Tant que personne n'a déplacé le
+robot à la main, on peut recommencer depuis là où il est, par exemple pour se
+recaler juste avant la fin de la préparation :
+
+```bash
+# placement : 2 = garder l'estimation courante, ne rien déclarer.
+ros2 action send_goal --feedback /localization/calibrate_start \
+  galileo_interfaces/action/CalibrateStart "{side: 0, placement: 2}"
+```
+
+Le robot quitte la salle du trône, ré-accoste le mur sud puis le mur de sa
+couleur, et revient se garer. Si le robot a été déplacé à la main entre-temps,
+reposer près du coin et relancer avec `placement: 1` : relancer avec `2` d'un
+robot déplacé ferait partir la séquence d'une pose fausse.
+
+**7. En cas d'échec**, le robot s'arrête là où il est. Lire `outcome.detail`,
+reposer le robot près du coin (étape 1) puis relancer avec `placement: 1`
+(étape 3) : la pose déclarée remplace l'ancienne estimation.
 
 | `code` | Signification | Que faire |
 |---|---|---|
@@ -353,6 +375,10 @@ déclarée remplace l'ancienne estimation.
 | 5 `ESTOPPED` | arrêt d'urgence | réarmer l'e-stop puis relancer |
 | 4 `TIMEOUT` | budget de 90 s dépassé | relancer |
 | 2 `CANCELED` | annulation (Ctrl+C dans `send_goal`) | relancer quand prêt |
+
+Les commandes pour tester chaque cas (automatiques et scénarios manuels en
+simulation) sont dans
+[docs/reference/tests-sequence-depart.md](docs/reference/tests-sequence-depart.md).
 
 Pose nominale, murs et approches : `start_calibration` dans
 `ros2_ws/src/galileo_config/config/field.yaml`. Tolérances et budget :

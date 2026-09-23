@@ -12,20 +12,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""End-to-end start sequence: from near the table corner to the start pose."""
+"""End-to-end start sequence: from a random corner placement, then rerun."""
 
 from __future__ import annotations
 
 import math
+from pathlib import Path
+import subprocess
+import time
 
-from galileo_config import installed_config_paths, load_project_config
-from galileo_config.geometry import normalize_angle
+from ament_index_python.packages import get_package_share_directory
+from galileo_config import installed_config_paths, load_project_config, ProjectConfig
+from galileo_config.geometry import normalize_angle, Pose
 from galileo_hal_contract_tests import wait_goal
 from galileo_interfaces.action import CalibrateStart
 from galileo_interfaces.msg import MotionOutcome
 import rclpy
 from rclpy.action import ActionClient
-from simulation_probe import assert_gazebo_spawn, SimulationProbe, true_pose
+from simulation_probe import gazebo_model_pose, SimulationProbe, true_pose
+import yaml  # type: ignore[import-untyped]
 
 
 # Same mission tolerance as the waypoint routine. What remains after the last
@@ -35,54 +40,114 @@ from simulation_probe import assert_gazebo_spawn, SimulationProbe, true_pose
 MISSION_TOLERANCE = 0.035
 MISSION_HEADING_TOLERANCE = 0.05
 SEQUENCE_TIMEOUT = 120.0
+SPAWN_TIMEOUT = 20.0
+
+
+def _placement_envelope() -> tuple[float, float]:
+    """Read the envelope the sequence declares, which bounds the random spawn."""
+    path = Path(
+        get_package_share_directory('galileo_localization'), 'config', 'start_calibration.yaml',
+    )
+    with open(path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    envelope = document['/**/start_calibration']['ros__parameters']['placement']
+    return float(envelope['position_bound']), float(envelope['heading_bound'])
+
+
+def _actual_spawn() -> Pose:
+    """Read where Gazebo really put the robot: the launch draws it at random."""
+    deadline = time.monotonic() + SPAWN_TIMEOUT
+    while True:
+        try:
+            return gazebo_model_pose()
+        except (AssertionError, subprocess.SubprocessError):
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
+
+
+def _calibrate(
+    probe: SimulationProbe,
+    client: ActionClient,
+    config: ProjectConfig,
+    start_side: str,
+    placement: int,
+    label: str,
+) -> None:
+    """Run one sequence and judge where the robot really parked."""
+    start = config.field.start_pose(start_side)
+    zone = config.field.start_zone(start_side)
+    goal = CalibrateStart.Goal()
+    goal.side = (
+        CalibrateStart.Goal.SIDE_YELLOW if start_side == 'yellow'
+        else CalibrateStart.Goal.SIDE_BLUE
+    )
+    goal.placement = placement
+    handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
+    assert handle.accepted, f'{label}: start calibration was rejected'
+    result = wait_goal(probe, handle.get_result_async(), timeout=SEQUENCE_TIMEOUT).result
+    assert result.outcome.code == MotionOutcome.SUCCEEDED, (
+        f'{label}: {result.outcome.detail}'
+    )
+
+    probe.wait_for(lambda: probe.true_pose is not None, 2.0, 'ground truth')
+    reached = true_pose(probe)
+    position_error = math.hypot(reached.x - start.x, reached.y - start.y)
+    heading_error = abs(normalize_angle(reached.theta - start.theta))
+    report = (
+        f'start calibration [{start_side}, {label}]: {position_error:.4f} m / '
+        f'{heading_error:.4f} rad; tolerance {MISSION_TOLERANCE:.4f} m / '
+        f'{MISSION_HEADING_TOLERANCE:.4f} rad'
+    )
+    print(report, flush=True)
+    assert position_error <= MISSION_TOLERANCE, report
+    assert heading_error <= MISSION_HEADING_TOLERANCE, report
+    outside = [
+        corner for corner in config.robot.footprint_corners(reached)
+        if not zone.contains(*corner)
+    ]
+    assert not outside, f'footprint leaves the start zone at {outside}; {report}'
 
 
 def run_start_calibration(start_side: str) -> None:
-    """Trigger the start sequence on a robot spawned near its table corner."""
+    """Calibrate from a random corner placement, then rerun from the estimate."""
     config = load_project_config(*installed_config_paths())
-    placement = config.field.corner_placement(start_side)
-    start = config.field.start_pose(start_side)
-    zone = config.field.start_zone(start_side)
+    nominal = config.field.corner_placement(start_side)
+    position_bound, heading_bound = _placement_envelope()
+
+    spawn = _actual_spawn()
+    assert abs(spawn.x - nominal.x) <= position_bound + 0.005, (spawn, nominal)
+    assert abs(spawn.y - nominal.y) <= position_bound + 0.005, (spawn, nominal)
+    assert abs(normalize_angle(spawn.theta - nominal.theta)) <= heading_bound + 0.005, (
+        spawn, nominal,
+    )
 
     rclpy.init()
-    probe = SimulationProbe(placement)
+    # Ground truth is anchored on where Gazebo really spawned the robot, which
+    # the sequence only knows to within the declared envelope.
+    probe = SimulationProbe(spawn)
     try:
         client = ActionClient(probe, CalibrateStart, '/localization/calibrate_start')
         probe.wait_for(
             lambda: probe.true_pose is not None, 20.0, 'simulator ground truth',
         )
-        assert_gazebo_spawn(placement)
         assert client.wait_for_server(timeout_sec=30.0)
 
-        goal = CalibrateStart.Goal()
-        goal.side = (
-            CalibrateStart.Goal.SIDE_YELLOW if start_side == 'yellow'
-            else CalibrateStart.Goal.SIDE_BLUE
-        )
-        handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
-        assert handle.accepted, 'start calibration was rejected'
-        result = wait_goal(
-            probe, handle.get_result_async(), timeout=SEQUENCE_TIMEOUT,
-        ).result
-        assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
+        unspecified = CalibrateStart.Goal()
+        unspecified.side = CalibrateStart.Goal.SIDE_YELLOW
+        refused = wait_goal(probe, client.send_goal_async(unspecified), timeout=5.0)
+        assert not refused.accepted, 'an unset placement must never be guessed'
 
-        probe.wait_for(lambda: probe.true_pose is not None, 2.0, 'ground truth')
-        reached = true_pose(probe)
-        position_error = math.hypot(reached.x - start.x, reached.y - start.y)
-        heading_error = abs(normalize_angle(reached.theta - start.theta))
-        report = (
-            f'start calibration [{start_side}]: {position_error:.4f} m / '
-            f'{heading_error:.4f} rad; tolerance {MISSION_TOLERANCE:.4f} m / '
-            f'{MISSION_HEADING_TOLERANCE:.4f} rad'
+        _calibrate(
+            probe, client, config, start_side,
+            CalibrateStart.Goal.PLACED_AT_CORNER, 'from the corner',
         )
-        print(report, flush=True)
-        assert position_error <= MISSION_TOLERANCE, report
-        assert heading_error <= MISSION_HEADING_TOLERANCE, report
-        outside = [
-            corner for corner in config.robot.footprint_corners(reached)
-            if not zone.contains(*corner)
-        ]
-        assert not outside, f'footprint leaves the start zone at {outside}; {report}'
+        # Nobody touched the robot: the rerun keeps the estimate, docks both
+        # edges again from the start zone and parks back at the start pose.
+        _calibrate(
+            probe, client, config, start_side,
+            CalibrateStart.Goal.KEEP_ESTIMATE, 'rerun',
+        )
     finally:
         probe.destroy_node()
         if rclpy.ok():
