@@ -528,9 +528,15 @@ def _run_recalibration_contract(
     )
     assert not unknown_handle.accepted
 
-    # SOUTH is the same edge under either starting colour, and it is the one
-    # the robot stands closest to at this point of the run.
-    wall = Recalibrate.Goal.WALL_SOUTH
+    # The closest edge, so the contract holds wherever a colour starts. The
+    # starting pose is configured inside a docking span of that edge.
+    wall = min(
+        walls,
+        key=lambda candidate: _remaining_approach(
+            start_pose,
+            _wall_contact(candidate, geometry),
+        ),
+    )
     axis, coordinate, heading = _wall_contact(wall, geometry)
     state_before = probe.localization
     assert state_before is not None
