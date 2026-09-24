@@ -31,18 +31,23 @@
     <!-- Scene transport is unnecessary in CI/headless mode and can starve
          safety-critical odometry callbacks on resource-constrained hosts. -->
     <xacro:unless value="$(arg headless)">
-      <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+      <!-- 30 Hz suffit à l'œil et divise par deux le flux de scène (60 Hz par défaut). -->
+      <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster">
+        <state_hertz>30</state_hertz>
+      </plugin>
     </xacro:unless>
 
     <scene>
       <ambient>0.6 0.6 0.6 1</ambient>
       <background>0.8 0.85 0.9 1</background>
       <grid>false</grid>
+      <!-- Les ombres coûtent cher en rendu logiciel et n'apportent rien ici. -->
+      <shadows>false</shadows>
     </scene>
 
     <xacro:unless value="$(arg headless)">
       <light type="directional" name="sun">
-        <cast_shadows>true</cast_shadows>
+        <cast_shadows>false</cast_shadows>
         <pose>1.5 1.0 5 0 0 0</pose>
         <diffuse>0.9 0.9 0.9 1</diffuse>
         <specular>0.2 0.2 0.2 1</specular>

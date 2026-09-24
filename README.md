@@ -29,6 +29,9 @@ Sous Linux, le socket X11 et `DISPLAY` de l’hôte sont transmis, donc
 `gui:=true` ouvre le client Gazebo. Le conteneur force le rendu OpenGL logiciel
 (`LIBGL_ALWAYS_SOFTWARE=1`) : il n’a pas accès au GPU de l’hôte, et les GPU
 virtuels (VMware SVGA3D notamment) affichent une vue 3D noire avec Ogre2.
+Le client est donc allégé pour le CPU (`galileo_simulation/gui/gui.config`) :
+rendu Ogre 1, vue 3D et statistiques seulement, sans ombres. Surveiller le
+facteur temps réel affiché : s’il chute, le HAL et le watchdog manquent de CPU.
 Sous macOS, cette transmission ne vise pas XQuartz : utiliser
 `tools/run_docker.sh` pour la GUI.
 

@@ -223,7 +223,13 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if gui_value == 'true':
         gazebo_gui = ExecuteProcess(
             additional_env=simulation_env,
-            cmd=[gui_executable, '-v', '1'],
+            cmd=[
+                gui_executable,
+                '--gui-config',
+                os.path.join(simulation_share, 'gui', 'gui.config'),
+                '-v',
+                '1',
+            ],
             name='gazebo_gui',
             output='screen',
         )

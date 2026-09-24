@@ -50,6 +50,10 @@ def test_every_gazebo_executable_resolves() -> None:
     for name in (launch.SERVER_EXECUTABLE, launch.GUI_EXECUTABLE):
         resolved = launch._gazebo_executable(name)
         assert os.access(resolved, os.X_OK), f'{name} resolved to {resolved}'
+    gui_config = Path(
+        get_package_share_directory('galileo_simulation'), 'gui', 'gui.config',
+    )
+    assert gui_config.is_file(), f'missing Gazebo client config {gui_config}'
 
 
 def test_one_shot_launch_processes_only_shutdown_on_failure() -> None:
