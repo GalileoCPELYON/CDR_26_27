@@ -165,16 +165,28 @@ class Navigation(Node):
             self._pose_received = time.monotonic()
 
     def _snapshot(self) -> Optional[LocalizationState]:
+        message, stale = self._freshness()
+        return None if stale else message
+
+    def _staleness(self) -> str:
+        """Return why the latest pose cannot be used, or an empty string."""
+        return self._freshness()[1]
+
+    def _freshness(self) -> Tuple[Optional[LocalizationState], str]:
         with self._pose_lock:
             message, received = self._localization, self._pose_received
-        if message is None or not message.valid:
-            return None
+        if message is None:
+            return None, 'no localization received'
+        if not message.valid:
+            return message, 'localization marked invalid'
+        # Either clock may be the one at fault: say which check failed.
         age = self.get_clock().now().nanoseconds * 1e-9 - self._seconds(message)
         if not -0.1 <= age <= self._pose_timeout:
-            return None
-        if time.monotonic() - received > self._pose_timeout:
-            return None
-        return message
+            return message, f'pose aged {age:+.3f} s on the ROS clock (negative: ahead of it)'
+        silent = time.monotonic() - received
+        if silent > self._pose_timeout:
+            return message, f'no newer pose for {silent:.3f} s of wall time'
+        return message, ''
 
     def _advertise_when_ready(self) -> None:
         if self._servers or self._snapshot() is None:
@@ -299,7 +311,9 @@ class Navigation(Node):
             raise RouteStopped(MotionOutcome.TIMEOUT, 'total route deadline expired')
         state = self._snapshot()
         if state is None:
-            raise RouteStopped(MotionOutcome.ODOM_STALE, 'localization is stale')
+            raise RouteStopped(
+                MotionOutcome.ODOM_STALE, f'localization is stale: {self._staleness()}',
+            )
         if state.session_id != tx.session or state.correction_revision != tx.revision:
             raise RouteStopped(
                 MotionOutcome.POSE_CHANGED, 'localization session or revision changed',

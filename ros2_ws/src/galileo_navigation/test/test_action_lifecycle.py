@@ -263,7 +263,20 @@ def test_old_source_stamp_is_rejected_even_when_just_received() -> None:
         _pose_received=time.monotonic(), _pose_timeout=0.5, _seconds=Navigation._seconds,
         get_clock=lambda: SimpleNamespace(now=lambda: SimpleNamespace(nanoseconds=10**10)),
     )
-    assert Navigation._snapshot(node) is None
+    _, stale = Navigation._freshness(node)
+    assert stale.startswith('pose aged +9.000 s on the ROS clock'), stale
+
+
+def test_a_silent_source_is_stale_and_says_so() -> None:
+    message = LocalizationState()
+    message.valid, message.session_id, message.stamp.sec = True, 'session', 10
+    node: Any = SimpleNamespace(
+        _pose_lock=threading.Lock(), _localization=message,
+        _pose_received=time.monotonic() - 2.0, _pose_timeout=0.5, _seconds=Navigation._seconds,
+        get_clock=lambda: SimpleNamespace(now=lambda: SimpleNamespace(nanoseconds=10**10)),
+    )
+    returned, stale = Navigation._freshness(node)
+    assert returned is message and stale.startswith('no newer pose for 2.0'), stale
 
 
 def test_duplicate_state_does_not_renew_freshness() -> None:
