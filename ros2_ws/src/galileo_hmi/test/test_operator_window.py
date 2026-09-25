@@ -24,6 +24,7 @@ from galileo_hmi import theme
 from galileo_hmi.operator_window import OperatorWindow
 from galileo_hmi.pages import Page
 from galileo_hmi.screen_model import (
+    ActuatorReading,
     HAL_READY,
     MatchAction,
     MatchInfo,
@@ -35,6 +36,7 @@ from galileo_hmi.screen_model import (
     ScanSnapshot,
     SequenceState,
     Side,
+    ToolState,
 )
 from galileo_hmi.table_view import fit_table, scan_points
 import pytest
@@ -261,14 +263,14 @@ def test_the_rail_opens_pages_and_next_follows_the_order(
     window.render(present(READY, SequenceState(), window.side))
     assert window.page is Page.COLOUR
     assert window.entries[Page.COLOUR].property('current')
-    window.entries[Page.MAP].click()
-    assert window.page is Page.MAP and window.title.text() == 'Carte'
+    window.entries[Page.TOOLS].click()
+    assert window.page is Page.TOOLS and window.title.text() == 'Outils'
     assert not window.entries[Page.COLOUR].property('current')
     window.entries[Page.COLOUR].click()
     for expected in (Page.STRATEGY, Page.CALIBRATION):
         window._next[window.page].click()
         assert window.page is expected
-    assert window.pages.currentIndex() == list(Page).index(Page.CALIBRATION)
+    assert window.pages.currentWidget() is window._page_widgets[Page.CALIBRATION]
     assert calls == [], 'moving between pages asks nothing of the robot'
 
 
@@ -352,3 +354,80 @@ def test_the_screen_ignores_the_desktop_palette(application: QApplication) -> No
     theme.apply(application)
     assert application.palette().color(QPalette.ColorRole.ButtonText) == QColor(theme.TEXT)
     assert application.palette().color(QPalette.ColorRole.Button) == QColor(theme.RAISED)
+
+
+PREPARING_READY = replace(READY, match=MatchInfo(MatchPhase.PREPARING, Side.YELLOW, 100.0))
+
+
+def test_a_tool_leads_back_to_the_tools_page(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, _ = screen
+    window.show()
+    window.go_to(Page.TOOLS)
+    assert not window.back.isVisible()
+    window.tiles[Page.SEQUENCES].click()
+    assert window.page is Page.SEQUENCES and window.back.isVisible()
+    assert window.entries[Page.TOOLS].property('current'), 'the rail shows the tools'
+    window.back.click()
+    assert window.page is Page.TOOLS
+    window.go_to(Page.STRATEGY)
+    window.try_sequence.click()
+    assert window.page is Page.SEQUENCES
+    window.hide()
+
+
+def test_playing_a_sequence_sends_its_places(application: QApplication) -> None:
+    played: List[object] = []
+    stopped: List[object] = []
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        play_sequence=lambda *args: played.append(args),
+        stop_sequence=lambda: stopped.append(True),
+    )
+    robot = replace(
+        PREPARING_READY, sequences=(('GoAndBack', ('place',)), ('PickUp', ('place',))),
+        yellow_places=(('start', (0.25, 1.0, 0.0)), ('tour_a', (1.0, 1.4, 0.0))),
+    )
+    window.render(present(robot, SequenceState(), window.side))
+    window.sequence_buttons['PickUp'].click()
+    window.render(present(robot, SequenceState(), window.side))
+    window.place_pickers['place'].setCurrentText('tour_a')
+    window.play.click()
+    assert played == [('PickUp', ('place',), ('tour_a',))]
+    playing = ToolState(run_phase=Phase.RUNNING, run_name='PickUp')
+    window.render(present(robot, SequenceState(), window.side, playing))
+    assert not window.play.isEnabled() or not window.play.isVisibleTo(window)
+    window.stop_run.click()
+    assert stopped == [True]
+
+
+def test_actuators_go_to_named_positions_and_jog_within_bounds(
+    application: QApplication,
+) -> None:
+    config = load_project_config(*installed_config_paths())
+    moves: List[object] = []
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        config=config, move_actuator=lambda *args: moves.append(args),
+    )
+    arm = config.robot.actuators['arm']
+    reading = ActuatorReading('arm', arm.positions['up'], measured=True, moving=False)
+    robot = replace(PREPARING_READY, actuators=(reading,))
+    window.render(present(robot, SequenceState(), window.side))
+    window.actuator_buttons['arm'].click()
+    window.render(present(robot, SequenceState(), window.side))
+    window.position_buttons['down'].click()
+    assert moves[-1] == ('arm', 'down', arm.positions['down'])
+    window.jog_steps[0.1].click()
+    window.jog_up.click()
+    assert moves[-1] == ('arm', '', pytest.approx(arm.positions['down'] + 0.1))
+    for _ in range(100):
+        window.jog_down.click()
+    assert moves[-1] == ('arm', '', arm.minimum), 'never past robot.yaml'
+    frozen = replace(robot, estop_active=True)
+    window.render(present(frozen, SequenceState(), window.side))
+    count = len(moves)
+    window.position_buttons['up'].click()
+    window.jog_up.click()
+    assert len(moves) == count, 'frozen, nothing is sent'

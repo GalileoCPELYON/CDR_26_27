@@ -455,6 +455,19 @@ soit celui du bureau.
    vrai cordon. Une fois armé, l'écran reste sur cette page, en lecture seule,
    avec la carte et le temps restant.
 
+Sous les étapes, **Outils** ouvre trois pages, avec « ‹ Outils » pour revenir :
+
+- **Carte** : la vue de dessus décrite plus bas ;
+- **Séquences** : choisir une séquence du thème et ses lieux, **Jouer**,
+  **Arrêter**. Aussi depuis « Tester une séquence » à l'étape 2. Le robot
+  bouge : l'étape Recalage repasse **à refaire**, et **Relancer ici** le recale
+  là où il est ;
+- **Actionneurs** : la valeur de chaque actionneur en direct, mesurée ou
+  seulement commandée ; ses positions nommées en un geste ; **−** / **+** pour
+  l'ajuster par pas de 0,01 ou 0,1, sans sortir de ses bornes. La valeur
+  trouvée se recopie à la main dans `robot.yaml` : l'écran n'écrit aucun
+  fichier.
+
 Le bouton **ARRÊT** engage l'arrêt logiciel, puis devient **Réarmer
 l'arrêt** ; il ne remplace pas l'arrêt d'urgence matériel. Fermer l'écran
 n'arrête rien d'autre.
@@ -553,7 +566,8 @@ ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequen
 `feedback: true` (la carte mesure la position) exige une `tolerance`. Les deux
 actionneurs actuels, `arm` et `vacuum`, sont **provisoires** en attendant le
 thème 2027. En simulation, ils n'existent qu'en état, sans rendu dans Gazebo.
-Pour en bouger un à la main, par nom de position ou par valeur :
+On les règle depuis la page **Actionneurs** de l'écran ; en ligne de
+commande, par nom de position ou par valeur :
 
 ```bash
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \

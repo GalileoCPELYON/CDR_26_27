@@ -25,7 +25,7 @@ from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 from galileo_hal_contract_tests import wait_goal
 from galileo_interfaces.action import MoveActuator, NavigateTo, RunSequence
-from galileo_interfaces.msg import MatchState
+from galileo_interfaces.msg import ActuatorStates, MatchState
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -86,6 +86,16 @@ def run_actuators() -> None:
         QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                    durability=DurabilityPolicy.TRANSIENT_LOCAL),
     )
+    states: list[Optional[ActuatorStates]] = [None]
+    probe.create_subscription(
+        ActuatorStates, 'actuators/state', lambda message: states.__setitem__(0, message),
+        QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+    )
+
+    def published(name: str) -> Any:
+        message = states[0]
+        return next((s for s in message.actuators if s.name == name), None) if message else None
+
     try:
         actuators = ActionClient(probe, MoveActuator, 'actuators/move')
         assert actuators.wait_for_server(timeout_sec=40.0)
@@ -98,6 +108,13 @@ def run_actuators() -> None:
         reached = _move(probe, actuators, 'arm', 'down')
         assert reached.code == Result.REACHED, reached.detail
         assert abs(reached.value - arm.positions['down']) <= arm.tolerance
+        # The HAL publishes every actuator, measured or only commanded.
+        probe.wait_for(
+            lambda: published('arm') is not None and not published('arm').moving
+            and abs(published('arm').value - arm.positions['down']) <= arm.tolerance,
+            2.0, 'the arm published where it stopped',
+        )
+        assert published('arm').measured and not published('vacuum').measured
         # Open loop: only the command is known, and said so.
         pumped = _move(probe, actuators, 'vacuum', 'suction')
         assert pumped.code == Result.COMMANDED, pumped.detail

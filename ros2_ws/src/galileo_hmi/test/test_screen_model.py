@@ -17,6 +17,7 @@
 from dataclasses import replace
 
 from galileo_hmi.screen_model import (
+    ActuatorReading,
     HAL_READY,
     Level,
     MatchAction,
@@ -28,6 +29,7 @@ from galileo_hmi.screen_model import (
     SequenceState,
     Side,
     StepState,
+    ToolState,
 )
 
 READY = RobotState(
@@ -222,3 +224,81 @@ def test_during_the_match_its_step_shows_the_time_left() -> None:
     view = present(replace(READY, match=running), SequenceState(), Side.BLUE)
     assert view.match_step.summary == 'En cours · 42 s'
     assert view.blockers == (), 'blockers only matter while preparing'
+
+
+def test_a_played_sequence_leaves_the_calibration_to_redo_here() -> None:
+    moved = SequenceState(
+        phase=Phase.SUCCEEDED, outcome_code=1, session_id='session-1', robot_moved=True,
+    )
+    view = present(READY, moved, Side.YELLOW)
+    assert not view.calibrated
+    assert view.calibration_step.summary == 'À refaire'
+    assert view.calibration_step.state is StepState.WARN
+    assert view.can_relaunch, 'relaunching where it stands is the way back'
+    assert 'Relancer ici' in view.advice
+
+
+SEQUENCES = (('GoAndBack', ('place',)),)
+
+
+def test_a_sequence_plays_only_while_the_match_prepares_and_nothing_else_runs() -> None:
+    robot = replace(READY, match=PREPARING, sequences=SEQUENCES,
+                    yellow_places=(('start', (0.25, 1.0, 0.0)),))
+    view = present(robot, SequenceState(), Side.BLUE)
+    assert view.can_play_sequence and view.places == ('start',)
+    assert not present(replace(robot, match=None), SequenceState(), Side.BLUE).can_play_sequence
+    armed = replace(robot, match=replace(PREPARING, phase=MatchPhase.ARMED))
+    assert not present(armed, SequenceState(), Side.BLUE).can_play_sequence
+    calibrating = SequenceState(phase=Phase.RUNNING, session_id='session-1')
+    assert not present(robot, calibrating, Side.BLUE).can_play_sequence
+    playing = ToolState(run_phase=Phase.RUNNING, run_name='GoAndBack')
+    view = present(robot, SequenceState(), Side.BLUE, playing)
+    assert not view.can_play_sequence and view.can_stop_sequence
+    assert not view.can_calibrate and not view.can_choose_side, 'one thing moves at a time'
+    assert view.run_level is Level.WARN
+
+
+def test_a_sequence_result_is_worded_for_the_operator() -> None:
+    robot = replace(READY, match=PREPARING, sequences=SEQUENCES)
+    done = ToolState(
+        run_phase=Phase.SUCCEEDED, run_name='GoAndBack', run_code=1, run_detail='done',
+    )
+    view = present(robot, SequenceState(), Side.BLUE, done)
+    assert view.run_status == 'GoAndBack terminée' and view.run_level is Level.OK
+    refused = ToolState(
+        run_phase=Phase.FAILED, run_name='GoAndBack', run_code=3, run_detail='unknown place',
+    )
+    view = present(robot, SequenceState(), Side.BLUE, refused)
+    assert view.run_status == 'GoAndBack refusée : unknown place'
+    assert view.run_level is Level.ERROR
+
+
+ARM = ActuatorReading('arm', 1.6, measured=True, moving=False)
+
+
+def test_actuators_move_only_on_the_permission_of_the_hal() -> None:
+    robot = replace(READY, match=PREPARING, actuators=(ARM,))
+    view = present(robot, SequenceState(), Side.BLUE)
+    assert view.can_move_actuators and view.actuators == (ARM,)
+    for frozen, why in (
+        (replace(robot, actuators=()), 'Aucune nouvelle'),
+        (replace(robot, estop_active=True), 'arrêt d’urgence'),
+        (replace(robot, inhibit_causes=('match',)), 'match'),
+        (replace(robot, match=replace(PREPARING, phase=MatchPhase.ARMED)), 'armé'),
+    ):
+        view = present(frozen, SequenceState(), Side.BLUE)
+        assert not view.can_move_actuators and why in view.actuator_hint, frozen
+
+
+def test_an_actuator_result_says_measured_or_only_commanded() -> None:
+    robot = replace(READY, match=PREPARING, actuators=(ARM,))
+    reached = ToolState(move_phase=Phase.SUCCEEDED, move_actuator='arm', move_code=1,
+                        move_value=0.2)
+    assert present(robot, SequenceState(), Side.BLUE, reached).move_status == (
+        'arm atteint, mesuré : 0.200'
+    )
+    blocked = ToolState(move_phase=Phase.FAILED, move_actuator='arm', move_code=4,
+                        move_detail='stopped at 1.000', move_value=1.0)
+    view = present(robot, SequenceState(), Side.BLUE, blocked)
+    assert view.move_status == 'arm bloqué : 1.000 (stopped at 1.000)'
+    assert view.move_level is Level.ERROR

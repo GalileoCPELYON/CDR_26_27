@@ -28,13 +28,17 @@ class Page(Enum):
     CALIBRATION = 'Recalage'
     # Also forced once armed: nothing else is reachable until the next match.
     MATCH = 'Match'
-    # A tool, not a step: looked at whenever useful.
+    # Tools, not steps: used whenever useful, reached through the tools page.
+    TOOLS = 'Outils'
     MAP = 'Carte'
+    SEQUENCES = 'Séquences'
+    ACTUATORS = 'Actionneurs'
 
 
 # The preparation, in the order it is done. The calibration comes last before
 # arming because any motion afterwards widens the envelope again (ADR-028).
 STEPS: Tuple[Page, ...] = (Page.COLOUR, Page.STRATEGY, Page.CALIBRATION, Page.MATCH)
+TOOLS: Tuple[Page, ...] = (Page.MAP, Page.SEQUENCES, Page.ACTUATORS)
 
 # What each page is for, in the operator's words, under its title.
 PURPOSE: Dict[Page, str] = {
@@ -43,8 +47,18 @@ PURPOSE: Dict[Page, str] = {
     Page.CALIBRATION: 'Le robot touche les murs de son coin pour savoir où il est. '
                       'À faire juste avant d’armer : tout déplacement l’annule.',
     Page.MATCH: 'Armer fige le robot ; le match part quand on tire la tirette.',
+    Page.TOOLS: 'Pour regarder, mettre au point et régler, à tout moment de la préparation.',
     Page.MAP: 'Où le robot croit être, avec sa marge d’erreur et ce que voit le LiDAR.',
+    Page.SEQUENCES: 'Jouer une séquence seule pour la mettre au point. Le robot bouge : '
+                    'refaire le recalage ensuite.',
+    Page.ACTUATORS: 'Bouger un actionneur pour trouver ses positions, puis les recopier '
+                    'dans robot.yaml.',
 }
+
+
+def section(page: Page) -> Page:
+    """Return the entry of the side rail ``page`` belongs to: itself or the tools."""
+    return Page.TOOLS if page in TOOLS else page
 
 
 def next_step(page: Page) -> Optional[Page]:
@@ -59,9 +73,10 @@ class Navigator:
     """
     Page on screen.
 
-    Every page is one touch away in the side rail, so there is no history to
-    walk back. Once the match is armed the screen is locked on the match page
-    (rules H.1: nobody touches the robot any more); unlocking starts the
+    Every step, and the tools page, is one touch away in the side rail; a tool
+    leads back to the tools page. There is no other history to walk back.
+    Once the match is armed the screen is locked on the match page (rules
+    H.1: nobody touches the robot any more); unlocking starts the
     preparation again from its first step.
     """
 

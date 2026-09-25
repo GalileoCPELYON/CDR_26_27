@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum, IntEnum
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from galileo_config.walls import Wall
 
@@ -140,6 +140,17 @@ END_EMERGENCY_STOP = 2
 MATCH_PERMIT = 'match'
 ESTIMATE_KEPT = frozenset({OUTCOME_SUCCEEDED, 2, 3, 4, 5, 11})
 SIDE_NAMES = {Side.YELLOW: 'jaune', Side.BLUE: 'bleu'}
+# RunSequence.Result and MoveActuator.Result codes, in the operator's words,
+# with whether they count as done; test_constants.py pins them too.
+RUN_SUCCEEDED = 1
+RUN_RESULTS: Dict[int, str] = {
+    RUN_SUCCEEDED: 'terminée', 2: 'échouée', 3: 'refusée', 4: 'arrêtée', 5: 'interrompue',
+}
+MOVE_REACHED, MOVE_COMMANDED = 1, 2
+MOVE_RESULTS: Dict[int, str] = {
+    MOVE_REACHED: 'atteint, mesuré', MOVE_COMMANDED: 'commandé, non mesuré',
+    3: 'refusé', 4: 'bloqué', 5: 'interrompu', 6: 'remplacé', 7: 'annulé',
+}
 WALL_NAMES = {Wall.NORTH: 'nord', Wall.SOUTH: 'sud', Wall.EAST: 'est', Wall.WEST: 'ouest'}
 
 
@@ -153,6 +164,19 @@ class ScanSnapshot:
     range_max: float
     ranges: Tuple[float, ...]
 
+
+@dataclass(frozen=True)
+class ActuatorReading:
+    """One actuator as the HAL last published it."""
+
+    name: str
+    value: float
+    measured: bool
+    moving: bool
+
+
+# A sequence of the chosen theme: its name, then the places it takes.
+SequenceInfo = Tuple[str, Tuple[str, ...]]
 
 # A named place of the strategy: (name, (x, y, theta)) in table coordinates.
 Place = Tuple[str, Tuple[float, float, float]]
@@ -196,6 +220,10 @@ class RobotState:
     yellow_places: Tuple[Place, ...] = ()
     blue_places: Tuple[Place, ...] = ()
     route: Tuple[str, ...] = ()
+    # Sequences of the chosen theme, playable alone while preparing.
+    sequences: Tuple[SequenceInfo, ...] = ()
+    # Actuators as last published, only while fresh.
+    actuators: Tuple[ActuatorReading, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -212,6 +240,24 @@ class SequenceState:
     session_id: str = ''
     # Last word from the operator's own actions (placement, reset).
     notice: str = ''
+    # A sequence of the strategy moved the robot since: whatever this start
+    # sequence vouched for, the envelope has grown again (ADR-028).
+    robot_moved: bool = False
+
+
+@dataclass(frozen=True)
+class ToolState:
+    """The last sequence played and actuator moved from the tools pages."""
+
+    run_phase: Phase = Phase.IDLE
+    run_name: str = ''
+    run_code: Optional[int] = None
+    run_detail: str = ''
+    move_phase: Phase = Phase.IDLE
+    move_actuator: str = ''
+    move_code: Optional[int] = None
+    move_detail: str = ''
+    move_value: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -262,9 +308,24 @@ class ScreenView:
     strategy_step: StepView = StepView('')
     calibration_step: StepView = StepView('')
     match_step: StepView = StepView('')
+    # Tools: sequences of the chosen theme and the places they take.
+    sequences: Tuple[SequenceInfo, ...] = ()
+    places: Tuple[str, ...] = ()
+    can_play_sequence: bool = False
+    can_stop_sequence: bool = False
+    run_status: str = ''
+    run_level: Optional[Level] = None
+    # Tools: actuators, and why they cannot move when they cannot.
+    actuators: Tuple[ActuatorReading, ...] = ()
+    can_move_actuators: bool = False
+    actuator_hint: str = ''
+    move_status: str = ''
+    move_level: Optional[Level] = None
 
 
-def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenView:
+def present(
+    robot: RobotState, sequence: SequenceState, side: Side, tools: ToolState = ToolState(),
+) -> ScreenView:
     """Return what the screen shows and allows for this state."""
     busy = sequence.phase in (Phase.SENDING, Phase.RUNNING)
     match = robot.match
@@ -282,7 +343,11 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         sequence.phase in (Phase.SUCCEEDED, Phase.FAILED)
         and sequence.outcome_code in ESTIMATE_KEPT and same_session
     )
-    calibrated = sequence.phase is Phase.SUCCEEDED and same_session and robot.pose_valid
+    calibrated = (
+        sequence.phase is Phase.SUCCEEDED and same_session and robot.pose_valid
+        and not sequence.robot_moved
+    )
+    playing = tools.run_phase in (Phase.SENDING, Phase.RUNNING)
     shown_side = match.side if match is not None else side
     headline, advice = _describe(robot, sequence, side, ready)
     match_headline, match_advice = _describe_match(match)
@@ -293,9 +358,9 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         pose=_pose(robot),
         headline=headline,
         advice=advice,
-        can_choose_side=not busy and preparing,
-        can_calibrate=ready,
-        can_relaunch=ready and estimate_kept,
+        can_choose_side=not busy and not playing and preparing,
+        can_calibrate=ready and not playing,
+        can_relaunch=ready and not playing and estimate_kept,
         can_cancel=sequence.phase is Phase.RUNNING,
         estop_active=robot.estop_active,
         estimate=robot.pose,
@@ -310,7 +375,7 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         strategies=robot.strategies,
         strategy=robot.strategy,
         # Like the side: chosen while preparing, frozen once armed.
-        can_choose_strategy=bool(robot.strategies) and preparing and not busy,
+        can_choose_strategy=bool(robot.strategies) and preparing and not busy and not playing,
         **_overlay(robot, shown_side),
         locked=not preparing,
         match_headline=match_headline,
@@ -322,7 +387,69 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         strategy_step=_strategy_step(robot),
         calibration_step=_calibration_step(robot, sequence, busy, calibrated),
         match_step=_match_step(match),
+        **_sequence_tools(robot, tools, busy, playing),
+        **_actuator_tools(robot, tools, preparing),
     )
+
+
+def _sequence_tools(
+    robot: RobotState, tools: ToolState, busy: bool, playing: bool,
+) -> Dict[str, Any]:
+    # galileo_strategy plays a sequence only while the match prepares.
+    match = robot.match
+    preparing = match is not None and match.phase is MatchPhase.PREPARING
+    status, level = '', None
+    if tools.run_phase is Phase.SENDING:
+        status = f'{tools.run_name} : envoi…'
+    elif tools.run_phase is Phase.RUNNING:
+        status, level = f'{tools.run_name} en cours. Ne pas toucher le robot.', Level.WARN
+    elif tools.run_phase in (Phase.SUCCEEDED, Phase.FAILED):
+        word = RUN_RESULTS.get(tools.run_code or -1, 'sans résultat')
+        succeeded = tools.run_code == RUN_SUCCEEDED
+        # A failure says why; a success needs no more than its word.
+        detail = f' : {tools.run_detail}' if tools.run_detail and not succeeded else ''
+        status = f'{tools.run_name} {word}{detail}'
+        level = Level.OK if succeeded else Level.ERROR
+    return {
+        'sequences': robot.sequences,
+        'places': tuple(name for name, _ in robot.yellow_places),
+        'can_play_sequence': preparing and bool(robot.sequences) and not busy and not playing,
+        'can_stop_sequence': tools.run_phase is Phase.RUNNING,
+        'run_status': status,
+        'run_level': level,
+    }
+
+
+def _actuator_tools(robot: RobotState, tools: ToolState, preparing: bool) -> Dict[str, Any]:
+    # The HAL refuses a move without its motion permission: say why first.
+    if not robot.actuators:
+        hint = 'Aucune nouvelle des actionneurs : le HAL ne les publie pas.'
+    elif not preparing:
+        hint = 'Actionneurs figés : le match est armé ou terminé.'
+    elif robot.hal_state is None:
+        hint = 'Actionneurs figés : aucune nouvelle du HAL.'
+    elif robot.estop_active:
+        hint = 'Actionneurs figés : arrêt d’urgence engagé.'
+    elif robot.inhibit_causes:
+        hint = f'Actionneurs figés : mouvement non permis ({", ".join(robot.inhibit_causes)}).'
+    else:
+        hint = ''
+    status, level = '', None
+    if tools.move_phase in (Phase.SENDING, Phase.RUNNING):
+        status = f'{tools.move_actuator} : en mouvement…'
+    elif tools.move_phase in (Phase.SUCCEEDED, Phase.FAILED):
+        word = MOVE_RESULTS.get(tools.move_code or -1, 'sans résultat')
+        status = f'{tools.move_actuator} {word} : {tools.move_value:.3f}'
+        if tools.move_phase is Phase.FAILED and tools.move_detail:
+            status += f' ({tools.move_detail})'
+        level = Level.OK if tools.move_phase is Phase.SUCCEEDED else Level.ERROR
+    return {
+        'actuators': robot.actuators,
+        'can_move_actuators': not hint,
+        'actuator_hint': hint,
+        'move_status': status,
+        'move_level': level,
+    }
 
 
 def _strategy_step(robot: RobotState) -> StepView:
@@ -338,6 +465,8 @@ def _calibration_step(
 ) -> StepView:
     if busy:
         return StepView('En cours…')
+    if sequence.phase is Phase.SUCCEEDED and sequence.robot_moved:
+        return StepView('À refaire', StepState.WARN)
     if calibrated:
         if robot.bounds is None:
             return StepView('Fait', StepState.DONE)
@@ -365,7 +494,7 @@ def _match_step(match: Optional[MatchInfo]) -> StepView:
     return StepView('État inconnu', StepState.WARN)
 
 
-def _overlay(robot: RobotState, side: Side) -> Dict[str, Tuple[Place, ...]]:
+def _overlay(robot: RobotState, side: Side) -> Dict[str, Any]:
     places = robot.blue_places if side is Side.BLUE else robot.yellow_places
     where = dict(places)
     visited = [name for name in ('start', *robot.route) if name in where]
@@ -462,6 +591,12 @@ def _describe(
         return 'Envoi de la séquence…', ''
     if sequence.phase is Phase.RUNNING:
         return _step(sequence), 'Ne pas toucher le robot.'
+    if sequence.phase is Phase.SUCCEEDED and sequence.robot_moved:
+        return (
+            'Le robot a bougé depuis le recalage',
+            'Une séquence l’a déplacé : sa marge d’erreur a grandi. « Relancer ici » le '
+            'recale là où il est, sans le reposer au coin.',
+        )
     if sequence.phase is Phase.SUCCEEDED:
         return (
             'Robot recalé et garé',

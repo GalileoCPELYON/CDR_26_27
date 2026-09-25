@@ -92,6 +92,10 @@ class ActuatorBank:
     def moving(self, actuator: str) -> bool:
         return actuator in self._moves
 
+    def measured(self, actuator: str) -> bool:
+        """Return whether the board measures this actuator (closed loop)."""
+        return self._configs[actuator].feedback
+
     def reported(self, actuator: str) -> float:
         """Return the measure in closed loop, the command in open loop."""
         if self._configs[actuator].feedback:

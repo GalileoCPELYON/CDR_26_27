@@ -22,7 +22,7 @@ from typing import Any, Dict, Optional, Tuple
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_sim.actuators import ActuatorBank, Code, Ending
 from galileo_interfaces.action import MoveActuator
-from galileo_interfaces.msg import HalStatus
+from galileo_interfaces.msg import ActuatorState, ActuatorStates, HalStatus
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.clock import Clock, ClockType
@@ -63,6 +63,11 @@ class SimActuators(Node):
             HalStatus, 'hal/status', self._on_status,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                        durability=DurabilityPolicy.TRANSIENT_LOCAL),
+        )
+        # Every actuator at the feedback rate: the screen shows it live.
+        self._state_pub = self.create_publisher(
+            ActuatorStates, 'actuators/state',
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
         )
         self._server = ActionServer(
             self, MoveActuator, 'actuators/move',
@@ -166,10 +171,23 @@ class SimActuators(Node):
             self._conclude(ending)
         if now - self._last_feedback >= FEEDBACK_PERIOD:
             self._last_feedback = now
+            self._publish_state()
             for goal_handle, _ in self._pending.values():
                 feedback = MoveActuator.Feedback()
                 feedback.value = self._bank.values[goal_handle.request.actuator]
                 goal_handle.publish_feedback(feedback)
+
+    def _publish_state(self) -> None:
+        message = ActuatorStates()
+        message.stamp = self.get_clock().now().to_msg()
+        for name in self._bank.names:
+            state = ActuatorState()
+            state.name = name
+            state.value = self._bank.reported(name)
+            state.measured = self._bank.measured(name)
+            state.moving = self._bank.moving(name)
+            message.actuators.append(state)
+        self._state_pub.publish(message)
 
     def _conclude(self, ending: Ending) -> None:
         pending = self._pending.pop(ending.move.ident, None)

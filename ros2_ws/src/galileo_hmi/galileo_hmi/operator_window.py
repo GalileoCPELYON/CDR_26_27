@@ -17,12 +17,13 @@
 from __future__ import annotations
 
 import html
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, Mapping, Optional, Tuple
 
-from galileo_config import ProjectConfig
+from galileo_config import ActuatorConfig, ProjectConfig
 from galileo_hmi import theme
-from galileo_hmi.pages import Navigator, next_step, Page, PURPOSE, STEPS
+from galileo_hmi.pages import Navigator, next_step, Page, PURPOSE, section, STEPS
 from galileo_hmi.screen_model import (
+    Level,
     MatchAction,
     Placement,
     ScreenView,
@@ -36,7 +37,9 @@ from python_qt_binding.QtGui import QColor
 from python_qt_binding.QtWidgets import (
     QBoxLayout,
     QButtonGroup,
+    QComboBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -51,6 +54,8 @@ from python_qt_binding.QtWidgets import (
 MINIMUM_SIZE = (800, 480)
 RAIL_WIDTH = 200
 STATUS_WIDTH = 300
+# Jog steps on the actuators page, in the actuator's unit.
+JOG_STEPS = (0.01, 0.1)
 BADGES = {StepState.DONE: '✓', StepState.WARN: '!'}
 
 
@@ -133,6 +138,11 @@ class OperatorWindow(QWidget):
         table_image: str = '',
         match_action: Callable[[MatchAction], None] = lambda _: None,
         select_strategy: Callable[[str], None] = lambda _: None,
+        play_sequence: Callable[[str, Tuple[str, ...], Tuple[str, ...]], None] = (
+            lambda *_: None
+        ),
+        stop_sequence: Callable[[], None] = lambda: None,
+        move_actuator: Callable[[str, str, float], None] = lambda *_: None,
     ) -> None:
         super().__init__()
         self.setWindowTitle('Galileo')
@@ -146,6 +156,12 @@ class OperatorWindow(QWidget):
         self._set_estop = set_emergency_stop
         self._view: Optional[ScreenView] = None
         self.navigator = Navigator()
+        self._play_sequence = play_sequence
+        self._move_actuator = move_actuator
+        # Positions and bounds come from robot.yaml; readings from the HAL.
+        self._actuator_configs: Mapping[str, ActuatorConfig] = (
+            config.robot.actuators if config is not None else {}
+        )
 
         # Without configuration there is no table to draw: the pages without it.
         self.table = TableView(config, table_image) if config is not None else None
@@ -164,19 +180,26 @@ class OperatorWindow(QWidget):
             Page.STRATEGY: self._strategy_page(),
             Page.CALIBRATION: self._calibration_page(cancel_sequence, reset),
             Page.MATCH: self._match_page(),
+            Page.TOOLS: self._tools_page(),
             Page.MAP: self._map_page(),
+            Page.SEQUENCES: self._sequences_page(stop_sequence),
+            Page.ACTUATORS: self._actuators_page(),
         }
         for widget in self._page_widgets.values():
             self.pages.addWidget(widget)
         (self.blue if initial_side is Side.BLUE else self.yellow).setChecked(True)
 
         self.title = _label('title')
+        # A tool leads back to the tools page, and only a tool.
+        self.back = _button('‹  Outils', 'back')
+        self.back.clicked.connect(lambda: self.go_to(Page.TOOLS))
         self.status = QLabel()
         self.status.setObjectName('status')
         self.purpose = _label('purpose')
         self.notice = _label('notice')
         self.notice.setVisible(False)
         header = QHBoxLayout()
+        header.addWidget(self.back)
         header.addWidget(self.title, 1)
         header.addWidget(self.status)
         content = QVBoxLayout()
@@ -205,8 +228,8 @@ class OperatorWindow(QWidget):
         self.entries: Dict[Page, RailEntry] = {}
         for number, page in enumerate(STEPS, start=1):
             self.entries[page] = RailEntry(page.value, number)
-        self.entries[Page.MAP] = RailEntry(Page.MAP.value)
-        self.entries[Page.MAP].summary.setText('Position, LiDAR')
+        self.entries[Page.TOOLS] = RailEntry(Page.TOOLS.value)
+        self.entries[Page.TOOLS].summary.setText('Carte, essais')
         for page, entry in self.entries.items():
             entry.clicked.connect(lambda _=False, page=page: self.go_to(page))
         layout = QVBoxLayout(rail)
@@ -218,7 +241,7 @@ class OperatorWindow(QWidget):
         separator.setFrameShape(QFrame.Shape.HLine)
         separator.setStyleSheet(f'color: {theme.BORDER};')
         layout.addWidget(separator)
-        layout.addWidget(self.entries[Page.MAP])
+        layout.addWidget(self.entries[Page.TOOLS])
         layout.addStretch(1)
         layout.addWidget(self.stop)
         return rail
@@ -278,27 +301,19 @@ class OperatorWindow(QWidget):
         self.strategy_hint = _label('advice')
         self._strategy_list = QVBoxLayout()
         self._strategy_list.setSpacing(8)
-        choices = QWidget()
-        column = QVBoxLayout(choices)
-        column.setContentsMargins(0, 0, 0, 0)
+        column = QVBoxLayout()
         column.addLayout(self._strategy_list)
         column.addWidget(self.strategy_hint)
         column.addStretch(1)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(choices)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        # A finger drags the list, as on a phone.
-        QScroller.grabGesture(
-            scroll.viewport(), QScroller.ScrollerGestureType.LeftMouseButtonGesture,
-        )
         body = QHBoxLayout()
         body.setSpacing(12)
-        body.addWidget(scroll, 2)
+        body.addWidget(_scrolling(column), 2)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(body, 1)
-        layout.addLayout(self._footer(Page.STRATEGY, None))
+        self.try_sequence = _button('Tester une séquence')
+        self.try_sequence.clicked.connect(lambda: self.go_to(Page.SEQUENCES))
+        layout.addLayout(self._footer(Page.STRATEGY, self.try_sequence, None))
         self._table_slots[Page.STRATEGY] = (body, 3)
         return page
 
@@ -380,6 +395,136 @@ class OperatorWindow(QWidget):
         self._table_slots[Page.MAP] = (body, 1)
         return page
 
+    def _tools_page(self) -> QWidget:
+        page = QWidget()
+        self.tiles: Dict[Page, QPushButton] = {}
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        for tool, what in (
+            (Page.MAP, 'Position estimée, LiDAR, tracé'),
+            (Page.SEQUENCES, 'Jouer une séquence seule'),
+            (Page.ACTUATORS, 'Bouger, trouver les positions'),
+        ):
+            tile = _button(f'{tool.value}\n{what}', 'tile')
+            tile.clicked.connect(lambda _=False, tool=tool: self.go_to(tool))
+            self.tiles[tool] = tile
+            layout.addWidget(tile)
+        layout.addStretch(1)
+        return page
+
+    def _sequences_page(self, stop_sequence: Callable[[], None]) -> QWidget:
+        page = QWidget()
+        self._sequence_choice = ''
+        self.sequence_buttons: Dict[str, QPushButton] = {}
+        self._sequence_group = QButtonGroup(self)
+        self._sequence_group.setExclusive(True)
+        self._sequence_list = QVBoxLayout()
+        self._sequence_list.setSpacing(8)
+        self.sequence_hint = _label('advice')
+        column = QVBoxLayout()
+        column.addLayout(self._sequence_list)
+        column.addWidget(self.sequence_hint)
+        column.addStretch(1)
+        self.sequence_title = _label('headline')
+        self._pickers_form = QVBoxLayout()
+        self._pickers_form.setSpacing(8)
+        self.place_pickers: Dict[str, QComboBox] = {}
+        self._places_offered: Optional[QComboBox] = None
+        self.run_status = _label('result')
+        card = QFrame()
+        card.setObjectName('card')
+        details = QVBoxLayout(card)
+        details.setContentsMargins(16, 14, 16, 14)
+        details.addWidget(self.sequence_title)
+        details.addLayout(self._pickers_form)
+        details.addStretch(1)
+        details.addWidget(self.run_status)
+        body = QHBoxLayout()
+        body.setSpacing(12)
+        body.addWidget(_scrolling(column), 2)
+        body.addWidget(card, 3)
+        self.play = _button('Jouer', 'primary')
+        self.play.clicked.connect(self._play_chosen_sequence)
+        self.stop_run = _button('Arrêter', 'danger')
+        self.stop_run.clicked.connect(stop_sequence)
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+        layout.addLayout(body, 1)
+        layout.addLayout(self._footer(Page.SEQUENCES, None, self.stop_run, self.play))
+        return page
+
+    def _actuators_page(self) -> QWidget:
+        page = QWidget()
+        self._actuator_choice = ''
+        self._jog_target: Dict[str, float] = {}
+        self._jog_step = JOG_STEPS[0]
+        self.actuator_buttons: Dict[str, QPushButton] = {}
+        self._actuator_group = QButtonGroup(self)
+        self._actuator_group.setExclusive(True)
+        self._actuator_list = QVBoxLayout()
+        self._actuator_list.setSpacing(8)
+        column = QVBoxLayout()
+        column.addLayout(self._actuator_list)
+        column.addStretch(1)
+        self.actuator_hint = _label('advice')
+        self.actuator_title = _label('headline')
+        self.actuator_kind = _label('pose')
+        self.actuator_value = QLabel()
+        self.actuator_value.setObjectName('reading')
+        self._positions_grid = QGridLayout()
+        self._positions_grid.setSpacing(8)
+        self.position_buttons: Dict[str, QPushButton] = {}
+        self.jog_down = _button('−', 'jog')
+        self.jog_down.clicked.connect(lambda: self._jog(-1.0))
+        self.jog_up = _button('+', 'jog')
+        self.jog_up.clicked.connect(lambda: self._jog(1.0))
+        self.jog_target = QLabel()
+        self.jog_target.setObjectName('target')
+        self.jog_target.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.jog_steps: Dict[float, QPushButton] = {}
+        steps = QButtonGroup(self)
+        steps.setExclusive(True)
+        jog = QHBoxLayout()
+        jog.setSpacing(8)
+        jog.addWidget(self.jog_down)
+        jog.addWidget(self.jog_target, 1)
+        jog.addWidget(self.jog_up)
+        step_row = QHBoxLayout()
+        step_row.setSpacing(8)
+        step_label = QLabel('Pas')
+        step_label.setObjectName('target')
+        step_row.addWidget(step_label)
+        for step in JOG_STEPS:
+            button = _button(f'{step:g}', 'toggle')
+            button.setCheckable(True)
+            button.setChecked(step == self._jog_step)
+            button.clicked.connect(lambda _=False, step=step: self._set_jog_step(step))
+            steps.addButton(button)
+            self.jog_steps[step] = button
+            step_row.addWidget(button, 1)
+        self.move_status = _label('result')
+        heading = QHBoxLayout()
+        heading.addWidget(self.actuator_title, 1)
+        heading.addWidget(self.actuator_value)
+        details = QVBoxLayout()
+        details.setSpacing(8)
+        details.addWidget(self.actuator_hint)
+        details.addLayout(heading)
+        details.addWidget(self.actuator_kind)
+        details.addLayout(self._positions_grid)
+        details.addLayout(jog)
+        details.addLayout(step_row)
+        details.addWidget(self.move_status)
+        details.addStretch(1)
+        body = QHBoxLayout(page)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(12)
+        body.addWidget(_scrolling(column), 2)
+        body.addWidget(_scrolling(details, card=True), 5)
+        return page
+
     # -- navigation ----------------------------------------------------------
 
     @property
@@ -413,6 +558,7 @@ class OperatorWindow(QWidget):
             slot.addWidget(self.table, stretch)
             self.table.set_overlay_visible(page is Page.STRATEGY or self.overlay.isChecked())
         self.pages.setCurrentWidget(self._page_widgets[page])
+        self.back.setVisible(section(page) is Page.TOOLS and page is not Page.TOOLS)
         self.title.setText(page.value)
         self.purpose.setText(PURPOSE[page])
         # Armed, the match page speaks for itself: no preparation advice.
@@ -426,7 +572,7 @@ class OperatorWindow(QWidget):
             Page.CALIBRATION: view.calibration_step, Page.MATCH: view.match_step,
         } if view is not None else {}
         for page, entry in self.entries.items():
-            entry.show_state(steps.get(page), page is self.page)
+            entry.show_state(steps.get(page), page is section(self.page))
             entry.setEnabled(not self.navigator.locked or page is Page.MATCH)
 
     # -- display -------------------------------------------------------------
@@ -452,6 +598,8 @@ class OperatorWindow(QWidget):
         self._render_calibration(view)
         self._render_match(view)
         self.map_pose.setText(view.pose)
+        self._render_sequences(view)
+        self._render_actuators(view)
 
     def _render_status(self, view: ScreenView) -> None:
         colour = QColor(theme.LEVEL_COLOURS[view.level])
@@ -533,3 +681,186 @@ class OperatorWindow(QWidget):
         self.match.setEnabled(view.match_enabled)
         # Armed on the robot or running, nothing is left to touch but the stop.
         self.match.setVisible(view.match_enabled or not view.locked)
+
+    # -- tools ---------------------------------------------------------------
+
+    def _render_sequences(self, view: ScreenView) -> None:
+        names = tuple(name for name, _ in view.sequences)
+        if tuple(self.sequence_buttons) != names:
+            self._rebuild_choices(
+                self._sequence_group, self._sequence_list, self.sequence_buttons, names,
+                self._choose_sequence,
+            )
+        if self._sequence_choice not in names:
+            self._choose_sequence(names[0] if names else '')
+        parameters = dict(view.sequences).get(self._sequence_choice, ())
+        pickers = tuple(self.place_pickers)
+        offered = [
+            self._places_offered.itemText(index) for index in range(self._places_offered.count())
+        ] if self._places_offered is not None else []
+        if pickers != parameters or offered != list(view.places):
+            self._rebuild_pickers(parameters, view.places)
+        for name, button in self.sequence_buttons.items():
+            button.setChecked(name == self._sequence_choice)
+            button.setEnabled(not view.can_stop_sequence)
+        self.sequence_title.setText(self._sequence_choice or 'Aucune séquence')
+        self.sequence_hint.setText(
+            '' if view.sequences else 'Le thème choisi n’a pas de séquence.',
+        )
+        for picker in self.place_pickers.values():
+            picker.setEnabled(view.can_play_sequence)
+        self.play.setEnabled(view.can_play_sequence and bool(self._sequence_choice))
+        self.play.setVisible(not view.can_stop_sequence)
+        self.stop_run.setVisible(view.can_stop_sequence)
+        _show_result(self.run_status, view.run_status, view.run_level)
+
+    def _choose_sequence(self, name: str) -> None:
+        self._sequence_choice = name
+        # New parameters, new pickers: rebuilt on the next render.
+        self._rebuild_pickers((), ())
+
+    def _rebuild_pickers(self, parameters: Tuple[str, ...], places: Tuple[str, ...]) -> None:
+        _clear(self._pickers_form)
+        self.place_pickers = {}
+        self._places_offered = None
+        for parameter in parameters:
+            picker = QComboBox()
+            picker.setObjectName('picker')
+            picker.addItems(list(places))
+            row = QHBoxLayout()
+            label = QLabel(parameter)
+            label.setObjectName('pose')
+            row.addWidget(label)
+            row.addWidget(picker, 1)
+            self._pickers_form.addLayout(row)
+            self.place_pickers[parameter] = picker
+            self._places_offered = picker
+
+    def _play_chosen_sequence(self) -> None:
+        parameters = tuple(self.place_pickers)
+        places = tuple(picker.currentText() for picker in self.place_pickers.values())
+        self._play_sequence(self._sequence_choice, parameters, places)
+
+    def _render_actuators(self, view: ScreenView) -> None:
+        readings = {reading.name: reading for reading in view.actuators}
+        names = tuple(self._actuator_configs) or tuple(readings)
+        if tuple(self.actuator_buttons) != names:
+            self._rebuild_choices(
+                self._actuator_group, self._actuator_list, self.actuator_buttons, names,
+                self._choose_actuator,
+            )
+        if self._actuator_choice not in names:
+            self._choose_actuator(names[0] if names else '')
+        for name, button in self.actuator_buttons.items():
+            reading = readings.get(name)
+            button.setText(f'{name}\n{reading.value:.3f}' if reading else f'{name}\n—')
+            button.setChecked(name == self._actuator_choice)
+        name = self._actuator_choice
+        reading = readings.get(name)
+        config = self._actuator_configs.get(name)
+        if name and name not in self._jog_target and reading is not None:
+            self._jog_target[name] = reading.value
+        self.actuator_hint.setText(view.actuator_hint)
+        self.actuator_hint.setVisible(bool(view.actuator_hint))
+        self.actuator_title.setText(name or 'Aucun actionneur')
+        self.actuator_value.setText('—' if reading is None else f'{reading.value:.3f}')
+        if config is None:
+            self.actuator_kind.setText('')
+        else:
+            loop = ('mesuré par la carte' if config.feedback
+                    else 'boucle ouverte : valeur commandée, rien n’est mesuré')
+            self.actuator_kind.setText(
+                f'{loop} · de {config.minimum:g} à {config.maximum:g}',
+            )
+        target = self._jog_target.get(name)
+        self.jog_target.setText('cible —' if target is None else f'cible {target:.3f}')
+        movable = view.can_move_actuators and config is not None and target is not None
+        for button in (*self.position_buttons.values(), self.jog_down, self.jog_up):
+            button.setEnabled(movable)
+        _show_result(self.move_status, view.move_status, view.move_level)
+
+    def _choose_actuator(self, name: str) -> None:
+        self._actuator_choice = name
+        _clear(self._positions_grid)
+        self.position_buttons = {}
+        config = self._actuator_configs.get(name)
+        for index, (position, value) in enumerate(
+            config.positions.items() if config is not None else (),
+        ):
+            button = _button(f'{position}\n{value:g}', 'choice')
+            button.clicked.connect(
+                lambda _=False, position=position, value=value: self._go_position(
+                    position, value),
+            )
+            self._positions_grid.addWidget(button, index // 2, index % 2)
+            self.position_buttons[position] = button
+
+    def _go_position(self, position: str, value: float) -> None:
+        self._jog_target[self._actuator_choice] = value
+        self._move_actuator(self._actuator_choice, position, value)
+
+    def _set_jog_step(self, step: float) -> None:
+        self._jog_step = step
+
+    def _jog(self, direction: float) -> None:
+        """Nudge the target by one step, inside robot.yaml's bounds, and send it."""
+        name = self._actuator_choice
+        config = self._actuator_configs.get(name)
+        target = self._jog_target.get(name)
+        if config is None or target is None:
+            return
+        target = min(config.maximum, max(config.minimum, target + direction * self._jog_step))
+        self._jog_target[name] = round(target, 6)
+        self._move_actuator(name, '', self._jog_target[name])
+
+    def _rebuild_choices(
+        self, group: QButtonGroup, column: QVBoxLayout, buttons: Dict[str, QPushButton],
+        names: Tuple[str, ...], choose: Callable[[str], None],
+    ) -> None:
+        for button in buttons.values():
+            group.removeButton(button)
+            button.deleteLater()
+        buttons.clear()
+        for name in names:
+            button = _button(name, 'choice')
+            button.setCheckable(True)
+            button.clicked.connect(lambda _=False, name=name: choose(name))
+            group.addButton(button)
+            column.addWidget(button)
+            buttons[name] = button
+
+
+def _scrolling(content: QBoxLayout, card: bool = False) -> QScrollArea:
+    """Put a column in a scroll area a finger drags, as on a phone; a card if asked."""
+    inner = QFrame() if card else QWidget()
+    if card:
+        inner.setObjectName('card')
+        content.setContentsMargins(16, 14, 16, 14)
+    else:
+        content.setContentsMargins(0, 0, 0, 0)
+    inner.setLayout(content)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setWidget(inner)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    QScroller.grabGesture(scroll.viewport(), QScroller.ScrollerGestureType.LeftMouseButtonGesture)
+    return scroll
+
+
+def _clear(layout: QBoxLayout) -> None:
+    """Remove and delete everything a layout holds, nested layouts included."""
+    while layout.count():
+        item = layout.takeAt(0)
+        widget, nested = item.widget(), item.layout()
+        if widget is not None:
+            # Off the screen now, deleted once Qt is done with it.
+            widget.setParent(None)
+            widget.deleteLater()
+        elif nested is not None:
+            _clear(nested)
+
+
+def _show_result(label: QLabel, text: str, level: Optional[Level]) -> None:
+    label.setText(text)
+    label.setVisible(bool(text))
+    _set_flag(label, 'tone', level.value if level is not None else '')

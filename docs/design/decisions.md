@@ -753,8 +753,19 @@ seule, avec la carte et le temps restant, jusqu'au nouveau match, qui ramène à
 l'étape 1. L'écran impose son **propre thème sombre** (style Fusion, palette et
 feuille de style), si bien que le thème du bureau, clair ou sombre, ne peut
 plus rendre un bouton illisible. L'état des étapes et la navigation sont des
-logiques pures (`screen_model.py`, `pages.py`), testées sans Qt. Les pages
-Séquences et Actionneurs (ADR-031) s'y ajouteront.
+logiques pures (`screen_model.py`, `pages.py`), testées sans Qt.
+
+Sous les étapes, une entrée **Outils** mène à trois pages, chacune avec un
+retour « ‹ Outils » : **Carte** ; **Séquences**, qui joue une séquence du
+thème choisi avec ses lieux (`strategy/run_sequence`, ADR-031) et l'arrête,
+depuis « Tester une séquence » de l'étape Stratégie aussi ; **Actionneurs**,
+qui montre chaque actionneur en direct (`actuators/state`), l'envoie à ses
+positions nommées et l'ajuste pas à pas (0,01 ou 0,1, dans les bornes de
+`robot.yaml`) pour trouver les valeurs à recopier à la main dans `robot.yaml`
+(ADR-033). L'écran n'écrit jamais `robot.yaml`. Une séquence jouée déplace le
+robot : l'étape Recalage repasse « à refaire » et propose « Relancer ici ».
+Une seule chose bouge à la fois : pendant une séquence, ni recalage ni
+changement de couleur ou de stratégie.
 
 ---
 
@@ -1092,10 +1103,16 @@ Elle remplace `SetActuator`, réservé et jamais servi.
   son bras en même temps. Actionneur et position sont des littéraux (un
   paramètre de séquence est un lieu, ADR-031), vérifiés au démarrage contre
   `robot.yaml`.
+- **État publié.** Le HAL publie tous les actionneurs sur `actuators/state`
+  (`ActuatorStates`) à 10 Hz : valeur mesurée ou commandée, et laquelle. Un
+  topic muet veut dire carte ou HAL absents.
 - **Simulation en état seulement.** Le nœud `sim_actuators` de
   `galileo_hal_sim` fait avancer chaque mécanisme à sa vitesse et lit la
   permission dans le `hal/status` du HAL (périmé au-delà de 0,5 s : refus).
   Rien n'est dessiné ni simulé physiquement dans Gazebo.
+- **Réglage à l'écran.** La page Actionneurs de l'écran opérateur (ADR-026)
+  envoie les positions nommées et ajuste pas à pas ; les valeurs trouvées se
+  recopient à la main dans `robot.yaml`.
 
 **Raisons.**
 - **Le thème 2027 est inconnu** : des noms et des positions nommées suffisent

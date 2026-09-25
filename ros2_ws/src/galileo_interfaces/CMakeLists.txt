@@ -19,6 +19,8 @@ set(msg_files
   "msg/MatchState.msg"
   "msg/SequenceInfo.msg"
   "msg/StrategyState.msg"
+  "msg/ActuatorState.msg"
+  "msg/ActuatorStates.msg"
 )
 set(srv_files
   "srv/SetLeds.srv"

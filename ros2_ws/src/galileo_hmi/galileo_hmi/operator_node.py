@@ -24,21 +24,32 @@ from typing import Any, Dict, Optional, Tuple
 from action_msgs.msg import GoalStatus
 from galileo_config import installed_config_paths, load_project_config, ProjectConfig
 from galileo_hmi.screen_model import (
+    ActuatorReading,
     MatchAction,
     MatchInfo,
     MatchPhase,
+    MOVE_COMMANDED,
+    MOVE_REACHED,
     OUTCOME_SUCCEEDED,
     Phase,
     Place,
     Placement,
     RobotState,
+    RUN_SUCCEEDED,
     ScanSnapshot,
     SequenceState,
     Side,
     SIDE_NAMES,
+    ToolState,
 )
-from galileo_interfaces.action import CalibrateStart
-from galileo_interfaces.msg import HalStatus, LocalizationState, MatchState, StrategyState
+from galileo_interfaces.action import CalibrateStart, MoveActuator, RunSequence
+from galileo_interfaces.msg import (
+    ActuatorStates,
+    HalStatus,
+    LocalizationState,
+    MatchState,
+    StrategyState,
+)
 from galileo_interfaces.srv import (
     EmergencyStop,
     SelectStrategy,
@@ -60,6 +71,8 @@ from std_srvs.srv import Trigger
 RESET_TIMEOUT = 10.0
 # A scan older than a few revolutions no longer shows what is around.
 SCAN_MAX_AGE = 0.5
+# The HAL publishes its actuators at 10 Hz: older, the board or HAL is gone.
+ACTUATORS_MAX_AGE = 0.5
 
 
 class OperatorNode(Node):
@@ -83,6 +96,12 @@ class OperatorNode(Node):
         self._match: Optional[MatchState] = None
         self._strategy: Optional[StrategyState] = None
         self._scan_received = 0.0
+        self._actuators: Tuple[ActuatorReading, ...] = ()
+        self._actuators_received = 0.0
+        self._tools = ToolState()
+        self._run: Any = None
+        # Only the latest move speaks: jogging preempts the ones before.
+        self._move_serial = 0
         state_qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
@@ -101,6 +120,13 @@ class OperatorNode(Node):
         # galileo_strategy holds the theme the same way.
         self.create_subscription(StrategyState, 'strategy/state', self._on_strategy, state_qos)
         self._select_strategy = self.create_client(SelectStrategy, 'strategy/select')
+        # Tools: a sequence of the theme played alone, an actuator moved.
+        self._run_sequence = ActionClient(self, RunSequence, 'strategy/run_sequence')
+        self._move = ActionClient(self, MoveActuator, 'actuators/move')
+        self.create_subscription(
+            ActuatorStates, 'actuators/state', self._on_actuators,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+        )
         self._arm = self.create_client(Trigger, 'match/arm')
         self._new_match = self.create_client(Trigger, 'match/reset')
         # Simulation only, like sim/place_robot: the hand on the start cord.
@@ -142,8 +168,11 @@ class OperatorNode(Node):
             scan = self._scan if fresh else None
             match = self._match
             strategy = self._strategy
+            live = time.monotonic() - self._actuators_received <= ACTUATORS_MAX_AGE
+            actuators = self._actuators if live else ()
         return replace(
             robot, calibration_available=self._calibrate.server_is_ready(), scan=scan,
+            actuators=actuators,
             match=self._match_info(match),
             sim_start_cord=self._start_cord.service_is_ready(),
             **self._strategy_fields(strategy),
@@ -166,6 +195,9 @@ class OperatorNode(Node):
             'yellow_places': places(message.yellow_places),
             'blue_places': places(message.blue_places),
             'route': tuple(message.route),
+            'sequences': tuple(
+                (str(info.name), tuple(info.parameters)) for info in message.sequences
+            ),
         }
 
     def _match_info(self, message: Optional[MatchState]) -> Optional[MatchInfo]:
@@ -358,6 +390,122 @@ class OperatorNode(Node):
     def _notify(self, notice: str) -> None:
         with self._lock:
             self._sequence = replace(self._sequence, notice=notice)
+
+    def tool_state(self) -> ToolState:
+        """Return the last sequence played and actuator moved from the tools."""
+        with self._lock:
+            return self._tools
+
+    def _on_actuators(self, message: ActuatorStates) -> None:
+        readings = tuple(
+            ActuatorReading(str(state.name), float(state.value), bool(state.measured),
+                            bool(state.moving))
+            for state in message.actuators
+        )
+        with self._lock:
+            self._actuators = readings
+            self._actuators_received = time.monotonic()
+
+    def play_sequence(
+        self, name: str, parameters: Tuple[str, ...], places: Tuple[str, ...],
+    ) -> None:
+        """Play one sequence of the chosen theme alone; the strategy decides."""
+        if not self._run_sequence.server_is_ready():
+            with self._lock:
+                self._tools = replace(
+                    self._tools, run_phase=Phase.FAILED, run_name=name, run_code=None,
+                    run_detail='le moteur de stratégie ne répond pas',
+                )
+            return
+        goal = RunSequence.Goal()
+        goal.sequence = name
+        goal.parameters = list(parameters)
+        goal.places = list(places)
+        with self._lock:
+            if self._tools.run_phase in (Phase.SENDING, Phase.RUNNING):
+                return
+            self._tools = replace(
+                self._tools, run_phase=Phase.SENDING, run_name=name, run_code=None,
+                run_detail='',
+            )
+            # Whatever the start sequence vouched for, the robot is about to move.
+            self._sequence = replace(self._sequence, robot_moved=True)
+        self._run_sequence.send_goal_async(goal).add_done_callback(self._on_run_accepted)
+
+    def _on_run_accepted(self, future: Any) -> None:
+        handle = future.result()
+        if handle is None or not handle.accepted:
+            self._end_run(None, 'refusée par le moteur de stratégie')
+            return
+        with self._lock:
+            self._run = handle
+            self._tools = replace(self._tools, run_phase=Phase.RUNNING)
+        handle.get_result_async().add_done_callback(self._on_run_result)
+
+    def _on_run_result(self, future: Any) -> None:
+        response = future.result()
+        if response is None:
+            self._end_run(None, 'résultat perdu')
+            return
+        self._end_run(int(response.result.code), str(response.result.detail))
+
+    def _end_run(self, code: Optional[int], detail: str) -> None:
+        with self._lock:
+            self._run = None
+            self._tools = replace(
+                self._tools,
+                run_phase=Phase.SUCCEEDED if code == RUN_SUCCEEDED else Phase.FAILED,
+                run_code=code, run_detail=detail,
+            )
+
+    def stop_sequence(self) -> None:
+        """Ask the sequence playing to stop; its result says it was stopped."""
+        with self._lock:
+            run = self._run
+        if run is not None:
+            run.cancel_goal_async()
+
+    def move_actuator(self, actuator: str, position: str, value: float) -> None:
+        """Move one actuator to a named position, or to a value when none."""
+        goal = MoveActuator.Goal()
+        goal.actuator, goal.position, goal.value = actuator, position, float(value)
+        with self._lock:
+            self._move_serial += 1
+            serial = self._move_serial
+            self._tools = replace(
+                self._tools, move_phase=Phase.SENDING, move_actuator=actuator,
+                move_code=None, move_detail='',
+            )
+        if not self._move.server_is_ready():
+            self._end_move(serial, None, 'le HAL ne sert pas les actionneurs', value)
+            return
+
+        def finished(future: Any) -> None:
+            response = future.result()
+            if response is None:
+                self._end_move(serial, None, 'résultat perdu', value)
+                return
+            result = response.result
+            self._end_move(serial, int(result.code), str(result.detail), float(result.value))
+
+        def accepted(future: Any) -> None:
+            handle = future.result()
+            if handle is None or not handle.accepted:
+                self._end_move(serial, None, 'goal refusé', value)
+                return
+            handle.get_result_async().add_done_callback(finished)
+
+        self._move.send_goal_async(goal).add_done_callback(accepted)
+
+    def _end_move(self, serial: int, code: Optional[int], detail: str, value: float) -> None:
+        with self._lock:
+            if serial != self._move_serial:
+                return
+            done = code in (MOVE_REACHED, MOVE_COMMANDED)
+            self._tools = replace(
+                self._tools, move_phase=Phase.SUCCEEDED if done else Phase.FAILED,
+                move_code=code, move_detail=detail, move_value=value,
+            )
 
     def cancel_sequence(self) -> None:
         """Ask the running sequence to stop; the result reports CANCELED."""

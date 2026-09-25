@@ -14,7 +14,7 @@
 
 """Page order of the operator screen, without Qt."""
 
-from galileo_hmi.pages import Navigator, next_step, Page, PURPOSE, STEPS
+from galileo_hmi.pages import Navigator, next_step, Page, PURPOSE, section, STEPS, TOOLS
 
 
 def test_the_preparation_is_ordered_and_ends_with_the_match() -> None:
@@ -53,3 +53,12 @@ def test_a_new_match_starts_again_from_the_first_step() -> None:
     pages.set_locked(True)
     pages.set_locked(False)
     assert pages.current is Page.COLOUR
+
+
+def test_tools_sit_under_the_tools_entry_of_the_rail() -> None:
+    assert TOOLS == (Page.MAP, Page.SEQUENCES, Page.ACTUATORS)
+    for tool in TOOLS:
+        assert section(tool) is Page.TOOLS
+        assert next_step(tool) is None
+    assert section(Page.TOOLS) is Page.TOOLS
+    assert section(Page.CALIBRATION) is Page.CALIBRATION

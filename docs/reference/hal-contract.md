@@ -159,7 +159,9 @@ d'urgence), `INTERRUPTED` si elle tombe en route. En boucle fermée, `REACHED`
 exige la mesure dans la tolérance, sinon `BLOCKED` au-delà d'une fois et demie
 la course plus 0,5 s, l'actionneur tenu là où il est. En boucle ouverte,
 `COMMANDED` dit seulement que la commande a été tenue le temps de la course.
-Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. En
+Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. Le HAL
+publie tous les actionneurs sur `actuators/state` (`ActuatorStates`, 10 Hz) :
+valeur, mesurée ou seulement commandée, et mouvement en cours. En
 simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
 servira depuis la carte actionneurs.
 

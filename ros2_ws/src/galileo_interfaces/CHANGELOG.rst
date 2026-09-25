@@ -11,6 +11,7 @@ Forthcoming
 * Add simulation-private SimPlaceRobot: the operator's hands in Gazebo.
 * Replace the reserved, never served SetActuator service with the MoveActuator
   action: actuators and positions named in robot.yaml, closed or open loop.
+* Add ActuatorStates, published by the HAL on actuators/state.
 
 0.2.0 (2026-09-11)
 ------------------

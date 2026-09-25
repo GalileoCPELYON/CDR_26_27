@@ -63,8 +63,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   par `sim_actuators`, en état seulement, sur la permission de mouvement du
   HAL ; feuille `MoveActuator` vérifiée au démarrage. Deux actionneurs
   **provisoires** (`arm`, `vacuum`) en attendant le thème 2027. Acceptation
-  Gazebo : atteint, commandé, refus, préemption, arrêt d'urgence en route,
-  refus armé, séquence `PickUp`.
+  Gazebo : atteint, commandé, état publié sur `actuators/state`, refus,
+  préemption, arrêt d'urgence en route, refus armé, séquence `PickUp`.
+- **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
+  Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
+  l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en
+  direct, positions nommées, ajustement pas à pas dans les bornes, valeurs à
+  recopier dans `robot.yaml`). Nœud de l'écran vérifié contre le bringup
+  Gazebo ; logique d'affichage et boutons testés hors écran.
 - **Stratégie** `galileo_strategy` (ADR-006, ADR-030), premier paquet C++ :
   moteur BehaviorTree.CPP v4 qui joue l'arbre d'un thème pendant le match
   seulement, avec la couleur du match. Thème = `tree.xml` et `points.yaml`

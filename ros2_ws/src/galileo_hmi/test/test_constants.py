@@ -19,16 +19,21 @@ from galileo_hmi.screen_model import (
     ESTIMATE_KEPT,
     HAL_STATES,
     MatchPhase,
+    MOVE_COMMANDED,
+    MOVE_REACHED,
+    MOVE_RESULTS,
     OUTCOME_ADVICE,
     OUTCOME_SUCCEEDED,
     Placement,
+    RUN_RESULTS,
+    RUN_SUCCEEDED,
     Side,
     STEP_DECLARE,
     STEP_DOCK,
     STEP_REACH_STAGING,
     STEP_REACH_START,
 )
-from galileo_interfaces.action import CalibrateStart
+from galileo_interfaces.action import CalibrateStart, MoveActuator, RunSequence
 from galileo_interfaces.msg import HalStatus, MatchState, MotionOutcome
 
 
@@ -72,3 +77,19 @@ def test_match_phases_match_match_state() -> None:
         MatchState.RUNNING, MatchState.FINISHED,
     ]
     assert END_EMERGENCY_STOP == MatchState.END_EMERGENCY_STOP
+
+
+def _codes(result: type) -> dict:
+    return {
+        name: value for name, value in vars(result).items()
+        if name.isupper() and isinstance(value, int) and name != 'UNKNOWN'
+    }
+
+
+def test_tool_results_match_run_sequence_and_move_actuator() -> None:
+    assert RUN_SUCCEEDED == RunSequence.Result.SUCCEEDED
+    assert set(RUN_RESULTS) == set(_codes(RunSequence.Result).values())
+    assert (MOVE_REACHED, MOVE_COMMANDED) == (
+        MoveActuator.Result.REACHED, MoveActuator.Result.COMMANDED,
+    )
+    assert set(MOVE_RESULTS) == set(_codes(MoveActuator.Result).values())

@@ -120,6 +120,26 @@ QPushButton#yellow:disabled:!checked, QPushButton#blue:disabled:!checked {{
 }}
 
 QPushButton#choice {{ text-align: left; padding-left: 16px; }}
+QPushButton#tile {{ min-height: 84px; text-align: left; padding: 8px 18px; font-size: 18px; }}
+QPushButton#back {{ min-height: 44px; padding: 0 12px; font-size: 16px; }}
+QPushButton#jog {{ min-width: 64px; font-size: 28px; }}
+QLabel#reading {{ font-size: 34px; font-weight: bold; }}
+QLabel#target {{ font-size: 17px; color: {MUTED}; }}
+QLabel#result {{ font-size: 15px; color: {MUTED}; }}
+QLabel#result[tone="ok"] {{ color: {OK}; }}
+QLabel#result[tone="warn"] {{ color: {WARN}; }}
+QLabel#result[tone="error"] {{ color: {ERROR}; }}
+QComboBox#picker {{
+    min-height: 52px; padding: 0 14px; border-radius: 10px; font-size: 18px;
+    border: 2px solid {BORDER}; background: {RAISED}; color: {TEXT};
+}}
+QComboBox#picker:disabled {{ color: {FAINT}; background: {SURFACE}; }}
+QComboBox#picker::drop-down {{ width: 36px; border: none; }}
+QComboBox#picker QAbstractItemView {{
+    background: {RAISED}; color: {TEXT}; selection-background-color: {ACCENT};
+    border: 2px solid {BORDER}; outline: none;
+}}
+QComboBox#picker QAbstractItemView::item {{ min-height: 48px; padding: 0 12px; }}
 QPushButton#choice:checked {{ border-color: {ACCENT}; background: {RAISED}; }}
 QPushButton#toggle:checked {{ border-color: {ACCENT}; }}
 QScrollArea {{ border: none; }}

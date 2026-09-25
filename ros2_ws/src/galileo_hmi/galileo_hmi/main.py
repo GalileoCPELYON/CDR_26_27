@@ -56,13 +56,18 @@ def main() -> None:
         config=node.project_config(), table_image=node.table_image,
         match_action=node.match_action,
         select_strategy=node.select_strategy,
+        play_sequence=node.play_sequence,
+        stop_sequence=node.stop_sequence,
+        move_actuator=node.move_actuator,
     )
 
     def refresh() -> None:
         if not rclpy.ok():
             app.quit()
             return
-        window.render(present(node.robot_state(), node.sequence_state(), window.side))
+        window.render(present(
+            node.robot_state(), node.sequence_state(), window.side, node.tool_state(),
+        ))
 
     timer = QTimer()
     timer.timeout.connect(refresh)
