@@ -144,11 +144,12 @@ class TestLidar(unittest.TestCase):
             bearing = math.atan2(math.sin(heading), math.cos(heading))
             # Wait for scans rendered after the mast appeared.
             deadline = time.monotonic() + 10.0
-            while True:
-                ranges = _median_ranges(recorder.collect(SCANS_PER_CHECK))
-                if any(math.isfinite(r) for r in ranges):
-                    break
+            while not any(math.isfinite(r) for r in _median_ranges(recorder.collect(1))):
                 self.assertLess(time.monotonic(), deadline, 'the mast never appeared')
+            # Then measure on scans that all see it: a median over a batch
+            # straddling its appearance keeps only the few scans with the mast,
+            # and their noise.
+            ranges = _median_ranges(recorder.collect(SCANS_PER_CHECK))
 
             half_width = math.asin(MAST_RADIUS / distance) + first.angle_increment
             hits = {
