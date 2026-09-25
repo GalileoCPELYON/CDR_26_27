@@ -1,12 +1,11 @@
 <?xml version="1.0"?>
 <!--
-  Arbre de démonstration, sans action de jeu : un tour de trois lieux, puis
-  retour dans la salle du trône (règlement 2027, E.3 : le robot doit y être
-  arrêté à la fin du match). Le tour cède la place au retour dès qu'il reste
-  moins de 25 s, ou dès qu'une étape échoue.
+  Écrit par galileo_strategy_editor : le tour se joue tant qu'il reste plus de
+  25 s, puis, ou dès qu'une étape échoue, retour à « start »
+  (règlement 2027, E.3 : robot arrêté dans la salle du trône à la fin).
 -->
-<root BTCPP_format="4" main_tree_to_execute="Demo">
-  <BehaviorTree ID="Demo">
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
     <Sequence>
       <Fallback name="tour_while_time_remains">
         <ReactiveSequence>
@@ -15,6 +14,13 @@
             <NavigateTo target="tour_a"/>
             <NavigateTo target="tour_b"/>
             <NavigateTo target="tour_c"/>
+            <NavigateTo target="lieu_1"/>
+            <NavigateTo target="lieu_2"/>
+            <NavigateTo target="lieu_3"/>
+            <NavigateTo target="lieu_4"/>
+            <NavigateTo target="lieu_5"/>
+            <NavigateTo target="lieu_6"/>
+            <NavigateTo target="lieu_7"/>
           </Sequence>
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>
