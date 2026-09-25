@@ -756,7 +756,7 @@ plus rendre un bouton illisible. L'état des étapes et la navigation sont des
 logiques pures (`screen_model.py`, `pages.py`), testées sans Qt.
 
 Sous les étapes, une entrée **Outils** mène à trois pages, chacune avec un
-retour « ‹ Outils » : **Carte** ; **Séquences**, qui joue une séquence du
+bouton retour « ← » vers les outils : **Carte** ; **Séquences**, qui joue une séquence du
 thème choisi avec ses lieux (`strategy/run_sequence`, ADR-031) et l'arrête,
 depuis « Tester une séquence » de l'étape Stratégie aussi ; **Actionneurs**,
 qui montre chaque actionneur en direct (`actuators/state`), l'envoie à ses

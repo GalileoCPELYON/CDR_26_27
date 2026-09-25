@@ -191,7 +191,8 @@ class OperatorWindow(QWidget):
 
         self.title = _label('title')
         # A tool leads back to the tools page, and only a tool.
-        self.back = _button('‹  Outils', 'back')
+        self.back = _button('←', 'back')
+        self.back.setToolTip('Retour aux outils')
         self.back.clicked.connect(lambda: self.go_to(Page.TOOLS))
         self.status = QLabel()
         self.status.setObjectName('status')

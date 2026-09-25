@@ -121,7 +121,10 @@ QPushButton#yellow:disabled:!checked, QPushButton#blue:disabled:!checked {{
 
 QPushButton#choice {{ text-align: left; padding-left: 16px; }}
 QPushButton#tile {{ min-height: 84px; text-align: left; padding: 8px 18px; font-size: 18px; }}
-QPushButton#back {{ min-height: 44px; padding: 0 12px; font-size: 16px; }}
+QPushButton#back {{
+    min-height: 44px; max-height: 44px; min-width: 44px; max-width: 44px;
+    padding: 0; border-radius: 22px; font-size: 22px;
+}}
 QPushButton#jog {{ min-width: 64px; font-size: 28px; }}
 QLabel#reading {{ font-size: 34px; font-weight: bold; }}
 QLabel#target {{ font-size: 17px; color: {MUTED}; }}

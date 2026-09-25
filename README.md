@@ -455,7 +455,7 @@ soit celui du bureau.
    vrai cordon. Une fois armé, l'écran reste sur cette page, en lecture seule,
    avec la carte et le temps restant.
 
-Sous les étapes, **Outils** ouvre trois pages, avec « ‹ Outils » pour revenir :
+Sous les étapes, **Outils** ouvre trois pages, avec « ← » pour revenir aux outils :
 
 - **Carte** : la vue de dessus décrite plus bas ;
 - **Séquences** : choisir une séquence du thème et ses lieux, **Jouer**,
