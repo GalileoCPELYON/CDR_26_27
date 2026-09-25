@@ -28,6 +28,7 @@ from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 import launch_testing.actions
 import rclpy
+from rclpy.action import ActionClient
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_srvs.srv import Trigger
@@ -152,6 +153,19 @@ def run_match() -> None:
 
         assert probe.call(probe.new_match, Trigger.Request()).success
         _cord(probe, inserted=True)
+        probe.wait_for(lambda: probe.in_state(MatchState.PREPARING), 2.0, 'a new match')
+        # The demo strategy drove a whole match: the envelope has grown, and
+        # only a start sequence tightens it again (ADR-028), rerun where the
+        # robot stands as the operator would.
+        calibration = ActionClient(probe, CalibrateStart, 'localization/calibrate_start')
+        assert calibration.wait_for_server(timeout_sec=10.0)
+        again = CalibrateStart.Goal()
+        again.side = YELLOW
+        again.placement = CalibrateStart.Goal.KEEP_ESTIMATE
+        handle = wait_goal(probe, calibration.send_goal_async(again), timeout=5.0)
+        assert handle.accepted
+        result = wait_goal(probe, handle.get_result_async(), timeout=90.0).result
+        assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
         probe.wait_for(
             lambda: probe.in_state(MatchState.PREPARING) and not probe.match.arm_blockers,
             PERMIT_SETTLE + 2.0, 'a new armable match',
