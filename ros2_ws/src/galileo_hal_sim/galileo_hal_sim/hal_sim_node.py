@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 import threading
 import time
-from typing import Any, Callable, Optional, Tuple
+from typing import Any, Awaitable, Callable, Optional, Tuple
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from galileo_config.geometry import (
@@ -67,11 +67,11 @@ from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.task import Future
 from std_msgs.msg import Bool
 from tf2_ros import TransformBroadcaster
 
@@ -129,15 +129,6 @@ class HalSim(Node):
         # being built.
         self._actions_ready = False
 
-        # Every periodic or streaming callback owns a mutually exclusive group:
-        # they must run concurrently with each other, but never concurrently
-        # with themselves. A shared reentrant group lets the executor apply two
-        # odometry samples out of order and publish a stale pose.
-        odom_callbacks = MutuallyExclusiveCallbackGroup()
-        pose_callbacks = MutuallyExclusiveCallbackGroup()
-        health_callbacks = MutuallyExclusiveCallbackGroup()
-        estop_callbacks = MutuallyExclusiveCallbackGroup()
-        readiness_callbacks = MutuallyExclusiveCallbackGroup()
         command_qos = QoSProfile(
             depth=1,
             # A velocity heartbeat must never back-pressure odometry or e-stop
@@ -189,29 +180,14 @@ class HalSim(Node):
             'sim/odom_raw',
             self._on_raw_odom,
             raw_odom_qos,
-            callback_group=odom_callbacks,
         )
-        self.create_service(
-            EmergencyStop,
-            'emergency_stop',
-            self._on_emergency_stop,
-            callback_group=estop_callbacks,
-        )
-
-        authority_callbacks = MutuallyExclusiveCallbackGroup()
-        self.create_service(
-            MotionLease, 'motion/lease', self._on_lease,
-            callback_group=authority_callbacks,
-        )
-        self.create_service(
-            SetMotionPermit, 'motion/permit', self._on_permit,
-            callback_group=authority_callbacks,
-        )
-        # Its own group: the reply waits for the declared pose to be published,
-        # and lease renewals must not queue behind that wait.
+        self.create_service(EmergencyStop, 'emergency_stop', self._on_emergency_stop)
+        self.create_service(MotionLease, 'motion/lease', self._on_lease)
+        self.create_service(SetMotionPermit, 'motion/permit', self._on_permit)
+        # A coroutine: the reply waits for the declared pose to be published,
+        # and lease renewals keep being served meanwhile.
         self.create_service(
             InitializePose, 'localization/initialize', self._on_initialize_pose,
-            callback_group=MutuallyExclusiveCallbackGroup(),
         )
         self._stop()
         self._publish_estop_state()
@@ -222,19 +198,14 @@ class HalSim(Node):
         self.create_timer(
             self._control_period,
             self._publish_latest_public_pose,
-            callback_group=pose_callbacks,
             clock=self._steady_clock,
         )
-        self.create_timer(
-            0.1,
-            self._publish_health,
-            callback_group=health_callbacks,
-            clock=self._steady_clock,
-        )
-        self.create_timer(
+        self.create_timer(0.1, self._publish_health, clock=self._steady_clock)
+        # Cancelled once the servers exist: a 50 Hz tick that only returns
+        # would cost the executor as much as the odometry path itself.
+        self._readiness_timer = self.create_timer(
             self._control_period,
             self._advertise_when_ready,
-            callback_group=readiness_callbacks,
             clock=self._steady_clock,
         )
         self._publish_health()
@@ -419,7 +390,7 @@ class HalSim(Node):
             self._stop()
         return response
 
-    def _on_initialize_pose(self, request: Any, response: Any) -> Any:
+    async def _on_initialize_pose(self, request: Any, response: Any) -> Any:
         pose = Pose(float(request.pose.x), float(request.pose.y), float(request.pose.theta))
         bounds = (
             float(request.error_bound_x),
@@ -448,7 +419,7 @@ class HalSim(Node):
                     if revision < 0:
                         response.detail = 'no odometry sample to anchor the declaration'
         if revision >= 0:
-            response.accepted = self._await_published_correction(revision)
+            response.accepted = await self._await_published_correction(revision)
             response.detail = (
                 'declared pose published' if response.accepted
                 else 'declared pose was not published within the odometry freshness budget'
@@ -522,26 +493,25 @@ class HalSim(Node):
 
     def _advertise_when_ready(self) -> None:
         """Advertise motion actions off the odometry path, once it is fresh."""
-        # Building four action servers creates a dozen RMW entities and takes
-        # hundreds of milliseconds. Doing it from inside the odometry callback
-        # froze ingestion for that whole time, because odometry runs on a
-        # mutually exclusive group: the HAL announced READY and then rejected
-        # the very first goal for odometry older than its own freshness budget.
-        # On its own group the construction can no longer starve the very
-        # measurement it is waiting for.
+        # Building four action servers creates a dozen RMW entities. Doing it
+        # from inside the odometry callback once made the HAL announce READY
+        # and then reject the very first goal for odometry older than its own
+        # freshness budget. From a timer, the samples queued meanwhile are
+        # ingested before any goal can be admitted.
         if self._actions_ready:
             return
         pose, age = self._pose_snapshot()
         if pose is None or age > self._odom_stale_timeout:
             return
         self._ensure_action_servers()
+        if self._actions_ready:
+            self._readiness_timer.cancel()
 
     def _ensure_action_servers(self) -> None:
         """Advertise motion actions exactly once, after odometry is available."""
         with self._action_lock:
             if self._goto_server is not None:
                 return
-            callbacks = ReentrantCallbackGroup()
             self._goto_server = ActionServer(
                 self,
                 GoToPose,
@@ -549,7 +519,6 @@ class HalSim(Node):
                 execute_callback=self._execute_goto,
                 goal_callback=self._admit_goto,
                 cancel_callback=self._accept_cancel,
-                callback_group=callbacks,
             )
             self._rotate_server = ActionServer(
                 self,
@@ -558,7 +527,6 @@ class HalSim(Node):
                 execute_callback=self._execute_rotate,
                 goal_callback=self._admit_rotate,
                 cancel_callback=self._accept_cancel,
-                callback_group=callbacks,
             )
             self._translate_server = ActionServer(
                 self,
@@ -567,7 +535,6 @@ class HalSim(Node):
                 execute_callback=self._execute_translate,
                 goal_callback=self._admit_translate,
                 cancel_callback=self._accept_cancel,
-                callback_group=callbacks,
             )
             self._recalibrate_server = ActionServer(
                 self,
@@ -576,7 +543,6 @@ class HalSim(Node):
                 execute_callback=self._execute_recalibrate,
                 goal_callback=self._admit_recalibrate,
                 cancel_callback=self._accept_cancel,
-                callback_group=callbacks,
             )
             self._actions_ready = True
             self.get_logger().info('Motion action servers are READY')
@@ -720,12 +686,12 @@ class HalSim(Node):
     def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
-    def _execute_action(
+    async def _execute_action(
         self,
         goal_handle: Any,
         label: str,
         result: Any,
-        run: Callable[[], Tuple[int, str]],
+        run: Callable[[], Awaitable[Tuple[int, str]]],
     ) -> Any:
         """Run one motion action with the shared safety and cleanup boundary."""
         # Every motion action shares this body so a change to the fault,
@@ -738,7 +704,7 @@ class HalSim(Node):
                     'Translate': self._translate_timeout, 'Recalibrate': self._recalibrate_timeout,
                 }[label]
                 self._motion.start(timeout, time.monotonic())
-            code, detail = run()
+            code, detail = await run()
             if isinstance(result, Recalibrate.Result):
                 with self._pose_lock:
                     result.session_id = self._authority.session
@@ -760,7 +726,7 @@ class HalSim(Node):
         finally:
             self._finish_motion()
 
-    def _execute_motion(
+    async def _execute_motion(
         self,
         goal_handle: Any,
         label: str,
@@ -769,16 +735,16 @@ class HalSim(Node):
         feedback: Callable[[ControlStep], None],
     ) -> Any:
         """Run a single-controller motion action."""
-        def run() -> Tuple[int, str]:
+        async def run() -> Tuple[int, str]:
             controller = MotionController(self._controller_config)
             start_motion(
                 controller, self._require_pose(), self._latest_measurement_seconds(),
             )
-            return self._run_controller(goal_handle, controller, feedback)
+            return await self._run_controller(goal_handle, controller, feedback)
 
-        return self._execute_action(goal_handle, label, result, run)
+        return await self._execute_action(goal_handle, label, result, run)
 
-    def _execute_goto(self, goal_handle: Any) -> GoToPose.Result:
+    async def _execute_goto(self, goal_handle: Any) -> GoToPose.Result:
         def start_motion(
             controller: MotionController,
             pose: Pose,
@@ -798,7 +764,7 @@ class HalSim(Node):
             message.angle_remaining = float(step.angle_remaining)
             goal_handle.publish_feedback(message)
 
-        return self._execute_motion(
+        return await self._execute_motion(
             goal_handle,
             'GoToPose',
             GoToPose.Result(),
@@ -806,7 +772,7 @@ class HalSim(Node):
             feedback,
         )
 
-    def _execute_rotate(self, goal_handle: Any) -> Rotate.Result:
+    async def _execute_rotate(self, goal_handle: Any) -> Rotate.Result:
         def start_motion(
             controller: MotionController,
             pose: Pose,
@@ -823,7 +789,7 @@ class HalSim(Node):
             message.angle_remaining = float(step.angle_remaining)
             goal_handle.publish_feedback(message)
 
-        return self._execute_motion(
+        return await self._execute_motion(
             goal_handle,
             'Rotate',
             Rotate.Result(),
@@ -831,7 +797,7 @@ class HalSim(Node):
             feedback,
         )
 
-    def _execute_translate(self, goal_handle: Any) -> Translate.Result:
+    async def _execute_translate(self, goal_handle: Any) -> Translate.Result:
         def start_motion(
             controller: MotionController,
             pose: Pose,
@@ -848,7 +814,7 @@ class HalSim(Node):
             message.distance_remaining = float(step.distance_remaining)
             goal_handle.publish_feedback(message)
 
-        return self._execute_motion(
+        return await self._execute_motion(
             goal_handle,
             'Translate',
             Translate.Result(),
@@ -856,15 +822,15 @@ class HalSim(Node):
             feedback,
         )
 
-    def _execute_recalibrate(self, goal_handle: Any) -> Recalibrate.Result:
-        return self._execute_action(
+    async def _execute_recalibrate(self, goal_handle: Any) -> Recalibrate.Result:
+        return await self._execute_action(
             goal_handle,
             'Recalibrate',
             Recalibrate.Result(),
             lambda: self._run_recalibration(goal_handle),
         )
 
-    def _run_recalibration(self, goal_handle: Any) -> Tuple[int, str]:
+    async def _run_recalibration(self, goal_handle: Any) -> Tuple[int, str]:
         """Face the wall, dock against it, then correct the table pose."""
         # The goal carries only the edge (ADR-018), so the heading to hold and
         # the travel budget are both derived here from the table geometry and
@@ -888,7 +854,7 @@ class HalSim(Node):
             normalize_angle(contact.heading - pose.theta),
             self._latest_measurement_seconds(),
         )
-        code, detail = self._run_controller(
+        code, detail = await self._run_controller(
             goal_handle,
             facing,
             feedback(Recalibrate.Feedback.PHASE_FACE_WALL),
@@ -904,7 +870,7 @@ class HalSim(Node):
             budget,
             self._latest_measurement_seconds(),
         )
-        code, detail = self._run_controller(
+        code, detail = await self._run_controller(
             goal_handle,
             approach,
             feedback(Recalibrate.Feedback.PHASE_APPROACH),
@@ -939,7 +905,7 @@ class HalSim(Node):
                 f'travelled the whole {budget:.3f} m approach budget without '
                 'touching the wall; the table pose was left uncorrected',
             )
-        if not self._apply_wall_contact(contact, int(goal_handle.request.wall)):
+        if not await self._apply_wall_contact(contact, int(goal_handle.request.wall)):
             return (
                 MotionOutcome.ODOM_STALE,
                 'wall contact reached and the correction was computed, but '
@@ -950,7 +916,7 @@ class HalSim(Node):
             'sensorless wall contact inferred; uncertainty retained',
         )
 
-    def _apply_wall_contact(self, contact: WallContact, wall: int = -1) -> bool:
+    async def _apply_wall_contact(self, contact: WallContact, wall: int = -1) -> bool:
         """Move the whole correction into map -> odom and publish it."""
         with self._pose_lock:
             sample = self._latest_sample
@@ -978,9 +944,23 @@ class HalSim(Node):
             f'Wall contact corrected the table pose to x={corrected.x:.3f} '
             f'y={corrected.y:.3f} theta={corrected.theta:.3f}'
         )
-        return self._await_published_correction(correction_revision)
+        return await self._await_published_correction(correction_revision)
 
-    def _await_published_correction(
+    async def _sleep(self, duration: float) -> None:
+        """Yield to every other callback for ``duration`` of steady time."""
+        wake: Future[None] = Future()
+
+        def done() -> None:
+            if not wake.done():
+                wake.set_result(None)
+
+        timer = self.create_timer(duration, done, clock=self._steady_clock)
+        try:
+            await wake
+        finally:
+            self.destroy_timer(timer)
+
+    async def _await_published_correction(
         self,
         correction_revision: int,
     ) -> bool:
@@ -993,14 +973,14 @@ class HalSim(Node):
                 published = self._published_correction_revision
             if published >= correction_revision:
                 return True
-            time.sleep(self._control_period)
+            await self._sleep(self._control_period)
         self.get_logger().warning(
             'corrected pose was not published within the odometry freshness '
             'budget'
         )
         return False
 
-    def _run_controller(
+    async def _run_controller(
         self,
         goal_handle: Any,
         controller: MotionController,
@@ -1055,7 +1035,7 @@ class HalSim(Node):
                 if now - last_feedback >= self._feedback_period:
                     feedback(step)
                     last_feedback = now
-                time.sleep(self._control_period)
+                await self._sleep(self._control_period)
                 continue
             if step.state == StepState.SUCCEEDED:
                 return MotionOutcome.SUCCEEDED, 'motion completed'
@@ -1305,12 +1285,14 @@ class HalSim(Node):
 
 
 def main() -> None:
-    """Run the simulation HAL with concurrent safety callbacks."""
+    """Run the simulation HAL on a single, cheap executor thread."""
     rclpy.init()
     node = HalSim()
-    # One long-lived action callback must coexist with raw odometry, public
-    # pose, health, e-stop, cancellation, and action protocol callbacks.
-    executor = MultiThreadedExecutor(num_threads=8)
+    # Motion actions are coroutines that yield at every control period, so
+    # odometry, public pose, health, e-stop and cancellation interleave with
+    # them in arrival order. A multi-threaded rclpy executor spent most of the
+    # HAL's CPU waking its pool; this one leaves it to the simulator.
+    executor = EventsExecutor()
     executor.add_node(node)
     try:
         executor.spin()

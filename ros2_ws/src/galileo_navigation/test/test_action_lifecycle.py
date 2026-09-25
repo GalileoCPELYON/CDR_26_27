@@ -14,11 +14,12 @@
 
 """Failure-oriented coverage for navigation transactions and fresh state."""
 
+import asyncio
 from concurrent.futures import Future
 import threading
 import time
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Coroutine, Optional
 
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import Pose
@@ -31,10 +32,29 @@ import pytest
 from rclpy.action import GoalResponse
 
 
+def _run(coroutine: Coroutine[Any, Any, Any]) -> Any:
+    """Drive a navigation coroutine without a ROS executor."""
+    return asyncio.run(coroutine)
+
+
+async def _wait(future: Optional[Any], timeout: float) -> None:
+    """Stand in for the steady-clock timer the node waits on."""
+    deadline = time.monotonic() + timeout
+    while (future is None or not future.done()) and time.monotonic() < deadline:
+        await asyncio.sleep(0.001)
+
+
+def _node(**members: Any) -> Any:
+    """Build a partial node whose waits run on asyncio."""
+    node: Any = SimpleNamespace(_wait=_wait, **members)
+    node._await = lambda *args: Navigation._await(node, *args)
+    return node
+
+
 def test_missing_response_has_a_hard_deadline() -> None:
     started = time.monotonic()
     with pytest.raises(RouteStopped) as caught:
-        Navigation._await(Future(), 0.03)
+        _run(Navigation._await(_node(), Future(), 0.03))
     assert caught.value.code == MotionOutcome.TRANSPORT_LOST
     assert time.monotonic() - started < 0.2
 
@@ -44,7 +64,7 @@ def test_cancellation_is_observed_while_waiting_for_admission() -> None:
         raise RouteStopped(MotionOutcome.CANCELED, 'canceled')
 
     with pytest.raises(RouteStopped) as caught:
-        Navigation._await(Future(), 1.0, cancel)
+        _run(Navigation._await(_node(), Future(), 1.0, cancel))
     assert caught.value.code == MotionOutcome.CANCELED
 
 
@@ -69,17 +89,17 @@ def test_exception_after_acceptance_retains_handle_for_cleanup() -> None:
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='lease')
     release: Future[Any] = Future()
     release.set_result(SimpleNamespace(accepted=True, session_id='session'))
-    node: Any = SimpleNamespace(
+    node = _node(
         _goto=SimpleNamespace(send_goal_async=lambda _: admitted),
-        _await=Navigation._await, _transport_timeout=0.03, _waypoint_timeout=1.0,
+        _transport_timeout=0.03, _waypoint_timeout=1.0,
         _tick=lambda *_: None, _lease_request=lambda *_: release,
         get_logger=lambda: SimpleNamespace(warning=lambda _: None),
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     with pytest.raises(RuntimeError, match='result transport fault'):
-        Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx)
+        _run(Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx))
     assert tx.handle is admitted.result() and tx.unsettled
-    assert Navigation._settle(node, tx)
+    assert _run(Navigation._settle(node, tx))
     assert canceled
 
 
@@ -88,13 +108,13 @@ def test_lost_admission_is_inhibited_until_lease_expiry_and_recovery() -> None:
     tx.pending, tx.unsettled = Future(), True
     released: Future[Any] = Future()
     released.set_result(SimpleNamespace(accepted=True, session_id='session'))
-    node: Any = SimpleNamespace(
-        _await=Navigation._await, _lease_request=lambda *_: released,
+    node = _node(
+        _lease_request=lambda *_: released,
         _transport_timeout=0.01, _lease_duration=0.01, _route_lock=threading.Lock(),
         _faulted=False, get_logger=lambda: SimpleNamespace(warning=lambda _: None),
     )
     started = time.monotonic()
-    assert not Navigation._settle(node, tx)
+    assert not _run(Navigation._settle(node, tx))
     assert time.monotonic() - started >= 0.22
     assert node._faulted
 
@@ -103,12 +123,12 @@ def test_rejection_does_not_claim_an_obstacle() -> None:
     reply: Future[Any] = Future()
     reply.set_result(SimpleNamespace(accepted=False))
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='lease')
-    node: Any = SimpleNamespace(
-        _goto=SimpleNamespace(send_goal_async=lambda _: reply), _await=Navigation._await,
+    node = _node(
+        _goto=SimpleNamespace(send_goal_async=lambda _: reply),
         _transport_timeout=0.1, _tick=lambda *_: None,
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
-    code, _ = Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx)
+    code, _ = _run(Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx))
     assert code == MotionOutcome.HAL_REJECTED
     assert not tx.unsettled
 
@@ -126,15 +146,15 @@ def test_wall_departure_uses_the_route_lease_and_propagates_failure() -> None:
     admitted.set_result(SimpleNamespace(
         accepted=True, get_result_async=lambda: terminal,
     ))
-    node: Any = SimpleNamespace(
+    node = _node(
         _translate=SimpleNamespace(send_goal_async=send),
-        _await=Navigation._await, _transport_timeout=0.1, _waypoint_timeout=0.1,
+        _transport_timeout=0.1, _waypoint_timeout=0.1,
         _tick=lambda *_: None, _hal_verdict=Navigation._hal_verdict,
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
 
-    code, detail = Navigation._drive_departure(node, SimpleNamespace(), -0.10, tx)
+    code, detail = _run(Navigation._drive_departure(node, SimpleNamespace(), -0.10, tx))
 
     assert sent[0].distance == pytest.approx(-0.10)
     assert sent[0].lease_id == 'route-lease'
@@ -148,18 +168,25 @@ def test_failed_wall_departure_never_sends_a_waypoint() -> None:
     state.last_contact_wall = int(Wall.SOUTH)
     goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.2, 0.6, 0.0)))
     sent = []
-    node: Any = SimpleNamespace(
+
+    async def depart(*_: Any) -> tuple[int, str]:
+        return MotionOutcome.BLOCKED, 'rear path blocked'
+
+    async def drive(*_: Any) -> tuple[int, str]:
+        sent.append(True)
+        return MotionOutcome.SUCCEEDED, 'ok'
+
+    node = _node(
         _tick=lambda *_: None, _snapshot=lambda: state,
         _field_length=3.0, _field_width=2.0,
         _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
-        _drive_departure=lambda *_: (MotionOutcome.BLOCKED, 'rear path blocked'),
-        _drive_waypoint=lambda *_: sent.append(True),
+        _drive_departure=depart, _drive_waypoint=drive,
         get_logger=lambda: SimpleNamespace(info=lambda _: None),
     )
 
-    code, detail = Navigation._drive_route(
+    code, detail = _run(Navigation._drive_route(
         node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0),
-    )
+    ))
 
     assert code == MotionOutcome.BLOCKED
     assert detail == 'wall departure: rear path blocked'
@@ -178,16 +205,16 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
     departures: list[tuple[float, str]] = []
     waypoints: list[Pose] = []
 
-    def depart(_goal: Any, distance: float, tx: RouteTransaction) -> tuple[int, str]:
+    async def depart(_goal: Any, distance: float, tx: RouteTransaction) -> tuple[int, str]:
         departures.append((distance, tx.lease))
         observed[0] = cleared
         return MotionOutcome.SUCCEEDED, 'motion completed'
 
-    def drive(_goal: Any, waypoint: Pose, _tx: RouteTransaction) -> tuple[int, str]:
+    async def drive(_goal: Any, waypoint: Pose, _tx: RouteTransaction) -> tuple[int, str]:
         waypoints.append(waypoint)
         return MotionOutcome.SUCCEEDED, 'ok'
 
-    node: Any = SimpleNamespace(
+    node: Any = _node(
         _tick=lambda *_: None, _snapshot=lambda: observed[0],
         _seconds=Navigation._seconds, _transport_timeout=0.1,
         _field_length=3.0, _field_width=2.0,
@@ -201,7 +228,7 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
     goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.0, 1.4, 0.0)))
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
 
-    code, _ = Navigation._drive_route(node, goal, tx)
+    code, _ = _run(Navigation._drive_route(node, goal, tx))
 
     assert code == MotionOutcome.SUCCEEDED
     assert len(departures) == 1 and departures[0][0] < 0.0
@@ -212,16 +239,16 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
 def test_wall_departure_requires_a_new_public_pose() -> None:
     state = LocalizationState()
     state.stamp.sec = 1
-    node: Any = SimpleNamespace(
+    node = _node(
         _tick=lambda *_: None, _snapshot=lambda: state,
         _seconds=Navigation._seconds, _transport_timeout=0.01,
         _field_length=3.0, _field_width=2.0,
         _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
     )
     with pytest.raises(RouteStopped) as caught:
-        Navigation._await_departure_pose(
+        _run(Navigation._await_departure_pose(
             node, SimpleNamespace(), RouteTransaction('session', 0, 1.0), state,
-        )
+        ))
     assert caught.value.code == MotionOutcome.ODOM_STALE
 
 

@@ -14,6 +14,7 @@
 
 """Tests for the pure wall-recalibration logic of the simulation HAL."""
 
+import asyncio
 from dataclasses import replace
 import math
 from pathlib import Path
@@ -98,6 +99,9 @@ class _PublicationState:
         self._published_correction_revision = published_revision
         self._odom_stale_timeout = timeout
         self._control_period = 0.0001
+
+    async def _sleep(self, duration: float) -> None:
+        await asyncio.sleep(duration)
 
     def get_logger(self) -> _Logger:
         return _Logger()
@@ -225,8 +229,8 @@ def test_recalibration_waits_for_its_exact_published_revision() -> None:
         _PublicationState(published_revision=5, timeout=0.001),
     )
 
-    assert not HalSim._await_published_correction(current, 5)
-    assert HalSim._await_published_correction(complete, 5)
+    assert not asyncio.run(HalSim._await_published_correction(current, 5))
+    assert asyncio.run(HalSim._await_published_correction(complete, 5))
 
 
 def test_early_and_off_angle_stalls_do_not_establish_contact() -> None:

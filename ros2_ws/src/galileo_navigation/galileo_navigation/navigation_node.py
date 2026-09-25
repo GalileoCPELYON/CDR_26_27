@@ -36,11 +36,11 @@ from galileo_navigation.planner import (
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.task import Future
 from std_srvs.srv import Trigger
 
 
@@ -83,30 +83,18 @@ class Navigation(Node):
         self._localization: Optional[LocalizationState] = None
         self._pose_received = 0.0
         self._server: Optional[ActionServer] = None
-        self._client_callbacks = ReentrantCallbackGroup()
-        self._server_callbacks = ReentrantCallbackGroup()
-        self._goto = ActionClient(
-            self, GoToPose, 'motion/go_to_pose', callback_group=self._client_callbacks,
-        )
-        self._translate = ActionClient(
-            self, Translate, 'motion/translate', callback_group=self._client_callbacks,
-        )
-        self._lease_client = self.create_client(
-            MotionLease, 'motion/lease', callback_group=self._client_callbacks,
-        )
-        self.create_service(
-            Trigger, 'navigation/recover', self._recover,
-            callback_group=MutuallyExclusiveCallbackGroup(),
-        )
+        self._goto = ActionClient(self, GoToPose, 'motion/go_to_pose')
+        self._translate = ActionClient(self, Translate, 'motion/translate')
+        self._lease_client = self.create_client(MotionLease, 'motion/lease')
+        self.create_service(Trigger, 'navigation/recover', self._recover)
         self.create_subscription(
             LocalizationState, 'localization/state', self._on_localization,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                        durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
-        self.create_timer(
-            0.2, self._advertise_when_ready,
-            callback_group=MutuallyExclusiveCallbackGroup(), clock=self._steady_clock,
+        self._readiness_timer = self.create_timer(
+            0.2, self._advertise_when_ready, clock=self._steady_clock,
         )
 
     def _declare_parameters(self) -> None:
@@ -190,8 +178,9 @@ class Navigation(Node):
         self._server = ActionServer(
             self, NavigateTo, 'navigation/navigate_to',
             execute_callback=self._execute_route, goal_callback=self._admit_route,
-            cancel_callback=self._accept_cancel, callback_group=self._server_callbacks,
+            cancel_callback=self._accept_cancel,
         )
+        self._readiness_timer.cancel()
         self.get_logger().info('Navigation is READY')
 
     def _admit_route(self, request: NavigateTo.Goal) -> GoalResponse:
@@ -215,12 +204,25 @@ class Navigation(Node):
     def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
-    @staticmethod
-    def _await(future: Any, timeout: float, tick: Any = None) -> Any:
+    async def _wait(self, future: Optional[Future], timeout: float) -> None:
+        """Yield to other callbacks until ``future`` is done or ``timeout`` elapses."""
+        wake: Future[None] = Future()
+
+        def done(_: Any = None) -> None:
+            if not wake.done():
+                wake.set_result(None)
+
+        if future is not None:
+            future.add_done_callback(done)
+        timer = self.create_timer(max(timeout, 1e-3), done, clock=self._steady_clock)
+        try:
+            await wake
+        finally:
+            self.destroy_timer(timer)
+
+    async def _await(self, future: Any, timeout: float, tick: Any = None) -> Any:
         """Bound every RPC wait, including shutdown and a never-completing future."""
         deadline = time.monotonic() + timeout
-        done = threading.Event()
-        future.add_done_callback(lambda _: done.set())
         while not future.done():
             if time.monotonic() >= deadline:
                 raise RouteStopped(
@@ -228,7 +230,7 @@ class Navigation(Node):
                 )
             if tick is not None:
                 tick()
-            done.wait(min(0.02, max(0.0, deadline - time.monotonic())))
+            await self._wait(future, min(0.02, max(0.0, deadline - time.monotonic())))
         if tick is not None:
             tick()
         return future.result()
@@ -274,7 +276,7 @@ class Navigation(Node):
             tx.renew_deadline = now + self._transport_timeout
             tx.renew_at = now + self._lease_duration / 3.0
 
-    def _settle(self, tx: RouteTransaction) -> bool:
+    async def _settle(self, tx: RouteTransaction) -> bool:
         """Stop renewing, drain if possible, otherwise wait for independent expiry."""
         settled = not tx.unsettled
         try:
@@ -287,10 +289,10 @@ class Navigation(Node):
             if tx.handle is not None and tx.unsettled:
                 tx.handle.cancel_goal_async()
                 result = tx.result or tx.handle.get_result_async()
-                self._await(result, self._transport_timeout)
+                await self._await(result, self._transport_timeout)
                 settled = True
             if tx.lease:
-                reply = self._await(
+                reply = await self._await(
                     self._lease_request(MotionLease.Request.RELEASE, tx),
                     self._transport_timeout,
                 )
@@ -303,14 +305,12 @@ class Navigation(Node):
             # lease; even if processed at the last instant, it can extend the
             # last grant by only one more duration. The drive watchdog enforces
             # that expiry independently of the HAL action callback.
-            deadline = time.monotonic() + 2.0 * self._lease_duration + 0.2
-            while time.monotonic() < deadline:
-                time.sleep(0.02)
+            await self._wait(None, 2.0 * self._lease_duration + 0.2)
             with self._route_lock:
                 self._faulted = True
         return settled
 
-    def _execute_route(self, goal_handle: Any) -> NavigateTo.Result:
+    async def _execute_route(self, goal_handle: Any) -> NavigateTo.Result:
         result = NavigateTo.Result()
         tx: Optional[RouteTransaction] = None
         code: int = MotionOutcome.INTERNAL_ERROR
@@ -329,20 +329,20 @@ class Navigation(Node):
                 state.session_id, state.correction_revision,
                 time.monotonic() + min(budget, self._route_timeout),
             )
-            reply = self._await(
+            reply = await self._await(
                 self._lease_request(MotionLease.Request.ACQUIRE, tx), self._transport_timeout,
             )
             if not reply.accepted or reply.session_id != tx.session:
                 raise RouteStopped(MotionOutcome.HAL_REJECTED, reply.detail)
             tx.lease = reply.lease_id
-            code, detail = self._drive_route(goal_handle, tx)
+            code, detail = await self._drive_route(goal_handle, tx)
         except RouteStopped as error:
             code, detail = error.code, str(error)
         except Exception as error:
             code, detail = MotionOutcome.INTERNAL_ERROR, str(error)
             self.get_logger().error(f'Route failed internally: {error}')
         finally:
-            if tx is not None and not self._settle(tx):
+            if tx is not None and not await self._settle(tx):
                 code = MotionOutcome.TRANSPORT_LOST
                 detail = 'motion authority expired; navigation requires explicit recovery'
             with self._route_lock:
@@ -358,7 +358,7 @@ class Navigation(Node):
         result.outcome = self._outcome(code, detail)
         return result
 
-    def _drive_route(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
+    async def _drive_route(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)
         state = self._snapshot()
         assert state is not None
@@ -370,30 +370,30 @@ class Navigation(Node):
         )
         if departure is not None:
             self.get_logger().info(f'Backing away from wall by {-departure:.3f} m')
-            code, detail = self._drive_departure(goal, departure, tx)
+            code, detail = await self._drive_departure(goal, departure, tx)
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'wall departure: {detail}'
-            start = self._await_departure_pose(goal, tx, state)
+            start = await self._await_departure_pose(goal, tx, state)
         target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
         route = plan_straight_route(start, target)
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
             self._tick(tx, goal)
             self._publish_feedback(goal, index, route, waypoint)
-            code, detail = self._drive_waypoint(goal, waypoint, tx)
+            code, detail = await self._drive_waypoint(goal, waypoint, tx)
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
         return MotionOutcome.SUCCEEDED, 'route completed'
 
-    def _drive_departure(
+    async def _drive_departure(
         self, goal: Any, distance: float, tx: RouteTransaction,
     ) -> Tuple[int, str]:
         motion = Translate.Goal()
         motion.distance = distance
         motion.lease_id = tx.lease
-        return self._drive_hal_motion(goal, tx, self._translate, motion, 'wall departure')
+        return await self._drive_hal_motion(goal, tx, self._translate, motion, 'wall departure')
 
-    def _await_departure_pose(
+    async def _await_departure_pose(
         self, goal: Any, tx: RouteTransaction, previous: LocalizationState,
     ) -> Pose:
         """Consume a newer public pose before planning the first turn."""
@@ -410,7 +410,7 @@ class Navigation(Node):
                     self._footprint_radius + self._route_config.departure_clearance / 2.0,
                 ):
                     return pose
-            time.sleep(0.02)
+            await self._wait(None, 0.02)
         if latest is None:
             raise RouteStopped(MotionOutcome.ODOM_STALE, 'no new pose after wall departure')
         raise RouteStopped(
@@ -418,7 +418,7 @@ class Navigation(Node):
             'HAL reported wall departure complete, but turning clearance was not observed',
         )
 
-    def _drive_waypoint(
+    async def _drive_waypoint(
         self, goal: Any, waypoint: Pose, tx: RouteTransaction,
     ) -> Tuple[int, str]:
         motion = GoToPose.Goal()
@@ -426,16 +426,16 @@ class Navigation(Node):
             waypoint.x, waypoint.y, waypoint.theta,
         )
         motion.lease_id = tx.lease
-        return self._drive_hal_motion(goal, tx, self._goto, motion, 'the waypoint')
+        return await self._drive_hal_motion(goal, tx, self._goto, motion, 'the waypoint')
 
-    def _drive_hal_motion(
+    async def _drive_hal_motion(
         self, goal: Any, tx: RouteTransaction, client: Any, motion: Any, label: str,
     ) -> Tuple[int, str]:
         """Use one bounded, cancellable transaction path for every HAL action."""
         tx.handle, tx.result = None, None
         tx.unsettled = True
         tx.pending = client.send_goal_async(motion)
-        tx.handle = self._await(
+        tx.handle = await self._await(
             tx.pending, self._transport_timeout, lambda: self._tick(tx, goal),
         )
         if not tx.handle.accepted:
@@ -443,7 +443,9 @@ class Navigation(Node):
             tx.unsettled = False
             return MotionOutcome.HAL_REJECTED, f'HAL rejected {label}'
         tx.result = tx.handle.get_result_async()
-        outcome = self._await(tx.result, self._waypoint_timeout, lambda: self._tick(tx, goal))
+        outcome = await self._await(
+            tx.result, self._waypoint_timeout, lambda: self._tick(tx, goal),
+        )
         tx.unsettled = False
         return self._hal_verdict(outcome)
 
@@ -483,7 +485,7 @@ class Navigation(Node):
         )
         goal.publish_feedback(message)
 
-    def _recover(self, _request: Any, response: Any) -> Any:
+    async def _recover(self, _request: Any, response: Any) -> Any:
         with self._route_lock:
             if self._route_active:
                 response.message = 'a route is still settling'
@@ -494,7 +496,7 @@ class Navigation(Node):
             return response
         try:
             tx = RouteTransaction(state.session_id, state.correction_revision, 0.0)
-            reply = self._await(
+            reply = await self._await(
                 self._lease_request(MotionLease.Request.QUERY, tx), self._transport_timeout,
             )
             response.success = bool(
@@ -517,10 +519,13 @@ class Navigation(Node):
 
 
 def main() -> None:
-    """Run navigation with concurrent server, client and state callbacks."""
+    """Run navigation on one thread; route waits are coroutines, never blocking."""
     rclpy.init()
     node = Navigation()
-    executor = MultiThreadedExecutor(num_threads=4)
+    # A multi-threaded rclpy executor spent most of this node's CPU waking up
+    # its thread pool. Here a route suspends at every wait, so state, lease
+    # replies and cancellation keep flowing on the single executor thread.
+    executor = EventsExecutor()
     executor.add_node(node)
     try:
         executor.spin()

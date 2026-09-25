@@ -39,11 +39,11 @@ from galileo_localization.sequence import (
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.clock import Clock, ClockType
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.task import Future
 
 
 SIDES = {
@@ -100,28 +100,18 @@ class StartCalibration(Node):
         self._superseded: Optional[LocalizationState] = None
         self._pose_received = 0.0
         self._server: Optional[ActionServer] = None
-        clients = ReentrantCallbackGroup()
-        self._initialize = self.create_client(
-            InitializePose, 'localization/initialize', callback_group=clients,
-        )
-        self._lease_client = self.create_client(
-            MotionLease, 'motion/lease', callback_group=clients,
-        )
-        self._recalibrate = ActionClient(
-            self, Recalibrate, 'motion/recalibrate', callback_group=clients,
-        )
-        self._navigate = ActionClient(
-            self, NavigateTo, 'navigation/navigate_to', callback_group=clients,
-        )
+        self._initialize = self.create_client(InitializePose, 'localization/initialize')
+        self._lease_client = self.create_client(MotionLease, 'motion/lease')
+        self._recalibrate = ActionClient(self, Recalibrate, 'motion/recalibrate')
+        self._navigate = ActionClient(self, NavigateTo, 'navigation/navigate_to')
         self.create_subscription(
             LocalizationState, 'localization/state', self._on_localization,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                        durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
-        self.create_timer(
-            0.2, self._advertise_when_ready,
-            callback_group=MutuallyExclusiveCallbackGroup(), clock=self._steady_clock,
+        self._readiness_timer = self.create_timer(
+            0.2, self._advertise_when_ready, clock=self._steady_clock,
         )
 
     def _declare_parameters(self) -> None:
@@ -247,8 +237,9 @@ class StartCalibration(Node):
         self._server = ActionServer(
             self, CalibrateStart, 'localization/calibrate_start',
             execute_callback=self._execute, goal_callback=self._admit,
-            cancel_callback=self._accept_cancel, callback_group=ReentrantCallbackGroup(),
+            cancel_callback=self._accept_cancel,
         )
+        self._readiness_timer.cancel()
         self.get_logger().info('Start calibration is READY')
 
     def _admit(self, request: CalibrateStart.Goal) -> GoalResponse:
@@ -268,20 +259,20 @@ class StartCalibration(Node):
     def _accept_cancel(_goal: Any) -> CancelResponse:
         return CancelResponse.ACCEPT
 
-    def _execute(self, goal_handle: Any) -> CalibrateStart.Result:
+    async def _execute(self, goal_handle: Any) -> CalibrateStart.Result:
         budget = float(goal_handle.request.timeout) or self._timeout
         run = SequenceRun(goal_handle, time.monotonic() + min(budget, self._timeout))
         code: int = MotionOutcome.INTERNAL_ERROR
         detail = 'sequence did not execute'
         try:
-            code, detail = self._run_sequence(run)
+            code, detail = await self._run_sequence(run)
         except SequenceStopped as error:
             code, detail = error.code, str(error)
         except Exception as error:
             code, detail = MotionOutcome.INTERNAL_ERROR, str(error)
             self.get_logger().error(f'Start calibration failed internally: {error}')
         finally:
-            if not self._settle(run):
+            if not await self._settle(run):
                 code = MotionOutcome.TRANSPORT_LOST
                 detail = f'{detail}; a delegated step could not be confirmed stopped'
             with self._run_lock:
@@ -304,36 +295,36 @@ class StartCalibration(Node):
             result.correction_revision = state.correction_revision
         return result
 
-    def _run_sequence(self, run: SequenceRun) -> Tuple[int, str]:
+    async def _run_sequence(self, run: SequenceRun) -> Tuple[int, str]:
         plan = self._plans[int(run.goal.request.side)]
         run.session = self._require_state().session_id
         count = len(plan.stages)
 
         if run.goal.request.placement == CalibrateStart.Goal.PLACED_AT_CORNER:
             self._feedback(run, CalibrateStart.Feedback.STEP_DECLARE_PLACEMENT, 0, 0, count)
-            self._acquire(run)
-            self._await_revision(run, self._declare(run, plan.placement))
-            self._release(run)
+            await self._acquire(run)
+            await self._await_revision(run, await self._declare(run, plan.placement))
+            await self._release(run)
 
         heading_fixed = False
         for index, (wall, staging) in enumerate(plan.stages):
             self._feedback(run, CalibrateStart.Feedback.STEP_REACH_STAGING, wall, index, count)
-            code, detail = self._navigate_to(run, staging)
+            code, detail = await self._navigate_to(run, staging)
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'{wall.name} staging: {detail}'
             self._feedback(run, CalibrateStart.Feedback.STEP_DOCK, wall, index, count)
             before = self._require_state()
-            self._acquire(run)
+            await self._acquire(run)
             docking = Recalibrate.Goal()
             docking.wall = int(wall)
             docking.lease_id = run.lease
-            code, detail, reply = self._delegate(
+            code, detail, reply = await self._delegate(
                 run, self._recalibrate, docking, f'{wall.name} contact',
             )
             if code != MotionOutcome.CONTACT_INFERRED:
                 return code, f'{wall.name} contact: {detail}'
-            self._release(run)
-            after = self._await_revision(run, int(reply.correction_revision))
+            await self._release(run)
+            after = await self._await_revision(run, int(reply.correction_revision))
             with self._pose_lock:
                 superseded = self._superseded
             if (superseded is not None and superseded.session_id == before.session_id
@@ -360,7 +351,7 @@ class StartCalibration(Node):
             heading_fixed = True
 
         self._feedback(run, CalibrateStart.Feedback.STEP_REACH_START, 0, count, count)
-        code, detail = self._navigate_to(run, plan.start)
+        code, detail = await self._navigate_to(run, plan.start)
         if code != MotionOutcome.SUCCEEDED:
             return code, f'start pose: {detail}'
         return MotionOutcome.SUCCEEDED, 'calibrated on two edges and parked at the start pose'
@@ -396,18 +387,33 @@ class StartCalibration(Node):
             run.renew_deadline = now + self._transport_timeout
             run.renew_at = now + self._lease_duration / 3.0
 
-    @staticmethod
-    def _await(future: Any, timeout: float, tick: Optional[Callable[[], None]] = None) -> Any:
+    async def _wait(self, future: Optional[Future], timeout: float) -> None:
+        """Yield to other callbacks until ``future`` is done or ``timeout`` elapses."""
+        wake: Future[None] = Future()
+
+        def done(_: Any = None) -> None:
+            if not wake.done():
+                wake.set_result(None)
+
+        if future is not None:
+            future.add_done_callback(done)
+        timer = self.create_timer(max(timeout, 1e-3), done, clock=self._steady_clock)
+        try:
+            await wake
+        finally:
+            self.destroy_timer(timer)
+
+    async def _await(
+        self, future: Any, timeout: float, tick: Optional[Callable[[], None]] = None,
+    ) -> Any:
         """Bound every remote wait, including one that never completes."""
         deadline = time.monotonic() + timeout
-        done = threading.Event()
-        future.add_done_callback(lambda _: done.set())
         while not future.done():
             if time.monotonic() >= deadline:
                 raise SequenceStopped(MotionOutcome.TRANSPORT_LOST, 'response deadline expired')
             if tick is not None:
                 tick()
-            done.wait(min(0.02, max(0.0, deadline - time.monotonic())))
+            await self._wait(future, min(0.02, max(0.0, deadline - time.monotonic())))
         if tick is not None:
             tick()
         return future.result()
@@ -420,8 +426,8 @@ class StartCalibration(Node):
         request.duration = self._lease_duration
         return self._lease_client.call_async(request)
 
-    def _acquire(self, run: SequenceRun) -> None:
-        reply = self._await(
+    async def _acquire(self, run: SequenceRun) -> None:
+        reply = await self._await(
             self._lease_request(MotionLease.Request.ACQUIRE, run.session, ''),
             self._transport_timeout, lambda: self._tick(run),
         )
@@ -430,19 +436,19 @@ class StartCalibration(Node):
         run.lease = reply.lease_id
         run.renew_at = time.monotonic() + self._lease_duration / 3.0
 
-    def _release(self, run: SequenceRun) -> None:
+    async def _release(self, run: SequenceRun) -> None:
         """Hand the HAL back so navigation can take its own route lease."""
         lease, run.lease, run.renewal = run.lease, '', None
         if not lease:
             return
-        reply = self._await(
+        reply = await self._await(
             self._lease_request(MotionLease.Request.RELEASE, run.session, lease),
             self._transport_timeout,
         )
         if not reply.accepted:
             raise SequenceStopped(MotionOutcome.AUTHORITY_LOST, 'motion lease was lost')
 
-    def _declare(self, run: SequenceRun, placement: Pose) -> int:
+    async def _declare(self, run: SequenceRun, placement: Pose) -> int:
         request = InitializePose.Request()
         request.pose.x, request.pose.y, request.pose.theta = (
             placement.x, placement.y, placement.theta,
@@ -454,7 +460,7 @@ class StartCalibration(Node):
         request.lease_id = run.lease
         # The HAL replies once the declared pose is on the wire, which takes
         # up to one odometry freshness budget on top of the round trip.
-        reply = self._await(
+        reply = await self._await(
             self._initialize.call_async(request),
             self._transport_timeout + self._pose_timeout, lambda: self._tick(run),
         )
@@ -464,7 +470,7 @@ class StartCalibration(Node):
             )
         return int(reply.correction_revision)
 
-    def _await_revision(self, run: SequenceRun, revision: int) -> LocalizationState:
+    async def _await_revision(self, run: SequenceRun, revision: int) -> LocalizationState:
         """Observe a correction in this node's own subscription before using it."""
         deadline = time.monotonic() + self._transport_timeout + self._pose_timeout
         while time.monotonic() < deadline:
@@ -472,12 +478,12 @@ class StartCalibration(Node):
             state = self._snapshot()
             if state is not None and state.correction_revision >= revision:
                 return state
-            time.sleep(0.02)
+            await self._wait(None, 0.02)
         raise SequenceStopped(
             MotionOutcome.ODOM_STALE, f'correction revision {revision} was never observed',
         )
 
-    def _navigate_to(self, run: SequenceRun, target: Pose) -> Tuple[int, str]:
+    async def _navigate_to(self, run: SequenceRun, target: Pose) -> Tuple[int, str]:
         # Navigation reads the same state through its own subscription and may
         # not have seen the revision this node just observed. Its rejection is
         # ambiguous, so it is retried only within one transport budget.
@@ -489,12 +495,12 @@ class StartCalibration(Node):
             goal.expected_session_id = run.session
             goal.min_correction_revision = state.correction_revision
             goal.timeout = max(0.1, run.deadline - time.monotonic())
-            code, detail, result = self._delegate(run, self._navigate, goal, 'navigation')
+            code, detail, result = await self._delegate(run, self._navigate, goal, 'navigation')
             if result is not None or time.monotonic() >= retry_until:
                 return code, detail
-            time.sleep(0.05)
+            await self._wait(None, 0.05)
 
-    def _delegate(
+    async def _delegate(
         self, run: SequenceRun, client: Any, goal: Any, label: str,
     ) -> Tuple[int, str, Any]:
         """
@@ -503,12 +509,14 @@ class StartCalibration(Node):
         The result is None only when the goal was refused at admission.
         """
         run.pending = client.send_goal_async(goal)
-        handle = self._await(run.pending, self._transport_timeout, lambda: self._tick(run))
+        handle = await self._await(
+            run.pending, self._transport_timeout, lambda: self._tick(run),
+        )
         run.pending = None
         if not handle.accepted:
             return MotionOutcome.HAL_REJECTED, f'{label} was rejected', None
         run.child = handle
-        response = self._await(
+        response = await self._await(
             handle.get_result_async(),
             max(0.0, run.deadline - time.monotonic()) + self._result_grace,
             lambda: self._tick(run),
@@ -532,24 +540,24 @@ class StartCalibration(Node):
             )
         return code, detail, response.result
 
-    def _settle(self, run: SequenceRun) -> bool:
+    async def _settle(self, run: SequenceRun) -> bool:
         """Stop the delegated step and hand the HAL back, all within bounds."""
         settled = True
         try:
             if run.pending is not None:
                 # A goal request still in flight may be accepted later and run
                 # unobserved; it is settled like any other running step.
-                handle = self._await(run.pending, self._transport_timeout)
+                handle = await self._await(run.pending, self._transport_timeout)
                 if handle.accepted:
                     run.child = handle
             if run.child is not None:
                 run.child.cancel_goal_async()
-                self._await(run.child.get_result_async(), self._result_grace)
+                await self._await(run.child.get_result_async(), self._result_grace)
         except SequenceStopped as error:
             self.get_logger().warning(f'Start calibration reconciliation: {error}')
             settled = False
         try:
-            self._release(run)
+            await self._release(run)
         except SequenceStopped as error:
             # An unreleased lease still expires on its own within one duration,
             # and the HAL inhibits motion on expiry.
@@ -568,10 +576,12 @@ class StartCalibration(Node):
 
 
 def main() -> None:
-    """Run the start sequence with concurrent server, client and state callbacks."""
+    """Run the start sequence on one thread; its waits are coroutines."""
     rclpy.init()
     node = StartCalibration()
-    executor = MultiThreadedExecutor(num_threads=4)
+    # The sequence suspends at every wait, so state, replies and cancellation
+    # keep flowing on the single thread of a far cheaper executor.
+    executor = EventsExecutor()
     executor.add_node(node)
     try:
         executor.spin()

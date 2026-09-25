@@ -28,8 +28,7 @@ from galileo_interfaces.srv import SimPlaceRobot
 from galileo_sim_operator.placement import hand_placement, set_pose_request
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
@@ -79,10 +78,7 @@ class SimOperator(Node):
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                        durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
-        self.create_service(
-            SimPlaceRobot, 'sim/place_robot', self._on_place,
-            callback_group=MutuallyExclusiveCallbackGroup(),
-        )
+        self.create_service(SimPlaceRobot, 'sim/place_robot', self._on_place)
 
     def _on_status(self, message: HalStatus) -> None:
         with self._lock:
@@ -137,7 +133,9 @@ def main() -> None:
     """Serve the simulated operator's hands."""
     rclpy.init()
     node = SimOperator()
-    executor = MultiThreadedExecutor(num_threads=2)
+    # A teleport blocks this single thread for at most its timeout; the only
+    # other callback keeps the latest HAL status, which nothing reads meanwhile.
+    executor = EventsExecutor()
     executor.add_node(node)
     try:
         executor.spin()
