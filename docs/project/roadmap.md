@@ -35,9 +35,10 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   sur la vérité terrain et vérifié en CI.
 
 ### Phase 3 — Stratégie & match
-- **Capteur LiDAR en simulation** : le lien `laser` existe dans l'URDF, mais il
-  n'y a ni balise `<sensor>` ni `gz-sim-sensors-system` dans le monde — aucun
-  `/scan` n'est produit aujourd'hui. Prérequis, pas une option.
+- **Capteur LiDAR en simulation — implémenté** : `scan` publié par un
+  `gpu_lidar` Gazebo aux caractéristiques du RPLIDAR C1 (`robot.yaml`),
+  optionnel (`lidar:=true`) car le rendu logiciel suspend la physique ; à
+  résoudre avant que `galileo_perception` roule avec (voir l'état).
 - `galileo_perception` : adversaire **simulé** (LiDAR sim) + préemption sécurité,
   qui émettra `MotionOutcome.PREEMPTED` (déjà réservé au contrat). Reprendre le
   filtre arène de l'ancien repo, mais **fail-safe** : l'ancien republiait le scan

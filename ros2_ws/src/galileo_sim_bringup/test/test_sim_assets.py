@@ -141,3 +141,66 @@ def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -
     for joint in caster_joints:
         z = float(joint.getElementsByTagName('origin')[0].getAttribute('xyz').split()[2])
         assert math.isclose(z + robot.drive['wheel_radius'], robot.caster['radius'])
+
+
+def test_generated_lidar_matches_robot_yaml() -> None:
+    """The simulated sensor has no value of its own: robot.yaml sets them all."""
+    config = load_project_config(*installed_config_paths())
+    lidar = config.robot.lidar
+    robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={
+            **config.robot_xacro_mappings(),
+            'frame_prefix': 'team/robot/',
+            'lidar_sensor': 'true',
+        },
+    )
+    (sensor,) = robot.getElementsByTagName('sensor')
+
+    def value(tag: str) -> float:
+        return float(sensor.getElementsByTagName(tag)[0].firstChild.nodeValue)
+
+    assert sensor.getAttribute('type') == 'gpu_lidar'
+    assert sensor.parentNode.getAttribute('reference') == 'laser'
+    frame = sensor.getElementsByTagName('frame_id')[0].firstChild.nodeValue
+    assert frame == 'team/robot/laser'
+    assert value('update_rate') == lidar['scan_rate']
+    assert value('samples') == lidar['samples']
+    assert value('min') == lidar['range_min']
+    assert value('max') == lidar['range_max']
+    assert value('stddev') == lidar['range_noise_stddev']
+    span = value('max_angle') - value('min_angle')
+    assert math.isclose(span, 2.0 * math.pi * (1.0 - 1.0 / lidar['samples']))
+
+    world_path = os.path.join(
+        get_package_share_directory('galileo_simulation'), 'worlds', 'table.sdf',
+    )
+
+    def renders_sensors(lidar: bool) -> bool:
+        world = xacro.process_file(
+            world_path, mappings=config.world_xacro_mappings(headless=True, lidar=lidar),
+        )
+        return any(
+            plugin.getAttribute('name') == 'gz::sim::systems::Sensors'
+            for plugin in world.getElementsByTagName('plugin')
+        )
+
+    # Headless too: the scan must not depend on the client window.
+    assert renders_sensors(lidar=True)
+    # Off by default: without it the simulator never renders anything.
+    assert not renders_sensors(lidar=False)
+    default_robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings=config.robot_xacro_mappings(),
+    )
+    assert not default_robot.getElementsByTagName('sensor')
+
+
+def test_robot_stack_waits_for_a_warm_renderer() -> None:
+    launch = _launch_module()
+    stack = [object()]
+    assert launch._start_when_warm(SimpleNamespace(returncode=0), None, stack) == stack
+    actions = launch._start_when_warm(SimpleNamespace(returncode=124), None, stack)
+    assert len(actions) == 1 and actions[0] is not stack[0]

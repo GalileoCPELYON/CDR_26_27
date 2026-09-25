@@ -92,8 +92,11 @@ def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
         'field_width_y',
         'field_border_height_z',
         'headless',
+        'lidar',
     }
     assert config.world_xacro_mappings()['headless'] == 'false'
+    assert config.world_xacro_mappings()['lidar'] == 'false'
+    assert config.world_xacro_mappings(lidar=True)['lidar'] == 'true'
     assert config.world_xacro_mappings(headless=True)['headless'] == 'true'
 
 
@@ -169,6 +172,50 @@ def test_lidar_must_look_over_the_table_borders(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match='LiDAR must sit above'):
         load_project_config(str(invalid_path), robot_path)
+
+
+def _write_robot(tmp_path: Path, edit: Any) -> str:
+    _, robot_path = installed_config_paths()
+    with open(robot_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    edit(document['robot'])
+    path = tmp_path / 'robot.yaml'
+    path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    return str(path)
+
+
+def test_lidar_must_scan_over_its_own_chassis(tmp_path: Path) -> None:
+    """A scan plane inside the body would report the robot as an obstacle."""
+    field_path, _ = installed_config_paths()
+
+    def raise_chassis(robot: Any) -> None:
+        robot['footprint']['height_z'] = robot['sensors']['lidar']['z'] + 0.05
+
+    with pytest.raises(ValueError, match='scan plane must clear the chassis'):
+        load_project_config(field_path, _write_robot(tmp_path, raise_chassis))
+
+
+@pytest.mark.parametrize('ranges', [(0.01, 12.0), (0.5, 0.2)])
+def test_lidar_ranges_start_past_the_housing_and_are_ordered(
+    tmp_path: Path, ranges: Any,
+) -> None:
+    field_path, _ = installed_config_paths()
+
+    def set_ranges(robot: Any) -> None:
+        robot['sensors']['lidar']['range_min'], robot['sensors']['lidar']['range_max'] = ranges
+
+    with pytest.raises(ValueError, match='LiDAR ranges must start beyond'):
+        load_project_config(field_path, _write_robot(tmp_path, set_ranges))
+
+
+def test_lidar_beam_count_is_an_integer(tmp_path: Path) -> None:
+    field_path, _ = installed_config_paths()
+
+    def fractional_beams(robot: Any) -> None:
+        robot['sensors']['lidar']['samples'] = 500.5
+
+    with pytest.raises(ValueError, match='samples'):
+        load_project_config(field_path, _write_robot(tmp_path, fractional_beams))
 
 
 def test_nonfinite_yaml_value_is_rejected(tmp_path: Path) -> None:

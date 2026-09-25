@@ -38,8 +38,20 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
   Les commandes portent session, séquence et expiration ; un paquet retardé
   ne peut pas renouveler un mouvement expiré.
-- Ponts Gazebo séparés pour horloge, odométrie et commandes : aucun flux ne peut
-  bloquer la fraîcheur d'un autre ; le rendu est désactivé en mode headless.
+- Ponts Gazebo séparés pour horloge, odométrie, commandes et scan : aucun flux
+  ne peut bloquer la fraîcheur d'un autre ; sans LiDAR, rien n'est rendu en
+  mode headless.
+- **LiDAR simulé, optionnel** (`lidar:=true`, RPLIDAR C1) : `gpu_lidar` Gazebo
+  sur le lien `laser`, publié en `scan` (`sensor_msgs/LaserScan`, frame
+  `laser`, préfixés par le namespace). Portée, nombre de rayons, cadence et
+  bruit viennent de `robot.yaml`, relevés sur la fiche technique ; aucune valeur
+  n'est répétée dans l'URDF. Un seul plan horizontal : les bordures et le
+  châssis sont sous le faisceau, ce que `galileo_config` vérifie au chargement.
+  Acceptation Gazebo : table vide sans aucun retour, puis un mât posé à une
+  position connue vu au bon relèvement et à la bonne distance, à ~10 Hz en
+  moyenne. Pas de modèle de réflectivité (les surfaces sombres portent moins
+  loin sur le vrai capteur), pas de distorsion due à la rotation pendant le
+  mouvement. Personne ne consomme encore le scan.
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
@@ -92,7 +104,6 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Évitement d'obstacle dans la navigation | La route est une ligne droite ; aucun contournement ni trajectoire continue multi-points | Phase 3, avec `galileo_perception` |
-| Capteur LiDAR simulé | Le lien `laser` existe, mais aucun `<sensor>` ni `/scan` | Phase 3 |
 | Stratégie, match, perception | Paquets non créés | Phase 3 |
 | Firmware et e-stop matériel | Non implémentés | Phase 4 |
 
@@ -113,7 +124,31 @@ robot réel. Ils ne sont pas une spécification.
 | Erreur de position à l'arrivée, routine **sans** recalage | 0,0741 – 0,0743 m |
 | Erreur de position à l'arrivée, routine **avec** recalage et recul automatique | 0,0125 – 0,0169 m |
 
-## Limite externe observée
+## Limite externe observée : LiDAR et rendu logiciel
+
+Gazebo Jetty ne produit un LiDAR que par le rendu (`gpu_lidar`), et son système
+de capteurs **suspend la physique** tant que le scan précédent n'est pas rendu.
+Dans le conteneur, le rendu est logiciel (llvmpipe). Mesures sur un hôte six
+cœurs :
+
+| Situation | Plus long silence de l'odométrie |
+|---|---|
+| Sans LiDAR | ≈ 110 ms |
+| LiDAR, robot immobile, régime établi | 75 – 120 ms |
+| LiDAR, premier rendu (compilation des shaders) | ≈ 800 ms |
+| LiDAR, robot en mouvement sous la charge des tests | > 250 ms par moments |
+
+Le bringup limite le rendu à deux threads et ne démarre la pile robot qu'après
+le premier scan, ce qui supprime le gel du démarrage. Les pauses en mouvement
+restent : le HAL (fraîcheur 250 ms) et la navigation (0,5 s) les rejettent à
+juste titre comme une odométrie périmée, et sur trois exécutions complètes, la
+routine de waypoints comme la séquence de départ ont chaque fois échoué. D'où
+`lidar:=false` par défaut, et une acceptation HAL/navigation qui tourne sans
+LiDAR. Les seuils de sûreté ne sont **pas** relâchés pour compenser. À
+reprendre avec `galileo_perception`, qui devra rouler avec le scan : GPU réel,
+LiDAR non rendu, ou version de Gazebo qui ne bloque plus la physique.
+
+## Limite externe observée : arrêt des ponts
 
 Sur ROS 2 Lyrical, un processus `ros_gz_bridge/parameter_bridge` peut
 occasionnellement terminer avec `SIGSEGV` après avoir reçu le `SIGINT` de l'arrêt

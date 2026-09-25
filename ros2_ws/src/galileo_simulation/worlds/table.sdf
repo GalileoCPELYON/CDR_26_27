@@ -11,6 +11,7 @@
   <xacro:arg name="field_width_y" default="0.0"/>
   <xacro:arg name="field_border_height_z" default="0.0"/>
   <xacro:arg name="headless" default="false"/>
+  <xacro:arg name="lidar" default="false"/>
   <xacro:property name="field_length_x" value="$(arg field_length_x)"/>
   <xacro:property name="field_width_y" value="$(arg field_width_y)"/>
   <xacro:property name="border_height_z" value="$(arg field_border_height_z)"/>
@@ -28,6 +29,14 @@
 
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <!-- Produces the LiDAR scan, rendered off-screen. Opt-in: rendering in
+         software pauses physics while a scan is late, which the HAL's
+         odometry freshness checks rightly reject. -->
+    <xacro:if value="$(arg lidar)">
+      <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+        <render_engine>ogre2</render_engine>
+      </plugin>
+    </xacro:if>
     <!-- Scene transport is unnecessary in CI/headless mode and can starve
          safety-critical odometry callbacks on resource-constrained hosts. -->
     <xacro:unless value="$(arg headless)">

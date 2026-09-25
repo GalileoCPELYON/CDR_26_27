@@ -7,7 +7,9 @@
 - `odom`: continuous local odometry frame. It may drift but never jumps.
 - `base_footprint`: ground-projected planar robot frame.
 - `base_link`: robot body frame, rigidly attached above `base_footprint`.
-- `laser`: fixed LiDAR frame above `base_link`.
+- `laser`: fixed LiDAR frame above `base_link`. `scan`
+  (`sensor_msgs/LaserScan`) is expressed in it: angle 0 along its x axis,
+  angles increasing counter-clockwise, one full turn per message.
 
 The active HAL is the sole moving-pose authority and publishes the REP-105 tree:
 
@@ -44,6 +46,10 @@ before the real chassis exists.
 The table borders are modelled **outside** the play area, so a wall's inner face
 coincides exactly with the `field.yaml` boundary and the corrected pose follows
 from the configuration alone, with no hidden thickness term (ADR-020).
+
+The LiDAR is not behind the HAL: it is wired to the Pi. In simulation a
+dedicated bridge publishes Gazebo's scan as the public `scan`, the name and
+frame the real driver will use; `/sim/scan` exists only on the Gazebo side.
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, and `/sim/cmd_vel`
 interfaces are below the HAL boundary. Higher packages consume public HAL

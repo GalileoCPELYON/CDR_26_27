@@ -39,3 +39,12 @@ robot:
       yaw: 0.0
       visual_radius: 0.03
       visual_length: 0.04
+      # Slamtec RPLIDAR C1 datasheet: 5 kHz sampling at a typical 10 Hz turn
+      # gives 500 beams per revolution (0.72 deg). The range holds for a white
+      # target; dark surfaces fade out near 6 m, which the simulation ignores.
+      range_min: 0.05
+      range_max: 12.0
+      samples: 500
+      scan_rate: 10.0
+      # Datasheet accuracy is +/-30 mm, modelled as a 15 mm standard deviation.
+      range_noise_stddev: 0.015

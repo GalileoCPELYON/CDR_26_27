@@ -53,6 +53,8 @@ import yaml  # type: ignore[import-untyped]
 # both names below still resolve inside the image.
 SERVER_EXECUTABLE = 'gz-sim-server'
 GUI_EXECUTABLE = 'gz-sim-gui-client'
+# Bound on the first LiDAR scan, which also bounds the renderer warm-up.
+WARM_UP_TIMEOUT = 30.0
 
 
 def _critical_process_handler(
@@ -88,6 +90,19 @@ def _one_shot_handler(
             on_exit=partial(_shutdown_on_failure, reason=reason),
         )
     )
+
+
+def _start_when_warm(
+    event: Any,
+    _context: LaunchContext,
+    stack: list,
+) -> list:
+    """Start the robot stack once the simulator has rendered its first scan."""
+    if event.returncode == 0:
+        return stack
+    return [EmitEvent(event=Shutdown(
+        reason=f'no LiDAR scan within {WARM_UP_TIMEOUT:.0f} s (exit {event.returncode})',
+    ))]
 
 
 def _remove_temporary_world(
@@ -158,6 +173,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     start_side = LaunchConfiguration('start_side').perform(context).lower()
     placement = LaunchConfiguration('placement').perform(context).lower()
     hmi_value = LaunchConfiguration('hmi').perform(context).lower()
+    lidar_value = LaunchConfiguration('lidar').perform(context).lower()
+    if lidar_value not in ('true', 'false'):
+        raise RuntimeError("lidar must be exactly 'true' or 'false'")
+    lidar = lidar_value == 'true'
     if hmi_value not in ('true', 'false'):
         raise RuntimeError("hmi must be exactly 'true' or 'false'")
     if placement not in ('start', 'corner'):
@@ -184,11 +203,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
 
     world_document = xacro.process_file(
         os.path.join(simulation_share, 'worlds', 'table.sdf'),
-        mappings=config.world_xacro_mappings(headless=gui_value == 'false'),
+        mappings=config.world_xacro_mappings(headless=gui_value == 'false', lidar=lidar),
     )
     robot_document = xacro.process_file(
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
-        mappings={**config.robot_xacro_mappings(), 'sim_topic_prefix': topic_prefix},
+        mappings={
+            **config.robot_xacro_mappings(),
+            'sim_topic_prefix': topic_prefix,
+            'frame_prefix': frame_prefix,
+            'lidar_sensor': lidar_value,
+        },
     )
     # Resolve every executable before creating the temporary world: a failure
     # here must not leave an orphan file behind, since the cleanup handler is
@@ -206,8 +230,17 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     )
     temporary_world.write(world_document.toxml())
     temporary_world.close()
+    server_env = dict(simulation_env)
+    server_options = []
+    if lidar:
+        # The LiDAR renders off-screen through EGL: no display, and never a
+        # dependency on the optional client window. Software rendering would
+        # otherwise spread each frame over every core and starve the HAL and
+        # the watchdog; two threads gave the shortest physics pauses measured.
+        server_env['LP_NUM_THREADS'] = '2'
+        server_options.append('--headless-rendering')
     gazebo = ExecuteProcess(
-        additional_env=simulation_env,
+        additional_env=server_env,
         cmd=[
             server_executable,
             temporary_world.name,
@@ -215,6 +248,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             '-v',
             '1',
             '-s',
+            *server_options,
         ],
         name='gazebo_server',
         output='screen',
@@ -287,6 +321,21 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[use_sim_time],
         arguments=[
             f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+        ],
+    )
+    # The LiDAR is wired to the Pi, not behind the HAL: this bridge stands in
+    # for the real driver and publishes the public scan directly.
+    scan_bridge = Node(
+        namespace=namespace,
+        remappings=[*ros_remappings, (f'{topic_prefix}/scan', 'scan')],
+        additional_env=simulation_env,
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='simulation_scan_bridge',
+        output='screen',
+        parameters=[use_sim_time],
+        arguments=[
+            f'{topic_prefix}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
         ],
     )
     controller_config = os.path.join(hal_share, 'config', 'hal_sim.yaml')
@@ -381,7 +430,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     # robot, opts out with hal_critical:=false.
     if hal_critical == 'true':
         critical.append((hal, 'simulation HAL exited'))
-    processes = [
+    simulator = [
         gazebo,
         state_publisher,
         spawn,
@@ -389,6 +438,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         odometry_bridge,
         command_bridge,
         watchdog,
+    ]
+    robot_stack = [
         hal,
         readiness,
         navigation,
@@ -396,10 +447,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     ]
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))
-        processes.append(gazebo_gui)
+        simulator.append(gazebo_gui)
     # The operator's hands exist only in simulation: the screen offers to move
     # the robot only when this service answers. Not critical either.
-    processes.append(Node(
+    robot_stack.append(Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_sim_operator',
         executable='sim_operator',
@@ -418,7 +469,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if hmi_value == 'true':
         # Deliberately not critical (ADR-026): closing or crashing the operator
         # screen must never take the robot down with it.
-        processes.append(Node(
+        robot_stack.append(Node(
             namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
             package='galileo_hmi',
             executable='operator_screen',
@@ -426,6 +477,31 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             output='screen',
             parameters=[{'side': start_side}],
         ))
+    startup: list = [*simulator, *robot_stack]
+    if lidar:
+        critical.append((scan_bridge, 'simulation scan bridge exited'))
+        # The first software render of the LiDAR freezes physics for close to
+        # a second while the renderer compiles its shaders. The HAL and
+        # navigation would rightly read that as stale odometry, so nothing
+        # above the simulator starts before a first scan proves it is warm.
+        warm_up = ExecuteProcess(
+            additional_env=simulation_env,
+            cmd=[
+                'timeout', str(WARM_UP_TIMEOUT),
+                'gz', 'topic', '--echo', '--topic', f'{topic_prefix}/scan', '--num', '1',
+            ],
+            name='simulation_warm_up',
+            output='log',
+        )
+        startup = [
+            RegisterEventHandler(OnProcessExit(
+                target_action=warm_up,
+                on_exit=partial(_start_when_warm, stack=robot_stack),
+            )),
+            *simulator,
+            scan_bridge,
+            warm_up,
+        ]
     # Every handler is registered before any process starts.
     return [
         LogInfo(msg=(
@@ -436,7 +512,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         _one_shot_handler(spawn, 'robot spawn failed'),
         _one_shot_handler(readiness, 'HAL did not become ready'),
         *(_critical_process_handler(process, reason) for process, reason in critical),
-        *processes,
+        *startup,
     ]
 
 
@@ -467,6 +543,12 @@ def generate_launch_description() -> LaunchDescription:
                 'hmi',
                 default_value='false',
                 description='open the operator touch screen in a window',
+            ),
+            DeclareLaunchArgument(
+                'lidar',
+                default_value='false',
+                description='simulate the LiDAR on scan; software rendering then '
+                'pauses physics at times, see docs/project/status.md',
             ),
             DeclareLaunchArgument(
                 'placement_seed',

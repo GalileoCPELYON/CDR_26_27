@@ -76,14 +76,22 @@
     },
     "lidar": {
       "type": "object", "additionalProperties": false,
-      "required": ["x", "y", "z", "roll", "pitch", "yaw", "visual_radius", "visual_length"],
+      "required": [
+        "x", "y", "z", "roll", "pitch", "yaw", "visual_radius", "visual_length",
+        "range_min", "range_max", "samples", "scan_rate", "range_noise_stddev"
+      ],
       "properties": {
         "x": {"type": "number"}, "y": {"type": "number"},
         "z": {"type": "number", "minimum": 0},
         "roll": {"type": "number"}, "pitch": {"type": "number"},
         "yaw": {"type": "number"},
         "visual_radius": {"$ref": "#/definitions/positive"},
-        "visual_length": {"$ref": "#/definitions/positive"}
+        "visual_length": {"$ref": "#/definitions/positive"},
+        "range_min": {"$ref": "#/definitions/positive"},
+        "range_max": {"$ref": "#/definitions/positive"},
+        "samples": {"type": "integer", "minimum": 2},
+        "scan_rate": {"$ref": "#/definitions/positive"},
+        "range_noise_stddev": {"type": "number", "minimum": 0}
       }
     }
   }

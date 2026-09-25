@@ -225,13 +225,16 @@ class ProjectConfig:
             'robot.footprint_radius': self.robot.footprint_radius,
         }
 
-    def world_xacro_mappings(self, *, headless: bool = False) -> Dict[str, str]:
+    def world_xacro_mappings(
+        self, *, headless: bool = False, lidar: bool = False,
+    ) -> Dict[str, str]:
         """Return the complete field-to-world Xacro mapping."""
         return {
             'field_length_x': str(self.field.length_x),
             'field_width_y': str(self.field.width_y),
             'field_border_height_z': str(self.field.border_height_z),
             'headless': str(headless).lower(),
+            'lidar': str(lidar).lower(),
         }
 
     def robot_xacro_mappings(self) -> Dict[str, str]:
@@ -260,6 +263,11 @@ class ProjectConfig:
             'lidar_yaw': robot.lidar['yaw'],
             'lidar_visual_radius': robot.lidar['visual_radius'],
             'lidar_visual_length': robot.lidar['visual_length'],
+            'lidar_range_min': robot.lidar['range_min'],
+            'lidar_range_max': robot.lidar['range_max'],
+            'lidar_samples': int(robot.lidar['samples']),
+            'lidar_scan_rate': robot.lidar['scan_rate'],
+            'lidar_range_noise_stddev': robot.lidar['range_noise_stddev'],
         }
         return {name: str(value) for name, value in values.items()}
 
@@ -398,6 +406,17 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError(
             'the LiDAR must sit above the table borders so it only detects '
             'opponents, never the field walls'
+        )
+    chassis_top = (
+        robot.footprint['ground_clearance']
+        - robot.drive['wheel_radius']
+        + robot.footprint['height_z']
+    )
+    if robot.lidar['z'] <= chassis_top:
+        raise ValueError('the LiDAR scan plane must clear the chassis it sits on')
+    if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:
+        raise ValueError(
+            'LiDAR ranges must start beyond its own housing and end past their start'
         )
     for side in ('yellow', 'blue'):
         if not is_pose_within_field(

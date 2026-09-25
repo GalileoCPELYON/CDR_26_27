@@ -16,6 +16,7 @@ if(BUILD_TESTING)
   # One full Gazebo acceptance per starting colour.
   add_launch_test(test/test_sim_contract.py TIMEOUT 180)
   add_launch_test(test/test_namespace_lease.py TIMEOUT 120)
+  add_launch_test(test/test_lidar.py TIMEOUT 120)
   # Four isolated launches compare both colours with and without wall contact.
   add_launch_test(test/test_waypoint_routine.py TIMEOUT 600)
   # Both colours, each from a random corner placement then rerun, in a fresh simulator.

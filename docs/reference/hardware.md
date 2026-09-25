@@ -22,7 +22,9 @@
 
 - **Encodeurs** : 8000 tics/tour (roues folles). Mesure de **distance** primaire.
 - **IMU / gyro** : mesure de **cap θ** primaire (cf. ADR-005). Le différentiel des 2 roues fournit un cap redondant croisé dans l'EKF.
-- **LiDAR** : **monté haut**, vise les **mâts adverses** → **perception/évitement uniquement**, jamais localisation (les murs ~5 cm passent sous le faisceau). Connexion directe au Pi (USB/série), **pas** sur le CAN.
+- **LiDAR** : **Slamtec RPLIDAR C1**, **monté haut**, vise les **mâts adverses** → **perception/évitement uniquement**, jamais localisation (les murs ~5 cm passent sous le faisceau). Connexion directe au Pi (USB/série), **pas** sur le CAN. Portée, rayons par tour, cadence et bruit sont dans `robot.yaml` (`sensors.lidar`) et alimentent la simulation.
+  - Sur le robot, le scan viendra du pilote Slamtec `sllidar_ros2` (profil C1), publié sous le **même nom** `scan` et le **même frame** `laser` que la simulation : rien au-dessus ne change.
+  - **À vérifier en Phase 4** : le pilote oriente le 0 rad du scan selon sa propre convention, pas selon le boîtier. Mesurer sur le robot le lacet réel (un obstacle posé devant doit sortir à 0 rad) et le reporter dans `sensors.lidar.yaw`, pas dans le code. Vérifier aussi les valeurs de la fiche technique reprises dans `robot.yaml`.
 
 ## Microcontrôleurs
 

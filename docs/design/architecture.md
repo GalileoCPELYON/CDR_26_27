@@ -26,6 +26,9 @@ flowchart TB
     MATCH --> STRATEGY --> NAV
     PERCEPTION --> NAV
 
+    SCAN["scan — actuel<br/>LaserScan · frame laser"]
+    SCAN --> PERCEPTION
+
     subgraph CONTRACT["Contrat ROS 2 public et stable"]
         ACTIONS["Actions mouvement<br/>GoToPose · Rotate · Translate · Recalibrate"]
         STATE["État public<br/>odom · TF · diagnostics · HAL status"]
@@ -42,6 +45,7 @@ flowchart TB
 
         HALSIM --> RAWCMD --> WATCHDOG --> CMD --> GAZEBO
         GAZEBO --> RAWODOM --> HALSIM
+        GAZEBO -->|"gpu_lidar"| SCAN
     end
 
     subgraph REAL["Backend réel — futur"]
@@ -51,6 +55,8 @@ flowchart TB
         ACT["STM32G0B1<br/>actionneurs"]
         IO["STM32G0B1<br/>tirette · LEDs · match I/O"]
 
+        DRIVER["Pilote sllidar_ros2<br/>RPLIDAR C1 en USB"]
+        DRIVER -.-> SCAN
         HALCAN --> CAN
         CAN <--> MOTOR
         CAN <--> ACT
@@ -64,7 +70,7 @@ flowchart TB
     HALCAN -.-> STATE
 
     classDef future fill:#f5f5f5,stroke:#888,stroke-dasharray:5 5;
-    class FUTURE,MATCH,STRATEGY,PERCEPTION,HALCAN,CAN,MOTOR,ACT,IO future;
+    class FUTURE,MATCH,STRATEGY,PERCEPTION,HALCAN,DRIVER,CAN,MOTOR,ACT,IO future;
 ```
 
 Le simulateur n’est donc pas l’architecture. Il est une implémentation actuelle

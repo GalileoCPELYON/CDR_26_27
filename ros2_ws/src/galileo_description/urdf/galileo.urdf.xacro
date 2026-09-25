@@ -2,7 +2,7 @@
 <!--
   Modèle URDF minimal du robot Galileo (Phase 1, sim-first).
   Volontairement grossier : châssis haut + 2 roues motrices + 2 roulettes
-  + repère LiDAR. À raffiner quand la mécanique sera figée.
+  + LiDAR simulé. À raffiner quand la mécanique sera figée.
   Les dimensions géométriques sont injectées depuis robot.yaml par le launch.
   Repères : base_footprint (sol), base_link (axe des roues), laser (LiDAR haut).
 -->
@@ -11,6 +11,8 @@
   <!-- ============ Paramètres injectés depuis la source de vérité ============ -->
   <!-- Zero defaults are intentionally invalid: supported launches inject robot.yaml. -->
   <xacro:arg name="sim_topic_prefix" default="/sim"/>
+  <xacro:arg name="frame_prefix" default=""/>
+  <xacro:arg name="lidar_sensor" default="false"/>
   <xacro:arg name="base_x" default="0.0"/>
   <xacro:arg name="base_y" default="0.0"/>
   <xacro:arg name="base_z" default="0.0"/>
@@ -33,6 +35,11 @@
   <xacro:arg name="lidar_yaw" default="0.0"/>
   <xacro:arg name="lidar_visual_radius" default="0.0"/>
   <xacro:arg name="lidar_visual_length" default="0.0"/>
+  <xacro:arg name="lidar_range_min" default="0.0"/>
+  <xacro:arg name="lidar_range_max" default="0.0"/>
+  <xacro:arg name="lidar_samples" default="0"/>
+  <xacro:arg name="lidar_scan_rate" default="0.0"/>
+  <xacro:arg name="lidar_range_noise_stddev" default="0.0"/>
 
   <xacro:property name="base_x" value="$(arg base_x)"/>
   <xacro:property name="base_y" value="$(arg base_y)"/>
@@ -54,6 +61,7 @@
   <xacro:property name="lidar_mass" value="$(arg lidar_mass)"/>
   <xacro:property name="lidar_visual_radius" value="$(arg lidar_visual_radius)"/>
   <xacro:property name="lidar_visual_length" value="$(arg lidar_visual_length)"/>
+  <xacro:property name="lidar_samples" value="$(arg lidar_samples)"/>
 
   <!-- ============ Macros ============ -->
   <xacro:macro name="box_inertia" params="m x y z">
@@ -192,6 +200,42 @@
       xyz="$(arg lidar_x) $(arg lidar_y) $(arg lidar_z)"
       rpy="$(arg lidar_roll) $(arg lidar_pitch) $(arg lidar_yaw)"/>
   </joint>
+
+  <!-- ============ Gazebo : LiDAR ============ -->
+  <!-- Un seul plan horizontal, au-dessus des bordures (ADR-007). gpu_lidar est
+       le seul LiDAR que gz-sim sait produire : il passe par le rendu Ogre2, en
+       logiciel dans le conteneur. Les rayons couvrent un tour sans doublon : le
+       dernier s'arrête un pas avant de retomber sur le premier. -->
+  <xacro:if value="$(arg lidar_sensor)">
+    <gazebo reference="laser">
+      <sensor name="lidar" type="gpu_lidar">
+        <frame_id>$(arg frame_prefix)laser</frame_id>
+        <topic>$(arg sim_topic_prefix)/scan</topic>
+        <update_rate>$(arg lidar_scan_rate)</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>${lidar_samples}</samples>
+              <resolution>1</resolution>
+              <min_angle>${-pi}</min_angle>
+              <max_angle>${pi-2.0*pi/lidar_samples}</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>$(arg lidar_range_min)</min>
+            <max>$(arg lidar_range_max)</max>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>$(arg lidar_range_noise_stddev)</stddev>
+          </noise>
+        </lidar>
+      </sensor>
+    </gazebo>
+  </xacro:if>
 
   <!-- ============ Gazebo : entraînement différentiel ============ -->
   <gazebo reference="front_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
