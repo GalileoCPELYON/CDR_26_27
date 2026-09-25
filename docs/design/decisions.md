@@ -223,6 +223,8 @@ hautes.
 **Décision.** Les images de développement, CI et robot fixent
 `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`. Tous les nœuds du Pi utilisent donc le
 même middleware choisi, au lieu de dépendre du RMW par défaut de la distribution.
+`CYCLONEDDS_URI` le restreint au loopback, avec une découverte unicast vers
+localhost : le graphe n'est jamais annoncé sur le réseau du stand.
 
 **Raisons.** Le graphe Galileo est local au Pi et composé de plusieurs processus
 à latence courte. Les essais Fast DDS dans Docker Desktop ont produit des pauses

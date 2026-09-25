@@ -22,6 +22,9 @@ RUN apt-get update \
 # depend on a changing ROS default. Cyclone DDS is stable for this local,
 # multi-process graph and avoids Fast DDS shared-memory stalls in Docker Desktop.
 ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+# Loopback-only, unicast discovery: the whole graph lives on one machine.
+COPY .devcontainer/cyclonedds.xml /etc/galileo/cyclonedds.xml
+ENV CYCLONEDDS_URI=file:///etc/galileo/cyclonedds.xml
 
 # Default to uid/gid 1000, the common first-user id on Linux hosts, so files
 # created in the bind-mounted /workspace stay owned by the host user instead

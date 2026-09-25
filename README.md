@@ -18,7 +18,10 @@ et la responsabilité de chaque document sont dans [`docs/README.md`](docs/READM
 
 La voie supportée est le Dev Container macOS/Linux, disponible en `amd64` et
 `arm64`. L’image de base Ubuntu 26.04 / ROS 2 Lyrical est verrouillée par digest
-et utilise explicitement Cyclone DDS, comme la CI et la future image robot.
+et utilise explicitement Cyclone DDS, comme la CI et la future image robot,
+configuré pour le seul loopback (`.devcontainer/cyclonedds.xml`) : le graphe
+n’est pas visible depuis une autre machine, sauf à relancer avec
+`CYCLONEDDS_URI=` vide.
 Les paquets apt restent évolutifs ; la CI archive l’ID de l’image effectivement
 testée et l’inventaire des paquets. Ce n’est pas une reconstruction bit à bit.
 
@@ -30,7 +33,8 @@ Sous Linux, le socket X11 et `DISPLAY` de l’hôte sont transmis, donc
 (`LIBGL_ALWAYS_SOFTWARE=1`) : il n’a pas accès au GPU de l’hôte, et les GPU
 virtuels (VMware SVGA3D notamment) affichent une vue 3D noire avec Ogre2.
 Le client est donc allégé pour le CPU (`galileo_simulation/gui/gui.config`) :
-rendu Ogre 1, vue 3D et statistiques seulement, sans ombres. Surveiller le
+rendu Ogre 1, vue 3D et statistiques seulement, sans ombres, texture de table
+en 1500 × 1000 et llvmpipe borné à deux threads. Surveiller le
 facteur temps réel affiché : s’il chute, le HAL et le watchdog manquent de CPU.
 Sous macOS, cette transmission ne vise pas XQuartz : utiliser
 `tools/run_docker.sh` pour la GUI.

@@ -255,8 +255,11 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     )
     gazebo_gui = None
     if gui_value == 'true':
+        # Same bound as the off-screen LiDAR: llvmpipe would otherwise spread
+        # every client frame over all cores and starve the HAL and watchdog.
+        # Ignored when the client renders on a real GPU.
         gazebo_gui = ExecuteProcess(
-            additional_env=simulation_env,
+            additional_env={**simulation_env, 'LP_NUM_THREADS': '2'},
             cmd=[
                 gui_executable,
                 '--gui-config',
