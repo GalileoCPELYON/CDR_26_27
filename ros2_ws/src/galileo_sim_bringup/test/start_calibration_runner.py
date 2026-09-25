@@ -26,9 +26,10 @@ from galileo_config import installed_config_paths, load_project_config, ProjectC
 from galileo_config.geometry import normalize_angle, Pose
 from galileo_hal_contract_tests import wait_goal
 from galileo_interfaces.action import CalibrateStart
-from galileo_interfaces.msg import MotionOutcome
+from galileo_interfaces.msg import MatchState, MotionOutcome
 import rclpy
 from rclpy.action import ActionClient
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from simulation_probe import believed_pose, gazebo_model_pose, SimulationProbe, true_pose
 import yaml  # type: ignore[import-untyped]
 
@@ -40,6 +41,8 @@ import yaml  # type: ignore[import-untyped]
 MISSION_TOLERANCE = 0.035
 MISSION_HEADING_TOLERANCE = 0.05
 SEQUENCE_TIMEOUT = 120.0
+# Prefix of galileo_match's arming blocker for an envelope still too wide.
+UNCALIBRATED = 'robot non recalé'
 # Growth the envelope may show between the declaration and this check, the
 # robot standing still meanwhile: only the gyro bias keeps adding up.
 ENVELOPE_GROWTH_ALLOWANCE = 0.005
@@ -156,6 +159,23 @@ def run_start_calibration(start_side: str) -> None:
         )
         assert client.wait_for_server(timeout_sec=30.0)
 
+        # The match judges "calibrated" on the published envelope alone
+        # (ADR-029): a hand placement must not be armable, a completed
+        # sequence must be.
+        match: list = []
+        probe.create_subscription(
+            MatchState, 'match/state', match.append,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                       durability=DurabilityPolicy.TRANSIENT_LOCAL),
+        )
+
+        def uncalibrated() -> bool:
+            return bool(match) and any(
+                blocker.startswith(UNCALIBRATED) for blocker in match[-1].arm_blockers
+            )
+
+        probe.wait_for(uncalibrated, 10.0, 'the match refusing an uncalibrated robot')
+
         unspecified = CalibrateStart.Goal()
         unspecified.side = CalibrateStart.Goal.SIDE_YELLOW
         refused = wait_goal(probe, client.send_goal_async(unspecified), timeout=5.0)
@@ -165,6 +185,7 @@ def run_start_calibration(start_side: str) -> None:
             probe, client, config, start_side,
             CalibrateStart.Goal.PLACED_AT_CORNER, 'from the corner',
         )
+        probe.wait_for(lambda: not uncalibrated(), 2.0, 'the match accepting it calibrated')
         # Nobody touched the robot: the rerun keeps the estimate, docks both
         # edges again from the start zone and parks back at the start pose.
         _calibrate(

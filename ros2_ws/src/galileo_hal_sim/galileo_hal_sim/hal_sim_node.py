@@ -101,7 +101,10 @@ class HalSim(Node):
             'heading_rate': abs(self._error_model.heading_drift_rate) + 0.0001,
         }
         self._local_bounds = ErrorBounds(**self._error_profile)
-        self._map_bounds = ErrorBounds(**self._error_profile)
+        self._map_bounds = ErrorBounds(
+            x=self._start_position_bound, y=self._start_position_bound,
+            theta=self._start_heading_bound, **self._error_profile,
+        )
         self._last_contact_wall = -1
         self._last_contact_stamp: Any = None
         self._pose_lock = threading.Lock()
@@ -235,6 +238,8 @@ class HalSim(Node):
         self._footprint_radius = config.footprint_radius
         self._bumper_offset = config.bumper_offset
         self._start_pose = config.start_pose
+        self._start_position_bound = config.start_position_bound
+        self._start_heading_bound = config.start_heading_bound
         self._control_period = config.control_period
         self._feedback_period = config.feedback_period
         self._odom_stale_timeout = config.odom_stale_timeout

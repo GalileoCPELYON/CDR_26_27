@@ -32,9 +32,11 @@ Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'av
 | `0x032` | Moteurs | Pont (Pi) | `STATE_MAP_CORRECTION` | correction table ou pose corrigée | sur changement + périodique |
 | `0x031` | Moteurs | Pont (Pi) | `STATE_MOTION` | phase (1 o), flags atteint/bloqué | sur changement |
 | `0x040` | Pont (Pi) | Actionneurs | `CMD_ACTUATOR` | id (2 o), value (4 o) | sur event |
-| `0x050` | Match I/O | Pont (Pi) | `STATE_TIRETTE` | état (1 o) | sur changement |
-| `0x051` | Match I/O | Pont (Pi) | `STATE_COLOR` | couleur (1 o) | sur changement |
+| `0x050` | Match I/O | Pont (Pi) | `STATE_TIRETTE` | état (1 o) | sur changement + 1 Hz |
 | `0x052` | Pont (Pi) | Match I/O | `CMD_LEDS` | pattern (1 o) | sur event |
+
+> La couleur n'a pas d'interrupteur : `galileo_match` en est la seule autorité,
+> réglée depuis l'écran (ADR-029).
 
 > Ces IDs/noms sont **indicatifs**. À arbitrer avec l'électronique, puis à figer dans le fichier source unique et à régénérer firmware + pont.
 

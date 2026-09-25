@@ -15,6 +15,8 @@ set(msg_files
   "msg/HalStatus.msg"
   "msg/LocalizationState.msg"
   "msg/DriveCommand.msg"
+  "msg/StartCord.msg"
+  "msg/MatchState.msg"
 )
 set(srv_files
   "srv/SetActuator.srv"
@@ -24,6 +26,8 @@ set(srv_files
   "srv/SetMotionPermit.srv"
   "srv/InitializePose.srv"
   "srv/SimPlaceRobot.srv"
+  "srv/SetMatchSide.srv"
+  "srv/SimSetStartCord.srv"
 )
 set(action_files
   "action/GoToPose.action"

@@ -15,8 +15,10 @@
 """Pin the constants the screen restates to the generated interfaces."""
 
 from galileo_hmi.screen_model import (
+    END_EMERGENCY_STOP,
     ESTIMATE_KEPT,
     HAL_STATES,
+    MatchPhase,
     OUTCOME_ADVICE,
     OUTCOME_SUCCEEDED,
     Placement,
@@ -27,7 +29,7 @@ from galileo_hmi.screen_model import (
     STEP_REACH_START,
 )
 from galileo_interfaces.action import CalibrateStart
-from galileo_interfaces.msg import HalStatus, MotionOutcome
+from galileo_interfaces.msg import HalStatus, MatchState, MotionOutcome
 
 
 def test_side_placement_and_step_values_match_calibrate_start() -> None:
@@ -62,3 +64,11 @@ def test_outcome_advice_keys_are_real_outcome_codes() -> None:
         MotionOutcome.SUCCEEDED, MotionOutcome.CANCELED, MotionOutcome.BLOCKED,
         MotionOutcome.TIMEOUT, MotionOutcome.ESTOPPED, MotionOutcome.AUTHORITY_LOST,
     }
+
+
+def test_match_phases_match_match_state() -> None:
+    assert [int(phase) for phase in MatchPhase] == [
+        MatchState.UNKNOWN, MatchState.PREPARING, MatchState.ARMED,
+        MatchState.RUNNING, MatchState.FINISHED,
+    ]
+    assert END_EMERGENCY_STOP == MatchState.END_EMERGENCY_STOP

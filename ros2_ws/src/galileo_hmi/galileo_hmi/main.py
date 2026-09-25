@@ -52,6 +52,7 @@ def main() -> None:
         node.start_sequence, node.cancel_sequence, node.set_emergency_stop,
         node.select_side, node.reset, node.initial_side,
         config=node.project_config(), table_image=node.table_image,
+        match_action=node.match_action,
     )
 
     def refresh() -> None:

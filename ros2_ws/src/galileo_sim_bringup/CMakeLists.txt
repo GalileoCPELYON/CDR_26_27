@@ -21,6 +21,7 @@ if(BUILD_TESTING)
   add_launch_test(test/test_waypoint_routine.py TIMEOUT 600)
   # Both colours, each from a random corner placement then rerun, in a fresh simulator.
   add_launch_test(test/test_start_calibration.py TIMEOUT 600)
+  add_launch_test(test/test_match.py TIMEOUT 600)
 endif()
 
 ament_package()

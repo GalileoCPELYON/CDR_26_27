@@ -5,10 +5,18 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "field", "start_pose", "start_zone", "start_calibration",
-    "docking"
+    "docking", "match"
   ],
   "properties": {
     "schema_version": {"const": 2},
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["duration"],
+      "properties": {
+        "duration": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
     "field": {
       "type": "object",
       "additionalProperties": false,

@@ -19,6 +19,7 @@ from __future__ import annotations
 from functools import partial
 import glob
 import hashlib
+import math
 import os
 import random
 import re
@@ -194,7 +195,15 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     seed = LaunchConfiguration('placement_seed').perform(context)
     position_bound, heading_bound = _placement_envelope()
     spawn_pose = start
+    # The simulation spawns the robot exactly at the start pose and may vouch
+    # for it; a hand placement near the corner leaves the believed start pose
+    # unknown until the start sequence declares where the robot really is.
+    start_bounds = {'start_pose.position_bound': 0.01, 'start_pose.heading_bound': 0.01}
     if placement == 'corner':
+        start_bounds = {
+            'start_pose.position_bound': math.hypot(config.field.length_x, config.field.width_y),
+            'start_pose.heading_bound': math.pi,
+        }
         spawn_pose = hand_placement(
             config.field.corner_placement(start_side),
             position_bound, heading_bound, random.Random(seed or None),
@@ -368,9 +377,35 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             controller_config,
             *odometry_overrides,
             config.hal_parameters(start_side),
+            start_bounds,
             {'frames.map': frame_prefix + 'map',
              'frames.odom': frame_prefix + 'odom',
-             'frames.base': frame_prefix + 'base_footprint'},
+             'frames.base': frame_prefix + 'base_footprint',
+             # The match withholds motion once armed and after the end
+             # (ADR-029); without its fresh grant nothing moves.
+             'safety.required_permits': ['match']},
+            use_sim_time,
+        ],
+    )
+    # The HAL's start cord, held in simulation by the operator's hands.
+    start_cord = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_hal_sim',
+        executable='start_cord',
+        name='sim_start_cord',
+        output='screen',
+        parameters=[use_sim_time],
+    )
+    match = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_match',
+        executable='match',
+        name='match',
+        output='screen',
+        parameters=[
+            os.path.join(get_package_share_directory('galileo_match'), 'config', 'match.yaml'),
+            config.match_parameters(),
+            {'side': start_side},
             use_sim_time,
         ],
     )
@@ -435,6 +470,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (command_bridge, 'simulation command bridge exited'),
         (navigation, 'navigation exited'),
         (start_calibration, 'start calibration exited'),
+        # Its grant is what lets anything move: a silent match must not leave
+        # a frozen robot behind a bringup that looks alive.
+        (match, 'match exited'),
+        (start_cord, 'simulation start cord exited'),
     ]
     # The HAL owns motion, the e-stop and the public pose: losing it must take
     # the bringup down rather than leave a half-up simulation. Only the contract
@@ -453,6 +492,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     ]
     robot_stack = [
         hal,
+        # Started with the HAL: its grant must arrive before the READY probe.
+        match,
+        start_cord,
         readiness,
         navigation,
         start_calibration,
@@ -487,14 +529,18 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             executable='operator_screen',
             name='operator_screen',
             output='screen',
-            parameters=[{
-                'side': start_side,
-                'field_config': field_path,
-                'robot_config': robot_path,
-                # A cheap 2D view in place of the Gazebo client, drawn over
-                # the same table picture as the simulated world.
-                'table_image': os.path.join(simulation_share, 'media', 'table_2027.jpg'),
-            }],
+            parameters=[
+                {
+                    'side': start_side,
+                    'field_config': field_path,
+                    'robot_config': robot_path,
+                    # A cheap 2D view in place of the Gazebo client, drawn over
+                    # the same table picture as the simulated world.
+                    'table_image': os.path.join(simulation_share, 'media', 'table_2027.jpg'),
+                },
+                # The time left is counted on the match's clock.
+                use_sim_time,
+            ],
         ))
     startup: list = [*simulator, *robot_stack]
     if lidar:

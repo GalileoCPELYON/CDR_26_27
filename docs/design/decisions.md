@@ -814,3 +814,74 @@ toujours dans le même sens. Une enveloppe aussi large n'informe plus personne.
 pare-chocs) était ajouté : un contact confirmé pourrait alors réduire
 l'enveloppe à tout moment du match. Le futur HAL CAN publiera la borne issue de
 l'EKF du G474, pas ce modèle.
+
+---
+
+## ADR-029 — Cycle de match : `galileo_match`, source de permission et tirette HAL
+
+**Décision.** `galileo_match` est la seule autorité du cycle de match, de la
+couleur et du chrono. Il publie `match/state` (`MatchState`) et sert
+`match/set_side` (`SetMatchSide`), `match/arm`, `match/disarm` et `match/reset`
+(`std_srvs/Trigger`). Quatre états : `PREPARING` → `ARMED` → `RUNNING` →
+`FINISHED`, avec retour de `ARMED` à `PREPARING` par désarmement et de
+`FINISHED` à `PREPARING` par un nouveau match. Zéro est réservé (`UNKNOWN`).
+
+- **L'arrêt passe par les permissions existantes.** Le match est la source
+  `match` de `safety.required_permits` : il accorde le mouvement en
+  `PREPARING` et `RUNNING`, le refuse en `ARMED` (règle H.1 : plus de
+  mouvement jusqu'au départ) et en `FINISHED` (règle H.3).
+- **La tirette est une entrée HAL.** Le HAL publie `match_io/start_cord`
+  (`StartCord`), lue sur la carte match I/O en CAN, tenue en simulation par
+  `sim/start_cord` (`SimSetStartCord`), les mains de l'opérateur. Zéro est
+  réservé : une carte muette publie `UNKNOWN`, qui ne vaut jamais « tirée ».
+- **Départ** sur le seul passage `INSERTED` → `REMOVED` observé en `ARMED`.
+- **Armer** exige : HAL prêt, pas d'arrêt d'urgence, tirette insérée et
+  fraîche, pose valide et enveloppe de position au plus
+  `arming.max_position_bound` (3 cm provisoires). Seule une séquence de départ
+  réussie serre l'enveloppe sous ce seuil (ADR-028) : le match sait que le
+  robot est recalé sans connaître la séquence. Le cap n'est pas jugé, son
+  enveloppe grandit pendant l'attente. `arm_blockers` dit à l'écran ce qui
+  manque.
+- **Arrêt d'urgence** : sans effet en `ARMED`, le règlement tolère le BAU en
+  attendant le départ ; en `RUNNING`, il termine le match
+  (`END_EMERGENCY_STOP`), comme un BAU pressé par l'arbitre.
+- **Chrono en temps ROS** : en simulation, le robot joue 100 s simulées même
+  sous le temps réel. La durée réglementaire (100 s, règle H.2) vit dans
+  `field.yaml`.
+
+**Raisons.**
+- **Réutiliser l'inhibition du HAL** : elle est déjà expirante, par source et
+  testée. Une interruption invalide la trajectoire ; un match qui plante voit
+  ses accords expirer en moins d'une seconde et le robot s'arrête.
+- **La couleur a une seule autorité.** L'écran la règle, le match la détient,
+  la stratégie et la séquence de départ la lisent. L'interrupteur de couleur
+  de la carte match I/O (`STATE_COLOR`) est retiré du catalogue CAN : deux
+  sources pourraient se contredire.
+- **Juger « recalé » sur l'état public** évite de coupler le match à la
+  séquence de départ ou de lui faire orchestrer la préparation.
+
+**Écran (ADR-026 précisé).** Il règle la couleur par le match, arme avec la
+liste de ce qui bloque, affiche le temps restant et propose un nouveau match
+en `FINISHED`. Il est en lecture seule en `ARMED` et `RUNNING`, sauf l'arrêt
+logiciel. En simulation seulement, un bouton « Tirer la tirette » appelle
+`sim/start_cord` quand ce service répond ; sur le robot il n'existe pas, et
+aucun départ n'est jamais proposé à l'écran.
+
+**Alternatives rejetées.**
+- *Nouvelle primitive HAL de gel* : doublerait l'inhibition par permissions.
+- *Chrono en temps monotone* : en simulation lente, le robot perdrait du temps
+  de jeu que le vrai robot aurait.
+- *Le match lance la séquence de départ* : plus explicite, mais le match
+  deviendrait aussi l'orchestrateur de la préparation.
+
+**Enveloppe de démarrage.** Le HAL démarre en croyant la pose de départ
+configurée ; l'enveloppe qu'il publie alors vient du bringup
+(`start_pose.position_bound`, `start_pose.heading_bound`). La simulation qui
+pose le robot exactement à la pose de départ en répond (1 cm, 0,01 rad) ; une
+pose à la main près du coin la laisse inconnue (diagonale de table, π) jusqu'à
+la déclaration de la séquence. Sans cela, le match armerait un robot jamais
+recalé, qui se croirait à 1 cm près ailleurs que là où il est.
+
+**Hors périmètre.** Couper les actionneurs en fin de match (Phase 5) : le HAL
+appliquera la même permission. Le HAL CAN devra publier `StartCord` avec la
+même sémantique (Phase 4).

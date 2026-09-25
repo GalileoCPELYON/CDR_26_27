@@ -134,6 +134,21 @@ périmée, ou sans la lease courante (`lease_id` vide seulement si personne ne
 possède le HAL). Les permissions de sécurité ne sont pas exigées : déclarer ne
 déplace rien, et l'opérateur pose le robot pendant que le match l'interdit.
 
+## Tirette
+
+Le HAL publie l'état de la tirette sur `match_io/start_cord` (`StartCord`), à
+chaque changement et au moins à 1 Hz. Le HAL CAN le lira sur la carte match
+I/O ; une carte absente ou muette publie `UNKNOWN`, qui ne vaut jamais
+« tirée ». En simulation, `sim/start_cord` (`SimSetStartCord`, privé) tient lieu
+des mains de l'opérateur ; la tirette démarre insérée.
+
+Au démarrage, l'enveloppe publiée autour de la pose de départ vient du
+bringup (`start_pose.position_bound`, `start_pose.heading_bound`) : seul celui
+qui a posé le robot peut en répondre. Une pose inconnue publie une enveloppe à
+sa mesure, jamais une précision que personne ne garantit. Le HAL ne décide rien
+du match : `galileo_match` interprète la tirette et retire sa permission
+`match` pour figer le robot (ADR-029).
+
 ## Pose publique et fraîcheur
 
 | Interface | Sémantique |
@@ -142,9 +157,10 @@ déplace rien, et l'opérateur pose le robot pendant que le match l'interdit.
 | TF `map -> odom -> base_footprint` | Correction globale puis odométrie continue |
 | `localization/state` (`LocalizationState`) | Pose table, correction, session, révision, date source et enveloppes d'erreur dans un message cohérent |
 | `hal/status` (`HalStatus`) | Backend, session, occupation, permissions, âge d'odométrie, e-stop et défaut |
+| `match_io/start_cord` (`StartCord`) | État de la tirette ; `UNKNOWN` si la carte ne répond pas |
 | `diagnostics` | Diagnostic opérationnel du HAL |
 
-`localization/state`, `hal/status` et `emergency_stop/active` utilisent reliable,
+`localization/state`, `hal/status`, `emergency_stop/active` et `match_io/start_cord` utilisent reliable,
 transient-local, profondeur 1. Les données d'odométrie publiques sont reliable ;
 la source simulation est best-effort. Une donnée latched n'est pas nécessairement
 fraîche. Les consommateurs contrôlent **la date source et l'âge de réception**.

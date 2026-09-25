@@ -37,6 +37,26 @@ class Placement(IntEnum):
     KEEP_ESTIMATE = 2
 
 
+class MatchPhase(IntEnum):
+    """Match cycle as galileo_match publishes it; values are MatchState constants."""
+
+    UNKNOWN = 0
+    PREPARING = 1
+    ARMED = 2
+    RUNNING = 3
+    FINISHED = 4
+
+
+class MatchAction(Enum):
+    """What the contextual match button does."""
+
+    NONE = 'none'
+    ARM = 'arm'
+    # Simulation only: the operator's hand on the start cord.
+    PULL_CORD = 'pull_cord'
+    NEW_MATCH = 'new_match'
+
+
 class Level(Enum):
     """Severity of the status banner."""
 
@@ -97,6 +117,9 @@ OUTCOME_ADVICE: Dict[int, Tuple[str, str]] = {
 # Outcomes after which the published estimate is still what it was before the
 # failure: an interrupted motion, not a wrong contact nor a lost pose. Only
 # these, and a success, let the operator rerun without placing the robot again.
+END_EMERGENCY_STOP = 2
+# Name of galileo_match's permit source on the HAL (ADR-029).
+MATCH_PERMIT = 'match'
 ESTIMATE_KEPT = frozenset({OUTCOME_SUCCEEDED, 2, 3, 4, 5, 11})
 SIDE_NAMES = {Side.YELLOW: 'jaune', Side.BLUE: 'bleu'}
 WALL_NAMES = {Wall.NORTH: 'nord', Wall.SOUTH: 'sud', Wall.EAST: 'est', Wall.WEST: 'ouest'}
@@ -114,11 +137,24 @@ class ScanSnapshot:
 
 
 @dataclass(frozen=True)
+class MatchInfo:
+    """Latest match state, with the time left already computed on ROS time."""
+
+    phase: MatchPhase
+    side: Side
+    remaining: float
+    end_reason: int = 0
+    blockers: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class RobotState:
     """What the public interfaces currently say about the robot."""
 
     hal_state: Optional[int] = None
     hal_detail: str = ''
+    # Permit sources currently withholding motion (HalStatus.inhibit_causes).
+    inhibit_causes: Tuple[str, ...] = ()
     session_id: str = ''
     estop_active: bool = False
     pose: Optional[Tuple[float, float, float]] = None
@@ -127,6 +163,10 @@ class RobotState:
     calibration_available: bool = False
     # Latest scan, only while fresh: a stale one would show obstacles gone.
     scan: Optional[ScanSnapshot] = None
+    # None until galileo_match answers: the screen then only prepares.
+    match: Optional[MatchInfo] = None
+    # The simulation's hand on the start cord answers; never on the robot.
+    sim_start_cord: bool = False
 
 
 @dataclass(frozen=True)
@@ -165,13 +205,22 @@ class ScreenView:
     estimate_valid: bool = False
     # Placed on the table from the estimate, so only drawn when there is one.
     scan: Optional[ScanSnapshot] = None
+    # Side held by galileo_match, the only authority; None without it.
+    side: Optional[Side] = None
+    can_reset: bool = True
+    match_text: str = 'Match indisponible'
+    match_action: MatchAction = MatchAction.NONE
+    match_enabled: bool = False
 
 
 def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenView:
     """Return what the screen shows and allows for this state."""
     busy = sequence.phase in (Phase.SENDING, Phase.RUNNING)
+    match = robot.match
+    # Once armed, nobody touches the robot (rules H.1): read-only but the stop.
+    preparing = match is None or match.phase is MatchPhase.PREPARING
     ready = (
-        robot.hal_state == HAL_READY and not robot.estop_active
+        preparing and robot.hal_state == HAL_READY and not robot.estop_active
         and robot.calibration_available and robot.pose_valid and not busy
     )
     # Keeping the estimate is only offered once a sequence ran in the current
@@ -183,13 +232,18 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         and bool(sequence.session_id) and sequence.session_id == robot.session_id
     )
     headline, advice = _describe(robot, sequence, side, ready)
+    if match is not None and match.phase is not MatchPhase.PREPARING:
+        headline, advice = _describe_match(match)
+    elif match is not None and match.blockers and not busy:
+        advice += '\nPour armer : ' + ', '.join(match.blockers) + '.'
+    match_text, match_action, match_enabled = _match_button(robot, busy)
     return ScreenView(
         status=_status(robot),
         level=_level(robot),
         pose=_pose(robot),
         headline=headline,
         advice=advice,
-        can_choose_side=not busy,
+        can_choose_side=not busy and preparing,
         can_calibrate=ready,
         can_relaunch=ready and estimate_kept,
         can_cancel=sequence.phase is Phase.RUNNING,
@@ -198,12 +252,55 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         estimate_bounds=robot.bounds,
         estimate_valid=robot.pose_valid,
         scan=robot.scan if robot.pose is not None else None,
+        side=match.side if match is not None else None,
+        can_reset=preparing,
+        match_text=match_text,
+        match_action=match_action,
+        match_enabled=match_enabled,
     )
+
+
+def _match_button(robot: RobotState, busy: bool) -> Tuple[str, MatchAction, bool]:
+    match = robot.match
+    if match is None:
+        return 'Match indisponible', MatchAction.NONE, False
+    if match.phase is MatchPhase.PREPARING:
+        return 'Armer', MatchAction.ARM, not match.blockers and not busy
+    if match.phase is MatchPhase.ARMED:
+        # On the robot a real cord is pulled: the screen never starts a match.
+        if robot.sim_start_cord:
+            return 'Tirer la tirette (simulation)', MatchAction.PULL_CORD, True
+        return 'Armé : tirer la tirette', MatchAction.NONE, False
+    if match.phase is MatchPhase.RUNNING:
+        return f'Match : {match.remaining:.0f} s', MatchAction.NONE, False
+    if match.phase is MatchPhase.FINISHED:
+        return 'Nouveau match', MatchAction.NEW_MATCH, True
+    return 'Match indisponible', MatchAction.NONE, False
+
+
+def _describe_match(match: MatchInfo) -> Tuple[str, str]:
+    if match.phase is MatchPhase.ARMED:
+        return 'Armé', 'Ne plus toucher le robot : le match part à la tirette.'
+    if match.phase is MatchPhase.RUNNING:
+        return f'Match en cours : {match.remaining:.0f} s', 'Ne pas toucher le robot.'
+    if match.phase is MatchPhase.FINISHED:
+        reason = (
+            'arrêt d’urgence' if match.end_reason == END_EMERGENCY_STOP else 'temps écoulé'
+        )
+        return f'Match terminé : {reason}', '« Nouveau match » pour préparer le suivant.'
+    return 'État du match inconnu', 'Vérifier le nœud match.'
+
+
+def _held_by_match(robot: RobotState) -> bool:
+    """Armed or finished, the match alone withholds motion: that is expected."""
+    return robot.inhibit_causes == (MATCH_PERMIT,) and not robot.estop_active
 
 
 def _status(robot: RobotState) -> str:
     if robot.hal_state is None:
         return 'Robot : aucune nouvelle du HAL'
+    if _held_by_match(robot):
+        return 'Robot : immobilisé par le match'
     name, _ = HAL_STATES.get(robot.hal_state, (f'état {robot.hal_state}', Level.WARN))
     status = f'Robot : {name}'
     if robot.hal_state != HAL_READY and robot.hal_detail:
@@ -216,6 +313,8 @@ def _level(robot: RobotState) -> Level:
         return Level.ERROR
     if robot.estop_active:
         return Level.ERROR
+    if _held_by_match(robot):
+        return Level.OK
     return HAL_STATES.get(robot.hal_state, ('', Level.WARN))[1]
 
 

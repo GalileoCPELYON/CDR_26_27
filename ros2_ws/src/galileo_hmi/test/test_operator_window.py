@@ -23,6 +23,9 @@ from galileo_config import installed_config_paths, load_project_config, Pose
 from galileo_hmi.operator_window import OperatorWindow
 from galileo_hmi.screen_model import (
     HAL_READY,
+    MatchAction,
+    MatchInfo,
+    MatchPhase,
     Phase,
     Placement,
     present,
@@ -178,3 +181,20 @@ def test_a_scan_is_only_shown_with_a_pose(application: QApplication) -> None:
     assert present(replace(READY, scan=scan), SequenceState(), Side.YELLOW).scan == scan
     unknown = replace(RobotState(), scan=scan)
     assert present(unknown, SequenceState(), Side.YELLOW).scan is None
+
+
+def test_the_match_button_sends_the_action_of_the_view(application: QApplication) -> None:
+    actions: List[object] = []
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        match_action=actions.append,
+    )
+    armed = MatchInfo(MatchPhase.ARMED, Side.BLUE, 100.0)
+    window.render(present(
+        replace(READY, match=armed, sim_start_cord=True), SequenceState(), window.side,
+    ))
+    assert window.side is Side.BLUE, 'the side follows the match'
+    assert window.match.text() == 'Tirer la tirette (simulation)'
+    window.match.click()
+    assert actions == [MatchAction.PULL_CORD]
+    assert not window.reset.isEnabled() and not window.calibrate.isEnabled()

@@ -66,6 +66,7 @@ def test_installed_configuration_is_valid_and_blue_is_generated() -> None:
     assert math.isclose(yellow.x + blue.x, 2.0 * config.field.symmetry_axis_x)
     assert blue.y == yellow.y
     assert math.isclose(blue.theta, math.pi)
+    assert config.match_parameters() == {'match.duration': 100.0}
 
 
 def test_hal_parameters_contain_only_backend_neutral_values() -> None:

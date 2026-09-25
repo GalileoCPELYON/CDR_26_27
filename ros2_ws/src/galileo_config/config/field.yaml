@@ -44,6 +44,11 @@ start_calibration:
     - wall: west
       staging: {x: 0.40, y: 1.0, theta: 3.141592653589793}
 
+# Match cycle (general rules H.2): the robot plays for this long after the
+# start cord is pulled, then stops (galileo_match, ADR-029).
+match:
+  duration: 100.0
+
 # Approved contact spans (tangential coordinates). These are docking locations,
 # not evidence that a moving opponent has left the approach corridor clear.
 docking:

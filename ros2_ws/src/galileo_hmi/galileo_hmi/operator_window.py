@@ -19,7 +19,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from galileo_config import ProjectConfig
-from galileo_hmi.screen_model import Level, Placement, ScreenView, Side
+from galileo_hmi.screen_model import Level, MatchAction, Placement, ScreenView, Side
 from galileo_hmi.table_view import TableView
 from python_qt_binding.QtCore import Qt
 from python_qt_binding.QtWidgets import (
@@ -47,6 +47,7 @@ QPushButton#yellow:checked { background: #fdd835; border-color: #f9a825; }
 QPushButton#blue:checked { background: #1e88e5; color: white; border-color: #1565c0; }
 QPushButton#stop { background: #c62828; color: white; font-weight: bold; }
 QPushButton#rearm { background: #ef6c00; color: white; font-weight: bold; }
+QPushButton#match:enabled { background: #1565c0; color: white; font-weight: bold; }
 QLabel#headline { font-size: 28px; font-weight: bold; }
 """
 
@@ -64,6 +65,7 @@ class OperatorWindow(QWidget):
         initial_side: Side = Side.YELLOW,
         config: Optional[ProjectConfig] = None,
         table_image: str = '',
+        match_action: Callable[[MatchAction], None] = lambda _: None,
     ) -> None:
         super().__init__()
         self.setWindowTitle('Galileo')
@@ -113,6 +115,12 @@ class OperatorWindow(QWidget):
         self.reset.clicked.connect(lambda: reset(self.side))
         self.stop = QPushButton()
         self.stop.clicked.connect(lambda: self._set_estop(not self._estop_active))
+        # One contextual button follows the match: arm, pull (simulation),
+        # time left, new match. Its action comes from the last view only.
+        self._match_action = MatchAction.NONE
+        self.match = QPushButton()
+        self.match.setObjectName('match')
+        self.match.clicked.connect(lambda: match_action(self._match_action))
 
         sides = QHBoxLayout()
         sides.addWidget(self.yellow)
@@ -137,7 +145,10 @@ class OperatorWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.addLayout(top, 1)
         layout.addLayout(actions)
-        layout.addWidget(self.stop)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.match, 1)
+        bottom.addWidget(self.stop, 1)
+        layout.addLayout(bottom)
 
     @property
     def side(self) -> Side:
@@ -157,8 +168,15 @@ class OperatorWindow(QWidget):
             )
         self.headline.setText(view.headline)
         self.advice.setText(view.advice)
+        if view.side is not None:
+            # The match holds the side; setChecked never emits buttonClicked.
+            (self.blue if view.side is Side.BLUE else self.yellow).setChecked(True)
         for button in (self.yellow, self.blue):
             button.setEnabled(view.can_choose_side)
+        self.reset.setEnabled(view.can_reset)
+        self._match_action = view.match_action
+        self.match.setText(view.match_text)
+        self.match.setEnabled(view.match_enabled)
         self.calibrate.setEnabled(view.can_calibrate)
         self.relaunch.setEnabled(view.can_relaunch)
         self.cancel.setEnabled(view.can_cancel)

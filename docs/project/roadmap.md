@@ -43,7 +43,8 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   qui émettra `MotionOutcome.PREEMPTED` (déjà réservé au contrat). Reprendre le
   filtre arène de l'ancien repo, mais **fail-safe** : l'ancien republiait le scan
   brut sur erreur TF.
-- `galileo_match` : cycle de match (tirette **simulée**, couleur/symétrie, timer, freeze).
+- **`galileo_match` — implémenté** (ADR-029) : tirette simulée publiée par le
+  HAL, couleur, chrono en temps simulé, arrêt par la permission `match`.
 - `galileo_hmi` : l'écran opérateur v1 (ADR-026) sert déjà la séquence de départ ;
   il passera sur `galileo_match` pour la couleur et l'armement, et en lecture
   seule une fois le robot armé.

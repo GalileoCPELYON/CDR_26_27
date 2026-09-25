@@ -65,6 +65,8 @@ class FieldConfig:
     yellow_placement: Pose
     yellow_calibration: Tuple[Tuple[Wall, Pose], ...]
     docking: Mapping[str, Tuple[float, float]]
+    # Seconds the robot plays after the start cord is pulled.
+    match_duration: float
 
     @property
     def symmetry_axis_x(self) -> float:
@@ -225,6 +227,10 @@ class ProjectConfig:
             'robot.footprint_radius': self.robot.footprint_radius,
         }
 
+    def match_parameters(self) -> Dict[str, float]:
+        """Return the rules timing the match cycle enforces."""
+        return {'match.duration': self.field.match_duration}
+
     def world_xacro_mappings(
         self, *, headless: bool = False, lidar: bool = False,
     ) -> Dict[str, str]:
@@ -356,6 +362,7 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             )
             for contact in calibration['contacts']
         ),
+        match_duration=_finite_float(field_doc['match']['duration'], 'match.duration'),
     )
     robot_values = robot_doc['robot']
     robot = RobotConfig(

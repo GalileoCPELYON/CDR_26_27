@@ -19,6 +19,9 @@ from dataclasses import replace
 from galileo_hmi.screen_model import (
     HAL_READY,
     Level,
+    MatchAction,
+    MatchInfo,
+    MatchPhase,
     Phase,
     present,
     RobotState,
@@ -99,3 +102,55 @@ def test_a_failure_is_translated_into_operator_advice() -> None:
 def test_an_operator_notice_is_shown_while_waiting() -> None:
     view = present(READY, SequenceState(notice='Robot reposé près du coin bleu.'), Side.BLUE)
     assert view.advice.endswith('Robot reposé près du coin bleu.')
+
+
+PREPARING = MatchInfo(MatchPhase.PREPARING, Side.BLUE, 100.0)
+
+
+def test_the_side_shown_is_the_one_the_match_holds() -> None:
+    view = present(replace(READY, match=PREPARING), SequenceState(), Side.YELLOW)
+    assert view.side is Side.BLUE
+    assert present(READY, SequenceState(), Side.YELLOW).side is None
+
+
+def test_arming_is_offered_only_without_blockers() -> None:
+    blocked = replace(PREPARING, blockers=('tirette absente',))
+    view = present(replace(READY, match=blocked), SequenceState(), Side.BLUE)
+    assert view.match_action is MatchAction.ARM and not view.match_enabled
+    assert 'Pour armer : tirette absente.' in view.advice
+    view = present(replace(READY, match=PREPARING), SequenceState(), Side.BLUE)
+    assert view.match_text == 'Armer' and view.match_enabled
+
+
+def test_an_armed_robot_is_read_only_but_the_stop() -> None:
+    armed = replace(READY, match=replace(PREPARING, phase=MatchPhase.ARMED))
+    view = present(armed, SequenceState(), Side.BLUE)
+    assert not (view.can_calibrate or view.can_relaunch or view.can_choose_side)
+    assert not view.can_reset
+    assert view.headline == 'Armé'
+    assert not view.match_enabled, 'a real cord starts the match, never the screen'
+    sim = present(replace(armed, sim_start_cord=True), SequenceState(), Side.BLUE)
+    assert sim.match_action is MatchAction.PULL_CORD and sim.match_enabled
+
+
+def test_a_running_match_shows_its_time_left() -> None:
+    running = replace(PREPARING, phase=MatchPhase.RUNNING, remaining=73.4)
+    view = present(replace(READY, match=running), SequenceState(), Side.BLUE)
+    assert view.headline == 'Match en cours : 73 s'
+    assert view.match_text == 'Match : 73 s' and not view.match_enabled
+
+
+def test_a_finished_match_offers_a_new_one_and_says_why() -> None:
+    finished = replace(PREPARING, phase=MatchPhase.FINISHED, remaining=0.0, end_reason=2)
+    view = present(replace(READY, match=finished), SequenceState(), Side.BLUE)
+    assert view.headline == 'Match terminé : arrêt d’urgence'
+    assert view.match_action is MatchAction.NEW_MATCH and view.match_enabled
+
+
+def test_a_robot_held_by_the_match_is_not_an_alarm() -> None:
+    held = replace(READY, hal_state=3, hal_detail='missing safety permits: match',
+                   inhibit_causes=('match',))
+    view = present(held, SequenceState(), Side.BLUE)
+    assert view.status == 'Robot : immobilisé par le match' and view.level is Level.OK
+    other = replace(held, inhibit_causes=('match', 'perception'))
+    assert present(other, SequenceState(), Side.BLUE).level is Level.WARN

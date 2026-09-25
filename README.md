@@ -430,7 +430,12 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=true placement:=corner hmi:
 ros2 run galileo_hmi operator_screen --ros-args -p fullscreen:=false
 ```
 
-Choisir la couleur, poser le robot, puis **Calibrer depuis le coin**. Pendant
+Choisir la couleur, poser le robot, puis **Calibrer depuis le coin**. Une
+fois le robot recalé, **Armer** fige le robot jusqu'au départ ; tant que c'est
+impossible, l'écran dit pourquoi (« Pour armer : … »). En simulation, **Tirer
+la tirette** lance le match : 100 s de temps simulé, puis le robot est figé
+jusqu'à **Nouveau match**. Sur le vrai robot, ce bouton n'existe pas : on tire
+le vrai cordon. La couleur appartient au match (`match/state`). Pendant
 la séquence, l'écran affiche l'étape et propose **Annuler** ; à la fin, il
 affiche le succès, ou le code d'échec et la consigne. **Relancer sur
 place** n'apparaît qu'après une séquence qui a laissé la pose digne de

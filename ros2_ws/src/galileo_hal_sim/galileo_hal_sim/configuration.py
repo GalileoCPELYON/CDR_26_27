@@ -36,6 +36,7 @@ WALL_NAMES = ('north', 'south', 'east', 'west')
 FLOAT_PARAMETERS = (
     'field.length_x', 'field.width_y', 'robot.footprint_radius',
     'robot.bumper_offset', 'start_pose.x', 'start_pose.y', 'start_pose.theta',
+    'start_pose.position_bound', 'start_pose.heading_bound',
     'control.period', 'control.feedback_period', 'control.v_max', 'control.w_max',
     'control.v_min', 'control.w_min', 'control.k_lin', 'control.k_ang',
     'control.linear_accel_max', 'control.angular_accel_max',
@@ -66,6 +67,10 @@ class HalConfiguration:
     footprint_radius: float
     bumper_offset: float
     start_pose: Pose
+    # Envelope the HAL boots with around start_pose: only whoever put the
+    # robot there can vouch for it (ADR-029).
+    start_position_bound: float
+    start_heading_bound: float
     control_period: float
     feedback_period: float
     odom_stale_timeout: float
@@ -149,6 +154,8 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         footprint_radius=float(value('robot.footprint_radius')),
         bumper_offset=float(value('robot.bumper_offset')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
+        start_position_bound=float(value('start_pose.position_bound')),
+        start_heading_bound=float(value('start_pose.heading_bound')),
         control_period=float(value('control.period')),
         feedback_period=float(value('control.feedback_period')),
         odom_stale_timeout=float(value('safety.odom_stale_timeout')),
@@ -175,6 +182,8 @@ def validate_configuration(config: HalConfiguration) -> None:
         'field.width_y': config.field_width,
         'robot footprint radius': config.footprint_radius,
         'robot.bumper_offset': config.bumper_offset,
+        'start_pose.position_bound': config.start_position_bound,
+        'start_pose.heading_bound': config.start_heading_bound,
         'control.period': config.control_period,
         'control.feedback_period': config.feedback_period,
         'safety.odom_stale_timeout': config.odom_stale_timeout,

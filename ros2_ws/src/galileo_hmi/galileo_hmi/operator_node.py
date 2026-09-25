@@ -24,6 +24,9 @@ from typing import Any, Optional
 from action_msgs.msg import GoalStatus
 from galileo_config import installed_config_paths, load_project_config, ProjectConfig
 from galileo_hmi.screen_model import (
+    MatchAction,
+    MatchInfo,
+    MatchPhase,
     OUTCOME_SUCCEEDED,
     Phase,
     Placement,
@@ -34,13 +37,14 @@ from galileo_hmi.screen_model import (
     SIDE_NAMES,
 )
 from galileo_interfaces.action import CalibrateStart
-from galileo_interfaces.msg import HalStatus, LocalizationState
-from galileo_interfaces.srv import EmergencyStop, SimPlaceRobot
+from galileo_interfaces.msg import HalStatus, LocalizationState, MatchState
+from galileo_interfaces.srv import EmergencyStop, SetMatchSide, SimPlaceRobot, SimSetStartCord
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
+from std_srvs.srv import Trigger
 
 
 # How long a reset waits for the canceled sequence to report its end: the
@@ -69,6 +73,7 @@ class OperatorNode(Node):
         self._sequence = SequenceState()
         self._goal: Any = None
         self._scan: Optional[ScanSnapshot] = None
+        self._match: Optional[MatchState] = None
         self._scan_received = 0.0
         state_qos = QoSProfile(
             depth=1,
@@ -82,6 +87,13 @@ class OperatorNode(Node):
         self.create_subscription(Bool, 'emergency_stop/active', self._on_estop, state_qos)
         # Display only: nothing here perceives, avoids or decides (ADR-026).
         self.create_subscription(LaserScan, 'scan', self._on_scan, qos_profile_sensor_data)
+        # galileo_match holds the side and the cycle; the screen only asks.
+        self.create_subscription(MatchState, 'match/state', self._on_match, state_qos)
+        self._set_side = self.create_client(SetMatchSide, 'match/set_side')
+        self._arm = self.create_client(Trigger, 'match/arm')
+        self._new_match = self.create_client(Trigger, 'match/reset')
+        # Simulation only, like sim/place_robot: the hand on the start cord.
+        self._start_cord = self.create_client(SimSetStartCord, 'sim/start_cord')
         self._calibrate = ActionClient(self, CalibrateStart, 'localization/calibrate_start')
         self._estop = self.create_client(EmergencyStop, 'emergency_stop')
         # Served only by the simulation (the operator's hands in Gazebo). On
@@ -117,9 +129,37 @@ class OperatorNode(Node):
             robot = self._robot
             fresh = time.monotonic() - self._scan_received <= SCAN_MAX_AGE
             scan = self._scan if fresh else None
+            match = self._match
         return replace(
             robot, calibration_available=self._calibrate.server_is_ready(), scan=scan,
+            match=self._match_info(match),
+            sim_start_cord=self._start_cord.service_is_ready(),
         )
+
+    def _match_info(self, message: Optional[MatchState]) -> Optional[MatchInfo]:
+        if message is None:
+            return None
+        try:
+            phase = MatchPhase(int(message.state))
+            side = Side(int(message.side))
+        except ValueError:
+            return None
+        remaining = float(message.duration)
+        if phase is MatchPhase.RUNNING:
+            # Same ROS clock as the match: simulated time in simulation.
+            started = message.started_at.sec + message.started_at.nanosec * 1e-9
+            elapsed = self.get_clock().now().nanoseconds * 1e-9 - started
+            remaining = max(0.0, remaining - elapsed)
+        elif phase is MatchPhase.FINISHED:
+            remaining = 0.0
+        return MatchInfo(
+            phase=phase, side=side, remaining=remaining,
+            end_reason=int(message.end_reason), blockers=tuple(message.arm_blockers),
+        )
+
+    def _on_match(self, message: MatchState) -> None:
+        with self._lock:
+            self._match = message
 
     def sequence_state(self) -> SequenceState:
         """Return a snapshot of the last sequence launched from this screen."""
@@ -132,6 +172,7 @@ class OperatorNode(Node):
                 self._robot,
                 hal_state=int(message.state),
                 hal_detail=str(message.detail),
+                inhibit_causes=tuple(message.inhibit_causes),
                 session_id=str(message.session_id),
             )
 
@@ -180,7 +221,51 @@ class OperatorNode(Node):
             if self._sequence.phase in (Phase.SENDING, Phase.RUNNING):
                 return
             self._sequence = SequenceState()
+        if self._set_side.service_is_ready():
+            request = SetMatchSide.Request()
+            request.side = int(side)
+            self._set_side.call_async(request).add_done_callback(
+                lambda future: self._on_match_reply(future, 'Couleur refusée'),
+            )
         self._place_robot(side)
+
+    def match_action(self, action: MatchAction) -> None:
+        """Forward the contextual match button; the match decides."""
+        if action is MatchAction.ARM and self._arm.service_is_ready():
+            self._arm.call_async(Trigger.Request()).add_done_callback(
+                lambda future: self._on_match_reply(future, 'Armement refusé'),
+            )
+        elif action is MatchAction.PULL_CORD:
+            self._set_cord(inserted=False)
+        elif action is MatchAction.NEW_MATCH and self._new_match.service_is_ready():
+            self._new_match.call_async(Trigger.Request()).add_done_callback(
+                self._on_new_match,
+            )
+
+    def _set_cord(self, inserted: bool) -> None:
+        if not self._start_cord.service_is_ready():
+            # Real robot: a real cord is pulled, never from the screen.
+            return
+        request = SimSetStartCord.Request()
+        request.inserted = inserted
+        self._start_cord.call_async(request)
+
+    def _on_new_match(self, future: Any) -> None:
+        if self._on_match_reply(future, 'Nouveau match refusé'):
+            # The team puts the cord back while preparing the next match.
+            self._set_cord(inserted=True)
+
+    def _on_match_reply(self, future: Any, refusal: str) -> bool:
+        response = future.result()
+        accepted = response is not None and bool(
+            getattr(response, 'success', getattr(response, 'accepted', False)),
+        )
+        if not accepted:
+            detail = 'pas de réponse' if response is None else str(
+                getattr(response, 'message', getattr(response, 'detail', '')),
+            )
+            self._notify(f'{refusal} : {detail}')
+        return accepted
 
     def reset(self, side: Side) -> None:
         """Stop the sequence, put the robot back near its corner, clear the screen."""

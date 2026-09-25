@@ -41,6 +41,22 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Permissions indépendantes** : les sources configurées doivent toutes fournir
   un accord frais. Aucun composant match/perception n'est simulé par un stub ;
   la liste de sources est vide dans le POC actuel.
+- **Cycle de match** `galileo_match` (ADR-029) : préparation, armé, match,
+  fin. Seule autorité de la couleur ; source de permission `match` du HAL, qui
+  refuse le mouvement une fois armé et après la fin, et laisse le robot
+  s'arrêter en moins d'une demi-seconde si le match se tait. Armer exige HAL
+  prêt, pas d'arrêt d'urgence, tirette insérée et fraîche, pose valide et
+  enveloppe de position de 3 cm au plus, que seule une séquence de départ
+  réussie atteint. Départ sur la tirette tirée, fin après les 100 s de
+  `field.yaml` en temps simulé, ou sur arrêt d'urgence pendant le match.
+  Tirette publiée par le HAL (`match_io/start_cord`), tenue en simulation par
+  `sim/start_cord`. L'écran opérateur arme, affiche le temps restant, se fige
+  une fois armé et, en simulation seulement, tire la tirette. Acceptation
+  Gazebo : mouvement refusé armé, désarmement, départ, fin au bout de la
+  durée réglementaire en temps simulé, mouvement refusé après, nouveau match ;
+  et, dans l'acceptation de la séquence de départ, robot posé au coin refusé
+  puis accepté une fois recalé. Aucune stratégie ne joue encore pendant le
+  match.
 - Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
   Les commandes portent session, séquence et expiration ; un paquet retardé

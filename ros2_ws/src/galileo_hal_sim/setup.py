@@ -32,6 +32,7 @@ setup(
             'hal_sim = galileo_hal_sim.hal_sim_node:main',
             'cmd_watchdog = galileo_hal_sim.watchdog_node:main',
             'wait_ready = galileo_hal_sim.readiness_node:main',
+            'start_cord = galileo_hal_sim.start_cord_node:main',
         ],
     },
 )
