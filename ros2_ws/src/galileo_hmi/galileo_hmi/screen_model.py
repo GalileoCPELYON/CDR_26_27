@@ -136,6 +136,10 @@ class ScanSnapshot:
     ranges: Tuple[float, ...]
 
 
+# A named place of the strategy: (name, (x, y, theta)) in table coordinates.
+Place = Tuple[str, Tuple[float, float, float]]
+
+
 @dataclass(frozen=True)
 class MatchInfo:
     """Latest match state, with the time left already computed on ROS time."""
@@ -167,6 +171,13 @@ class RobotState:
     match: Optional[MatchInfo] = None
     # The simulation's hand on the start cord answers; never on the robot.
     sim_start_cord: bool = False
+    # Themes galileo_strategy offers and the one it will play.
+    strategies: Tuple[str, ...] = ()
+    strategy: str = ''
+    # Geometry of the chosen theme, for the map overlay only.
+    yellow_places: Tuple[Place, ...] = ()
+    blue_places: Tuple[Place, ...] = ()
+    route: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -211,6 +222,13 @@ class ScreenView:
     match_text: str = 'Match indisponible'
     match_action: MatchAction = MatchAction.NONE
     match_enabled: bool = False
+    strategies: Tuple[str, ...] = ()
+    strategy: str = ''
+    can_choose_strategy: bool = False
+    # The chosen theme on the side being played: its places, then the places
+    # its tree visits, in order, starting from where the robot starts.
+    overlay_places: Tuple[Place, ...] = ()
+    overlay_route: Tuple[Place, ...] = ()
 
 
 def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenView:
@@ -257,7 +275,22 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         match_text=match_text,
         match_action=match_action,
         match_enabled=match_enabled,
+        strategies=robot.strategies,
+        strategy=robot.strategy,
+        # Like the side: chosen while preparing, frozen once armed.
+        can_choose_strategy=bool(robot.strategies) and preparing and not busy,
+        **_overlay(robot, match.side if match is not None else side),
     )
+
+
+def _overlay(robot: RobotState, side: Side) -> Dict[str, Tuple[Place, ...]]:
+    places = robot.blue_places if side is Side.BLUE else robot.yellow_places
+    where = dict(places)
+    visited = [name for name in ('start', *robot.route) if name in where]
+    return {
+        'overlay_places': places,
+        'overlay_route': tuple((name, where[name]) for name in visited),
+    }
 
 
 def _match_button(robot: RobotState, busy: bool) -> Tuple[str, MatchAction, bool]:

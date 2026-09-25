@@ -132,23 +132,30 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot)
   factory.registerNodeType<IsSide>("IsSide", robot);
 }
 
-std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & points)
+std::vector<std::string> navigation_targets(BT::Tree & tree)
 {
-  std::vector<std::string> unknown;
+  std::vector<std::string> targets;
   tree.applyVisitor(
     [&](BT::TreeNode * node) {
       if (dynamic_cast<NavigateTo *>(node) == nullptr) {
         return;
       }
-      // Literal names only: a place read from the blackboard is unknown here.
+      // Literal names only: a place read from the blackboard has no name here.
       const auto & ports = static_cast<const BT::TreeNode *>(node)->config().input_ports;
       const auto target = ports.find("target");
-      if (target == ports.end()) {
-        unknown.push_back(node->name());
-      } else if (!points.contains(target->second)) {
-        unknown.push_back(target->second);
-      }
+      targets.push_back(target == ports.end() ? std::string() : target->second);
     });
+  return targets;
+}
+
+std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & points)
+{
+  std::vector<std::string> unknown;
+  for (const auto & target : navigation_targets(tree)) {
+    if (!points.contains(target)) {
+      unknown.push_back(target.empty() ? "<missing target>" : target);
+    }
+  }
   return unknown;
 }
 

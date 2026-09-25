@@ -17,6 +17,7 @@ set(msg_files
   "msg/DriveCommand.msg"
   "msg/StartCord.msg"
   "msg/MatchState.msg"
+  "msg/StrategyState.msg"
 )
 set(srv_files
   "srv/SetActuator.srv"
@@ -28,6 +29,7 @@ set(srv_files
   "srv/SimPlaceRobot.srv"
   "srv/SetMatchSide.srv"
   "srv/SimSetStartCord.srv"
+  "srv/SelectStrategy.srv"
 )
 set(action_files
   "action/GoToPose.action"

@@ -198,3 +198,37 @@ def test_the_match_button_sends_the_action_of_the_view(application: QApplication
     window.match.click()
     assert actions == [MatchAction.PULL_CORD]
     assert not window.reset.isEnabled() and not window.calibrate.isEnabled()
+
+
+def test_picking_a_strategy_asks_the_engine(application: QApplication) -> None:
+    picked: List[str] = []
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        select_strategy=picked.append,
+    )
+    robot = replace(READY, strategies=('coupe', 'demo'), strategy='demo')
+    window.render(present(robot, SequenceState(), window.side))
+    assert window.strategy.currentText() == 'demo' and window.strategy.isEnabled()
+    assert picked == [], 'rendering never picks a strategy'
+    window.strategy.setCurrentIndex(0)
+    window.strategy.activated.emit(0)
+    assert picked == ['coupe']
+
+
+def test_the_overlay_checkbox_only_changes_the_display(application: QApplication) -> None:
+    config = load_project_config(*installed_config_paths())
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        config=config,
+    )
+    assert window.table is not None and not window.table.overlay_visible
+    robot = replace(
+        READY, yellow_places=(('start', (0.25, 1.0, 0.0)), ('pile', (1.0, 1.4, 0.0))),
+        route=('pile', 'start'),
+    )
+    window.render(present(robot, SequenceState(), window.side))
+    window.overlay.setChecked(True)
+    assert window.table.overlay_visible
+    window.table.grab()
+    window.overlay.setChecked(False)
+    assert not window.table.overlay_visible

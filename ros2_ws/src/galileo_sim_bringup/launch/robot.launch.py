@@ -410,10 +410,24 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         ],
     )
     strategy_share = get_package_share_directory('galileo_strategy')
+    themes_dir = os.path.join(strategy_share, 'themes')
+    themes = sorted(
+        name for name in os.listdir(themes_dir)
+        if os.path.isfile(os.path.join(themes_dir, name, 'tree.xml'))
+    )
     theme = LaunchConfiguration('strategy_theme').perform(context)
-    theme_dir = os.path.join(strategy_share, 'themes', theme)
-    if not os.path.isdir(theme_dir):
-        raise RuntimeError(f'unknown strategy theme {theme!r}')
+    if theme not in themes:
+        raise RuntimeError(f'unknown strategy theme {theme!r}, offered: {themes}')
+    # Every installed theme, each with both colours' places mirrored by
+    # galileo_config: the operator picks one on the screen (ADR-030).
+    strategy_themes: dict = {'themes.names': themes, 'theme': theme}
+    for name in themes:
+        folder = os.path.join(themes_dir, name)
+        strategy_themes[f'themes.{name}.tree_file'] = os.path.join(folder, 'tree.xml')
+        strategy_themes.update({
+            f'themes.{name}.{key}': value for key, value in
+            config.strategy_parameters(os.path.join(folder, 'points.yaml')).items()
+        })
     strategy = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_strategy',
@@ -422,9 +436,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[
             os.path.join(strategy_share, 'config', 'strategy.yaml'),
-            {'tree_file': os.path.join(theme_dir, 'tree.xml')},
-            # Both colours' places, mirrored by galileo_config.
-            config.strategy_parameters(os.path.join(theme_dir, 'points.yaml')),
+            strategy_themes,
             use_sim_time,
         ],
     )
@@ -633,7 +645,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 'strategy_theme',
                 default_value='demo',
-                description='galileo_strategy theme: a tree.xml and its points.yaml',
+                description='galileo_strategy theme played until the operator picks another',
             ),
             DeclareLaunchArgument(
                 'odometry_stress',

@@ -64,9 +64,22 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   `Wait`, `TimeRemainingAbove`, `IsSide`, testées sans ROS avec un robot
   simulé ; chaque thème est chargé par le vrai moteur et ses lieux vérifiés.
   Thème `demo` : un tour de trois lieux puis retour dans la salle du trône.
+  Tous les thèmes installés sont chargés et validés au démarrage ; le thème
+  joué se choisit sur l'écran opérateur pendant la préparation
+  (`strategy/select`), jamais une fois armé.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
   match l'empreinte entière dans la salle du trône, jugé sur la vérité
   terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.
+- **Éditeur de stratégie** `galileo_strategy_editor` (Qt), utilisable au seul
+  trackpad : modes sélection/ajout, poignée d'orientation par pas de 15°,
+  grille 1 cm / 5 cm / libre, raccourcis clavier, annuler/rétablir, menu au
+  tap à deux doigts, étapes réordonnées par glisser-déposer, miroir bleu en
+  transparence, barre de temps sur les 100 s, garde avant de perdre des
+  modifications. L'enregistrement applique la validation du bringup ; un
+  arbre écrit à la main garde son XML. Testé hors écran, gestes compris.
+- **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du
+  thème choisi et étapes numérotées dans l'ordre de l'arbre, du côté joué,
+  publiés par le moteur dans `strategy/state`.
 - Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
   Les commandes portent session, séquence et expiration ; un paquet retardé

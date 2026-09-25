@@ -24,6 +24,8 @@ from galileo_hmi.table_view import TableView
 from python_qt_binding.QtCore import Qt
 from python_qt_binding.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -48,6 +50,9 @@ QPushButton#blue:checked { background: #1e88e5; color: white; border-color: #156
 QPushButton#stop { background: #c62828; color: white; font-weight: bold; }
 QPushButton#rearm { background: #ef6c00; color: white; font-weight: bold; }
 QPushButton#match:enabled { background: #1565c0; color: white; font-weight: bold; }
+QComboBox#strategy { min-height: 64px; }
+QCheckBox#overlay { min-height: 64px; }
+QCheckBox#overlay::indicator { width: 36px; height: 36px; }
 QLabel#headline { font-size: 28px; font-weight: bold; }
 """
 
@@ -66,6 +71,7 @@ class OperatorWindow(QWidget):
         config: Optional[ProjectConfig] = None,
         table_image: str = '',
         match_action: Callable[[MatchAction], None] = lambda _: None,
+        select_strategy: Callable[[str], None] = lambda _: None,
     ) -> None:
         super().__init__()
         self.setWindowTitle('Galileo')
@@ -92,6 +98,16 @@ class OperatorWindow(QWidget):
         (self.blue if initial_side is Side.BLUE else self.yellow).setChecked(True)
         # Only an operator touch changes team; render() never emits it.
         self._sides.buttonClicked.connect(lambda _: select_side(self.side))
+
+        self.strategy = QComboBox()
+        self.strategy.setObjectName('strategy')
+        # Only an operator choice asks the engine; render() never emits it.
+        self.strategy.activated.connect(lambda _: select_strategy(self.strategy.currentText()))
+
+        # A display preference of the operator, not a robot state: the screen
+        # keeps it locally and it changes nothing on the robot.
+        self.overlay = QCheckBox('Afficher sur la carte')
+        self.overlay.setObjectName('overlay')
 
         self.headline = QLabel()
         self.headline.setObjectName('headline')
@@ -132,10 +148,19 @@ class OperatorWindow(QWidget):
         information.addWidget(self.status)
         information.addWidget(self.pose)
         information.addLayout(sides)
+        strategy = QHBoxLayout()
+        strategy.addWidget(QLabel('Stratégie'))
+        strategy.addWidget(self.strategy, 1)
+        strategy.addWidget(self.overlay)
+        information.addLayout(strategy)
         information.addWidget(self.headline, 1)
         information.addWidget(self.advice, 1)
         # Without configuration there is no table to draw: the controls alone.
         self.table = TableView(config, table_image) if config is not None else None
+        if self.table is not None:
+            self.overlay.toggled.connect(self.table.set_overlay_visible)
+        else:
+            self.overlay.setVisible(False)
         top = QHBoxLayout()
         if self.table is not None:
             top.addWidget(self.table, 1)
@@ -166,6 +191,7 @@ class OperatorWindow(QWidget):
             self.table.show_estimate(
                 view.estimate, view.estimate_bounds, view.estimate_valid, view.scan,
             )
+            self.table.show_strategy(view.overlay_places, view.overlay_route)
         self.headline.setText(view.headline)
         self.advice.setText(view.advice)
         if view.side is not None:
@@ -174,6 +200,12 @@ class OperatorWindow(QWidget):
         for button in (self.yellow, self.blue):
             button.setEnabled(view.can_choose_side)
         self.reset.setEnabled(view.can_reset)
+        offered = [self.strategy.itemText(i) for i in range(self.strategy.count())]
+        if offered != list(view.strategies):
+            self.strategy.clear()
+            self.strategy.addItems(list(view.strategies))
+        self.strategy.setCurrentText(view.strategy)
+        self.strategy.setEnabled(view.can_choose_strategy)
         self._match_action = view.match_action
         self.match.setText(view.match_text)
         self.match.setEnabled(view.match_enabled)

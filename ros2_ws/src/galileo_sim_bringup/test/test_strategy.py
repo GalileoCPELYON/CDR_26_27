@@ -24,8 +24,8 @@ import unittest
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 from galileo_hal_contract_tests import wait_goal
-from galileo_interfaces.msg import MatchState
-from galileo_interfaces.srv import SimSetStartCord
+from galileo_interfaces.msg import MatchState, StrategyState
+from galileo_interfaces.srv import SelectStrategy, SimSetStartCord
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -81,7 +81,23 @@ def run_strategy() -> None:
             and probe.true_pose is not None,
             40.0, 'an armable match',
         )
+        strategy: list[Optional[StrategyState]] = [None]
+        probe.create_subscription(
+            StrategyState, 'strategy/state', lambda message: strategy.__setitem__(0, message),
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                       durability=DurabilityPolicy.TRANSIENT_LOCAL),
+        )
+        probe.wait_for(
+            lambda: strategy[0] is not None and 'demo' in strategy[0].themes, 5.0,
+            'the offered strategies',
+        )
+        select = probe.create_client(SelectStrategy, 'strategy/select')
+        choice = SelectStrategy.Request()
+        choice.theme = 'demo'
+        assert _call(probe, select, choice).accepted, 'chosen while preparing'
         assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
+        probe.wait_for(lambda: state() == MatchState.ARMED, 2.0, 'armed')
+        assert not _call(probe, select, choice).accepted, 'frozen once armed'
         pull = SimSetStartCord.Request()
         pull.inserted = False
         assert _call(probe, probe.create_client(SimSetStartCord, 'sim/start_cord'), pull).accepted

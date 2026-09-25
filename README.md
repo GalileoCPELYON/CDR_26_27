@@ -183,7 +183,7 @@ Arguments du bringup simulation :
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
-| `strategy_theme` | nom de dossier | `demo` | Thème de `galileo_strategy` joué pendant le match : `themes/<thème>/tree.xml` et `points.yaml`. |
+| `strategy_theme` | nom de dossier | `demo` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
 | `field_config`, `robot_config` | chemins | fichiers installés de `galileo_config` | Autres `field.yaml` / `robot.yaml`, validés au chargement. |
@@ -469,8 +469,9 @@ cette mise à jour du `Dockerfile`.
 
 ### Stratégie
 
-Pendant le match, `galileo_strategy` joue l'arbre du thème choisi
-(`strategy_theme`, ADR-030). Le thème `demo` fait un tour de trois lieux puis
+Pendant le match, `galileo_strategy` joue l'arbre du thème choisi sur l'écran
+opérateur (liste « Stratégie », en préparation seulement ; `strategy_theme`
+fixe le thème de départ, ADR-030). Le thème `demo` fait un tour de trois lieux puis
 rentre dans la salle du trône ; armer puis tirer la tirette depuis l'écran
 suffit pour le voir.
 
@@ -487,6 +488,44 @@ avec deux fichiers :
 Les tests chargent chaque thème avec le vrai moteur et vérifient que chaque
 lieu nommé existe et laisse le robot pivoter ; un lieu mal orthographié
 arrête aussi le bringup au démarrage.
+
+**Éditeur graphique**, dans le conteneur, depuis le dépôt :
+
+```bash
+ros2 run galileo_strategy_editor strategy_editor
+```
+
+Il ouvre les thèmes **sources** (`ros2_ws/src/galileo_strategy/themes`) et se
+pilote entièrement au trackpad, sans molette ni clic droit obligatoires :
+
+| Geste | Effet |
+|---|---|
+| **Ajouter un lieu** (ou `A`), puis clic sur la table | pose un lieu ; `Échap` revient en sélection |
+| glisser un lieu | le déplace, sur la grille choisie (1 cm, 5 cm ou libre) |
+| glisser la **poignée ronde** du lieu sélectionné | l'oriente par pas de 15° ; `Maj` pour un angle libre |
+| double-clic sur un lieu, ou `Entrée` | l'ajoute au plan |
+| flèches (`Maj` : ×5) | déplacent le lieu sélectionné de 1 cm |
+| `Q` / `E`, ou ↺ / ↻ | tournent de 15° |
+| `Suppr`, `Ctrl+D` | suppriment, dupliquent |
+| `Ctrl+Z`, `Ctrl+Maj+Z` / `Ctrl+Y`, `Ctrl+S` | annulent, rétablissent, enregistrent |
+| tap à deux doigts (clic droit) | menu des mêmes actions |
+
+Un lieu trop près d'un mur pour pivoter passe en rouge ; « Montrer le côté
+bleu » superpose le miroir que jouera le robot. À droite : le plan, dont on
+réordonne les étapes en les glissant (double-clic sur une attente pour en
+changer la durée), le lieu et la marge de retour, et une barre de temps sur
+les 100 s : étapes, retour (vert, orange si c'est juste, rouge si c'est trop
+tard) et instant où l'arbre abandonne le tour. **Enregistrer** refuse tout ce
+que le bringup refuserait ; quitter ou changer de thème demande avant de
+perdre des modifications. Un arbre écrit à la main n'est pas réécrit : seuls
+ses lieux se modifient, l'arbre se retouche dans Groot2. Le bringup lit la
+copie installée des thèmes : l'éditeur y recopie aussi chaque enregistrement
+quand l'espace de travail est construit, si bien que relancer le bringup
+suffit ; sinon, reconstruire `galileo_strategy`.
+
+Sur l'écran opérateur, **Afficher sur la carte** superpose la stratégie
+choisie à la vue de dessus : ses lieux et, numérotées, les étapes dans
+l'ordre où l'arbre les vise, du côté de la couleur jouée.
 
 ### Primitives et arrêt d'urgence
 

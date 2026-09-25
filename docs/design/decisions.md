@@ -920,6 +920,17 @@ arbre BehaviorTree.CPP (v4) choisi par thème, pendant le match seulement.
   blocage, refus, préemption future et résultat vide sont des échecs que
   l'arbre traite par ses replis.
 
+**Choix du thème à l'écran.** Le bringup fournit tous les thèmes installés ;
+le moteur les valide tous au démarrage, publie `strategy/state`
+(`StrategyState` : thèmes offerts, thème joué) et sert `strategy/select`
+(`SelectStrategy`), accepté seulement en `PREPARING`, comme la couleur. Il
+reste la seule autorité du thème ; `strategy_theme` ne fixe que le thème
+initial. L'écran opérateur propose la liste et la fige une fois armé.
+`StrategyState` porte aussi la géométrie du thème choisi : lieux jaunes et
+bleus (miroir de `galileo_config`) et lieux visés par l'arbre dans l'ordre de
+parcours. L'écran la superpose à sa carte sur demande, sans lire les fichiers
+du thème (ADR-026).
+
 **Reportés.** Recalage en match (feuille `Recalibrate`, qui devra gérer sa
 lease), actionneurs (Phase 5), adversaires (`galileo_perception`). L'arbre de
 démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour

@@ -1,0 +1,203 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Offscreen check of the editor: edit a theme, save it, read it back."""
+
+import math
+import os
+from pathlib import Path
+
+from galileo_config import installed_config_paths, load_project_config
+from galileo_config.geometry import Pose
+from galileo_strategy_editor.canvas import Mode, snap, snap_heading
+from galileo_strategy_editor.editor_window import EditorWindow
+from galileo_strategy_editor.theme import (
+    dump_points,
+    load_points,
+    Motion,
+    parse_tree,
+    Plan,
+    render_tree,
+    Step,
+)
+import pytest
+from python_qt_binding.QtCore import QEvent, QPoint, Qt
+from python_qt_binding.QtGui import QMouseEvent
+from python_qt_binding.QtTest import QTest
+from python_qt_binding.QtWidgets import QApplication
+
+# A fixed theme of its own: the real demo is edited by the team.
+PLACES = {
+    'tour_a': Pose(0.9, 1.4, 0.0), 'tour_b': Pose(1.3, 0.7, -1.5708),
+    'tour_c': Pose(0.8, 0.6, 3.1416),
+}
+MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
+
+
+@pytest.fixture(scope='session')
+def application() -> QApplication:
+    """Keep one application alive: its destruction deletes every widget."""
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def editor(application: QApplication, tmp_path: Path) -> EditorWindow:
+    """Open a known theme in a scratch folder, never the sources."""
+    folder = tmp_path / 'demo'
+    folder.mkdir()
+    (folder / 'points.yaml').write_text(dump_points(PLACES), encoding='utf-8')
+    plan = Plan([Step(target=name) for name in PLACES])
+    (folder / 'tree.xml').write_text(render_tree(plan), encoding='utf-8')
+    window = EditorWindow(load_project_config(*installed_config_paths()), MOTION, tmp_path)
+    window.confirm_discard = lambda: True
+    window.resize(1480, 860)
+    window.show()
+    return window
+
+
+def test_the_demo_opens_with_its_plan(editor: EditorWindow) -> None:
+    assert editor.theme_box.currentText() == 'demo'
+    assert editor.places.rowCount() == 3
+    assert editor.steps.count() == 3
+    assert 'Retour à start' in editor.timeline.text()
+    assert editor.errors() == []
+
+
+def test_a_new_place_joins_the_plan_and_is_saved(editor: EditorWindow, tmp_path: Path) -> None:
+    name = editor.add_place(1.2, 1.5)
+    editor.go_button.click()
+    assert editor.rename_place(name, 'pile_1') is None
+    assert editor.save()
+    points = load_points((tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8'))
+    assert points['pile_1'].x == pytest.approx(1.2)
+    plan = parse_tree((tmp_path / 'demo' / 'tree.xml').read_text(encoding='utf-8'))
+    assert plan is not None and Step(target='pile_1') in plan.steps
+
+
+def test_a_place_against_a_wall_blocks_saving(editor: EditorWindow, tmp_path: Path) -> None:
+    before = (tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8')
+    editor.add_place(0.05, 0.05)
+    assert not editor.save()
+    assert 'room to turn' in editor.messages.text()
+    assert (tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8') == before
+
+
+def test_deleting_a_place_removes_its_steps(editor: EditorWindow) -> None:
+    editor.delete_place('tour_b')
+    assert editor.steps.count() == 2
+    assert editor.errors() == []
+
+
+def test_a_new_theme_is_named_like_a_folder(editor: EditorWindow, tmp_path: Path) -> None:
+    assert editor.new_theme('Mauvais nom') is not None
+    assert editor.new_theme('demo') is not None
+    assert editor.new_theme('coupe_2027') is None
+    assert editor.errors() == ['ajoutez au moins un lieu']
+    editor.add_place(1.0, 1.0)
+    assert editor.save()
+    assert (tmp_path / 'coupe_2027' / 'tree.xml').is_file()
+
+
+def _press(editor: EditorWindow, x: float, y: float) -> QPoint:
+    point = editor.canvas.to_widget(x, y).toPoint()
+    QTest.mouseClick(editor.canvas, Qt.MouseButton.LeftButton, pos=point)
+    return point
+
+
+def test_snapping_keeps_files_readable() -> None:
+    assert snap(1.234, 0.05) == pytest.approx(1.25)
+    assert snap(1.234, 0.0) == 1.234
+    assert snap_heading(math.radians(40.0), free=False) == pytest.approx(math.radians(45.0))
+    assert snap_heading(0.7, free=True) == 0.7
+
+
+def test_a_tap_only_adds_a_place_in_add_mode(editor: EditorWindow) -> None:
+    _press(editor, 1.8, 1.0)
+    assert editor.places.rowCount() == 3, 'selection mode never creates a place'
+    editor.set_mode(Mode.ADD)
+    _press(editor, 1.8, 1.0)
+    assert editor.places.rowCount() == 4
+    assert editor.duplicate_button.isEnabled()
+
+
+def test_the_handle_turns_the_selected_place(editor: EditorWindow) -> None:
+    editor._select('tour_a')
+    grip = editor.canvas.handle(PLACES['tour_a']).toPoint()
+    above = editor.canvas.to_widget(0.9, 1.8).toPoint()
+    QTest.mousePress(editor.canvas, Qt.MouseButton.LeftButton, pos=grip)
+    # QTest.mouseMove delivers nothing offscreen: send the drag itself.
+    QApplication.sendEvent(editor.canvas, QMouseEvent(
+        QEvent.Type.MouseMove, editor.canvas.to_widget(0.9, 1.8), Qt.MouseButton.NoButton,
+        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+    QTest.mouseRelease(editor.canvas, Qt.MouseButton.LeftButton, pos=above)
+    theta = float(editor.places.item(0, 3).text())
+    assert theta == pytest.approx(90.0)
+
+
+def test_every_change_can_be_undone_and_redone(editor: EditorWindow) -> None:
+    editor._select('tour_a')
+    editor.nudge_selected(5, 0)
+    editor.turn_selected(math.radians(15.0))
+    copy = editor.duplicate_selected()
+    assert copy == 'tour_2' or copy.startswith('tour')
+    assert editor.places.rowCount() == 4
+    editor.undo()
+    assert editor.places.rowCount() == 3
+    editor.undo()
+    editor.undo()
+    assert editor.places.item(0, 1).text() == '0.900'
+    editor.redo()
+    assert editor.places.item(0, 1).text() == '0.950'
+    assert editor.redo_button.isEnabled()
+
+
+def test_the_plan_follows_a_drag_of_its_steps(editor: EditorWindow) -> None:
+    item = editor.steps.takeItem(0)
+    editor.steps.addItem(item)
+    editor._on_steps_dragged()
+    assert editor.steps.item(0).text().endswith('tour_b')
+    assert editor.steps.item(2).text().endswith('tour_a')
+
+
+def test_switching_theme_asks_before_losing_work(editor: EditorWindow, tmp_path: Path) -> None:
+    (tmp_path / 'other').mkdir()
+    (tmp_path / 'other' / 'points.yaml').write_text(dump_points(PLACES), encoding='utf-8')
+    editor.nudge_selected(1, 0) if editor._selected else editor.add_place(1.5, 1.5)
+    editor.confirm_discard = lambda: False
+    editor._switch_theme('other')
+    assert editor.windowTitle().endswith('*'), 'refused: the work stays'
+    editor.confirm_discard = lambda: True
+    editor._switch_theme('other')
+    assert 'other' in editor.windowTitle()
+
+
+def test_saving_also_updates_the_installed_copy(
+    application: QApplication, tmp_path: Path,
+) -> None:
+    """The bringup reads install/: a save must reach it without a rebuild."""
+    themes = tmp_path / 'ws' / 'src' / 'galileo_strategy' / 'themes'
+    installed = tmp_path / 'ws' / 'install' / 'galileo_strategy' / 'share' / 'galileo_strategy'
+    (themes / 'demo').mkdir(parents=True)
+    (themes / 'demo' / 'points.yaml').write_text(dump_points(PLACES), encoding='utf-8')
+    (installed / 'themes' / 'demo').mkdir(parents=True)
+    (installed / 'themes' / 'demo' / 'points.yaml').write_text('stale', encoding='utf-8')
+    editor = EditorWindow(load_project_config(*installed_config_paths()), MOTION, themes)
+    editor.add_place(1.5, 1.5)
+    assert editor.save()
+    copied = load_points(
+        (installed / 'themes' / 'demo' / 'points.yaml').read_text(encoding='utf-8'))
+    assert 'lieu_1' in copied
+    assert (installed / 'themes' / 'demo' / 'tree.xml').is_file()
+    assert 'Relancer le bringup' in editor.messages.text()

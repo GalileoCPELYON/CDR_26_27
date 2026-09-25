@@ -50,6 +50,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   seule une fois le robot armé.
 - **`galileo_strategy` — implémenté** (ADR-030) : moteur BT, primitives
   agnostiques, thème `demo` (tour puis retour dans la salle du trône).
+- **`galileo_strategy_editor` — implémenté** : éditeur graphique des thèmes
+  (lieux, plan, durée estimée), qui remplace le `route_editor` de l'ancien
+  dépôt.
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel

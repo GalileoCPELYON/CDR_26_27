@@ -20,7 +20,7 @@ import math
 from typing import List, Optional, Tuple
 
 from galileo_config import Pose, ProjectConfig
-from galileo_hmi.screen_model import ScanSnapshot
+from galileo_hmi.screen_model import Place, ScanSnapshot
 from python_qt_binding.QtCore import QPointF, QRectF, Qt
 from python_qt_binding.QtGui import (
     QBrush,
@@ -42,6 +42,9 @@ ROBOT_COLOUR = QColor(255, 255, 255, 210)
 STALE_COLOUR = QColor(158, 158, 158, 210)
 BOUNDS_COLOUR = '#c62828'
 SCAN_COLOUR = '#d500f9'
+ROUTE_COLOUR = '#ff1744'
+PLACE_COLOUR = QColor(255, 255, 255, 110)
+MARKER_RADIUS = 9.0
 
 Triple = Tuple[float, float, float]
 
@@ -98,6 +101,9 @@ class TableView(QWidget):
         self._bounds: Optional[Triple] = None
         self._valid = False
         self._scan: Optional[ScanSnapshot] = None
+        self._places: Tuple[Place, ...] = ()
+        self._route: Tuple[Place, ...] = ()
+        self._overlay = False
         lidar = config.robot.lidar
         self._mount = Pose(lidar['x'], lidar['y'], lidar['yaw'])
 
@@ -117,6 +123,24 @@ class TableView(QWidget):
         self._estimate, self._bounds, self._valid, self._scan = state
         self.update()
 
+    @property
+    def overlay_visible(self) -> bool:
+        """Return whether the strategy is drawn over the table."""
+        return self._overlay
+
+    def set_overlay_visible(self, visible: bool) -> None:
+        """Show or hide the strategy; the operator's choice, not a state."""
+        if visible != self._overlay:
+            self._overlay = visible
+            self.update()
+
+    def show_strategy(self, places: Tuple[Place, ...], route: Tuple[Place, ...]) -> None:
+        """Keep the chosen theme's geometry; an unchanged one costs nothing."""
+        if (places, route) != (self._places, self._route):
+            self._places, self._route = places, route
+            if self._overlay:
+                self.update()
+
     def to_widget(self, x: float, y: float) -> QPointF:
         """Map a table point to widget pixels, table y pointing up."""
         field = self._config.field
@@ -133,6 +157,8 @@ class TableView(QWidget):
         painter = QPainter(self)
         painter.drawPixmap(0, 0, self._background)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if self._overlay:
+            self._draw_strategy(painter)
         if self._estimate is None:
             painter.drawText(
                 QRectF(self.rect()), Qt.AlignmentFlag.AlignCenter, 'Pose inconnue',
@@ -200,3 +226,38 @@ class TableView(QWidget):
         painter.drawPoints(QPolygonF([
             self.to_widget(x, y) for x, y in scan_points(estimate, self._mount, scan)
         ]))
+
+    def _draw_strategy(self, painter: QPainter) -> None:
+        # Places first, faint, so the route and the robot stay readable.
+        for name, (x, y, theta) in self._places:
+            corners = self._config.robot.footprint_corners(Pose(x, y, theta))
+            painter.setPen(QPen(QColor(BORDER_COLOUR), 1.0, Qt.PenStyle.DotLine))
+            painter.setBrush(QBrush(PLACE_COLOUR))
+            painter.drawPolygon(QPolygonF([self.to_widget(*corners[i]) for i in (0, 1, 3, 2)]))
+            # A light plate keeps the name readable on the dark table areas.
+            anchor = self.to_widget(x, y)
+            plate = painter.fontMetrics().boundingRect(name).adjusted(-3, -1, 3, 1)
+            corner = QPointF(anchor.x() + MARKER_RADIUS + 2.0, anchor.y() - 2.0)
+            plate.moveBottomLeft(corner.toPoint())
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(255, 255, 255, 200)))
+            painter.drawRoundedRect(QRectF(plate), 3.0, 3.0)
+            painter.setPen(QPen(QColor(BORDER_COLOUR)))
+            painter.drawText(QRectF(plate), Qt.AlignmentFlag.AlignCenter, name)
+        if len(self._route) > 1:
+            painter.setPen(QPen(QColor(ROUTE_COLOUR), 3.0, Qt.PenStyle.DashLine))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPolyline(QPolygonF([
+                self.to_widget(x, y) for _, (x, y, _) in self._route
+            ]))
+        # Numbered stops, the start pose being stop zero.
+        for index, (_, (x, y, _)) in enumerate(self._route[1:], start=1):
+            centre = self.to_widget(x, y)
+            painter.setPen(QPen(QColor('white'), 1.5))
+            painter.setBrush(QBrush(QColor(ROUTE_COLOUR)))
+            painter.drawEllipse(centre, MARKER_RADIUS, MARKER_RADIUS)
+            painter.drawText(
+                QRectF(centre.x() - MARKER_RADIUS, centre.y() - MARKER_RADIUS,
+                       2 * MARKER_RADIUS, 2 * MARKER_RADIUS),
+                Qt.AlignmentFlag.AlignCenter, str(index),
+            )

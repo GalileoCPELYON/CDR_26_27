@@ -26,6 +26,7 @@ namespace galileo_strategy
 PointTable::PointTable(
   const std::vector<std::string> & names,
   const std::map<Side, std::vector<Pose>> & poses)
+: names_(names)
 {
   for (const auto side : {Side::kYellow, Side::kBlue}) {
     const auto found = poses.find(side);

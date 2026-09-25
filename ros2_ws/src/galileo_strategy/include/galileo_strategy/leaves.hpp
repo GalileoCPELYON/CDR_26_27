@@ -86,6 +86,10 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot);
 // startup and not in front of the referee.
 std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & points);
 
+// Places the tree's NavigateTo leaves name, in the order the tree visits them:
+// what the operator screen draws as the route.
+std::vector<std::string> navigation_targets(BT::Tree & tree);
+
 }  // namespace galileo_strategy
 
 #endif  // GALILEO_STRATEGY__LEAVES_HPP_

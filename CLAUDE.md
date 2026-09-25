@@ -60,7 +60,7 @@
 | ADR-026 | Écran tactile opérateur `galileo_hmi` : Qt natif sur le Pi, client des interfaces publiques uniquement, **jamais** de départ de match ni de rôle de sûreté. |
 | ADR-028 | Enveloppe d'erreur : la séquence de départ réussie la **resserre** une fois garée ; en match, un contact sans capteur ne la réduit toujours pas. Borne HAL sim fondée sur des erreurs systématiques. |
 | ADR-029 | `galileo_match` : seule autorité couleur/chrono, **source de permission `match`** (mouvement refusé armé et après la fin) ; tirette publiée par le **HAL** (`StartCord`, zéro réservé). |
-| ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING`. |
+| ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING` ; thème choisi à l'écran en préparation (`strategy/select`). |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -87,6 +87,7 @@
 │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
 │   ├── galileo_navigation/     # pose cible → waypoints
 │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
+│   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
 │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
 │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
 │   ├── galileo_simulation/     # assets Gazebo privés

@@ -53,6 +53,7 @@ def main() -> None:
         node.select_side, node.reset, node.initial_side,
         config=node.project_config(), table_image=node.table_image,
         match_action=node.match_action,
+        select_strategy=node.select_strategy,
     )
 
     def refresh() -> None:

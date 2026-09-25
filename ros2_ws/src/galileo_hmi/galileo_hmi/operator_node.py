@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import replace
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
 from galileo_config import installed_config_paths, load_project_config, ProjectConfig
@@ -29,6 +29,7 @@ from galileo_hmi.screen_model import (
     MatchPhase,
     OUTCOME_SUCCEEDED,
     Phase,
+    Place,
     Placement,
     RobotState,
     ScanSnapshot,
@@ -37,8 +38,14 @@ from galileo_hmi.screen_model import (
     SIDE_NAMES,
 )
 from galileo_interfaces.action import CalibrateStart
-from galileo_interfaces.msg import HalStatus, LocalizationState, MatchState
-from galileo_interfaces.srv import EmergencyStop, SetMatchSide, SimPlaceRobot, SimSetStartCord
+from galileo_interfaces.msg import HalStatus, LocalizationState, MatchState, StrategyState
+from galileo_interfaces.srv import (
+    EmergencyStop,
+    SelectStrategy,
+    SetMatchSide,
+    SimPlaceRobot,
+    SimSetStartCord,
+)
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
@@ -74,6 +81,7 @@ class OperatorNode(Node):
         self._goal: Any = None
         self._scan: Optional[ScanSnapshot] = None
         self._match: Optional[MatchState] = None
+        self._strategy: Optional[StrategyState] = None
         self._scan_received = 0.0
         state_qos = QoSProfile(
             depth=1,
@@ -90,6 +98,9 @@ class OperatorNode(Node):
         # galileo_match holds the side and the cycle; the screen only asks.
         self.create_subscription(MatchState, 'match/state', self._on_match, state_qos)
         self._set_side = self.create_client(SetMatchSide, 'match/set_side')
+        # galileo_strategy holds the theme the same way.
+        self.create_subscription(StrategyState, 'strategy/state', self._on_strategy, state_qos)
+        self._select_strategy = self.create_client(SelectStrategy, 'strategy/select')
         self._arm = self.create_client(Trigger, 'match/arm')
         self._new_match = self.create_client(Trigger, 'match/reset')
         # Simulation only, like sim/place_robot: the hand on the start cord.
@@ -130,11 +141,32 @@ class OperatorNode(Node):
             fresh = time.monotonic() - self._scan_received <= SCAN_MAX_AGE
             scan = self._scan if fresh else None
             match = self._match
+            strategy = self._strategy
         return replace(
             robot, calibration_available=self._calibrate.server_is_ready(), scan=scan,
             match=self._match_info(match),
             sim_start_cord=self._start_cord.service_is_ready(),
+            **self._strategy_fields(strategy),
         )
+
+    @staticmethod
+    def _strategy_fields(message: Optional[StrategyState]) -> Dict[str, Any]:
+        if message is None:
+            return {}
+
+        def places(poses: Any) -> Tuple[Place, ...]:
+            return tuple(
+                (str(name), (pose.x, pose.y, pose.theta))
+                for name, pose in zip(message.place_names, poses)
+            )
+
+        return {
+            'strategies': tuple(message.themes),
+            'strategy': str(message.theme),
+            'yellow_places': places(message.yellow_places),
+            'blue_places': places(message.blue_places),
+            'route': tuple(message.route),
+        }
 
     def _match_info(self, message: Optional[MatchState]) -> Optional[MatchInfo]:
         if message is None:
@@ -155,6 +187,20 @@ class OperatorNode(Node):
         return MatchInfo(
             phase=phase, side=side, remaining=remaining,
             end_reason=int(message.end_reason), blockers=tuple(message.arm_blockers),
+        )
+
+    def _on_strategy(self, message: StrategyState) -> None:
+        with self._lock:
+            self._strategy = message
+
+    def select_strategy(self, theme: str) -> None:
+        """Ask galileo_strategy to play another theme; it decides."""
+        if not self._select_strategy.service_is_ready():
+            return
+        request = SelectStrategy.Request()
+        request.theme = theme
+        self._select_strategy.call_async(request).add_done_callback(
+            lambda future: self._on_match_reply(future, 'Stratégie refusée'),
         )
 
     def _on_match(self, message: MatchState) -> None:

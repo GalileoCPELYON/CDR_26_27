@@ -154,3 +154,28 @@ def test_a_robot_held_by_the_match_is_not_an_alarm() -> None:
     assert view.status == 'Robot : immobilisé par le match' and view.level is Level.OK
     other = replace(held, inhibit_causes=('match', 'perception'))
     assert present(other, SequenceState(), Side.BLUE).level is Level.WARN
+
+
+def test_the_strategy_is_chosen_while_preparing_only() -> None:
+    offered = replace(READY, match=PREPARING, strategies=('demo', 'coupe'), strategy='demo')
+    view = present(offered, SequenceState(), Side.BLUE)
+    assert view.strategies == ('demo', 'coupe') and view.strategy == 'demo'
+    assert view.can_choose_strategy
+    armed = replace(offered, match=replace(PREPARING, phase=MatchPhase.ARMED))
+    assert not present(armed, SequenceState(), Side.BLUE).can_choose_strategy
+    assert not present(replace(offered, strategies=()), SequenceState(), Side.BLUE
+                       ).can_choose_strategy
+
+
+def test_the_overlay_follows_the_side_being_played() -> None:
+    robot = replace(
+        READY, match=PREPARING,
+        yellow_places=(('start', (0.25, 1.0, 0.0)), ('pile', (1.0, 1.0, 0.0))),
+        blue_places=(('start', (2.75, 1.0, 3.14)), ('pile', (2.0, 1.0, 3.14))),
+        route=('pile', 'start', 'unknown'),
+    )
+    view = present(robot, SequenceState(), Side.YELLOW)
+    assert view.overlay_places == robot.blue_places, 'the match plays blue'
+    assert [name for name, _ in view.overlay_route] == ['start', 'pile', 'start']
+    yellow = present(replace(robot, match=None), SequenceState(), Side.YELLOW)
+    assert yellow.overlay_route[1] == ('pile', (1.0, 1.0, 0.0))

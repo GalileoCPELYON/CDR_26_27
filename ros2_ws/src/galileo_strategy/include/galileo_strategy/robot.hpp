@@ -46,8 +46,11 @@ public:
 
   std::optional<Pose> find(Side side, const std::string & name) const;
   bool contains(const std::string & name) const;
+  // Names in the order the theme lists them.
+  const std::vector<std::string> & names() const {return names_;}
 
 private:
+  std::vector<std::string> names_;
   std::map<Side, std::map<std::string, Pose>> poses_;
 };
 

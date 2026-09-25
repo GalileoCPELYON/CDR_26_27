@@ -171,6 +171,19 @@ TEST(UnknownTargets, NamesEveryPlaceTheTableLacks)
   EXPECT_EQ(unknown_targets(tree, robot.table), std::vector<std::string>{"tuor_b"});
 }
 
+TEST(NavigationTargets, ListsPlacesInVisitOrder)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><NavigateTo target=\"tour_a\"/><Wait seconds=\"1\"/>"
+    "<NavigateTo target=\"start\"/><NavigateTo target=\"tour_a\"/></Sequence>",
+    robot, factory);
+  EXPECT_EQ(
+    navigation_targets(tree), (std::vector<std::string>{"tour_a", "start", "tour_a"}));
+  EXPECT_EQ(robot.table.names(), (std::vector<std::string>{"start", "tour_a"}));
+}
+
 TEST(ReturnHome, TheTourGivesWayToTheThroneRoomWhenTimeRunsShort)
 {
   FakeRobot robot;
