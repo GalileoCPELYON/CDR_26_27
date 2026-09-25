@@ -48,7 +48,8 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - `galileo_hmi` : l'écran opérateur v1 (ADR-026) sert déjà la séquence de départ ;
   il passera sur `galileo_match` pour la couleur et l'armement, et en lecture
   seule une fois le robot armé.
-- `galileo_strategy` : moteur BT + primitives agnostiques + un arbre XML « bidon » (waypoints).
+- **`galileo_strategy` — implémenté** (ADR-030) : moteur BT, primitives
+  agnostiques, thème `demo` (tour puis retour dans la salle du trône).
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel

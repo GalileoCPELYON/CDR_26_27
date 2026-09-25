@@ -294,3 +294,33 @@ def test_staging_pose_must_lie_in_its_docking_span(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match='staging pose'):
         load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
+
+
+def _points(tmp_path: Path, body: str) -> str:
+    path = tmp_path / 'points.yaml'
+    path.write_text('schema_version: 2\npoints:\n' + body, encoding='utf-8')
+    return str(path)
+
+
+def test_strategy_points_are_mirrored_for_blue(tmp_path: Path) -> None:
+    config = load_project_config(*installed_config_paths())
+    values = config.strategy_parameters(
+        _points(tmp_path, '  tour_a: {x: 0.9, y: 1.4, theta: 0.0}\n'),
+    )
+    assert values['points.names'] == ['start', 'tour_a']
+    start = config.field.start_pose('blue')
+    assert values['points.blue.x'][0] == pytest.approx(start.x)
+    assert values['points.blue.x'][1] == pytest.approx(2.1)
+    assert values['points.blue.theta'][1] == pytest.approx(math.pi)
+    assert values['points.yellow.y'] == values['points.blue.y']
+
+
+@pytest.mark.parametrize('body', [
+    '  start: {x: 1.0, y: 1.0, theta: 0.0}\n',
+    '  corner: {x: 0.05, y: 0.05, theta: 0.0}\n',
+    '  Bad-Name: {x: 1.0, y: 1.0, theta: 0.0}\n',
+])
+def test_invalid_strategy_points_are_rejected(tmp_path: Path, body: str) -> None:
+    config = load_project_config(*installed_config_paths())
+    with pytest.raises(ValueError):
+        config.strategy_parameters(_points(tmp_path, body))

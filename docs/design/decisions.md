@@ -885,3 +885,42 @@ recalé, qui se croirait à 1 cm près ailleurs que là où il est.
 **Hors périmètre.** Couper les actionneurs en fin de match (Phase 5) : le HAL
 appliquera la même permission. Le HAL CAN devra publier `StartCord` avec la
 même sémantique (Phase 4).
+
+---
+
+## ADR-030 — Moteur de stratégie v1 : `galileo_strategy`
+
+**Décision.** `galileo_strategy` réalise ADR-006 : un nœud C++ qui joue un
+arbre BehaviorTree.CPP (v4) choisi par thème, pendant le match seulement.
+
+- **Un thème est un dossier** `themes/<thème>/` : `tree.xml` dit *quoi faire*,
+  `points.yaml` dit *où*, côté jaune seulement. `galileo_config` génère le bleu
+  avec `field.mirror` et ajoute `start`, la pose de départ de `field.yaml` ; le
+  moteur reçoit les deux côtés déjà prêts. Aucune coordonnée dans l'XML.
+- **Feuilles v1, génériques** : `NavigateTo(target)`, `Wait(seconds)`,
+  `TimeRemainingAbove(seconds)`, `IsSide(side)`. Elles ne connaissent qu'une
+  interface `Robot` ; le nœud ROS l'implémente, les tests la simulent.
+- **Cycle** : l'arbre est créé au passage en `RUNNING`, avec la couleur du
+  match, tické à 10 Hz sur le fil unique du nœud, et arrêté hors de `RUNNING`.
+  Un arbre terminé avant la fin laisse le robot immobile jusqu'à la fin.
+- **Échec explicite au démarrage** : un arbre mal formé ou un lieu inconnu
+  arrête le bringup, jamais le robot en plein match.
+
+**Raisons.**
+- **La symétrie reste à un seul endroit.** Un moteur C++ ne peut pas appeler
+  `galileo_config` ; lui faire recevoir des lieux déjà miroités évite une
+  seconde implémentation.
+- **Le thème 2027 se réécrit sans toucher au moteur** : un XML et un YAML, que
+  des tests valident (chargement par le vrai moteur, lieux connus et sur la
+  table).
+- **Aucune responsabilité de sûreté** : le match fige le robot par sa
+  permission (ADR-029), la navigation borne chaque route. Le moteur peut
+  planter sans rien débloquer ; le bringup s'arrête pour le signaler.
+- **`NavigateTo` échoue sur tout sauf un succès confirmé** (ADR-023) :
+  blocage, refus, préemption future et résultat vide sont des échecs que
+  l'arbre traite par ses replis.
+
+**Reportés.** Recalage en match (feuille `Recalibrate`, qui devra gérer sa
+lease), actionneurs (Phase 5), adversaires (`galileo_perception`). L'arbre de
+démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour
+dans la salle du trône avant la fin (règle E.3).

@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  Arbre de démonstration, sans action de jeu : un tour de trois lieux, puis
+  retour dans la salle du trône (règlement 2027, E.3 : le robot doit y être
+  arrêté à la fin du match). Le tour cède la place au retour dès qu'il reste
+  moins de 25 s, ou dès qu'une étape échoue.
+-->
+<root BTCPP_format="4" main_tree_to_execute="Demo">
+  <BehaviorTree ID="Demo">
+    <Sequence>
+      <Fallback name="tour_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="25"/>
+          <Sequence name="tour">
+            <NavigateTo target="tour_a"/>
+            <NavigateTo target="tour_b"/>
+            <NavigateTo target="tour_c"/>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_tour"/>
+      </Fallback>
+      <RetryUntilSuccessful num_attempts="3">
+        <NavigateTo target="start"/>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

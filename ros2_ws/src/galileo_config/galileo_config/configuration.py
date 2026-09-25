@@ -227,6 +227,36 @@ class ProjectConfig:
             'robot.footprint_radius': self.robot.footprint_radius,
         }
 
+    def strategy_parameters(self, points_path: str) -> Dict[str, Any]:
+        """
+        Return a theme's named points for both colours, already mirrored.
+
+        Trees name places, points files place them on the yellow side only:
+        blue goes through the one mirror of the repository. ``start`` is the
+        configured start pose and cannot be redefined by a theme.
+        """
+        document = _load_and_validate(points_path, 'points.schema.json')
+        yellow = {'start': self.field.start_pose('yellow')}
+        for name, values in document['points'].items():
+            if name in yellow:
+                raise ValueError(f'{points_path}: point {name!r} is reserved')
+            yellow[name] = _pose(values, f'points.{name}')
+        for name, pose in yellow.items():
+            if not is_pose_within_field(
+                pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
+            ):
+                raise ValueError(f'{points_path}: point {name!r} leaves no room to turn')
+        values: Dict[str, Any] = {'points.names': list(yellow)}
+        for side in ('yellow', 'blue'):
+            poses = [
+                pose if side == 'yellow' else self.field.mirror(pose)
+                for pose in yellow.values()
+            ]
+            values[f'points.{side}.x'] = [pose.x for pose in poses]
+            values[f'points.{side}.y'] = [pose.y for pose in poses]
+            values[f'points.{side}.theta'] = [pose.theta for pose in poses]
+        return values
+
     def match_parameters(self) -> Dict[str, float]:
         """Return the rules timing the match cycle enforces."""
         return {'match.duration': self.field.match_duration}

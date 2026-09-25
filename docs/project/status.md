@@ -57,6 +57,16 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   et, dans l'acceptation de la séquence de départ, robot posé au coin refusé
   puis accepté une fois recalé. Aucune stratégie ne joue encore pendant le
   match.
+- **Stratégie** `galileo_strategy` (ADR-006, ADR-030), premier paquet C++ :
+  moteur BehaviorTree.CPP v4 qui joue l'arbre d'un thème pendant le match
+  seulement, avec la couleur du match. Thème = `tree.xml` et `points.yaml`
+  côté jaune, bleu miroité par `galileo_config`. Feuilles `NavigateTo`,
+  `Wait`, `TimeRemainingAbove`, `IsSide`, testées sans ROS avec un robot
+  simulé ; chaque thème est chargé par le vrai moteur et ses lieux vérifiés.
+  Thème `demo` : un tour de trois lieux puis retour dans la salle du trône.
+  Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
+  match l'empreinte entière dans la salle du trône, jugé sur la vérité
+  terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.
 - Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
   Les commandes portent session, séquence et expiration ; un paquet retardé

@@ -409,6 +409,25 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             use_sim_time,
         ],
     )
+    strategy_share = get_package_share_directory('galileo_strategy')
+    theme = LaunchConfiguration('strategy_theme').perform(context)
+    theme_dir = os.path.join(strategy_share, 'themes', theme)
+    if not os.path.isdir(theme_dir):
+        raise RuntimeError(f'unknown strategy theme {theme!r}')
+    strategy = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_strategy',
+        executable='strategy',
+        name='strategy',
+        output='screen',
+        parameters=[
+            os.path.join(strategy_share, 'config', 'strategy.yaml'),
+            {'tree_file': os.path.join(theme_dir, 'tree.xml')},
+            # Both colours' places, mirrored by galileo_config.
+            config.strategy_parameters(os.path.join(theme_dir, 'points.yaml')),
+            use_sim_time,
+        ],
+    )
     readiness = Node(
         namespace=namespace,
         remappings=ros_remappings,
@@ -473,6 +492,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         # Its grant is what lets anything move: a silent match must not leave
         # a frozen robot behind a bringup that looks alive.
         (match, 'match exited'),
+        (strategy, 'strategy exited'),
         (start_cord, 'simulation start cord exited'),
     ]
     # The HAL owns motion, the e-stop and the public pose: losing it must take
@@ -498,6 +518,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         readiness,
         navigation,
         start_calibration,
+        strategy,
     ]
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))
@@ -608,6 +629,11 @@ def generate_launch_description() -> LaunchDescription:
                 'hmi',
                 default_value='false',
                 description='open the operator touch screen in a window',
+            ),
+            DeclareLaunchArgument(
+                'strategy_theme',
+                default_value='demo',
+                description='galileo_strategy theme: a tree.xml and its points.yaml',
             ),
             DeclareLaunchArgument(
                 'odometry_stress',

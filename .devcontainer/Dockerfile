@@ -9,6 +9,7 @@ RUN apt-get update \
         python3-pip \
         python3-pytest \
         ros-dev-tools \
+        ros-lyrical-behaviortree-cpp \
         ros-lyrical-launch-testing-ament-cmake \
         ros-lyrical-python-qt-binding \
         ros-lyrical-rmw-cyclonedds-cpp \

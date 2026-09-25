@@ -1,0 +1,118 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Gazebo acceptance of the demo strategy: tour the table, end in the throne room."""
+
+import math
+import os
+from pathlib import Path
+import sys
+from typing import Any, Optional
+import unittest
+
+from ament_index_python.packages import get_package_share_directory
+from galileo_config import installed_config_paths, load_project_config
+from galileo_hal_contract_tests import wait_goal
+from galileo_interfaces.msg import MatchState
+from galileo_interfaces.srv import SimSetStartCord
+from launch import LaunchDescription
+from launch.actions import IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+import launch_testing.actions
+import rclpy
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from simulation_probe import SimulationProbe, true_pose  # noqa: E402
+from std_srvs.srv import Trigger  # noqa: E402
+
+# The demo tour reaches well past this from the start pose.
+MIN_EXCURSION = 0.5
+
+
+def generate_test_description() -> LaunchDescription:
+    """Launch the supported entry point with the demo theme, robot at its start."""
+    share = get_package_share_directory('galileo_sim_bringup')
+    bringup = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'robot.launch.py')),
+        launch_arguments={
+            'gui': 'false', 'start_side': 'yellow', 'strategy_theme': 'demo',
+        }.items(),
+    )
+    return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
+
+
+def _call(probe: SimulationProbe, client: Any, request: Any) -> Any:
+    assert client.wait_for_service(timeout_sec=10.0), client.srv_name
+    return wait_goal(probe, client.call_async(request), timeout=5.0)
+
+
+def run_strategy() -> None:
+    config = load_project_config(*installed_config_paths())
+    start = config.field.start_pose('yellow')
+    zone = config.field.start_zone('yellow')
+    rclpy.init()
+    probe = SimulationProbe(start)
+    match: list[Optional[MatchState]] = [None]
+    probe.create_subscription(
+        MatchState, 'match/state', lambda message: match.__setitem__(0, message),
+        QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                   durability=DurabilityPolicy.TRANSIENT_LOCAL),
+    )
+
+    def state() -> int:
+        return match[0].state if match[0] is not None else MatchState.UNKNOWN
+
+    try:
+        probe.wait_for(
+            lambda: state() == MatchState.PREPARING and not match[0].arm_blockers
+            and probe.true_pose is not None,
+            40.0, 'an armable match',
+        )
+        assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
+        pull = SimSetStartCord.Request()
+        pull.inserted = False
+        assert _call(probe, probe.create_client(SimSetStartCord, 'sim/start_cord'), pull).accepted
+        probe.wait_for(lambda: state() == MatchState.RUNNING, 2.0, 'the start')
+
+        excursion = 0.0
+
+        def finished() -> bool:
+            nonlocal excursion
+            here = true_pose(probe)
+            excursion = max(excursion, math.hypot(here.x - start.x, here.y - start.y))
+            return state() == MatchState.FINISHED
+
+        probe.wait_for(finished, 4.0 * float(match[0].duration), 'the end of the match')
+        assert match[0].end_reason == MatchState.END_TIMEOUT
+        assert excursion >= MIN_EXCURSION, f'the robot only went {excursion:.2f} m away'
+        # Rules E.3: stopped entirely inside the throne room, judged on truth.
+        reached = true_pose(probe)
+        outside = [
+            corner for corner in config.robot.footprint_corners(reached)
+            if not zone.contains(*corner)
+        ]
+        assert not outside, f'footprint leaves the throne room at {outside} ({reached})'
+    finally:
+        probe.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+class TestStrategy(unittest.TestCase):
+    """Play the demo tree through a whole match."""
+
+    def test_demo_strategy(self) -> None:
+        run_strategy()

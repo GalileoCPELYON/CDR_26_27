@@ -17,6 +17,7 @@
   <exec_depend>galileo_hmi</exec_depend>
   <exec_depend>galileo_localization</exec_depend>
   <exec_depend>galileo_match</exec_depend>
+  <exec_depend>galileo_strategy</exec_depend>
   <exec_depend>galileo_sim_operator</exec_depend>
   <exec_depend>galileo_navigation</exec_depend>
   <exec_depend>galileo_simulation</exec_depend>

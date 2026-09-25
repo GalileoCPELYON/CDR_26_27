@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://galileo.local/schema/points-v2.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "points"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "points": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+      "additionalProperties": {"$ref": "#/definitions/pose"}
+    }
+  },
+  "definitions": {
+    "pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "theta"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "theta": {"type": "number"}
+      }
+    }
+  }
+}

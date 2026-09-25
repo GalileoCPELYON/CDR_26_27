@@ -183,6 +183,7 @@ Arguments du bringup simulation :
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
+| `strategy_theme` | nom de dossier | `demo` | Thème de `galileo_strategy` joué pendant le match : `themes/<thème>/tree.xml` et `points.yaml`. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
 | `field_config`, `robot_config` | chemins | fichiers installés de `galileo_config` | Autres `field.yaml` / `robot.yaml`, validés au chargement. |
@@ -465,6 +466,27 @@ Pour voir quelque chose, poser un mât : `tools/spawn_mast.sh 2.2 1.4`.
 
 L'image doit contenir `python_qt_binding` : reconstruire le conteneur après
 cette mise à jour du `Dockerfile`.
+
+### Stratégie
+
+Pendant le match, `galileo_strategy` joue l'arbre du thème choisi
+(`strategy_theme`, ADR-030). Le thème `demo` fait un tour de trois lieux puis
+rentre dans la salle du trône ; armer puis tirer la tirette depuis l'écran
+suffit pour le voir.
+
+Écrire un thème, c'est créer `ros2_ws/src/galileo_strategy/themes/<thème>/`
+avec deux fichiers :
+
+- `points.yaml` : des lieux nommés **côté jaune** (`x`, `y`, `theta` en repère
+  table). Le bleu est généré ; `start`, la pose de départ, existe toujours.
+- `tree.xml` : un arbre BehaviorTree.CPP v4 qui combine les feuilles
+  `NavigateTo target="…"`, `Wait seconds="…"`, `TimeRemainingAbove seconds="…"`,
+  `IsSide side="yellow|blue"` et les nœuds de contrôle standard
+  (`Sequence`, `Fallback`, `ReactiveSequence`, `RetryUntilSuccessful`…).
+
+Les tests chargent chaque thème avec le vrai moteur et vérifient que chaque
+lieu nommé existe et laisse le robot pivoter ; un lieu mal orthographié
+arrête aussi le bringup au démarrage.
 
 ### Primitives et arrêt d'urgence
 

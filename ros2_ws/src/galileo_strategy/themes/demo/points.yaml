@@ -1,0 +1,8 @@
+# Thème de démonstration : des lieux nommés côté jaune seulement. Le bleu est
+# généré par galileo_config (field.mirror), et `start` (la pose de départ de
+# field.yaml) est toujours disponible sans être redéfini ici.
+schema_version: 2
+points:
+  tour_a: {x: 0.90, y: 1.40, theta: 0.0}
+  tour_b: {x: 1.30, y: 0.70, theta: -1.5707963267948966}
+  tour_c: {x: 0.80, y: 0.60, theta: 3.141592653589793}

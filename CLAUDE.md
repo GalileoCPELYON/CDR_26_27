@@ -18,7 +18,8 @@
   public, le HAL simulation (recalage mur inclus), le watchdog, le monde Gazebo,
   la navigation par waypoints et le bringup sont en place. Voir
   **`docs/project/status.md`**, source unique de l'état réellement disponible.
-- `galileo_match` sert le cycle de match (ADR-029). Les paquets stratégie,
+- `galileo_match` sert le cycle de match (ADR-029) ; `galileo_strategy` joue un
+  arbre BehaviorTree.CPP par thème pendant le match (ADR-030). Les paquets
   perception et CAN ne sont pas encore créés.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
@@ -59,6 +60,7 @@
 | ADR-026 | Écran tactile opérateur `galileo_hmi` : Qt natif sur le Pi, client des interfaces publiques uniquement, **jamais** de départ de match ni de rôle de sûreté. |
 | ADR-028 | Enveloppe d'erreur : la séquence de départ réussie la **resserre** une fois garée ; en match, un contact sans capteur ne la réduit toujours pas. Borne HAL sim fondée sur des erreurs systématiques. |
 | ADR-029 | `galileo_match` : seule autorité couleur/chrono, **source de permission `match`** (mouvement refusé armé et après la fin) ; tirette publiée par le **HAL** (`StartCord`, zéro réservé). |
+| ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING`. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

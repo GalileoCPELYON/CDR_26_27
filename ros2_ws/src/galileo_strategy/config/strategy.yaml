@@ -1,0 +1,5 @@
+/**/strategy:
+  ros__parameters:
+    # Un tick toutes les 100 ms suffit : les feuilles attendent des routes
+    # de plusieurs secondes, et le HAL ferme toutes les boucles rapides.
+    tick_period: 0.1
