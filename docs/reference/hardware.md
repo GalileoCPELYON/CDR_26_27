@@ -15,7 +15,7 @@
 
 ## Base roulante
 
-- **Différentiel 2 roues**, **moteurs pas-à-pas** (steppers) pour la traction, avec drivers.
+- **Différentiel 2 roues**, **NEMA 17** pilotés par des **MKS SERVO42D** (boucle fermée intégrée) sur un **bus CAN privé** de la carte moteurs.
 - **Odométrie découplée** : **2 roues folles** (non motrices) portant les encodeurs → l'odométrie ne subit pas le glissement moteur.
 
 ## Capteurs
@@ -30,7 +30,7 @@
 
 | Carte | MCU | Rôle | Embarque |
 |---|---|---|---|
-| Moteurs | **STM32G474** (ex. G474RET6) | Esclave CAN « intelligent » | 2 steppers + drivers, 2 encodeurs, IMU/gyro, **PID 3 temps + EKF local** |
+| Moteurs | **STM32G474VET6** (LQFP100) | Esclave CAN « intelligent » | 2 encodeurs E6B2-CWZ1X, maître du bus CAN privé des 2 MKS SERVO42D, IMU/gyro (carte fille SPI), **PID 3 temps + EKF local**, GPIO libres sur connecteurs |
 | Actionneurs | **STM32G0B1** | Esclave CAN simple | servos, pompes (selon thème) |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
 
@@ -39,13 +39,14 @@ Pourquoi G474 (vs ancien ESP32/F446) : FDCAN, accélérateurs **CORDIC/FMAC**, t
 ## Bus CAN
 
 - **CAN classique** aujourd'hui ; matériel **FDCAN-ready** (G4/G0).
+- La carte moteurs porte un **second bus, privé**, vers les deux MKS SERVO42D : il ne transite pas par le Pi et ne fait pas partie du catalogue `firmware/can_catalog/`.
 - **Attention bus mixte** : classique et FD ne cohabitent pas. Pour passer au FD : **tous** les nœuds FDCAN (Pi compris). Sinon, configurer les G4/G0 en mode classique.
 - Les cartes parlent un **catalogue de trames** défini dans `firmware/can_catalog/` (cf. [`can-catalog.md`](can-catalog.md)) — **pas** de micro-ROS sur les MCU.
 
 ## Firmware
 
 - Projets STM32 dans `firmware/` (hors colcon), un par carte.
-- La carte moteurs exécute en local : génération des pas, lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Pendant la translation de `GoToPose`, elle corrige le cap vers la cible à partir de la pose courante et applique des limites d'accélération et de freinage calibrées. Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
+- La carte moteurs exécute en local : consignes aux MKS SERVO42D (bus CAN privé FDCAN2), lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Pendant la translation de `GoToPose`, elle corrige le cap vers la cible à partir de la pose courante et applique des limites d'accélération et de freinage calibrées. Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
 - **Source unique** du protocole : `firmware/can_catalog/` → génère structs firmware **et** mapping du pont (`galileo_hal_can`).
 
 ## Sécurité / homologation (à intégrer tôt)
