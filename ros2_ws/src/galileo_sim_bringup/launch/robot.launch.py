@@ -478,7 +478,14 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             executable='operator_screen',
             name='operator_screen',
             output='screen',
-            parameters=[{'side': start_side}],
+            parameters=[{
+                'side': start_side,
+                'field_config': field_path,
+                'robot_config': robot_path,
+                # A cheap 2D view in place of the Gazebo client, drawn over
+                # the same table picture as the simulated world.
+                'table_image': os.path.join(simulation_share, 'media', 'table_2027.jpg'),
+            }],
         ))
     startup: list = [*simulator, *robot_stack]
     if lidar:

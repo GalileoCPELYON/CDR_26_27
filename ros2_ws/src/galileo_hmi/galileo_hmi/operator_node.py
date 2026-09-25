@@ -22,11 +22,13 @@ import time
 from typing import Any, Optional
 
 from action_msgs.msg import GoalStatus
+from galileo_config import installed_config_paths, load_project_config, ProjectConfig
 from galileo_hmi.screen_model import (
     OUTCOME_SUCCEEDED,
     Phase,
     Placement,
     RobotState,
+    ScanSnapshot,
     SequenceState,
     Side,
     SIDE_NAMES,
@@ -36,7 +38,8 @@ from galileo_interfaces.msg import HalStatus, LocalizationState
 from galileo_interfaces.srv import EmergencyStop, SimPlaceRobot
 from rclpy.action import ActionClient
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool
 
 
@@ -44,6 +47,8 @@ from std_msgs.msg import Bool
 # sequence itself bounds each delegated step, then settles within a few
 # seconds.
 RESET_TIMEOUT = 10.0
+# A scan older than a few revolutions no longer shows what is around.
+SCAN_MAX_AGE = 0.5
 
 
 class OperatorNode(Node):
@@ -53,10 +58,18 @@ class OperatorNode(Node):
         super().__init__('operator_screen')
         self.declare_parameter('fullscreen', False)
         self.declare_parameter('side', 'yellow')
+        # Empty paths mean the installed authoritative configuration.
+        self.declare_parameter('field_config', '')
+        self.declare_parameter('robot_config', '')
+        # Optional picture of the table surface; without it the view draws the
+        # table from field.yaml alone. Only a bringup that owns one passes it.
+        self.declare_parameter('table_image', '')
         self._lock = threading.Lock()
         self._robot = RobotState()
         self._sequence = SequenceState()
         self._goal: Any = None
+        self._scan: Optional[ScanSnapshot] = None
+        self._scan_received = 0.0
         state_qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
@@ -67,6 +80,8 @@ class OperatorNode(Node):
             LocalizationState, 'localization/state', self._on_localization, state_qos,
         )
         self.create_subscription(Bool, 'emergency_stop/active', self._on_estop, state_qos)
+        # Display only: nothing here perceives, avoids or decides (ADR-026).
+        self.create_subscription(LaserScan, 'scan', self._on_scan, qos_profile_sensor_data)
         self._calibrate = ActionClient(self, CalibrateStart, 'localization/calibrate_start')
         self._estop = self.create_client(EmergencyStop, 'emergency_stop')
         # Served only by the simulation (the operator's hands in Gazebo). On
@@ -83,11 +98,28 @@ class OperatorNode(Node):
         """Return the colour the screen starts on."""
         return Side.BLUE if str(self.get_parameter('side').value) == 'blue' else Side.YELLOW
 
+    @property
+    def table_image(self) -> str:
+        """Return the picture drawn under the robot, or an empty path."""
+        return str(self.get_parameter('table_image').value)
+
+    def project_config(self) -> ProjectConfig:
+        """Load the field and robot geometry the table view draws."""
+        field, robot = installed_config_paths()
+        return load_project_config(
+            str(self.get_parameter('field_config').value) or field,
+            str(self.get_parameter('robot_config').value) or robot,
+        )
+
     def robot_state(self) -> RobotState:
         """Return a coherent snapshot of the robot as last reported."""
         with self._lock:
             robot = self._robot
-        return replace(robot, calibration_available=self._calibrate.server_is_ready())
+            fresh = time.monotonic() - self._scan_received <= SCAN_MAX_AGE
+            scan = self._scan if fresh else None
+        return replace(
+            robot, calibration_available=self._calibrate.server_is_ready(), scan=scan,
+        )
 
     def sequence_state(self) -> SequenceState:
         """Return a snapshot of the last sequence launched from this screen."""
@@ -112,6 +144,18 @@ class OperatorNode(Node):
                         message.error_bound_theta),
                 pose_valid=bool(message.valid),
             )
+
+    def _on_scan(self, message: LaserScan) -> None:
+        scan = ScanSnapshot(
+            angle_min=float(message.angle_min),
+            angle_increment=float(message.angle_increment),
+            range_min=float(message.range_min),
+            range_max=float(message.range_max),
+            ranges=tuple(message.ranges),
+        )
+        with self._lock:
+            self._scan = scan
+            self._scan_received = time.monotonic()
 
     def _on_estop(self, message: Bool) -> None:
         with self._lock:

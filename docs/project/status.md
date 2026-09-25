@@ -51,7 +51,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   position connue vu au bon relèvement et à la bonne distance, à ~10 Hz en
   moyenne. Pas de modèle de réflectivité (les surfaces sombres portent moins
   loin sur le vrai capteur), pas de distorsion due à la rotation pendant le
-  mouvement. Personne ne consomme encore le scan.
+  mouvement. Seul l'écran opérateur le lit, pour l'afficher ; aucune
+  perception ni évitement ne s'en sert encore.
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
@@ -88,7 +89,10 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   (`hmi:=true`) : état du HAL et pose, choix de la couleur, séquence de départ
   depuis le coin ou relance, étape en cours, échec traduit en consigne, arrêt
   logiciel et réarmement, réinitialisation. En simulation, changer d'équipe ou
-  réinitialiser repose le robot près du bon coin (`sim/place_robot`). Logique
+  réinitialiser repose le robot près du bon coin (`sim/place_robot`). Vue de
+  dessus de la pose **estimée** (empreinte, cap, enveloppe d'erreur), dessinée
+  sur l'image de la table que seul le bringup simulation fournit ; elle
+  remplace le client Gazebo pour le travail courant sur machine sans GPU. Logique
   d'affichage testée sans Qt ; boutons testés hors écran. Pas encore de cycle de match ni de lancement sur le robot réel.
 - Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
   headless sur runners natifs `amd64`/`arm64` et construction de l’image

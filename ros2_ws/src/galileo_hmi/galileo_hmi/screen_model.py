@@ -103,6 +103,17 @@ WALL_NAMES = {Wall.NORTH: 'nord', Wall.SOUTH: 'sud', Wall.EAST: 'est', Wall.WEST
 
 
 @dataclass(frozen=True)
+class ScanSnapshot:
+    """One LiDAR revolution, in the sensor frame, as the robot received it."""
+
+    angle_min: float
+    angle_increment: float
+    range_min: float
+    range_max: float
+    ranges: Tuple[float, ...]
+
+
+@dataclass(frozen=True)
 class RobotState:
     """What the public interfaces currently say about the robot."""
 
@@ -114,6 +125,8 @@ class RobotState:
     bounds: Optional[Tuple[float, float, float]] = None
     pose_valid: bool = False
     calibration_available: bool = False
+    # Latest scan, only while fresh: a stale one would show obstacles gone.
+    scan: Optional[ScanSnapshot] = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +159,12 @@ class ScreenView:
     can_relaunch: bool
     can_cancel: bool
     estop_active: bool
+    # Drawn on the table view: what the robot believes, never the truth.
+    estimate: Optional[Tuple[float, float, float]] = None
+    estimate_bounds: Optional[Tuple[float, float, float]] = None
+    estimate_valid: bool = False
+    # Placed on the table from the estimate, so only drawn when there is one.
+    scan: Optional[ScanSnapshot] = None
 
 
 def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenView:
@@ -175,6 +194,10 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         can_relaunch=ready and estimate_kept,
         can_cancel=sequence.phase is Phase.RUNNING,
         estop_active=robot.estop_active,
+        estimate=robot.pose,
+        estimate_bounds=robot.bounds,
+        estimate_valid=robot.pose_valid,
+        scan=robot.scan if robot.pose is not None else None,
     )
 
 

@@ -15,9 +15,11 @@
 """Offscreen check that each touch reaches the right request."""
 
 from dataclasses import replace
+import math
 import os
 from typing import List, Tuple
 
+from galileo_config import installed_config_paths, load_project_config, Pose
 from galileo_hmi.operator_window import OperatorWindow
 from galileo_hmi.screen_model import (
     HAL_READY,
@@ -25,9 +27,11 @@ from galileo_hmi.screen_model import (
     Placement,
     present,
     RobotState,
+    ScanSnapshot,
     SequenceState,
     Side,
 )
+from galileo_hmi.table_view import fit_table, scan_points
 import pytest
 from python_qt_binding.QtWidgets import QApplication
 
@@ -125,3 +129,52 @@ def test_rendering_never_changes_team_by_itself(
     window.render(present(READY, SequenceState(), window.side))
     assert window.side is Side.BLUE
     assert calls == []
+
+
+def test_the_table_fits_whole_and_keeps_its_proportions() -> None:
+    scale, left, top = fit_table(412.0, 400.0, 3.0, 2.0)
+    assert scale == pytest.approx(400.0 / 3.0)
+    assert left == pytest.approx(6.0)
+    assert top == pytest.approx((400.0 - 2.0 * scale) / 2.0)
+
+
+def test_the_table_view_draws_the_published_estimate(
+    application: QApplication,
+) -> None:
+    config = load_project_config(*installed_config_paths())
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None,
+        lambda _: None, config=config,
+    )
+    assert window.table is not None
+    window.resize(800, 480)
+    window.render(present(READY, SequenceState(), window.side))
+    assert window.table.estimate == READY.pose
+    # Table y points up on screen: the south edge is drawn below the north one.
+    south = window.table.to_widget(1.5, 0.0)
+    north = window.table.to_widget(1.5, config.field.width_y)
+    assert south.y() > north.y()
+    window.table.grab()
+    window.render(present(RobotState(), SequenceState(), window.side))
+    assert window.table.estimate is None
+    window.table.grab()
+
+
+def test_scan_returns_land_where_the_robot_believes_it_looks() -> None:
+    scan = ScanSnapshot(
+        angle_min=0.0, angle_increment=math.pi / 2.0, range_min=0.05, range_max=12.0,
+        ranges=(1.0, 0.5, math.inf, 0.01, 20.0),
+    )
+    # Facing +y: the first beam looks north, the second west. Out-of-range and
+    # infinite returns are no obstacle and are not drawn.
+    points = scan_points((1.0, 1.0, math.pi / 2.0), Pose(0.0, 0.0, 0.0), scan)
+    assert points == [pytest.approx((1.0, 2.0)), pytest.approx((0.5, 1.0))]
+    shifted = scan_points((1.0, 1.0, 0.0), Pose(0.1, 0.0, math.pi), scan)
+    assert shifted[0] == pytest.approx((0.1, 1.0))
+
+
+def test_a_scan_is_only_shown_with_a_pose(application: QApplication) -> None:
+    scan = ScanSnapshot(0.0, 0.1, 0.05, 12.0, (1.0,))
+    assert present(replace(READY, scan=scan), SequenceState(), Side.YELLOW).scan == scan
+    unknown = replace(RobotState(), scan=scan)
+    assert present(unknown, SequenceState(), Side.YELLOW).scan is None

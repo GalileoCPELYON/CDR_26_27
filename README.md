@@ -446,6 +446,18 @@ réarme pas l'arrêt logiciel. La téléportation est refusée pendant un
 mouvement. Sur le vrai robot, ces deux gestes restent à faire à la main : le
 service de simulation `sim/place_robot` n'y existe pas.
 
+À gauche, une **vue de dessus** montre la table et le robot là où il **croit**
+être : la pose publiée dans `localization/state`, jamais la vérité Gazebo. Le
+cadre rouge pointillé est l'enveloppe d'erreur annoncée, le robot grisé une
+pose périmée. En simulation elle est dessinée sur l'image de la table ; sans
+image, depuis `field.yaml` seul. Elle coûte presque rien : sur une machine sans
+GPU, préférer `gui:=false hmi:=true` au client Gazebo pour le travail courant.
+Avec `lidar:=true`, les retours du scan s'y affichent en violet, placés
+depuis la même pose estimée : un scan qui ne colle pas aux mâts montre une pose
+fausse. Les bordures sont sous le faisceau (ADR-007) : sur une table vide, rien
+ne s'affiche. Un scan de plus de 0,5 s n'est plus montré.
+Pour voir quelque chose, poser un mât : `tools/spawn_mast.sh 2.2 1.4`.
+
 L'image doit contenir `python_qt_binding` : reconstruire le conteneur après
 cette mise à jour du `Dockerfile`.
 

@@ -13,6 +13,7 @@
   <depend>galileo_config</depend>
   <depend>galileo_interfaces</depend>
   <depend>python_qt_binding</depend>
+  <depend>sensor_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

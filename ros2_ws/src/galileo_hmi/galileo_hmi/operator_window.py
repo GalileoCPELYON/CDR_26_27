@@ -16,9 +16,11 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Callable, Optional
 
+from galileo_config import ProjectConfig
 from galileo_hmi.screen_model import Level, Placement, ScreenView, Side
+from galileo_hmi.table_view import TableView
 from python_qt_binding.QtCore import Qt
 from python_qt_binding.QtWidgets import (
     QButtonGroup,
@@ -32,6 +34,8 @@ from python_qt_binding.QtWidgets import (
 
 # Sized for a ~6 inch 800 x 480 panel: every touch target is at least 64 px.
 MINIMUM_SIZE = (800, 480)
+# Windowed size once the table view shares the width with the instructions.
+TABLE_WINDOW_SIZE = (1200, 600)
 TOUCH_HEIGHT = 64
 LEVEL_COLOURS = {Level.OK: '#2e7d32', Level.WARN: '#ef6c00', Level.ERROR: '#c62828'}
 STYLE = """
@@ -58,6 +62,8 @@ class OperatorWindow(QWidget):
         select_side: Callable[[Side], None],
         reset: Callable[[Side], None],
         initial_side: Side = Side.YELLOW,
+        config: Optional[ProjectConfig] = None,
+        table_image: str = '',
     ) -> None:
         super().__init__()
         self.setWindowTitle('Galileo')
@@ -70,6 +76,7 @@ class OperatorWindow(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.pose = QLabel()
+        self.pose.setWordWrap(True)
 
         self.yellow = QPushButton('JAUNE')
         self.yellow.setObjectName('yellow')
@@ -113,12 +120,22 @@ class OperatorWindow(QWidget):
         actions = QHBoxLayout()
         for button in (self.calibrate, self.relaunch, self.cancel, self.reset):
             actions.addWidget(button)
+        information = QVBoxLayout()
+        information.addWidget(self.status)
+        information.addWidget(self.pose)
+        information.addLayout(sides)
+        information.addWidget(self.headline, 1)
+        information.addWidget(self.advice, 1)
+        # Without configuration there is no table to draw: the controls alone.
+        self.table = TableView(config, table_image) if config is not None else None
+        top = QHBoxLayout()
+        if self.table is not None:
+            top.addWidget(self.table, 1)
+            self.resize(*TABLE_WINDOW_SIZE)
+        top.addLayout(information, 1)
+        # Touch targets keep the full width whatever the top shows.
         layout = QVBoxLayout(self)
-        layout.addWidget(self.status)
-        layout.addWidget(self.pose)
-        layout.addLayout(sides)
-        layout.addWidget(self.headline, 1)
-        layout.addWidget(self.advice, 1)
+        layout.addLayout(top, 1)
         layout.addLayout(actions)
         layout.addWidget(self.stop)
 
@@ -134,6 +151,10 @@ class OperatorWindow(QWidget):
             f'background: {LEVEL_COLOURS[view.level]}; color: white; padding: 8px;'
         )
         self.pose.setText(view.pose)
+        if self.table is not None:
+            self.table.show_estimate(
+                view.estimate, view.estimate_bounds, view.estimate_valid, view.scan,
+            )
         self.headline.setText(view.headline)
         self.advice.setText(view.advice)
         for button in (self.yellow, self.blue):
