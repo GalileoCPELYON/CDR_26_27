@@ -950,7 +950,10 @@ arbre BehaviorTree.CPP (v4) choisi par thème, pendant le match seulement.
   planter sans rien débloquer ; le bringup s'arrête pour le signaler.
 - **`NavigateTo` échoue sur tout sauf un succès confirmé** (ADR-023) :
   blocage, refus, préemption future et résultat vide sont des échecs que
-  l'arbre traite par ses replis.
+  l'arbre traite par ses replis. Dans l'arbre qu'écrit l'éditeur, chaque étape
+  du tour est sous un `ForceSuccess` : une étape ratée (un adversaire sur le
+  chemin) est sautée et le tour continue, au lieu de renvoyer le robot à la
+  base dès le premier échec. Seule la marge de temps arrête le tour.
 
 **Choix du thème à l'écran.** Le bringup fournit tous les thèmes installés ;
 le moteur les valide tous au démarrage, publie `strategy/state`

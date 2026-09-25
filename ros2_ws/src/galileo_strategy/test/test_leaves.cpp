@@ -257,6 +257,37 @@ TEST(ReturnHome, TheTourGivesWayToTheThroneRoomWhenTimeRunsShort)
   EXPECT_DOUBLE_EQ(robot.sent[1].x, 0.25);
 }
 
+TEST(ReturnHome, AFailedStepIsSkippedAndTheTourGoesOn)
+{
+  // The shape galileo_strategy_editor writes: an opponent in the way of one
+  // place must not end the whole tour.
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence>"
+    "  <Fallback>"
+    "    <ReactiveSequence>"
+    "      <TimeRemainingAbove seconds=\"25\"/>"
+    "      <Sequence name=\"tour\">"
+    "        <ForceSuccess><NavigateTo target=\"tour_a\"/></ForceSuccess>"
+    "        <ForceSuccess><NavigateTo target=\"recal\"/></ForceSuccess>"
+    "      </Sequence>"
+    "    </ReactiveSequence>"
+    "    <AlwaysSuccess/>"
+    "  </Fallback>"
+    "  <NavigateTo target=\"start\"/>"
+    "</Sequence>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.status = MotionStatus::kFailed;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.sent.size(), 2u) << "the next place, not home";
+  EXPECT_DOUBLE_EQ(robot.sent[1].x, 0.4);
+  robot.status = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.sent.size(), 3u);
+  EXPECT_DOUBLE_EQ(robot.sent[2].x, 0.25) << "then home";
+}
+
 TEST(PointTable, KeepsTheEdgeOfEachSideAndRejectsNonsense)
 {
   const auto table = demo_points();

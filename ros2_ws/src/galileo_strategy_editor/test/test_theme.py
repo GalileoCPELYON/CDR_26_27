@@ -62,6 +62,18 @@ def test_points_survive_a_round_trip() -> None:
     assert load_walls(dump_points(points)) == {}
 
 
+def test_a_failed_step_is_skipped_and_the_tour_goes_on() -> None:
+    text = render_tree(Plan([Step(target='a'), Step(seconds=1.0)]))
+    assert '<ForceSuccess><NavigateTo target="a"/></ForceSuccess>' in text
+    assert '<ForceSuccess><Wait seconds="1"/></ForceSuccess>' in text
+
+
+def test_a_tree_written_before_skipping_still_opens() -> None:
+    text = render_tree(Plan([Step(target='a')])).replace(
+        '<ForceSuccess><NavigateTo target="a"/></ForceSuccess>', '<NavigateTo target="a"/>')
+    assert parse_tree(text) == Plan([Step(target='a')])
+
+
 def test_a_hand_written_tree_is_left_alone() -> None:
     assert parse_tree('<root><BehaviorTree ID="X"><Sequence/></BehaviorTree></root>') is None
     assert parse_tree('not xml') is None

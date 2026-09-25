@@ -602,7 +602,8 @@ bleu » superpose le miroir que jouera le robot. À droite : le plan, dont on
 réordonne les étapes en les glissant (double-clic sur une attente pour en
 changer la durée), le lieu et la marge de retour, et une barre de temps sur
 les 100 s : étapes, retour (vert, orange si c'est juste, rouge si c'est trop
-tard) et instant où l'arbre abandonne le tour. **Enregistrer** refuse tout ce
+tard) et instant où l'arbre abandonne le tour faute de temps. Une étape ratée
+(un adversaire sur le chemin) est sautée : le tour continue avec la suivante. **Enregistrer** refuse tout ce
 que le bringup refuserait ; quitter ou changer de thème demande avant de
 perdre des modifications. Un arbre écrit à la main n'est pas réécrit : seuls
 ses lieux se modifient, l'arbre se retouche dans Groot2. Le bringup lit la

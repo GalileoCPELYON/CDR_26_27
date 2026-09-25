@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!--
   Written by galileo_strategy_editor: the tour plays while more than
-  25 s remain; then, or as soon as a step fails, back to "start"
-  (2027 rules, E.3: the robot ends stopped inside the throne room).
+  25 s remain, a step that fails being skipped; then back to
+  "start" (2027 rules, E.3: the robot ends stopped inside the throne room).
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -11,16 +11,16 @@
         <ReactiveSequence>
           <TimeRemainingAbove seconds="25"/>
           <Sequence name="tour">
-            <NavigateTo target="tour_a"/>
-            <NavigateTo target="tour_b"/>
-            <NavigateTo target="tour_c"/>
-            <NavigateTo target="place_1"/>
-            <NavigateTo target="place_2"/>
-            <NavigateTo target="place_3"/>
-            <NavigateTo target="place_4"/>
-            <NavigateTo target="place_5"/>
-            <NavigateTo target="place_6"/>
-            <NavigateTo target="place_7"/>
+            <ForceSuccess><NavigateTo target="tour_a"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="tour_b"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="tour_c"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_1"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_2"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_3"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_4"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_5"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_6"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="place_7"/></ForceSuccess>
           </Sequence>
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>

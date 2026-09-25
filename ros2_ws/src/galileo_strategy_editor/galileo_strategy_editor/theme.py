@@ -82,8 +82,9 @@ class Plan:
     """
     The tree shape the editor writes (the demo theme's shape).
 
-    The tour runs while more than ``home_margin`` seconds remain; then, or as
-    soon as a step fails, the robot drives to ``home`` (rules E.3).
+    The tour runs while more than ``home_margin`` seconds remain, a step that
+    fails being skipped (an opponent in the way must not end the tour); then
+    the robot drives to ``home`` (rules E.3).
     """
 
     steps: List[Step] = field(default_factory=list)
@@ -139,7 +140,9 @@ def parse_tree(text: str) -> Optional[Plan]:
     if tour is None or margin is None or home is None:
         return None
     steps = []
-    for node in tour:
+    for wrapper in tour:
+        # Each step skips its own failure; trees written before did not.
+        node = wrapper[0] if wrapper.tag == 'ForceSuccess' and len(wrapper) == 1 else wrapper
         if node.tag == 'NavigateTo' and node.get('target'):
             steps.append(Step(target=str(node.get('target'))))
         elif node.tag == 'Wait' and node.get('seconds'):
@@ -172,13 +175,13 @@ def _node(step: Step) -> str:
 def render_tree(plan: Plan) -> str:
     """Write the BehaviorTree.CPP v4 tree of a plan."""
     steps = '\n'.join(
-        f'            {_node(step)}' for step in plan.steps
+        f'            <ForceSuccess>{_node(step)}</ForceSuccess>' for step in plan.steps
     ) or f'            <AlwaysSuccess name="{EMPTY_TOUR}"/>'
     return f"""<?xml version="1.0"?>
 <!--
   Written by {GENERATED_MARK}: the tour plays while more than
-  {plan.home_margin:g} s remain; then, or as soon as a step fails, back to "{plan.home}"
-  (2027 rules, E.3: the robot ends stopped inside the throne room).
+  {plan.home_margin:g} s remain, a step that fails being skipped; then back to
+  "{plan.home}" (2027 rules, E.3: the robot ends stopped inside the throne room).
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
