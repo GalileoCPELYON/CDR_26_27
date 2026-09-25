@@ -378,14 +378,14 @@ def test_travel_time_follows_the_configured_speed() -> None:
 
 
 @pytest.mark.parametrize('edit', [
-    lambda a: a['bras']['positions'].update(hors=5.0),
-    lambda a: a['bras'].update(initial='nulle_part'),
-    lambda a: a['bras'].update(min=3.0),
-    lambda a: a['bras'].pop('tolerance'),
-    lambda a: a['bras'].update(tolerance=10.0),
-    lambda a: a['ventouse'].update(tolerance=0.1),
-    lambda a: a.update({'Mauvais-Nom': dict(a['ventouse'])}),
-    lambda a: a['ventouse'].update(speed=0.0),
+    lambda a: a['arm']['positions'].update(outside=5.0),
+    lambda a: a['arm'].update(initial='nowhere'),
+    lambda a: a['arm'].update(min=3.0),
+    lambda a: a['arm'].pop('tolerance'),
+    lambda a: a['arm'].update(tolerance=10.0),
+    lambda a: a['vacuum'].update(tolerance=0.1),
+    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum'])}),
+    lambda a: a['vacuum'].update(speed=0.0),
 ])
 def test_invalid_actuators_are_rejected(tmp_path: Path, edit: Any) -> None:
     field_path, _ = installed_config_paths()

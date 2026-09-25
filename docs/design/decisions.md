@@ -1067,7 +1067,7 @@ Elle remplace `SetActuator`, réservé et jamais servi.
 
 - **Déclaration.** Chaque actionneur a ses bornes (`min`, `max`, dans son
   unité : rad pour un servo, 0/1 pour une pompe), sa vitesse, sa position
-  initiale et des **positions nommées** (`haut`, `bas`, `aspire`…).
+  initiale et des **positions nommées** (`up`, `down`, `suction`…).
   `feedback: true` dit que la carte mesure la position (boucle fermée) et
   exige une `tolerance` ; `feedback: false` qu'on ne connaît que la commande
   (boucle ouverte). `galileo_config` valide et génère les paramètres pour le
@@ -1100,7 +1100,7 @@ Elle remplace `SetActuator`, réservé et jamais servi.
 **Raisons.**
 - **Le thème 2027 est inconnu** : des noms et des positions nommées suffisent
   à écrire des séquences maintenant ; les vrais mécanismes remplaceront les
-  deux actionneurs **provisoires** (`bras`, servo mesuré ; `ventouse`, pompe
+  deux actionneurs **provisoires** (`arm`, servo mesuré ; `vacuum`, pompe
   sans capteur) sans toucher aux arbres qui gardent les mêmes noms.
 - **Boucle fermée ou non n'est pas encore tranché** : le contrat couvre les
   deux, et le résultat dit lequel a été obtenu plutôt que de faire passer une

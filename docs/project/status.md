@@ -62,7 +62,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
   par `sim_actuators`, en état seulement, sur la permission de mouvement du
   HAL ; feuille `MoveActuator` vérifiée au démarrage. Deux actionneurs
-  **provisoires** (`bras`, `ventouse`) en attendant le thème 2027. Acceptation
+  **provisoires** (`arm`, `vacuum`) en attendant le thème 2027. Acceptation
   Gazebo : atteint, commandé, refus, préemption, arrêt d'urgence en route,
   refus armé, séquence `Prendre`.
 - **Stratégie** `galileo_strategy` (ADR-006, ADR-030), premier paquet C++ :

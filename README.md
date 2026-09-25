@@ -551,15 +551,15 @@ ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequen
 `robot.actuators` : bornes `min`/`max` dans leur unité (rad pour un servo,
 0/1 pour une pompe), `speed`, `initial` et des `positions` nommées.
 `feedback: true` (la carte mesure la position) exige une `tolerance`. Les deux
-actionneurs actuels, `bras` et `ventouse`, sont **provisoires** en attendant le
+actionneurs actuels, `arm` et `vacuum`, sont **provisoires** en attendant le
 thème 2027. En simulation, ils n'existent qu'en état, sans rendu dans Gazebo.
 Pour en bouger un à la main, par nom de position ou par valeur :
 
 ```bash
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
-  "{actuator: bras, position: bas}"
+  "{actuator: arm, position: down}"
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
-  "{actuator: bras, value: 1.2}"
+  "{actuator: arm, value: 1.2}"
 ```
 
 **Éditeur graphique**, dans le conteneur, depuis le dépôt :

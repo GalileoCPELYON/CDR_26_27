@@ -77,7 +77,7 @@ def _trigger(probe: SimulationProbe, name: str) -> Any:
 
 def run_actuators() -> None:
     config = load_project_config(*installed_config_paths())
-    arm = config.robot.actuators['bras']
+    arm = config.robot.actuators['arm']
     rclpy.init()
     probe = SimulationProbe(config.field.start_pose('yellow'))
     match: list[Optional[MatchState]] = [None]
@@ -95,30 +95,30 @@ def run_actuators() -> None:
             40.0, 'an armable match whose permission lets things move',
         )
         # Closed loop: measured at the named position, within tolerance.
-        reached = _move(probe, actuators, 'bras', 'bas')
+        reached = _move(probe, actuators, 'arm', 'down')
         assert reached.code == Result.REACHED, reached.detail
-        assert abs(reached.value - arm.positions['bas']) <= arm.tolerance
+        assert abs(reached.value - arm.positions['down']) <= arm.tolerance
         # Open loop: only the command is known, and said so.
-        pumped = _move(probe, actuators, 'ventouse', 'aspire')
+        pumped = _move(probe, actuators, 'vacuum', 'suction')
         assert pumped.code == Result.COMMANDED, pumped.detail
         assert pumped.value == 1.0
         # A raw value within bounds, as the screen will jog; anything else is refused.
-        assert _move(probe, actuators, 'bras', '', 1.0).code == Result.REACHED
-        for args in (('bras', '', 3.0), ('bras', 'milieu'), ('pince', 'bas')):
+        assert _move(probe, actuators, 'arm', '', 1.0).code == Result.REACHED
+        for args in (('arm', '', 3.0), ('arm', 'middle'), ('gripper', 'down')):
             refused = _move(probe, actuators, *args)
             assert refused.code == Result.REFUSED and refused.detail, args
         # A second goal on the same actuator replaces the first.
-        first = _send(probe, actuators, 'bras', 'haut')
-        second = _move(probe, actuators, 'bras', 'bas')
+        first = _send(probe, actuators, 'arm', 'up')
+        second = _move(probe, actuators, 'arm', 'down')
         assert wait_goal(probe, first, timeout=5.0).result.code == Result.PREEMPTED
         assert second.code == Result.REACHED, second.detail
         # Under emergency stop nothing moves; engaged mid-travel, the move ends.
-        moving = _send(probe, actuators, 'bras', 'haut')
+        moving = _send(probe, actuators, 'arm', 'up')
         time.sleep(0.2)
         probe.call_estop(True)
         interrupted = wait_goal(probe, moving, timeout=5.0).result
         assert interrupted.code == Result.INTERRUPTED, interrupted.detail
-        assert _move(probe, actuators, 'bras', 'haut').code == Result.REFUSED
+        assert _move(probe, actuators, 'arm', 'up').code == Result.REFUSED
         probe.call_estop(False)
         # Armed, nobody touches the robot (rules H.1): its actuators neither.
         probe.wait_for(
@@ -126,7 +126,7 @@ def run_actuators() -> None:
         )
         assert _trigger(probe, 'match/arm').success
         probe.wait_for(lambda: not probe.status.motion_permitted, 2.0, 'the match permit off')
-        armed = _move(probe, actuators, 'bras', 'haut')
+        armed = _move(probe, actuators, 'arm', 'up')
         assert armed.code == Result.REFUSED and 'permitted' in armed.detail, armed.detail
         assert _trigger(probe, 'match/disarm').success
         probe.wait_for(lambda: probe.status.motion_permitted, 2.0, 'the permit back')
