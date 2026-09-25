@@ -8,6 +8,7 @@ refuser de les contourner sans discussion explicite.
 
 - **Zéro code mort dans `main`.** Pas de nœud commenté dans un launch, pas de config non référencée, pas de doublon. Le travail non terminé ou dormant vit sur une **branche**, jamais en commentaire dans la ligne principale.
 - **Pas de doublon de logique** (ex. ancien : filtre arène en C++ *et* en Python). Une implémentation, une seule.
+- **Langues.** Code, commentaires du code, identifiants et fichiers de données (`robot.yaml`, thèmes : lieux, séquences, paramètres, actionneurs, positions) en **anglais**. Documentation et textes affichés à l'opérateur (écran, éditeur) en **français**.
 - **Pas de dérive commentaire ↔ valeur.** Les valeurs vivent dans le YAML ; on ne laisse pas un commentaire dire « 0.5 » quand la valeur est `1.0`. Si une explication est nécessaire, elle doit rester vraie ou être supprimée.
 
 ## Source unique de vérité

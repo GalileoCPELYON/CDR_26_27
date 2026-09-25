@@ -1,16 +1,15 @@
 <?xml version="1.0"?>
 <!--
-  Prendre un élément à un lieu et le rapporter au départ : exerce les
-  actionneurs (ADR-033). Le bras (`arm`) se lève pendant le trajet, en
-  parallèle, puis descend, la ventouse (`vacuum`) aspire, le bras remonte ; au
-  départ, la ventouse lâche. Paramètre : `lieu`, un lieu nommé du thème
-  (ADR-031).
+  Pick an item up at a place and bring it back to the start: exercises the
+  actuators (ADR-033). The arm rises on the way, in parallel, then lowers, the
+  vacuum sucks, the arm rises again; at the start, the vacuum lets go.
+  Parameter: `place`, a named place of the theme (ADR-031).
 -->
 <root BTCPP_format="4">
-  <BehaviorTree ID="Prendre">
+  <BehaviorTree ID="PickUp">
     <Sequence>
       <Parallel success_count="2" failure_count="1">
-        <NavigateTo target="{lieu}"/>
+        <NavigateTo target="{place}"/>
         <MoveActuator actuator="arm" position="up"/>
       </Parallel>
       <MoveActuator actuator="arm" position="down"/>
@@ -21,8 +20,8 @@
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
-    <SubTree ID="Prendre">
-      <input_port name="lieu"/>
+    <SubTree ID="PickUp">
+      <input_port name="place"/>
     </SubTree>
   </TreeNodesModel>
 </root>

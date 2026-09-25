@@ -64,7 +64,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   HAL ; feuille `MoveActuator` vérifiée au démarrage. Deux actionneurs
   **provisoires** (`arm`, `vacuum`) en attendant le thème 2027. Acceptation
   Gazebo : atteint, commandé, refus, préemption, arrêt d'urgence en route,
-  refus armé, séquence `Prendre`.
+  refus armé, séquence `PickUp`.
 - **Stratégie** `galileo_strategy` (ADR-006, ADR-030), premier paquet C++ :
   moteur BehaviorTree.CPP v4 qui joue l'arbre d'un thème pendant le match
   seulement, avec la couleur du match. Thème = `tree.xml` et `points.yaml`
@@ -78,14 +78,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   **Séquences** (ADR-031) : sous-arbres paramétrés par des lieux, rangés dans
   `themes/<thème>/sequences/`, appelables depuis `tree.xml` et validés au
   démarrage ; `strategy/run_sequence` en joue une seule pendant la
-  préparation. Thème `demo` : séquences `AllerRetour(lieu)` et `Recaler(lieu)`. Acceptation
-  Gazebo : lieu inconnu refusé, `AllerRetour` jouée jusqu'à `tour_a` et
+  préparation. Thème `demo` : séquences `GoAndBack(place)`, `PickUp(place)` et `WallRecalibration(place)`. Acceptation
+  Gazebo : lieu inconnu refusé, `GoAndBack` jouée jusqu'à `tour_a` et
   retour, séquence refusée une fois armé.
   **Petits mouvements et recalage en match** (ADR-032) : feuilles `Translate`
   et `Rotate` relayées par la navigation sous sa lease, `Recalibrate` depuis
   un lieu qui porte son bord (`wall`, miroité par `galileo_config`),
   orchestré par `localization/recalibrate` qui juge le contact et annule un
-  contact incohérent. Acceptation Gazebo : séquence `Recaler` (accostage
+  contact incohérent. Acceptation Gazebo : séquence `WallRecalibration` (accostage
   ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
   rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
   pose d'avant restaurée, à moins de 5 cm de la vérité. Pas

@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!--
-  Écrit par galileo_strategy_editor : le tour se joue tant qu'il reste plus de
-  25 s, puis, ou dès qu'une étape échoue, retour à « start »
-  (règlement 2027, E.3 : robot arrêté dans la salle du trône à la fin).
+  Written by galileo_strategy_editor: the tour plays while more than
+  25 s remain; then, or as soon as a step fails, back to "start"
+  (2027 rules, E.3: the robot ends stopped inside the throne room).
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -14,13 +14,13 @@
             <NavigateTo target="tour_a"/>
             <NavigateTo target="tour_b"/>
             <NavigateTo target="tour_c"/>
-            <NavigateTo target="lieu_1"/>
-            <NavigateTo target="lieu_2"/>
-            <NavigateTo target="lieu_3"/>
-            <NavigateTo target="lieu_4"/>
-            <NavigateTo target="lieu_5"/>
-            <NavigateTo target="lieu_6"/>
-            <NavigateTo target="lieu_7"/>
+            <NavigateTo target="place_1"/>
+            <NavigateTo target="place_2"/>
+            <NavigateTo target="place_3"/>
+            <NavigateTo target="place_4"/>
+            <NavigateTo target="place_5"/>
+            <NavigateTo target="place_6"/>
+            <NavigateTo target="place_7"/>
           </Sequence>
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>

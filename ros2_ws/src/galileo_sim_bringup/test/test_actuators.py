@@ -136,7 +136,7 @@ def run_actuators() -> None:
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
         assert sequences.wait_for_server(timeout_sec=10.0)
         goal = RunSequence.Goal()
-        goal.sequence, goal.parameters, goal.places = 'Prendre', ['lieu'], ['tour_a']
+        goal.sequence, goal.parameters, goal.places = 'PickUp', ['place'], ['tour_a']
         handle = wait_goal(probe, sequences.send_goal_async(goal), timeout=5.0)
         played = wait_goal(probe, handle.get_result_async(), timeout=90.0).result
         assert played.code == RunSequence.Result.SUCCEEDED, played.detail

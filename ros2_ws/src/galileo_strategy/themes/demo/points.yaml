@@ -1,16 +1,16 @@
-# Lieux nommés du thème, côté jaune seulement : galileo_config génère le
-# bleu, et `start` (la pose de départ de field.yaml) existe toujours.
-# Écrit par galileo_strategy_editor.
+# Named places of the theme, yellow side only: galileo_config generates
+# blue, and `start` (the start pose of field.yaml) always exists.
+# Written by galileo_strategy_editor.
 schema_version: 2
 points:
   tour_a: {x: 0.770, y: 1.760, theta: 1.5708}
   tour_b: {x: 0.260, y: 1.830, theta: -1.5708}
   tour_c: {x: 1.230, y: 1.740, theta: 1.5708}
-  lieu_1: {x: 0.870, y: 1.590, theta: -2.3562}
-  lieu_2: {x: 1.300, y: 1.480, theta: 0.0000}
-  lieu_3: {x: 1.080, y: 1.000, theta: -3.1416}
-  lieu_4: {x: 1.290, y: 0.500, theta: 0.0000}
-  lieu_5: {x: 0.850, y: 0.430, theta: 2.3562}
-  lieu_6: {x: 0.750, y: 0.240, theta: -1.5708}
-  lieu_7: {x: 0.250, y: 0.640, theta: -1.5708}
-  recal_ouest: {x: 0.400, y: 1.400, theta: 3.1416, wall: west}
+  place_1: {x: 0.870, y: 1.590, theta: -2.3562}
+  place_2: {x: 1.300, y: 1.480, theta: 0.0000}
+  place_3: {x: 1.080, y: 1.000, theta: -3.1416}
+  place_4: {x: 1.290, y: 0.500, theta: 0.0000}
+  place_5: {x: 0.850, y: 0.430, theta: 2.3562}
+  place_6: {x: 0.750, y: 0.240, theta: -1.5708}
+  place_7: {x: 0.250, y: 0.640, theta: -1.5708}
+  recal_west: {x: 0.400, y: 1.400, theta: 3.1416, wall: west}

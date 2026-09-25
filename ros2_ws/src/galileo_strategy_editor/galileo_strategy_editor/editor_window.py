@@ -495,7 +495,7 @@ class EditorWindow(QWidget):
     def add_place(self, x: float, y: float) -> str:
         """Add a place at a table point, facing +x, and select it."""
         self._checkpoint()
-        name = self._free_name('lieu')
+        name = self._free_name('place')
         self._points[name] = Pose(x, y, 0.0)
         self._changed(select=name)
         return name

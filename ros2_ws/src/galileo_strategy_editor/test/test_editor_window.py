@@ -201,7 +201,7 @@ def test_saving_also_updates_the_installed_copy(
     assert editor.save()
     copied = load_points(
         (installed / 'themes' / 'demo' / 'points.yaml').read_text(encoding='utf-8'))
-    assert 'lieu_1' in copied
+    assert 'place_1' in copied
     assert (installed / 'themes' / 'demo' / 'tree.xml').is_file()
     assert (installed / 'themes' / 'demo' / 'sequences' / 'go.xml').is_file()
     assert 'Relancer le bringup' in editor.messages.text()
@@ -216,7 +216,7 @@ def test_a_place_keeps_its_edge_through_a_rename_and_a_save(
         dump_points({'recal': Pose(0.4, 1.0, math.pi)}, {'recal': 'west'}), encoding='utf-8',
     )
     editor = EditorWindow(load_project_config(*installed_config_paths()), MOTION, tmp_path)
-    assert editor.rename_place('recal', 'recal_ouest') is None
+    assert editor.rename_place('recal', 'recal_west') is None
     assert editor.save()
     text = (tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8')
-    assert load_walls(text) == {'recal_ouest': 'west'}
+    assert load_walls(text) == {'recal_west': 'west'}

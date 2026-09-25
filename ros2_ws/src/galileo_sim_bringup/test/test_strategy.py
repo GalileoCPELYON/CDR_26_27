@@ -70,12 +70,12 @@ def _call(probe: SimulationProbe, client: Any, request: Any) -> Any:
 
 def _play(
     probe: SimulationProbe, client: ActionClient, place: str,
-    watch: Callable[[], None] = lambda: None, sequence: str = 'AllerRetour',
+    watch: Callable[[], None] = lambda: None, sequence: str = 'GoAndBack',
 ) -> Any:
     """Play one of the demo's sequences from ``place`` and return its result."""
     goal = RunSequence.Goal()
     goal.sequence = sequence
-    goal.parameters = ['lieu']
+    goal.parameters = ['place']
     goal.places = [place]
     handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
     assert handle.accepted
@@ -122,7 +122,7 @@ def run_strategy() -> None:
             'the offered strategies',
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
-            ('AllerRetour', ['lieu']), ('Prendre', ['lieu']), ('Recaler', ['lieu']),
+            ('GoAndBack', ['place']), ('PickUp', ['place']), ('WallRecalibration', ['place']),
         ]
         # ADR-031: a sequence plays alone while preparing, with the match colour.
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
@@ -146,7 +146,7 @@ def run_strategy() -> None:
         assert excursion >= MIN_EXCURSION, f'the sequence only went {excursion:.2f} m away'
         # ADR-032: dock the west edge mid-game, judged consistent, then back
         # away, turn around and drive home with the small moves.
-        recalibrated = _play(probe, sequences, 'recal_ouest', sequence='Recaler')
+        recalibrated = _play(probe, sequences, 'recal_west', sequence='WallRecalibration')
         assert recalibrated.code == RunSequence.Result.SUCCEEDED, recalibrated.detail
         # Moving widened the envelope, and a contact mid-game never narrows it
         # (ADR-028): as on the real table, the start sequence runs again from

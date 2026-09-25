@@ -90,9 +90,9 @@ def dump_points(points: Dict[str, Pose], walls: Optional[Dict[str, str]] = None)
     """Write a points.yaml document, yellow side only, keeping each place's edge."""
     walls = walls or {}
     lines = [
-        '# Lieux nommés du thème, côté jaune seulement : galileo_config génère le',
-        '# bleu, et `start` (la pose de départ de field.yaml) existe toujours.',
-        f'# Écrit par {GENERATED_MARK}.',
+        '# Named places of the theme, yellow side only: galileo_config generates',
+        '# blue, and `start` (the start pose of field.yaml) always exists.',
+        f'# Written by {GENERATED_MARK}.',
         'schema_version: 2',
         'points:',
     ]
@@ -141,9 +141,9 @@ def render_tree(plan: Plan) -> str:
     ) or f'            <AlwaysSuccess name="{EMPTY_TOUR}"/>'
     return f"""<?xml version="1.0"?>
 <!--
-  Écrit par {GENERATED_MARK} : le tour se joue tant qu'il reste plus de
-  {plan.home_margin:g} s, puis, ou dès qu'une étape échoue, retour à « {plan.home} »
-  (règlement 2027, E.3 : robot arrêté dans la salle du trône à la fin).
+  Written by {GENERATED_MARK}: the tour plays while more than
+  {plan.home_margin:g} s remain; then, or as soon as a step fails, back to "{plan.home}"
+  (2027 rules, E.3: the robot ends stopped inside the throne room).
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">

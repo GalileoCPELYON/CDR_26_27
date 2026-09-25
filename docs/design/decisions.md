@@ -964,10 +964,10 @@ se recaler) s'écrit **une fois**, comme une *séquence* : un sous-arbre
 BehaviorTree.CPP nommé, rangé dans `themes/<thème>/sequences/*.xml`.
 
 - **Paramètres = lieux.** Une séquence déclare ses paramètres dans le
-  `<TreeNodesModel>` standard (`<SubTree ID="…"><input_port name="lieu"/>`) et
-  les lit en `{lieu}`. Chaque paramètre reçoit un lieu nommé du thème ; rien
+  `<TreeNodesModel>` standard (`<SubTree ID="…"><input_port name="place"/>`) et
+  les lit en `{place}`. Chaque paramètre reçoit un lieu nommé du thème ; rien
   d'autre pour l'instant (pas de nombre saisi à l'écran).
-- **`tree.xml` l'appelle** par `<SubTree ID="PrendreBlocs" lieu="stock_2"/>`.
+- **`tree.xml` l'appelle** par `<SubTree ID="PickBlocks" place="stock_2"/>`.
 - **Une séquence ne reprend pas ses échecs** : elle échoue dès qu'une feuille
   échoue, et `tree.xml` décide des replis. Les séquences restent simples et
   toutes les décisions de match restent lisibles au même endroit.
@@ -1054,7 +1054,7 @@ dernière position de contact oubliée par la redéclaration : la route suivante
 pivote sans recul préalable. Un recalage en match ne resserre jamais
 l'enveloppe (ADR-028) : avant d'armer, seule la séquence de départ le fait.
 
-**Acceptation Gazebo.** La séquence `Recaler` du thème demo accoste le bord
+**Acceptation Gazebo.** La séquence `WallRecalibration` du thème demo accoste le bord
 ouest, recule, fait demi-tour et rentre ; un mât posé à 2 cm du mur arrête un
 accostage 10 cm trop tôt, le contact est jugé incohérent et l'estimation
 restaurée reste à moins de 5 cm de la vérité.
@@ -1119,5 +1119,5 @@ CAN. `SetLeds` reste réservé (ADR-013).
 commandée (`COMMANDED`) ; valeur hors bornes, position ou actionneur inconnus
 refusés ; un second goal préempte le premier ; arrêt d'urgence en route :
 `INTERRUPTED`, puis refus ; armé : refus, désarmé : de nouveau permis ; la
-séquence `Prendre` du thème demo roule vers un lieu en levant le bras,
+séquence `PickUp` du thème demo roule vers un lieu en levant le bras,
 descend, aspire, remonte et rentre.

@@ -514,21 +514,21 @@ avec deux fichiers, et des séquences si besoin :
 
 - `sequences/*.xml` (ADR-031) : des sous-arbres réutilisables — prendre des
   blocs, les déposer — écrits et mis au point une fois. Chaque paramètre est un
-  lieu, déclaré dans le `<TreeNodesModel>` et lu en `{lieu}` ;
-  `tree.xml` les appelle par `<SubTree ID="AllerRetour" lieu="tour_a"/>`. Une
+  lieu, déclaré dans le `<TreeNodesModel>` et lu en `{place}` ;
+  `tree.xml` les appelle par `<SubTree ID="GoAndBack" place="tour_a"/>`. Une
   séquence ne reprend pas ses échecs : c'est `tree.xml` qui décide.
 
 ```xml
 <root BTCPP_format="4">
-  <BehaviorTree ID="AllerRetour">
+  <BehaviorTree ID="GoAndBack">
     <Sequence>
-      <NavigateTo target="{lieu}"/>
+      <NavigateTo target="{place}"/>
       <Wait seconds="1"/>
       <NavigateTo target="start"/>
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
-    <SubTree ID="AllerRetour"><input_port name="lieu"/></SubTree>
+    <SubTree ID="GoAndBack"><input_port name="place"/></SubTree>
   </TreeNodesModel>
 </root>
 ```
@@ -544,7 +544,7 @@ conteneur qui fait tourner le bringup) :
 
 ```bash
 ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequence \
-  "{sequence: AllerRetour, parameters: [lieu], places: [tour_a]}"
+  "{sequence: GoAndBack, parameters: [place], places: [tour_a]}"
 ```
 
 **Actionneurs** (ADR-033). Ils se déclarent dans `robot.yaml`, section
