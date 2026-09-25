@@ -17,11 +17,13 @@
 import math
 import os
 from pathlib import Path
+from typing import List
 
 from galileo_config import installed_config_paths, load_project_config
 from galileo_config.geometry import Pose
 from galileo_strategy_editor.canvas import Mode, snap, snap_heading
 from galileo_strategy_editor.editor_window import EditorWindow
+from galileo_strategy_editor.sequences import Kind, parse_sequences
 from galileo_strategy_editor.theme import (
     dump_points,
     load_points,
@@ -220,3 +222,134 @@ def test_a_place_keeps_its_edge_through_a_rename_and_a_save(
     assert editor.save()
     text = (tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8')
     assert load_walls(text) == {'recal_west': 'west'}
+
+
+def _steps(editor: EditorWindow) -> List[Step]:
+    assert editor._plan is not None
+    return editor._plan.steps
+
+
+def _answers(editor: EditorWindow, items: list, numbers: list) -> None:
+    """Answer the next dialogs of the editor in order, as an operator would."""
+    editor.ask_item = lambda label, options, current: items.pop(0)
+    editor.ask_number = lambda label, value, low, high: numbers.pop(0)
+
+
+def test_a_sequence_is_written_in_the_editor_and_saved_for_the_engine(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    assert editor.new_sequence('pick') is not None, 'a sequence name starts upper case'
+    assert editor.new_sequence('Wait') is not None, 'a leaf of the engine'
+    assert editor.new_sequence('Pick') is None
+    _answers(editor, ['{place}', 'arm', 'down'], [-15.0, 90.0])
+    editor.add_action(Kind.GO)
+    editor.add_action(Kind.ACTUATOR)
+    editor.toggle_together()
+    editor.add_action(Kind.TRANSLATE)
+    editor.add_action(Kind.ROTATE)
+    assert editor.actions.count() == 4
+    assert editor.actions.item(1).text().startswith('   ∥'), 'lowered while driving'
+    editor.describe_sequence('Pick an item up.')
+    assert editor.errors() == []
+    assert editor.save()
+    path = tmp_path / 'demo' / 'sequences' / 'pick.xml'
+    (read,) = parse_sequences(path.read_text(encoding='utf-8'), 'pick.xml')
+    assert read.parameters == ['place'] and read.description == 'Pick an item up.'
+    assert [action.kind for action in read.actions or []] == [
+        Kind.GO, Kind.ACTUATOR, Kind.TRANSLATE, Kind.ROTATE]
+    assert read.actions is not None and read.actions[1].with_previous
+    assert read.actions[2].value == pytest.approx(-0.15)
+    assert read.actions[3].value == pytest.approx(math.pi / 2, abs=1e-4)
+
+
+def test_the_plan_plays_a_sequence_at_a_place(editor: EditorWindow, tmp_path: Path) -> None:
+    editor.new_sequence('Pick')
+    _answers(editor, ['{place}'], [])
+    editor.add_action(Kind.GO)
+    before = editor.steps.count()
+    editor._select('tour_b')
+    editor.add_call('Pick', 'tour_b')
+    assert editor.steps.count() == before + 1
+    assert 'Pick (tour_b)' in editor.steps.item(editor.steps.currentRow()).text()
+    # Double-click the call to give it another place.
+    _answers(editor, ['tour_c'], [])
+    editor._ask_call_places(editor.steps.currentRow(), _steps(editor)[-1])
+    assert _steps(editor)[-1].given == {'place': 'tour_c'}
+    assert editor.save()
+    tree = (tmp_path / 'demo' / 'tree.xml').read_text(encoding='utf-8')
+    assert '<SubTree ID="Pick" place="tour_c"/>' in tree
+    # An editor-made sequence is timed, action by action.
+    assert 'durée inconnue' not in editor.timeline.text()
+
+
+def test_renaming_a_place_or_a_sequence_follows_every_use(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    editor.new_sequence('Pick')
+    _answers(editor, ['tour_a'], [])
+    editor.add_action(Kind.GO)
+    editor.add_call('Pick', 'tour_b')
+    assert editor.save()
+    assert editor.rename_place('tour_b', 'depot') is None
+    assert _steps(editor)[-1].given == {'place': 'depot'}
+    assert editor.rename_place('tour_a', 'stock') is None
+    assert (editor._sequences['Pick'].actions or [])[0].target == 'stock'
+    assert editor.rename_sequence('Pick', 'Grab') is None
+    assert _steps(editor)[-1].sequence == 'Grab'
+    assert editor.save()
+    folder = tmp_path / 'demo' / 'sequences'
+    assert sorted(path.name for path in folder.iterdir()) == ['grab.xml']
+    editor.delete_sequence('Grab')
+    assert all(not step.is_call for step in _steps(editor))
+    assert editor.save()
+    assert list(folder.iterdir()) == []
+
+
+def test_a_parameter_added_or_removed_reaches_every_call(editor: EditorWindow) -> None:
+    editor.new_sequence('Swap')
+    _answers(editor, ['{place}'], [])
+    editor.add_action(Kind.GO)
+    editor.add_call('Swap', 'tour_a')
+    assert editor.add_parameter('to') is None
+    assert _steps(editor)[-1].given == {'place': 'tour_a', 'to': 'start'}
+    assert editor.add_parameter('to') is not None
+    editor.remove_parameter('place')
+    assert _steps(editor)[-1].given == {'to': 'start'}
+    assert any('non déclaré' in problem for problem in editor.errors())
+
+
+def test_sequence_edits_are_undone_like_any_other(editor: EditorWindow) -> None:
+    editor.new_sequence('Pick')
+    _answers(editor, [], [2.0])
+    editor.add_action(Kind.WAIT)
+    editor.undo()
+    assert editor._sequences['Pick'].actions == []
+    editor.undo()
+    assert 'Pick' not in editor._sequences
+    editor.redo()
+    editor.redo()
+    assert (editor._sequences['Pick'].actions or [])[0].value == 2.0
+
+
+def test_a_hand_written_sequence_is_callable_but_left_as_written(
+    application: QApplication, tmp_path: Path,
+) -> None:
+    folder = tmp_path / 'demo'
+    (folder / 'sequences').mkdir(parents=True)
+    (folder / 'points.yaml').write_text(dump_points(PLACES), encoding='utf-8')
+    (folder / 'tree.xml').write_text(render_tree(Plan()), encoding='utf-8')
+    hand = (
+        '<root BTCPP_format="4"><BehaviorTree ID="Loop"><Fallback><Wait seconds="1"/>'
+        '</Fallback></BehaviorTree><TreeNodesModel><SubTree ID="Loop">'
+        '<input_port name="where"/></SubTree></TreeNodesModel></root>'
+    )
+    (folder / 'sequences' / 'loop.xml').write_text(hand, encoding='utf-8')
+    window = EditorWindow(load_project_config(*installed_config_paths()), MOTION, tmp_path)
+    window.confirm_discard = lambda: True
+    assert not window.hand_written_label.isHidden()
+    assert not window.actions.isEnabled()
+    window.add_call('Loop', 'tour_a')
+    assert window.errors() == []
+    assert 'durée inconnue' in window.timeline.text()
+    assert window.save()
+    assert (folder / 'sequences' / 'loop.xml').read_text(encoding='utf-8') == hand

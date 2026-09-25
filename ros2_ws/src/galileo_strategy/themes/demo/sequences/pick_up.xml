@@ -1,9 +1,10 @@
 <?xml version="1.0"?>
 <!--
   Pick an item up at a place and bring it back to the start: exercises the
-  actuators (ADR-033). The arm rises on the way, in parallel, then lowers, the
-  vacuum sucks, the arm rises again; at the start, the vacuum lets go.
+  actuators (ADR-033). The arm rises on the way, in parallel, then lowers,
+  the vacuum sucks, the arm rises again; at the start, the vacuum lets go.
   Parameter: `place`, a named place of the theme (ADR-031).
+  Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="PickUp">

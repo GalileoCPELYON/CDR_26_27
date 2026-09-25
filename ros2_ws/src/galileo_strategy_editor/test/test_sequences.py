@@ -1,0 +1,165 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""The editor reads, writes, checks and times sequences as the engine plays them."""
+
+import math
+from pathlib import Path
+from types import MappingProxyType
+
+from galileo_config.configuration import ActuatorConfig
+from galileo_config.geometry import Pose
+from galileo_strategy_editor.motion import Motion
+from galileo_strategy_editor.sequences import (
+    Action,
+    call_problems,
+    file_name,
+    Kind,
+    parse_sequences,
+    render_sequence,
+    Sequence,
+    sequence_problems,
+)
+from galileo_strategy_editor.theme import (
+    estimate,
+    parse_tree,
+    Plan,
+    plan_route,
+    problems,
+    render_tree,
+    Step,
+)
+import pytest
+
+DEMO = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'demo'
+MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
+START = Pose(0.25, 1.0, 0.0)
+PLACES = {'start': START, 'tour_a': Pose(1.0, 1.4, 0.0), 'recal': Pose(0.4, 1.0, math.pi)}
+WALLS = {'recal': 'west'}
+ARM = ActuatorConfig(
+    feedback=True, minimum=0.0, maximum=2.0, speed=2.0, tolerance=0.05, initial='up',
+    positions=MappingProxyType({'up': 1.6, 'down': 0.2}),
+)
+ACTUATORS = {'arm': ARM}
+PICK = Sequence('Pick', ['place'], [
+    Action(Kind.GO, target='{place}'),
+    Action(Kind.ACTUATOR, actuator='arm', position='down', with_previous=True),
+    Action(Kind.WAIT, value=0.5),
+    Action(Kind.TRANSLATE, value=-0.15),
+    # Written to 1e-4 rad in the file, as the demo writes pi.
+    Action(Kind.ROTATE, value=1.5708),
+    Action(Kind.RECALIBRATE, target='recal'),
+], 'Pick an item up somewhere, then dock the west wall.')
+
+
+def test_every_demo_sequence_is_editable_and_rewritten_unchanged() -> None:
+    # The demo sequences are the editor's own output: the engine loads them in
+    # its tests, so a file the editor writes is one the engine plays.
+    files = sorted((DEMO / 'sequences').glob('*.xml'))
+    assert files
+    for path in files:
+        text = path.read_text(encoding='utf-8')
+        (sequence,) = parse_sequences(text, path.name)
+        assert sequence.editable, path.name
+        assert render_sequence(sequence) == text, path.name
+        assert file_name(sequence.name) == path.name
+
+
+def test_render_then_parse_gives_the_same_sequence() -> None:
+    (read,) = parse_sequences(render_sequence(PICK), 'pick.xml')
+    assert read.actions == PICK.actions
+    assert (read.name, read.parameters, read.description) == (
+        PICK.name, PICK.parameters, PICK.description)
+    text = render_sequence(PICK)
+    assert '<Parallel success_count="2" failure_count="1">' in text
+    assert '<input_port name="place"/>' in text
+
+
+def test_a_sequence_in_another_shape_is_callable_but_left_as_written() -> None:
+    text = (
+        '<root BTCPP_format="4"><BehaviorTree ID="Loop"><Fallback><Wait seconds="1"/>'
+        '</Fallback></BehaviorTree><TreeNodesModel><SubTree ID="Loop">'
+        '<input_port name="where"/></SubTree></TreeNodesModel></root>'
+    )
+    (loop,) = parse_sequences(text, 'loop.xml')
+    assert not loop.editable and loop.parameters == ['where']
+    two = parse_sequences(
+        '<root><BehaviorTree ID="A"><Sequence><Wait seconds="1"/></Sequence></BehaviorTree>'
+        '<BehaviorTree ID="B"><Sequence><Wait seconds="1"/></Sequence></BehaviorTree></root>',
+    )
+    assert [s.name for s in two] == ['A', 'B'] and not any(s.editable for s in two)
+    assert parse_sequences('not xml') == []
+
+
+def test_file_names_follow_the_sequence_names() -> None:
+    assert file_name('GoAndBack') == 'go_and_back.xml'
+    assert file_name('Pick') == 'pick.xml'
+
+
+def test_every_mistake_the_engine_would_refuse_is_reported() -> None:
+    assert sequence_problems(PICK, PLACES, WALLS, ACTUATORS) == []
+    broken = Sequence('Wait', ['Bad'], [
+        Action(Kind.GO, target='{where}'),
+        Action(Kind.TRANSLATE, value=0.1, with_previous=True),
+        Action(Kind.GO, target='nowhere'),
+        Action(Kind.RECALIBRATE, target='tour_a'),
+        Action(Kind.ACTUATOR, actuator='arm', position='middle'),
+        Action(Kind.ACTUATOR, actuator='gripper', position='up'),
+        Action(Kind.WAIT, value=-1.0),
+    ])
+    found = sequence_problems(broken, PLACES, WALLS, ACTUATORS)
+    for words in ('nom refusé', 'mal nommé', 'non déclaré', 'deux déplacements',
+                  'lieu inconnu', 'ne nomme aucun mur', 'middle', 'gripper', 'négative'):
+        assert any(words in problem for problem in found), (words, found)
+    assert 'aucune action' in sequence_problems(Sequence('Empty'), PLACES, WALLS, {})[0]
+
+
+def test_a_call_gives_a_known_place_to_each_parameter() -> None:
+    assert call_problems(PICK, 'Pick', {'place': 'tour_a'}, PLACES, WALLS) == []
+    assert call_problems(None, 'Ghost', {}, PLACES, WALLS)
+    assert call_problems(PICK, 'Pick', {}, PLACES, WALLS)
+    assert call_problems(PICK, 'Pick', {'place': 'nowhere'}, PLACES, WALLS)
+    docking = Sequence('Dock', ['place'], [Action(Kind.RECALIBRATE, target='{place}')])
+    assert call_problems(docking, 'Dock', {'place': 'recal'}, PLACES, WALLS) == []
+    assert call_problems(docking, 'Dock', {'place': 'tour_a'}, PLACES, WALLS)
+
+
+def test_a_plan_calls_sequences_and_reads_them_back() -> None:
+    plan = Plan([Step(target='tour_a'), Step(sequence='Pick', places=(('place', 'tour_a'),))])
+    assert parse_tree(render_tree(plan)) == plan
+    assert '<SubTree ID="Pick" place="tour_a"/>' in render_tree(plan)
+    points = {'tour_a': PLACES['tour_a'], 'recal': PLACES['recal']}
+    assert problems(plan, points, {'Pick': PICK}, WALLS) == []
+    assert problems(plan, points, {}, WALLS), 'an unknown sequence'
+    assert plan_route(plan, {'Pick': PICK}) == ['start', 'tour_a', 'tour_a', 'recal', 'start']
+
+
+def test_a_call_lasts_as_long_as_its_actions() -> None:
+    points = {'tour_a': PLACES['tour_a'], 'recal': PLACES['recal']}
+    alone = estimate(Plan([Step(target='tour_a')]), points, START, MOTION, 100.0)
+    called = estimate(
+        Plan([Step(target='tour_a'), Step(sequence='Pick', places=(('place', 'tour_a'),))]),
+        points, START, MOTION, 100.0, {'Pick': PICK}, ACTUATORS,
+    )
+    pick = called.step_ends[1] - called.step_ends[0]
+    # The arm lowers (0.7 s) while the robot already stands there: the group
+    # lasts as long as the arm; then the wait, the moves and the docking.
+    assert pick > 0.7 + 0.5 + 3.0
+    assert called.step_ends[0] == pytest.approx(alone.step_ends[0])
+    unknown = estimate(
+        Plan([Step(sequence='Loop', places=(('where', 'tour_a'),))]),
+        points, START, MOTION, 100.0,
+        {'Loop': Sequence('Loop', ['where'], None)}, ACTUATORS,
+    )
+    assert unknown.untimed == (0,)

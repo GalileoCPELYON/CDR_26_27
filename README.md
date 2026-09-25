@@ -610,10 +610,26 @@ copie installée des thèmes : l'éditeur y recopie aussi chaque enregistrement
 quand l'espace de travail est construit, si bien que relancer le bringup
 suffit ; sinon, reconstruire `galileo_strategy`.
 
-Sur l'écran opérateur, **Voir sur la carte** (page Stratégie) ou **Afficher la
-stratégie** (page Carte) superpose la stratégie
-choisie à la vue de dessus : ses lieux et, numérotées, les étapes dans
-l'ordre où l'arbre les vise, du côté de la couleur jouée.
+L'onglet **Séquences** écrit les séquences sans Groot2 :
+- **Nouvelle…** crée une séquence ; elle prend d'emblée un paramètre, `place`.
+- Les boutons **+ Aller**, **+ Attendre**, **+ Avancer / reculer**, **+ Tourner**,
+  **+ Se recaler** et **+ Actionneur** ajoutent une action après celle
+  sélectionnée. Un double-clic modifie une action.
+- **En même temps que la précédente** lance une action avec celle d'avant,
+  par exemple lever le bras pendant le trajet ; elle s'affiche avec `∥`.
+- Les paramètres sont les lieux que l'appel donnera ; dans une action, un
+  paramètre s'écrit `{place}`.
+
+Pendant qu'on écrit une séquence, la table dessine son trajet, ses paramètres
+placés au lieu sélectionné. Dans le **Plan de match**, **+ Jouer au lieu
+sélectionné** appelle la séquence choisie ; un double-clic sur l'appel change
+ses lieux. La barre de temps compte ses actions. Une séquence écrite à la main
+dans une autre forme reste appelable, mais l'éditeur ne la réécrit pas.
+
+Sur l'écran opérateur, l'étape **Stratégie** montre le parcours du thème choisi,
+et la **Carte** (Outils) le superpose sur demande (**Tracé de la stratégie**) :
+ses lieux et, numérotées, les étapes dans l'ordre où l'arbre les vise, du côté
+de la couleur jouée.
 
 ### Primitives et arrêt d'urgence
 

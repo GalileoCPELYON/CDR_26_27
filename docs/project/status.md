@@ -94,9 +94,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   contact incohérent. Acceptation Gazebo : séquence `WallRecalibration` (accostage
   ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
   rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
-  pose d'avant restaurée, à moins de 5 cm de la vérité. Pas
-  encore sur l'écran opérateur ni dans l'éditeur, qui ne réécrit que les
-  arbres sans séquence.
+  pose d'avant restaurée, à moins de 5 cm de la vérité.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
   match l'empreinte entière dans la salle du trône, jugé sur la vérité
   terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.
@@ -106,7 +104,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   tap à deux doigts, étapes réordonnées par glisser-déposer, miroir bleu en
   transparence, barre de temps sur les 100 s, garde avant de perdre des
   modifications. L'enregistrement applique la validation du bringup ; un
-  arbre écrit à la main garde son XML. Testé hors écran, gestes compris.
+  arbre écrit à la main garde son XML. **Séquences** (amendement ADR-031) :
+  écrites comme des listes d'actions, certaines faites en même temps, avec
+  paramètres et description ; appelées depuis le plan avec leurs lieux ;
+  vérifiées comme au démarrage du moteur ; comptées dans la barre de temps.
+  Celles écrites à la main restent appelables et ne sont pas réécrites. Les
+  séquences du thème démo sont des sorties de l'éditeur, relues à
+  l'identique. Testé hors écran, gestes compris.
 - **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du
   thème choisi et étapes numérotées dans l'ordre de l'arbre, du côté joué,
   publiés par le moteur dans `strategy/state`.

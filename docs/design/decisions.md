@@ -1013,6 +1013,37 @@ BehaviorTree.CPP nommé, rangé dans `themes/<thème>/sequences/*.xml`.
 en boucle ouverte ou fermée, refusés armé et après la fin ; pages Séquences et
 Actionneurs sur l'écran opérateur ; séquences dans l'éditeur.
 
+**Amendement (septembre 2026) : séquences dans l'éditeur.**
+`galileo_strategy_editor` écrit et appelle les séquences sans passer par
+Groot2. Une séquence y est une **liste ordonnée d'actions** : aller à,
+attendre, avancer ou reculer, tourner, se recaler, bouger un actionneur. Une
+action peut se faire **en même temps que la précédente** : ces actions
+s'écrivent sous un `Parallel` qui réussit quand toutes ont réussi et échoue dès
+que l'une échoue. Chaque séquence a ses paramètres (des lieux, lus en
+`{nom}`) et une description, écrite en commentaire. Elle est enregistrée dans
+son propre fichier, `sequences/<nom_en_minuscules>.xml`.
+
+- **Réécriture.** L'éditeur ne réécrit que les fichiers qui ont cette forme.
+  Tout autre fichier, écrit à la main, reste tel quel : ses séquences restent
+  appelables, avec une durée inconnue.
+- **Appels depuis le plan.** Le plan de match appelle une séquence par
+  `<SubTree ID="…" lieu="…"/>`, un lieu par paramètre.
+- **Refus à l'enregistrement.** L'enregistrement refuse ce que le moteur
+  refuserait au démarrage :
+  - lieu, paramètre, actionneur ou position inconnus ;
+  - recalage depuis un lieu sans mur ;
+  - appel qui ne donne pas exactement les paramètres attendus.
+
+  Il refuse aussi deux déplacements en même temps, car la navigation n'en tient
+  qu'un et le second remplacerait le premier.
+- **Durée estimée.** La barre de temps compte chaque action : trajets aux
+  limites de vitesse, courses des actionneurs depuis leur position connue (tirée
+  de `robot.yaml`), 3 s d'accostage par recalage. Des actions faites ensemble
+  durent autant que la plus longue.
+- **Fichiers du thème démo.** Ce sont les sorties de l'éditeur : les tests
+  vérifient qu'il les relit et les réécrit à l'identique. Un fichier écrit par
+  l'éditeur est donc un fichier que le moteur charge.
+
 ## ADR-032 — Petits mouvements et recalage en match pour les séquences
 
 **Décision.** Trois feuilles de plus pour écrire des séquences (ADR-031) :

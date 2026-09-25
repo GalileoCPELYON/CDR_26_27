@@ -18,10 +18,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 import xml.etree.ElementTree as ElementTree
 
-from galileo_config.geometry import normalize_angle, Pose
+from galileo_config.configuration import ActuatorConfig
+from galileo_config.geometry import Pose
+from galileo_strategy_editor.motion import leg_duration, Motion
+from galileo_strategy_editor.sequences import (
+    bind,
+    call_problems,
+    initial_actuators,
+    perform,
+    Robot,
+    route,
+    Sequence,
+)
 import yaml  # type: ignore[import-untyped]
 
 
@@ -32,16 +43,38 @@ HOME_DEFAULT = 'start'
 EMPTY_TOUR = 'nothing_to_do'
 
 
+# Attributes of a SubTree call that are not places given to its parameters.
+CALL_ATTRIBUTES = frozenset({'ID', 'name', '_autoremap'})
+
+
 @dataclass(frozen=True)
 class Step:
-    """One step of the tour: go to a named place, or wait."""
+    """One step of the tour: go to a named place, wait, or play a sequence."""
 
     target: str = ''
     seconds: float = 0.0
+    # A sequence of the theme (ADR-031), with the place given to each parameter.
+    sequence: str = ''
+    places: Tuple[Tuple[str, str], ...] = ()
 
     @property
     def is_wait(self) -> bool:
-        return not self.target
+        return not self.target and not self.sequence
+
+    @property
+    def is_call(self) -> bool:
+        return bool(self.sequence)
+
+    @property
+    def given(self) -> Dict[str, str]:
+        return dict(self.places)
+
+    def label(self) -> str:
+        """Say the step in the operator's words."""
+        if self.is_call:
+            places = ', '.join(place for _, place in self.places)
+            return f'{self.sequence} ({places})' if places else self.sequence
+        return f'Attendre {self.seconds:g} s' if self.is_wait else f'Aller à {self.target}'
 
 
 @dataclass
@@ -56,16 +89,6 @@ class Plan:
     steps: List[Step] = field(default_factory=list)
     home: str = HOME_DEFAULT
     home_margin: float = 25.0
-
-
-@dataclass(frozen=True)
-class Motion:
-    """Speed limits the timing estimate assumes."""
-
-    v_max: float
-    w_max: float
-    linear_accel: float
-    angular_accel: float
 
 
 def load_points(text: str) -> Dict[str, Pose]:
@@ -121,6 +144,11 @@ def parse_tree(text: str) -> Optional[Plan]:
             steps.append(Step(target=str(node.get('target'))))
         elif node.tag == 'Wait' and node.get('seconds'):
             steps.append(Step(seconds=float(str(node.get('seconds')))))
+        elif node.tag == 'SubTree' and node.get('ID') and not len(node):
+            steps.append(Step(sequence=str(node.get('ID')), places=tuple(
+                (key, value) for key, value in node.attrib.items()
+                if key not in CALL_ATTRIBUTES
+            )))
         elif node.tag == 'AlwaysSuccess' and node.get('name') == EMPTY_TOUR:
             continue
         else:
@@ -132,12 +160,19 @@ def parse_tree(text: str) -> Optional[Plan]:
     return Plan(steps=steps, home=str(home.get('target')), home_margin=home_margin)
 
 
+def _node(step: Step) -> str:
+    if step.is_call:
+        given = ''.join(f' {name}="{place}"' for name, place in step.places)
+        return f'<SubTree ID="{step.sequence}"{given}/>'
+    if step.is_wait:
+        return f'<Wait seconds="{step.seconds:g}"/>'
+    return f'<NavigateTo target="{step.target}"/>'
+
+
 def render_tree(plan: Plan) -> str:
     """Write the BehaviorTree.CPP v4 tree of a plan."""
     steps = '\n'.join(
-        f'            <Wait seconds="{step.seconds:g}"/>' if step.is_wait
-        else f'            <NavigateTo target="{step.target}"/>'
-        for step in plan.steps
+        f'            {_node(step)}' for step in plan.steps
     ) or f'            <AlwaysSuccess name="{EMPTY_TOUR}"/>'
     return f"""<?xml version="1.0"?>
 <!--
@@ -166,29 +201,6 @@ def render_tree(plan: Plan) -> str:
 """
 
 
-def _ramp(distance: float, speed: float, accel: float) -> float:
-    """Seconds to cover ``distance`` from rest to rest, trapezoidal profile."""
-    distance = abs(distance)
-    ramp = speed * speed / accel
-    if distance >= ramp:
-        return distance / speed + speed / accel
-    return 2.0 * math.sqrt(distance / accel)
-
-
-def leg_duration(start: Pose, target: Pose, motion: Motion) -> float:
-    """Turn to face, drive straight, turn to the final heading (ADR-004)."""
-    distance = math.hypot(target.x - start.x, target.y - start.y)
-    if distance < 1e-6:
-        return _ramp(normalize_angle(target.theta - start.theta),
-                     motion.w_max, motion.angular_accel)
-    heading = math.atan2(target.y - start.y, target.x - start.x)
-    return (
-        _ramp(normalize_angle(heading - start.theta), motion.w_max, motion.angular_accel)
-        + _ramp(distance, motion.v_max, motion.linear_accel)
-        + _ramp(normalize_angle(target.theta - heading), motion.w_max, motion.angular_accel)
-    )
-
-
 @dataclass(frozen=True)
 class Timing:
     """When each step would end, and when the robot would be home."""
@@ -197,46 +209,81 @@ class Timing:
     home_arrival: float
     # Index of the first step still running when the margin forces the return.
     cut_at: Optional[int]
+    # Steps whose duration is not counted: sequences written by hand.
+    untimed: Tuple[int, ...] = ()
 
 
 def estimate(
     plan: Plan, points: Dict[str, Pose], start: Pose, motion: Motion, duration: float,
+    sequences: Optional[Mapping[str, Sequence]] = None,
+    actuators: Optional[Mapping[str, ActuatorConfig]] = None,
 ) -> Timing:
     """Optimistic timeline: limits only, no slowdown near targets, no obstacle."""
+    sequences, actuators = sequences or {}, actuators or {}
     places = {HOME_DEFAULT: start, **points}
-    here, clock, ends = start, 0.0, []
+    robot = Robot(start, initial_actuators(actuators))
+    clock, ends, untimed = 0.0, [], []
     cut_at: Optional[int] = None
     for index, step in enumerate(plan.steps):
-        if step.is_wait:
+        if step.is_call:
+            sequence = sequences.get(step.sequence)
+            if sequence is None or sequence.actions is None:
+                untimed.append(index)
+            else:
+                clock += perform(
+                    bind(sequence.actions, step.given), robot, places, motion, actuators)
+        elif step.is_wait:
             clock += step.seconds
         else:
             target = places.get(step.target)
             if target is None:
                 break
-            clock += leg_duration(here, target, motion)
-            here = target
+            clock += leg_duration(robot.pose, target, motion)
+            robot.pose = target
         ends.append(clock)
         if cut_at is None and clock > duration - plan.home_margin:
             cut_at = index
             break
     home = places.get(plan.home, start)
-    return Timing(tuple(ends), clock + leg_duration(here, home, motion), cut_at)
+    return Timing(
+        tuple(ends), clock + leg_duration(robot.pose, home, motion), cut_at, tuple(untimed))
 
 
-def problems(plan: Plan, points: Dict[str, Pose]) -> List[str]:
+def plan_route(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -> List[str]:
+    """Places the plan drives to, sequences included, from the start to home."""
+    sequences = sequences or {}
+    targets = [HOME_DEFAULT]
+    for step in plan.steps:
+        if step.is_call:
+            sequence = sequences.get(step.sequence)
+            if sequence is not None and sequence.actions is not None:
+                targets.extend(route(bind(sequence.actions, step.given)))
+        elif not step.is_wait:
+            targets.append(step.target)
+    return targets + [plan.home]
+
+
+def problems(
+    plan: Plan, points: Dict[str, Pose],
+    sequences: Optional[Mapping[str, Sequence]] = None,
+    walls: Optional[Mapping[str, str]] = None,
+) -> List[str]:
     """Plan inconsistencies the engine would reject at startup."""
+    sequences, walls = sequences or {}, walls or {}
     known = {HOME_DEFAULT, *points}
-    found = [
-        f'étape {index + 1} : lieu inconnu « {step.target} »'
-        for index, step in enumerate(plan.steps)
-        if not step.is_wait and step.target not in known
-    ]
+    places = {name: Pose(0.0, 0.0, 0.0) for name in known}
+    found: List[str] = []
+    for index, step in enumerate(plan.steps, start=1):
+        if step.is_call:
+            found.extend(
+                f'étape {index} : {problem}' for problem in call_problems(
+                    sequences.get(step.sequence), step.sequence, step.given, places, walls))
+        elif step.is_wait and step.seconds < 0.0:
+            found.append(f'étape {index} : attente négative')
+        elif not step.is_wait and step.target not in known:
+            found.append(f'étape {index} : lieu inconnu « {step.target} »')
     if plan.home not in known:
         found.append(f'retour : lieu inconnu « {plan.home} »')
     if not math.isfinite(plan.home_margin) or plan.home_margin < 0.0:
         found.append('la marge de retour doit être positive')
-    found.extend(
-        f'étape {index + 1} : attente négative'
-        for index, step in enumerate(plan.steps) if step.is_wait and step.seconds < 0.0
-    )
     return found

@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 import math
 import os
 from pathlib import Path
@@ -28,6 +29,22 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from galileo_config import Pose, ProjectConfig
 from galileo_config.geometry import is_pose_within_field, normalize_angle
 from galileo_strategy_editor.canvas import HEADING_STEP, Mode, TableCanvas
+from galileo_strategy_editor.sequences import (
+    Action,
+    bind,
+    describe,
+    file_name,
+    groups,
+    Kind,
+    PARAMETER_NAME,
+    parse_sequences,
+    render_sequence,
+    RESERVED,
+    route,
+    Sequence,
+    SEQUENCE_NAME,
+    sequence_problems,
+)
 from galileo_strategy_editor.theme import (
     dump_points,
     estimate,
@@ -37,6 +54,7 @@ from galileo_strategy_editor.theme import (
     Motion,
     parse_tree,
     Plan,
+    plan_route,
     problems,
     render_tree,
     Step,
@@ -54,6 +72,7 @@ from python_qt_binding.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMenu,
@@ -61,6 +80,7 @@ from python_qt_binding.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -83,7 +103,13 @@ HINTS = {
 }
 UNDO_DEPTH = 100
 
-Snapshot = Tuple[Dict[str, Pose], Optional[Plan], str]
+Snapshot = Tuple[Dict[str, Pose], Optional[Plan], str, Dict[str, Sequence], Set[str]]
+# Where each kind of action is added from, in the sequences tab.
+ACTION_BUTTONS = (
+    (Kind.GO, '+ Aller'), (Kind.WAIT, '+ Attendre'), (Kind.TRANSLATE, '+ Avancer / reculer'),
+    (Kind.ROTATE, '+ Tourner'), (Kind.RECALIBRATE, '+ Se recaler'),
+    (Kind.ACTUATOR, '+ Actionneur'),
+)
 
 
 class EditorWindow(QWidget):
@@ -99,6 +125,10 @@ class EditorWindow(QWidget):
         # Edges some places recalibrate against (ADR-032): kept, not edited here.
         self._walls: Dict[str, str] = {}
         self._plan: Optional[Plan] = Plan()
+        # Sequences of the theme by name, and editor-made files to delete on save.
+        self._sequences: Dict[str, Sequence] = {}
+        self._removed_files: Set[str] = set()
+        self._sequence = ''
         self._theme = ''
         self._selected = ''
         self._dirty = False
@@ -107,6 +137,11 @@ class EditorWindow(QWidget):
         self._redo: List[Snapshot] = []
         # Asked before losing unsaved work; replaced in tests.
         self.confirm_discard: Callable[[], bool] = self._ask_discard
+        # Every value an action needs goes through these two; replaced in tests.
+        self.ask_item: Callable[[str, List[str], str], Optional[str]] = self._ask_item
+        self.ask_number: Callable[[str, float, float, float], Optional[float]] = (
+            self._ask_number
+        )
 
         self.canvas = TableCanvas(config, table_image)
         self._build_widgets()
@@ -162,6 +197,28 @@ class EditorWindow(QWidget):
             'Arbre écrit à la main : seuls les lieux se modifient ici ; '
             'l’arbre se retouche dans Groot2.')
         self.custom_label.setWordWrap(True)
+        self.call_box = QComboBox()
+        self.call_button = QPushButton('+ Jouer au lieu sélectionné')
+        self.sequence_list = QListWidget()
+        self.new_sequence_button = QPushButton('Nouvelle…')
+        self.rename_sequence_button = QPushButton('Renommer…')
+        self.delete_sequence_button = QPushButton('Supprimer')
+        self.sequence_description = QLineEdit()
+        self.sequence_description.setPlaceholderText('À quoi sert cette séquence')
+        self.parameters_label = QLabel()
+        self.add_parameter_button = QPushButton('+ Paramètre…')
+        self.remove_parameter_button = QPushButton('− Paramètre…')
+        self.hand_written_label = QLabel(
+            'Écrite à la main : elle se joue depuis le plan, et se retouche dans Groot2.')
+        self.hand_written_label.setWordWrap(True)
+        self.actions = QListWidget()
+        self.actions.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.action_buttons = {kind: QPushButton(text) for kind, text in ACTION_BUTTONS}
+        self.together_button = QPushButton('En même temps que la précédente')
+        self.together_button.setCheckable(True)
+        self.action_up_button = QPushButton('Monter')
+        self.action_down_button = QPushButton('Descendre')
+        self.remove_action_button = QPushButton('Retirer')
         self.timeline_bar = TimelineBar()
         self.timeline = QLabel()
         self.timeline.setWordWrap(True)
@@ -201,6 +258,10 @@ class EditorWindow(QWidget):
         for button in (self.up_button, self.down_button, self.remove_step_button):
             ordering.addWidget(button)
         plan_layout.addLayout(ordering)
+        calling = QHBoxLayout()
+        calling.addWidget(self.call_box, 1)
+        calling.addWidget(self.call_button)
+        plan_layout.addLayout(calling)
         home = QHBoxLayout()
         home.addWidget(QLabel('Retour à'))
         home.addWidget(self.home_box, 1)
@@ -211,15 +272,55 @@ class EditorWindow(QWidget):
         timing_layout = QVBoxLayout(timing)
         timing_layout.addWidget(self.timeline_bar)
         timing_layout.addWidget(self.timeline)
+        match = QWidget()
+        match_layout = QVBoxLayout(match)
+        match_layout.setContentsMargins(0, 0, 0, 0)
+        match_layout.addWidget(plan, 3)
+        match_layout.addWidget(timing)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(match, 'Plan de match')
+        self.tabs.addTab(self._sequences_tab(), 'Séquences')
         side = QVBoxLayout()
         side.addLayout(top)
         side.addWidget(places, 2)
-        side.addWidget(plan, 3)
-        side.addWidget(timing)
+        side.addWidget(self.tabs, 4)
         side.addWidget(self.messages)
         layout = QHBoxLayout(self)
         layout.addLayout(left, 3)
         layout.addLayout(side, 2)
+
+    def _sequences_tab(self) -> QWidget:
+        tab = QWidget()
+        chooser = QVBoxLayout()
+        chooser.addWidget(self.sequence_list, 1)
+        for button in (self.new_sequence_button, self.rename_sequence_button,
+                       self.delete_sequence_button):
+            chooser.addWidget(button)
+        parameters = QHBoxLayout()
+        parameters.addWidget(self.parameters_label, 1)
+        parameters.addWidget(self.add_parameter_button)
+        parameters.addWidget(self.remove_parameter_button)
+        # Two rows of three: every kind of action one click away.
+        moving, other = QHBoxLayout(), QHBoxLayout()
+        for index, (kind, _) in enumerate(ACTION_BUTTONS):
+            (moving if index < 3 else other).addWidget(self.action_buttons[kind])
+        ordering = QHBoxLayout()
+        for button in (self.together_button, self.action_up_button, self.action_down_button,
+                       self.remove_action_button):
+            ordering.addWidget(button)
+        detail = QVBoxLayout()
+        detail.addWidget(self.sequence_description)
+        detail.addLayout(parameters)
+        detail.addWidget(self.hand_written_label)
+        detail.addWidget(self.actions, 1)
+        detail.addLayout(moving)
+        detail.addLayout(other)
+        detail.addLayout(ordering)
+        self.sequence_list.setMinimumWidth(170)
+        layout = QHBoxLayout(tab)
+        layout.addLayout(chooser, 1)
+        layout.addLayout(detail, 2)
+        return tab
 
     def _connect(self) -> None:
         self.theme_box.activated.connect(
@@ -256,6 +357,27 @@ class EditorWindow(QWidget):
         self.remove_step_button.clicked.connect(self._remove_step)
         self.home_box.activated.connect(lambda _: self._set_home(self.home_box.currentText()))
         self.margin_spin.valueChanged.connect(self._set_margin)
+        self.call_button.clicked.connect(
+            lambda: self.add_call(self.call_box.currentText(), self._selected))
+        self.tabs.currentChanged.connect(lambda _: self.refresh())
+        self.sequence_list.currentRowChanged.connect(self._on_sequence_row)
+        self.new_sequence_button.clicked.connect(self._ask_new_sequence)
+        self.rename_sequence_button.clicked.connect(self._ask_rename_sequence)
+        self.delete_sequence_button.clicked.connect(
+            lambda: self.delete_sequence(self._sequence))
+        self.sequence_description.editingFinished.connect(
+            lambda: self.describe_sequence(self.sequence_description.text()))
+        self.add_parameter_button.clicked.connect(self._ask_add_parameter)
+        self.remove_parameter_button.clicked.connect(self._ask_remove_parameter)
+        for kind, button in self.action_buttons.items():
+            button.clicked.connect(lambda _=False, kind=kind: self.add_action(kind))
+        self.actions.itemDoubleClicked.connect(
+            lambda item: self.edit_action(self.actions.row(item)))
+        self.actions.model().rowsMoved.connect(self._on_actions_dragged)
+        self.together_button.clicked.connect(self.toggle_together)
+        self.action_up_button.clicked.connect(lambda: self._move_action(-1))
+        self.action_down_button.clicked.connect(lambda: self._move_action(1))
+        self.remove_action_button.clicked.connect(self._remove_action)
         shortcuts = (
             (QKeySequence.StandardKey.Undo, self.undo),
             (QKeySequence.StandardKey.Redo, self.redo),
@@ -320,6 +442,12 @@ class EditorWindow(QWidget):
         self._points, self._walls = load_points(text), load_walls(text)
         tree = folder / 'tree.xml'
         self._plan = parse_tree(tree.read_text(encoding='utf-8')) if tree.is_file() else Plan()
+        self._sequences, self._removed_files = {}, set()
+        for path in sorted((folder / 'sequences').glob('*.xml')):
+            for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name):
+                # A name defined twice stops the engine: the first one is shown.
+                self._sequences.setdefault(sequence.name, sequence)
+        self._sequence = next(iter(self._sequences), '')
         self._theme, self._selected, self._dirty = name, '', False
         self._undo.clear()
         self._redo.clear()
@@ -334,6 +462,7 @@ class EditorWindow(QWidget):
             return f'le thème « {name} » existe déjà'
         self._theme, self._points, self._plan = name, {}, Plan()
         self._walls = {}
+        self._sequences, self._removed_files, self._sequence = {}, set(), ''
         self._selected, self._dirty = '', True
         self._undo.clear()
         self._redo.clear()
@@ -368,7 +497,13 @@ class EditorWindow(QWidget):
 
     def errors(self) -> List[str]:
         """Everything that would make the engine or the bringup refuse the theme."""
-        found = problems(self._plan, self._points) if self._plan is not None else []
+        found = problems(
+            self._plan, self._points, self._sequences, self._walls,
+        ) if self._plan is not None else []
+        places = {HOME_DEFAULT: self._config.field.start_pose('yellow'), **self._points}
+        for sequence in self._sequences.values():
+            found.extend(sequence_problems(
+                sequence, places, self._walls, self._config.robot.actuators))
         if not self._points:
             found.append('ajoutez au moins un lieu')
             return found
@@ -395,6 +530,7 @@ class EditorWindow(QWidget):
         )
         if self._plan is not None:
             (folder / 'tree.xml').write_text(render_tree(self._plan), encoding='utf-8')
+        self._save_sequences(folder / 'sequences')
         installed = self._publish_installed(folder)
         self._dirty = False
         self.refresh()
@@ -404,6 +540,21 @@ class EditorWindow(QWidget):
                else ' Reconstruire galileo_strategy pour le jouer.'),
             good=True)
         return True
+
+    def _save_sequences(self, folder: Path) -> None:
+        """Write the editor-made sequences; hand-written files stay as they are."""
+        for file in self._removed_files:
+            (folder / file).unlink(missing_ok=True)
+        self._removed_files.clear()
+        for sequence in self._sequences.values():
+            if not sequence.editable:
+                continue
+            folder.mkdir(exist_ok=True)
+            sequence.file = sequence.file or file_name(sequence.name)
+            path = folder / sequence.file
+            text = render_sequence(sequence)
+            if not path.is_file() or path.read_text(encoding='utf-8') != text:
+                path.write_text(text, encoding='utf-8')
 
     def installed_themes(self) -> Optional[Path]:
         """Return the installed themes of this workspace, if it was built."""
@@ -432,9 +583,11 @@ class EditorWindow(QWidget):
             # A --symlink-install build already points at the sources.
             if copy_to.exists() and os.path.samefile(source, copy_to):
                 continue
-            # sequences/ holds the theme's reusable subtrees (ADR-031).
+            # sequences/ holds the theme's reusable subtrees (ADR-031): mirrored
+            # whole, so a deleted or renamed sequence leaves nothing behind.
             if source.is_dir():
-                shutil.copytree(source, copy_to, dirs_exist_ok=True)
+                shutil.rmtree(copy_to, ignore_errors=True)
+                shutil.copytree(source, copy_to)
             else:
                 shutil.copyfile(source, copy_to)
         return True
@@ -442,7 +595,10 @@ class EditorWindow(QWidget):
     # -- undo -----------------------------------------------------------------
 
     def _snapshot(self) -> Snapshot:
-        return dict(self._points), copy.deepcopy(self._plan), self._selected
+        return (
+            dict(self._points), copy.deepcopy(self._plan), self._selected,
+            copy.deepcopy(self._sequences), set(self._removed_files),
+        )
 
     def _checkpoint(self) -> None:
         """Remember the theme before a change; one call per operator gesture."""
@@ -451,9 +607,11 @@ class EditorWindow(QWidget):
         self._redo.clear()
 
     def _restore(self, snapshot: Snapshot) -> None:
-        self._points, self._plan, self._selected = snapshot
-        self._points = dict(self._points)
-        self._plan = copy.deepcopy(self._plan)
+        points, plan, self._selected, sequences, removed = snapshot
+        self._points, self._plan = dict(points), copy.deepcopy(plan)
+        self._sequences, self._removed_files = copy.deepcopy(sequences), set(removed)
+        if self._sequence not in self._sequences:
+            self._sequence = next(iter(self._sequences), '')
         self._dirty = True
         self.refresh()
 
@@ -548,7 +706,10 @@ class EditorWindow(QWidget):
         self._checkpoint()
         del self._points[name]
         if self._plan is not None:
-            self._plan.steps = [step for step in self._plan.steps if step.target != name]
+            self._plan.steps = [
+                step for step in self._plan.steps
+                if step.target != name and name not in step.given.values()
+            ]
             if self._plan.home == name:
                 self._plan.home = HOME_DEFAULT
         self._changed(select='')
@@ -564,11 +725,15 @@ class EditorWindow(QWidget):
         if old in self._walls:
             self._walls[new] = self._walls.pop(old)
         if self._plan is not None:
-            self._plan.steps = [
-                Step(target=new) if step.target == old else step for step in self._plan.steps
-            ]
+            self._plan.steps = [_renamed(step, old, new) for step in self._plan.steps]
             if self._plan.home == old:
                 self._plan.home = new
+        for sequence in self._sequences.values():
+            if sequence.actions is not None:
+                sequence.actions = [
+                    replace(action, target=new) if action.target == old else action
+                    for action in sequence.actions
+                ]
         self._changed(select=new)
         return None
 
@@ -662,11 +827,23 @@ class EditorWindow(QWidget):
         self._plan.steps = [self._plan.steps[index] for index in order]
         self._changed(step_row=self.steps.currentRow())
 
+    def add_call(self, sequence: str, place: str) -> None:
+        """Play a sequence in the plan, each parameter at ``place`` (or the start)."""
+        found = self._sequences.get(sequence)
+        if found is None:
+            return
+        where = place if place in self._points else HOME_DEFAULT
+        self._add_step(Step(sequence=sequence, places=tuple(
+            (parameter, where) for parameter in found.parameters)))
+
     def _on_step_activated(self, item: QListWidgetItem) -> None:
         if self._plan is None:
             return
         row = self.steps.row(item)
         step = self._plan.steps[row]
+        if step.is_call:
+            self._ask_call_places(row, step)
+            return
         if not step.is_wait:
             self._select(step.target)
             return
@@ -675,6 +852,19 @@ class EditorWindow(QWidget):
         if accepted:
             self._checkpoint()
             self._plan.steps[row] = Step(seconds=float(seconds))
+            self._changed(step_row=row)
+
+    def _ask_call_places(self, row: int, step: Step) -> None:
+        places = [HOME_DEFAULT, *self._points]
+        given = []
+        for parameter, place in step.places:
+            chosen = self.ask_item(f'{step.sequence} — lieu de « {parameter} » :', places, place)
+            if chosen is None:
+                return
+            given.append((parameter, chosen))
+        if self._plan is not None:
+            self._checkpoint()
+            self._plan.steps[row] = replace(step, places=tuple(given))
             self._changed(step_row=row)
 
     def _remove_step(self) -> None:
@@ -696,17 +886,285 @@ class EditorWindow(QWidget):
             self._plan.home_margin = float(value)
             self._changed()
 
+    # -- sequences --------------------------------------------------------------
+
+    def _current(self) -> Optional[Sequence]:
+        return self._sequences.get(self._sequence)
+
+    def _editable(self) -> Optional[Sequence]:
+        sequence = self._current()
+        return sequence if sequence is not None and sequence.editable else None
+
+    def _name_problem(self, name: str) -> Optional[str]:
+        if not SEQUENCE_NAME.match(name) or name in RESERVED:
+            return f'nom refusé : « {name} » (une majuscule, puis lettres et chiffres)'
+        if name in self._sequences:
+            return f'la séquence « {name} » existe déjà'
+        return None
+
+    def new_sequence(self, name: str) -> Optional[str]:
+        """Start an empty sequence taking one place, and select it."""
+        problem = self._name_problem(name)
+        if problem:
+            return problem
+        self._checkpoint()
+        self._sequences[name] = Sequence(name, ['place'], [])
+        self._sequence = name
+        self._changed()
+        return None
+
+    def rename_sequence(self, old: str, new: str) -> Optional[str]:
+        """Rename an editor-made sequence, and every call of it in the plan."""
+        sequence = self._sequences.get(old)
+        if sequence is None or not sequence.editable or new == old:
+            return None
+        problem = self._name_problem(new)
+        if problem:
+            return problem
+        self._checkpoint()
+        if sequence.file:
+            self._removed_files.add(sequence.file)
+        sequence.name, sequence.file = new, ''
+        self._sequences = {
+            new if name == old else name: value for name, value in self._sequences.items()
+        }
+        if self._plan is not None:
+            self._plan.steps = [
+                replace(step, sequence=new) if step.sequence == old else step
+                for step in self._plan.steps
+            ]
+        self._sequence = new
+        self._changed()
+        return None
+
+    def delete_sequence(self, name: str) -> None:
+        """Delete an editor-made sequence and the plan steps that played it."""
+        sequence = self._sequences.get(name)
+        if sequence is None or not sequence.editable:
+            return
+        self._checkpoint()
+        if sequence.file:
+            self._removed_files.add(sequence.file)
+        del self._sequences[name]
+        if self._plan is not None:
+            self._plan.steps = [step for step in self._plan.steps if step.sequence != name]
+        self._sequence = next(iter(self._sequences), '')
+        self._changed()
+
+    def describe_sequence(self, text: str) -> None:
+        sequence = self._editable()
+        if sequence is not None and text.strip() != sequence.description:
+            self._checkpoint()
+            sequence.description = text.strip()
+            self._changed()
+
+    def add_parameter(self, name: str) -> Optional[str]:
+        """Declare a place the callers give; calls in the plan start it at the start."""
+        sequence = self._editable()
+        if sequence is None:
+            return None
+        if not PARAMETER_NAME.match(name) or name in sequence.parameters:
+            return f'paramètre refusé : « {name} »'
+        self._checkpoint()
+        sequence.parameters.append(name)
+        self._update_calls(sequence)
+        self._changed()
+        return None
+
+    def remove_parameter(self, name: str) -> None:
+        sequence = self._editable()
+        if sequence is None or name not in sequence.parameters:
+            return
+        self._checkpoint()
+        sequence.parameters.remove(name)
+        self._update_calls(sequence)
+        self._changed()
+
+    def _update_calls(self, sequence: Sequence) -> None:
+        """Give every call of ``sequence`` exactly its parameters."""
+        if self._plan is None:
+            return
+        steps = []
+        for step in self._plan.steps:
+            if step.sequence == sequence.name:
+                given = step.given
+                step = replace(step, places=tuple(
+                    (parameter, given.get(parameter, HOME_DEFAULT))
+                    for parameter in sequence.parameters))
+            steps.append(step)
+        self._plan.steps = steps
+
+    def add_action(self, kind: Kind) -> None:
+        """Ask what the action needs and insert it after the current one."""
+        sequence = self._editable()
+        if sequence is None or sequence.actions is None:
+            return
+        action = self._ask_action(kind, sequence, None)
+        if action is None:
+            return
+        self._checkpoint()
+        row = self.actions.currentRow()
+        at = row + 1 if row >= 0 else len(sequence.actions)
+        sequence.actions.insert(at, action)
+        self._changed(action_row=at)
+
+    def edit_action(self, row: int) -> None:
+        sequence = self._editable()
+        if sequence is None or sequence.actions is None or not 0 <= row < len(sequence.actions):
+            return
+        action = self._ask_action(sequence.actions[row].kind, sequence, sequence.actions[row])
+        if action is not None:
+            self._checkpoint()
+            sequence.actions[row] = action
+            self._changed(action_row=row)
+
+    def toggle_together(self) -> None:
+        """Run the current action with the one before it, or no longer."""
+        sequence = self._editable()
+        row = self.actions.currentRow()
+        if sequence is None or sequence.actions is None or not 1 <= row < len(sequence.actions):
+            self.refresh()
+            return
+        self._checkpoint()
+        action = sequence.actions[row]
+        sequence.actions[row] = replace(action, with_previous=not action.with_previous)
+        self._changed(action_row=row)
+
+    def _move_action(self, offset: int) -> None:
+        sequence = self._editable()
+        row = self.actions.currentRow()
+        if sequence is None or sequence.actions is None:
+            return
+        other = row + offset
+        if 0 <= row < len(sequence.actions) and 0 <= other < len(sequence.actions):
+            self._checkpoint()
+            actions = sequence.actions
+            actions[row], actions[other] = actions[other], actions[row]
+            self._changed(action_row=other)
+
+    def _remove_action(self) -> None:
+        sequence = self._editable()
+        row = self.actions.currentRow()
+        if sequence is not None and sequence.actions is not None and (
+                0 <= row < len(sequence.actions)):
+            self._checkpoint()
+            del sequence.actions[row]
+            self._changed(action_row=min(row, len(sequence.actions) - 1))
+
+    def _on_actions_dragged(self, *_: object) -> None:
+        sequence = self._editable()
+        if sequence is None or sequence.actions is None or self._refreshing:
+            return
+        order = [self.actions.item(row).data(Qt.ItemDataRole.UserRole)
+                 for row in range(self.actions.count())]
+        self._checkpoint()
+        sequence.actions = [sequence.actions[index] for index in order]
+        self._changed(action_row=self.actions.currentRow())
+
+    def _ask_action(
+        self, kind: Kind, sequence: Sequence, current: Optional[Action],
+    ) -> Optional[Action]:
+        """Ask the values of an action of ``kind``; None when the operator gives up."""
+        together = current.with_previous if current is not None else False
+        parameters = [f'{{{name}}}' for name in sequence.parameters]
+        if kind in (Kind.GO, Kind.RECALIBRATE):
+            if kind is Kind.GO:
+                label, places = 'Aller à :', [HOME_DEFAULT, *self._points]
+            else:
+                label = 'Se recaler depuis (un lieu qui nomme son mur) :'
+                places = [name for name in self._points if name in self._walls]
+            options = parameters + places
+            if not options:
+                self._say('Aucun lieu ne nomme de mur : poser d’abord un lieu de recalage.')
+                return None
+            target = self.ask_item(label, options, current.target if current else options[0])
+            return None if target is None else Action(kind, target=target, with_previous=together)
+        if kind is Kind.ACTUATOR:
+            actuators = self._config.robot.actuators
+            if not actuators:
+                self._say('robot.yaml ne déclare aucun actionneur.')
+                return None
+            names = list(actuators)
+            actuator = self.ask_item(
+                'Actionneur :', names, current.actuator if current else names[0])
+            if actuator is None:
+                return None
+            positions = list(actuators[actuator].positions)
+            position = self.ask_item(
+                f'Position de {actuator} :', positions,
+                current.position if current and current.actuator == actuator else positions[0])
+            return None if position is None else Action(
+                kind, actuator=actuator, position=position, with_previous=together)
+        value = current.value if current is not None else 0.0
+        if kind is Kind.WAIT:
+            asked = self.ask_number('Attendre (s) :', value or 1.0, 0.1, 100.0)
+            scale = 1.0
+        elif kind is Kind.TRANSLATE:
+            asked = self.ask_number(
+                'Avancer (+) ou reculer (−), en cm :', value * 100.0 or 10.0, -300.0, 300.0)
+            scale = 0.01
+        else:
+            asked = self.ask_number(
+                'Tourner, en degrés (sens trigonométrique côté jaune) :',
+                math.degrees(value) or 90.0, -360.0, 360.0)
+            scale = math.pi / 180.0
+        return None if asked is None else Action(
+            kind, value=asked * scale, with_previous=together)
+
+    def _ask_item(self, label: str, options: List[str], current: str) -> Optional[str]:
+        index = options.index(current) if current in options else 0
+        text, accepted = QInputDialog.getItem(self, 'Séquence', label, options, index, False)
+        return str(text) if accepted else None
+
+    def _ask_number(self, label: str, value: float, low: float, high: float) -> Optional[float]:
+        number, accepted = QInputDialog.getDouble(self, 'Séquence', label, value, low, high, 2)
+        return float(number) if accepted else None
+
+    def _ask_new_sequence(self) -> None:
+        name, accepted = QInputDialog.getText(
+            self, 'Nouvelle séquence', 'Nom (ex. PickUp) :')
+        if accepted:
+            self._say(self.new_sequence(str(name).strip()) or '')
+
+    def _ask_rename_sequence(self) -> None:
+        name, accepted = QInputDialog.getText(
+            self, 'Renommer la séquence', 'Nouveau nom :', text=self._sequence)
+        if accepted:
+            self._say(self.rename_sequence(self._sequence, str(name).strip()) or '')
+
+    def _ask_add_parameter(self) -> None:
+        name, accepted = QInputDialog.getText(
+            self, 'Paramètre', 'Nom du lieu que l’appel donnera (ex. place) :')
+        if accepted:
+            self._say(self.add_parameter(str(name).strip()) or '')
+
+    def _ask_remove_parameter(self) -> None:
+        sequence = self._editable()
+        if sequence is not None and sequence.parameters:
+            name = self.ask_item('Paramètre à retirer :', sequence.parameters,
+                                 sequence.parameters[-1])
+            if name is not None:
+                self.remove_parameter(name)
+
+    def _on_sequence_row(self, row: int) -> None:
+        if not self._refreshing and 0 <= row < len(self._sequences):
+            self._sequence = list(self._sequences)[row]
+            self.refresh()
+
     # -- display --------------------------------------------------------------
 
     def _say(self, text: str, good: bool = False) -> None:
         self.messages.setStyleSheet(f"color: {'#2e7d32' if good else '#c62828'};")
         self.messages.setText(text)
 
-    def _changed(self, select: Optional[str] = None, step_row: Optional[int] = None) -> None:
+    def _changed(
+        self, select: Optional[str] = None, step_row: Optional[int] = None,
+        action_row: Optional[int] = None,
+    ) -> None:
         if select is not None:
             self._selected = select
         self._dirty = True
-        self.refresh(step_row)
+        self.refresh(step_row, action_row)
 
     def _invalid_places(self) -> Set[str]:
         field = self._config.field
@@ -716,19 +1174,29 @@ class EditorWindow(QWidget):
             if not is_pose_within_field(pose, field.length_x, field.width_y, radius)
         }
 
-    def refresh(self, step_row: Optional[int] = None) -> None:
+    def _route(self) -> List[str]:
+        """Return what the table draws: the sequence being edited, or the whole plan."""
+        sequence = self._editable()
+        if self.tabs.currentIndex() == 1 and sequence is not None and sequence.actions:
+            # Its parameters shown at the selected place, as a call would give it.
+            where = self._selected if self._selected in self._points else HOME_DEFAULT
+            given = {parameter: where for parameter in sequence.parameters}
+            return [HOME_DEFAULT] + route(bind(sequence.actions, given))
+        if self._plan is None:
+            return []
+        return plan_route(self._plan, self._sequences)
+
+    def refresh(self, step_row: Optional[int] = None, action_row: Optional[int] = None) -> None:
         """Redraw everything from the model."""
         self._refreshing = True
         try:
-            plan = self._plan
-            route = ([HOME_DEFAULT] + [s.target for s in plan.steps if not s.is_wait]
-                     + [plan.home]) if plan is not None else []
             self.canvas.show_theme(
-                self._points, route, self._invalid_places(), self._selected,
+                self._points, self._route(), self._invalid_places(), self._selected,
                 self.mirror_box.isChecked(),
             )
             self._fill_places()
             self._fill_plan(step_row)
+            self._fill_sequences(action_row)
             self._fill_timeline()
             has_place = self._selected in self._points
             for button in (self.duplicate_button, self.turn_left_button,
@@ -762,15 +1230,21 @@ class EditorWindow(QWidget):
                        self.home_box, self.margin_spin):
             widget.setEnabled(editable)
         self.go_button.setEnabled(editable and self._selected in self._points)
+        names = list(self._sequences)
+        if [self.call_box.itemText(i) for i in range(self.call_box.count())] != names:
+            chosen = self.call_box.currentText()
+            self.call_box.clear()
+            self.call_box.addItems(names)
+            self.call_box.setCurrentText(chosen)
+        self.call_box.setEnabled(editable and bool(names))
+        self.call_button.setEnabled(editable and bool(names))
         current = self.steps.currentRow() if step_row is None else step_row
         self.steps.clear()
         self.home_box.clear()
         if self._plan is None:
             return
         for index, step in enumerate(self._plan.steps):
-            text = (f'{index + 1}.  Attendre {step.seconds:g} s' if step.is_wait
-                    else f'{index + 1}.  Aller à {step.target}')
-            item = QListWidgetItem(text)
+            item = QListWidgetItem(f'{index + 1}.  {step.label()}')
             # The step index survives a drag, which reorders items only.
             item.setData(Qt.ItemDataRole.UserRole, index)
             self.steps.addItem(item)
@@ -778,6 +1252,46 @@ class EditorWindow(QWidget):
         self.home_box.addItems([HOME_DEFAULT, *self._points])
         self.home_box.setCurrentText(self._plan.home)
         self.margin_spin.setValue(self._plan.home_margin)
+
+    def _fill_sequences(self, action_row: Optional[int]) -> None:
+        self.sequence_list.clear()
+        for name, listed in self._sequences.items():
+            self.sequence_list.addItem(name if listed.editable else f'{name}  (à la main)')
+        names = list(self._sequences)
+        if self._sequence in names:
+            self.sequence_list.setCurrentRow(names.index(self._sequence))
+        sequence = self._current()
+        editable = sequence is not None and sequence.editable
+        self.hand_written_label.setVisible(sequence is not None and not editable)
+        for widget in (self.rename_sequence_button, self.delete_sequence_button,
+                       self.sequence_description, self.add_parameter_button,
+                       self.remove_parameter_button, self.actions, self.together_button,
+                       self.action_up_button, self.action_down_button,
+                       self.remove_action_button, *self.action_buttons.values()):
+            widget.setEnabled(editable)
+        self.new_sequence_button.setEnabled(bool(self._theme))
+        self.sequence_description.setText(sequence.description if sequence else '')
+        # A long description reads from its start.
+        self.sequence_description.setCursorPosition(0)
+        self.parameters_label.setText(
+            'Lieux donnés par l’appel : '
+            + (', '.join(sequence.parameters) or 'aucun') if sequence else '')
+        current = self.actions.currentRow() if action_row is None else action_row
+        self.actions.clear()
+        actions = sequence.actions if sequence is not None and sequence.actions else []
+        index = 0
+        for group in groups(actions):
+            for member, action in enumerate(group):
+                # Actions done together share the number of the first.
+                prefix = f'{index + 1}.' if member == 0 else '   ∥'
+                item = QListWidgetItem(f'{prefix}  {describe(action)}')
+                item.setData(Qt.ItemDataRole.UserRole, index + member)
+                self.actions.addItem(item)
+            index += len(group)
+        self.actions.setCurrentRow(current)
+        row = self.actions.currentRow()
+        self.together_button.setChecked(0 <= row < len(actions) and actions[row].with_previous)
+        self.together_button.setEnabled(editable and 1 <= row < len(actions))
 
     def _fill_timeline(self) -> None:
         plan = self._plan
@@ -788,13 +1302,12 @@ class EditorWindow(QWidget):
             return
         timing = estimate(
             plan, self._points, self._config.field.start_pose('yellow'), self._motion,
-            duration,
+            duration, self._sequences, self._config.robot.actuators,
         )
         segments, start = [], 0.0
         for index, end in enumerate(timing.step_ends):
             step = plan.steps[index]
-            label = f'Attendre {step.seconds:g} s' if step.is_wait else f'Aller à {step.target}'
-            segments.append((f'{index + 1}. {label}', start, end, step.is_wait))
+            segments.append((f'{index + 1}. {step.label()}', start, end, step.is_wait))
             start = end
         left = duration - timing.home_arrival
         verdict = 'ok' if left >= TIGHT_MARGIN else 'tight' if left >= 0 else 'late'
@@ -805,8 +1318,20 @@ class EditorWindow(QWidget):
         colour = {'ok': '#2e7d32', 'tight': '#ef6c00', 'late': '#c62828'}[verdict]
         skipped = (len(plan.steps) - timing.cut_at - 1) if timing.cut_at is not None else 0
         cut = (f' — {skipped} étape(s) sautée(s) par la marge' if skipped > 0 else '')
+        if timing.untimed:
+            numbers = ', '.join(str(index + 1) for index in timing.untimed)
+            cut += f' — durée inconnue, étape(s) {numbers} (séquence écrite à la main)'
         self.timeline.setText(
             f'<b style="color:{colour}">Retour à {plan.home} vers '
             f'{timing.home_arrival:.0f} s sur {duration:.0f} s</b>{cut}<br>'
             '<small>Estimation optimiste : limites de vitesse, sans obstacle ni recalage. '
             'Survoler la barre pour le détail.</small>')
+
+
+def _renamed(step: Step, old: str, new: str) -> Step:
+    """Return ``step`` with the place ``old`` called ``new``."""
+    if step.is_call:
+        return replace(step, places=tuple(
+            (parameter, new if place == old else place) for parameter, place in step.places
+        ))
+    return Step(target=new) if step.target == old else step

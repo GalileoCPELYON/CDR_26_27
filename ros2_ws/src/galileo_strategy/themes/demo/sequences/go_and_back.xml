@@ -1,8 +1,9 @@
 <?xml version="1.0"?>
 <!--
-  Go to a place, stop there for a second, then come back to the start: checks
-  on the table that a place can be reached and that the robot returns from it.
-  Parameter: `place`, a named place of the theme (ADR-031).
+  Go to a place, stop there for a second, then come back to the start:
+  checks on the table that a place can be reached and that the robot returns
+  from it. Parameter: `place`, a named place of the theme (ADR-031).
+  Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="GoAndBack">
