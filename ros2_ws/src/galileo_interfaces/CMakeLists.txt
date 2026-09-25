@@ -21,7 +21,6 @@ set(msg_files
   "msg/StrategyState.msg"
 )
 set(srv_files
-  "srv/SetActuator.srv"
   "srv/SetLeds.srv"
   "srv/EmergencyStop.srv"
   "srv/MotionLease.srv"
@@ -43,6 +42,7 @@ set(action_files
   "action/CalibrateStart.action"
   "action/RecalibrateAt.action"
   "action/RunSequence.action"
+  "action/MoveActuator.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

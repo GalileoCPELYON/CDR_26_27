@@ -501,11 +501,16 @@ avec deux fichiers, et des séquences si besoin :
   `NavigateTo target="…"`, `Translate distance="…"` (m, + avant),
   `Rotate angle="…"` (rad, sens trigonométrique pour le jaune, inversé pour le
   bleu), `Recalibrate target="…"` (lieu qui porte un `wall`),
-  `Wait seconds="…"`, `TimeRemainingAbove seconds="…"`,
+  `MoveActuator actuator="…" position="…"` (actionneur et position nommés
+  dans `robot.yaml`), `Wait seconds="…"`, `TimeRemainingAbove seconds="…"`,
   `IsSide side="yellow|blue"` et les nœuds de contrôle standard
   (`Sequence`, `Fallback`, `ReactiveSequence`, `RetryUntilSuccessful`…).
   `Recalibrate` échoue sur un contact jugé incohérent (PAMI, adversaire) :
-  la localisation a alors remis la pose d'avant.
+  la localisation a alors remis la pose d'avant. `MoveActuator` réussit
+  quand la position est mesurée atteinte, ou, en boucle ouverte, commandée
+  le temps de sa course ; sous un `Parallel`, le robot roule et bouge son
+  actionneur en même temps. Armé, après la fin ou sous arrêt d'urgence, il
+  est refusé comme un mouvement (ADR-033).
 
 - `sequences/*.xml` (ADR-031) : des sous-arbres réutilisables — prendre des
   blocs, les déposer — écrits et mis au point une fois. Chaque paramètre est un
@@ -540,6 +545,21 @@ conteneur qui fait tourner le bringup) :
 ```bash
 ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequence \
   "{sequence: AllerRetour, parameters: [lieu], places: [tour_a]}"
+```
+
+**Actionneurs** (ADR-033). Ils se déclarent dans `robot.yaml`, section
+`robot.actuators` : bornes `min`/`max` dans leur unité (rad pour un servo,
+0/1 pour une pompe), `speed`, `initial` et des `positions` nommées.
+`feedback: true` (la carte mesure la position) exige une `tolerance`. Les deux
+actionneurs actuels, `bras` et `ventouse`, sont **provisoires** en attendant le
+thème 2027. En simulation, ils n'existent qu'en état, sans rendu dans Gazebo.
+Pour en bouger un à la main, par nom de position ou par valeur :
+
+```bash
+ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
+  "{actuator: bras, position: bas}"
+ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
+  "{actuator: bras, value: 1.2}"
 ```
 
 **Éditeur graphique**, dans le conteneur, depuis le dépôt :
@@ -618,7 +638,9 @@ ci-dessus par `/team/robot`.
   un mouvement rectiligne continu exécuté par un `GoToPose` sous une lease.
   `/navigation/recover` réarme après une perte de transport réconciliée ;
 - action `/localization/calibrate_start` : séquence de départ annexe depuis le
-  coin de table.
+  coin de table ;
+- action `/actuators/move` : un actionneur de `robot.yaml` vers une position
+  nommée, sur la permission de mouvement du HAL (ADR-033).
 
 Les topics `/sim/*` sont strictement privés au backend simulation. La
 configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et

@@ -337,3 +337,57 @@ def test_invalid_strategy_points_are_rejected(tmp_path: Path, body: str) -> None
     config = load_project_config(*installed_config_paths())
     with pytest.raises(ValueError):
         config.strategy_parameters(_points(tmp_path, body))
+
+
+def _write_actuators(tmp_path: Path, edit: Any) -> str:
+    _, robot_path = installed_config_paths()
+    with open(robot_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    edit(document['robot']['actuators'])
+    changed_path = tmp_path / 'changed_robot.yaml'
+    changed_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    return str(changed_path)
+
+
+def test_actuators_reach_their_consumers_as_parameters() -> None:
+    config = load_project_config(*installed_config_paths())
+    values = config.actuator_parameters()
+    assert values['actuators.names'] == list(config.robot.actuators)
+    for name, actuator in config.robot.actuators.items():
+        assert values[f'actuators.{name}.position_names'] == list(actuator.positions)
+        assert values[f'actuators.{name}.position_values'] == list(actuator.positions.values())
+        assert values[f'actuators.{name}.feedback'] is actuator.feedback
+    assert isinstance(config.robot.actuators, MappingProxyType)
+
+
+def test_without_actuators_no_parameter_is_generated(tmp_path: Path) -> None:
+    def remove(actuators: Any) -> None:
+        actuators.clear()
+
+    field_path, _ = installed_config_paths()
+    config = load_project_config(field_path, _write_actuators(tmp_path, remove))
+    assert config.actuator_parameters() == {}
+
+
+def test_travel_time_follows_the_configured_speed() -> None:
+    config = load_project_config(*installed_config_paths())
+    arm = next(iter(config.robot.actuators.values()))
+    assert arm.travel_time(arm.minimum, arm.maximum) == pytest.approx(
+        (arm.maximum - arm.minimum) / arm.speed,
+    )
+
+
+@pytest.mark.parametrize('edit', [
+    lambda a: a['bras']['positions'].update(hors=5.0),
+    lambda a: a['bras'].update(initial='nulle_part'),
+    lambda a: a['bras'].update(min=3.0),
+    lambda a: a['bras'].pop('tolerance'),
+    lambda a: a['bras'].update(tolerance=10.0),
+    lambda a: a['ventouse'].update(tolerance=0.1),
+    lambda a: a.update({'Mauvais-Nom': dict(a['ventouse'])}),
+    lambda a: a['ventouse'].update(speed=0.0),
+])
+def test_invalid_actuators_are_rejected(tmp_path: Path, edit: Any) -> None:
+    field_path, _ = installed_config_paths()
+    with pytest.raises(ValueError):
+        load_project_config(field_path, _write_actuators(tmp_path, edit))

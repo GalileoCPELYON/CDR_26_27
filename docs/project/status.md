@@ -57,6 +57,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   et, dans l'acceptation de la séquence de départ, robot posé au coin refusé
   puis accepté une fois recalé. Aucune stratégie ne joue encore pendant le
   match.
+- **Actionneurs** (ADR-033) : déclarés et nommés dans `robot.yaml` avec
+  leurs positions, en boucle fermée (`feedback: true`, mesure dans une
+  tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
+  par `sim_actuators`, en état seulement, sur la permission de mouvement du
+  HAL ; feuille `MoveActuator` vérifiée au démarrage. Deux actionneurs
+  **provisoires** (`bras`, `ventouse`) en attendant le thème 2027. Acceptation
+  Gazebo : atteint, commandé, refus, préemption, arrêt d'urgence en route,
+  refus armé, séquence `Prendre`.
 - **Stratégie** `galileo_strategy` (ADR-006, ADR-030), premier paquet C++ :
   moteur BehaviorTree.CPP v4 qui joue l'arbre d'un thème pendant le match
   seulement, avec la couleur du match. Thème = `tree.xml` et `points.yaml`
@@ -171,7 +179,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 
 | Capacité | État courant | Phase prévue |
 |---|---|---|
-| `SetActuator` / `SetLeds` | Interfaces générées, aucun service | Phase 5 |
+| `SetLeds` | Interface générée, aucun service | Phase 5 |
+| Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Évitement d'obstacle dans la navigation | La route est une ligne droite ; aucun contournement ni trajectoire continue multi-points | Phase 3, avec `galileo_perception` |

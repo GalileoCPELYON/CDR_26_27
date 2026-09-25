@@ -125,6 +125,27 @@ class FieldConfig:
 
 
 @dataclass(frozen=True)
+class ActuatorConfig:
+    """One actuator: its range, its named positions and how it reports (ADR-033)."""
+
+    # True when the board measures the position (closed loop); false when only
+    # the command is known (open loop).
+    feedback: bool
+    minimum: float
+    maximum: float
+    # Travel speed in the actuator's unit per second: the time a move takes.
+    speed: float
+    # Closed loop only: how close the measure must come to count as reached.
+    tolerance: float
+    initial: str
+    positions: Mapping[str, float]
+
+    def travel_time(self, start: float, end: float) -> float:
+        """Return how long a move from ``start`` to ``end`` takes."""
+        return abs(end - start) / self.speed
+
+
+@dataclass(frozen=True)
 class RobotConfig:
     """Mechanically meaningful robot geometry used by model and backends."""
 
@@ -134,6 +155,7 @@ class RobotConfig:
     mass: Mapping[str, float]
     caster: Mapping[str, float]
     lidar: Mapping[str, float]
+    actuators: Mapping[str, ActuatorConfig] = MappingProxyType({})
 
     @property
     def footprint_radius(self) -> float:
@@ -242,12 +264,12 @@ class ProjectConfig:
         yellow = {'start': self.field.start_pose('yellow')}
         # A place may name the edge to recalibrate against from it (ADR-032).
         walls: Dict[str, Wall] = {}
-        for name, values in document['points'].items():
+        for name, entry in document['points'].items():
             if name in yellow:
                 raise ValueError(f'{points_path}: point {name!r} is reserved')
-            yellow[name] = _pose(values, f'points.{name}')
-            if 'wall' in values:
-                walls[name] = Wall[values['wall'].upper()]
+            yellow[name] = _pose(entry, f'points.{name}')
+            if 'wall' in entry:
+                walls[name] = Wall[entry['wall'].upper()]
         for name, pose in yellow.items():
             if not is_pose_within_field(
                 pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
@@ -277,6 +299,31 @@ class ProjectConfig:
                 else int(walls[name] if side == 'yellow' else walls[name].mirrored())
                 for name in yellow
             ]
+        return values
+
+    def actuator_parameters(self) -> Dict[str, Any]:
+        """
+        Return the actuators for the HAL that moves them and the trees that name them.
+
+        Empty without actuators: an empty list has no ROS parameter type, and
+        every consumer declares the names with an empty default.
+        """
+        actuators = self.robot.actuators
+        if not actuators:
+            return {}
+        values: Dict[str, Any] = {'actuators.names': list(actuators)}
+        for name, actuator in actuators.items():
+            prefix = f'actuators.{name}.'
+            values.update({
+                prefix + 'feedback': actuator.feedback,
+                prefix + 'minimum': actuator.minimum,
+                prefix + 'maximum': actuator.maximum,
+                prefix + 'speed': actuator.speed,
+                prefix + 'tolerance': actuator.tolerance,
+                prefix + 'initial': actuator.initial,
+                prefix + 'position_names': list(actuator.positions),
+                prefix + 'position_values': list(actuator.positions.values()),
+            })
         return values
 
     def match_parameters(self) -> Dict[str, float]:
@@ -424,9 +471,39 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
         mass=_immutable_float_mapping(robot_values['mass']),
         caster=_immutable_float_mapping(robot_values['caster']),
         lidar=_immutable_float_mapping(robot_values['sensors']['lidar']),
+        actuators=MappingProxyType({
+            name: _actuator(name, values)
+            for name, values in robot_values.get('actuators', {}).items()
+        }),
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
+
+
+def _actuator(name: str, values: Mapping[str, Any]) -> ActuatorConfig:
+    where = f'actuators.{name}'
+    actuator = ActuatorConfig(
+        feedback=bool(values['feedback']),
+        minimum=_finite_float(values['min'], f'{where}.min'),
+        maximum=_finite_float(values['max'], f'{where}.max'),
+        speed=_finite_float(values['speed'], f'{where}.speed'),
+        tolerance=_finite_float(values.get('tolerance', 0.0), f'{where}.tolerance'),
+        initial=str(values['initial']),
+        positions=MappingProxyType({
+            position: _finite_float(value, f'{where}.positions.{position}')
+            for position, value in values['positions'].items()
+        }),
+    )
+    if actuator.minimum >= actuator.maximum:
+        raise ValueError(f'{where}: min must be below max')
+    for position, value in actuator.positions.items():
+        if not actuator.minimum <= value <= actuator.maximum:
+            raise ValueError(f'{where}: position {position!r} lies outside [min, max]')
+    if actuator.initial not in actuator.positions:
+        raise ValueError(f'{where}: initial {actuator.initial!r} is not one of its positions')
+    if actuator.feedback and actuator.tolerance >= actuator.maximum - actuator.minimum:
+        raise ValueError(f'{where}: a tolerance as wide as the range verifies nothing')
+    return actuator
 
 
 def _immutable_float_mapping(values: Dict[str, Any]) -> Mapping[str, float]:

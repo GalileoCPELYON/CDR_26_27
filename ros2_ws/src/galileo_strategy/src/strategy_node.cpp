@@ -28,6 +28,7 @@
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "galileo_interfaces/action/calibrate_start.hpp"
+#include "galileo_interfaces/action/move_actuator.hpp"
 #include "galileo_interfaces/action/navigate_rotate.hpp"
 #include "galileo_interfaces/action/navigate_to.hpp"
 #include "galileo_interfaces/action/navigate_translate.hpp"
@@ -48,6 +49,7 @@ namespace galileo_strategy
 {
 
 using galileo_interfaces::action::CalibrateStart;
+using galileo_interfaces::action::MoveActuator;
 using NavigateAction = galileo_interfaces::action::NavigateTo;
 using TranslateAction = galileo_interfaces::action::NavigateTranslate;
 using RotateAction = galileo_interfaces::action::NavigateRotate;
@@ -94,6 +96,20 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
   return PointTable(names, poses, walls);
 }
 
+// The actuators of robot.yaml, as galileo_config lists them; a robot without
+// any leaves the names out.
+ActuatorTable load_actuators(rclcpp::Node & node)
+{
+  std::map<std::string, std::vector<std::string>> positions;
+  for (const auto & name : node.declare_parameter<std::vector<std::string>>(
+      "actuators.names", std::vector<std::string>{}))
+  {
+    positions[name] = node.declare_parameter<std::vector<std::string>>(
+      "actuators." + name + ".position_names", std::vector<std::string>{});
+  }
+  return ActuatorTable(positions);
+}
+
 // Every theme the bringup offers, each with its own places and sequences,
 // all checked now: a malformed tree or a misspelt place stops the bringup,
 // not the robot after the operator picked it (ADR-030, ADR-031).
@@ -129,6 +145,8 @@ class Strategy : public rclcpp::Node, public Robot
 public:
   Strategy()
   : rclcpp::Node("strategy"),
+    // Before the themes: each one checks its actuator moves against them.
+    actuators_(load_actuators(*this)),
     themes_(load_themes(*this, this)),
     theme_(declare_parameter<std::string>("theme", themes_.begin()->first))
   {
@@ -159,6 +177,7 @@ public:
     rotate_ = rclcpp_action::create_client<RotateAction>(this, "navigation/rotate");
     recalibrate_ = rclcpp_action::create_client<RecalibrateAction>(
       this, "localization/recalibrate");
+    move_actuator_ = rclcpp_action::create_client<MoveActuator>(this, "actuators/move");
     match_sub_ = create_subscription<MatchState>(
       "match/state", rclcpp::QoS(1).reliable().transient_local(),
       [this](MatchState::ConstSharedPtr message) {match_ = *message;});
@@ -235,7 +254,87 @@ public:
     }
   }
 
+  const ActuatorTable & actuators() const override {return actuators_;}
+
+  bool start_actuator(const std::string & actuator, const std::string & position) override
+  {
+    using GoalHandle = rclcpp_action::ClientGoalHandle<MoveActuator>;
+    if (!move_actuator_->action_server_is_ready()) {
+      RCLCPP_WARN(get_logger(), "actuators are not available");
+      return false;
+    }
+    auto & move = moves_[actuator];
+    // The HAL preempts the previous move on this actuator: nothing to cancel.
+    const auto generation = ++move.generation;
+    move.status = MotionStatus::kRunning;
+    move.cancel = nullptr;
+    MoveActuator::Goal goal;
+    goal.actuator = actuator;
+    goal.position = position;
+    rclcpp_action::Client<MoveActuator>::SendGoalOptions options;
+    options.goal_response_callback =
+      [this, actuator, generation](const GoalHandle::SharedPtr & handle) {
+        auto & move = moves_[actuator];
+        if (generation != move.generation) {
+          if (handle) {
+            move_actuator_->async_cancel_goal(handle);
+          }
+          return;
+        }
+        if (!handle) {
+          move.status = MotionStatus::kFailed;
+          return;
+        }
+        move.cancel = [this, handle]() {move_actuator_->async_cancel_goal(handle);};
+      };
+    options.result_callback =
+      [this, actuator, generation](const GoalHandle::WrappedResult & result) {
+        auto & move = moves_[actuator];
+        if (generation != move.generation) {
+          return;
+        }
+        // Reached, or commanded in open loop, and both authorities agree (ADR-023).
+        const bool done = result.code == rclcpp_action::ResultCode::SUCCEEDED &&
+          result.result && (result.result->code == MoveActuator::Result::REACHED ||
+          result.result->code == MoveActuator::Result::COMMANDED);
+        if (!done && result.result) {
+          RCLCPP_WARN(
+            get_logger(), "%s: %s", actuator.c_str(), result.result->detail.c_str());
+        }
+        move.status = done ? MotionStatus::kSucceeded : MotionStatus::kFailed;
+        move.cancel = nullptr;
+      };
+    move_actuator_->async_send_goal(goal, options);
+    return true;
+  }
+
+  MotionStatus actuator_status(const std::string & actuator) const override
+  {
+    const auto found = moves_.find(actuator);
+    return found == moves_.end() ? MotionStatus::kIdle : found->second.status;
+  }
+
+  void cancel_actuator(const std::string & actuator) override
+  {
+    auto & move = moves_[actuator];
+    ++move.generation;
+    move.status = MotionStatus::kIdle;
+    if (move.cancel) {
+      move.cancel();
+      move.cancel = nullptr;
+    }
+  }
+
 private:
+  // One actuator's move, followed like a motion: a newer move or a cancel
+  // makes every later reply about it stale.
+  struct ActuatorMove
+  {
+    MotionStatus status = MotionStatus::kIdle;
+    unsigned generation = 0;
+    std::function<void()> cancel;
+  };
+
   // Sends one motion and follows it; a newer motion or a cancel makes every
   // later reply about it stale.
   template<typename ActionT>
@@ -445,6 +544,7 @@ private:
     }
   }
 
+  ActuatorTable actuators_;
   std::map<std::string, std::unique_ptr<Playbook>> themes_;
   std::string theme_;
   std::unique_ptr<BT::Tree> tree_;
@@ -459,6 +559,8 @@ private:
   rclcpp_action::Client<TranslateAction>::SharedPtr translate_;
   rclcpp_action::Client<RotateAction>::SharedPtr rotate_;
   rclcpp_action::Client<RecalibrateAction>::SharedPtr recalibrate_;
+  rclcpp_action::Client<MoveActuator>::SharedPtr move_actuator_;
+  std::map<std::string, ActuatorMove> moves_;
   // Cancels the motion the server accepted, once it has.
   std::function<void()> cancel_;
   MotionStatus status_ = MotionStatus::kIdle;

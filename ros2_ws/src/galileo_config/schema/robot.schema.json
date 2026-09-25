@@ -21,12 +21,38 @@
           "additionalProperties": false,
           "required": ["lidar"],
           "properties": {"lidar": {"$ref": "#/definitions/lidar"}}
+        },
+        "actuators": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/definitions/name"},
+          "additionalProperties": {"$ref": "#/definitions/actuator"}
         }
       }
     }
   },
   "definitions": {
     "positive": {"type": "number", "exclusiveMinimum": 0},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "actuator": {
+      "type": "object", "additionalProperties": false,
+      "required": ["feedback", "min", "max", "speed", "initial", "positions"],
+      "properties": {
+        "feedback": {"type": "boolean"},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "speed": {"$ref": "#/definitions/positive"},
+        "tolerance": {"$ref": "#/definitions/positive"},
+        "initial": {"$ref": "#/definitions/name"},
+        "positions": {
+          "type": "object", "minProperties": 1,
+          "propertyNames": {"$ref": "#/definitions/name"},
+          "additionalProperties": {"type": "number"}
+        }
+      },
+      "if": {"properties": {"feedback": {"const": true}}},
+      "then": {"required": ["tolerance"]},
+      "else": {"not": {"required": ["tolerance"]}}
+    },
     "footprint": {
       "type": "object", "additionalProperties": false,
       "required": ["length_x", "width_y", "height_z", "ground_clearance", "front_contact_offset"],

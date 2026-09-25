@@ -231,11 +231,9 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     probe.call_estop(False)
 
     services = dict(probe.get_service_names_and_types())
+    # LEDs are reserved until the match I/O board exists (ADR-013).
     assert not any(
-        endpoint in type_name
-        for types in services.values()
-        for type_name in types
-        for endpoint in ('SetActuator', 'SetLeds')
+        'SetLeds' in type_name for types in services.values() for type_name in types
     )
 
     _delete_obstacle()

@@ -26,6 +26,7 @@ from galileo_config.walls import ContactAxis, Wall, wall_contact, WallContact
 # names are therefore resolved on first access.
 _LAZY_CONFIGURATION_NAMES = frozenset(
     {
+        'ActuatorConfig',
         'FieldConfig',
         'ProjectConfig',
         'RobotConfig',
@@ -35,6 +36,7 @@ _LAZY_CONFIGURATION_NAMES = frozenset(
 )
 
 __all__ = [
+    'ActuatorConfig',
     'ContactAxis',
     'FieldConfig',
     'Pose',

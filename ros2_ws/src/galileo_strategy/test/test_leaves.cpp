@@ -76,6 +76,23 @@ public:
     ++cancels;
     status = MotionStatus::kIdle;
   }
+  const ActuatorTable & actuators() const override {return actuator_table;}
+  bool start_actuator(const std::string & actuator, const std::string & position) override
+  {
+    actuator_moves.push_back({actuator, position});
+    actuator_statuses[actuator] = accept ? MotionStatus::kRunning : MotionStatus::kIdle;
+    return accept;
+  }
+  MotionStatus actuator_status(const std::string & actuator) const override
+  {
+    const auto found = actuator_statuses.find(actuator);
+    return found == actuator_statuses.end() ? MotionStatus::kIdle : found->second;
+  }
+  void cancel_actuator(const std::string & actuator) override
+  {
+    actuator_cancels.push_back(actuator);
+    actuator_statuses[actuator] = MotionStatus::kIdle;
+  }
 
   double clock = 0.0;
   Side playing = Side::kYellow;
@@ -86,6 +103,10 @@ public:
   std::vector<std::pair<std::string, double>> moves;
   std::vector<int> walls;
   int cancels = 0;
+  ActuatorTable actuator_table{{{"bras", {"haut", "bas"}}, {"ventouse", {"arret", "aspire"}}}};
+  std::vector<std::pair<std::string, std::string>> actuator_moves;
+  std::map<std::string, MotionStatus> actuator_statuses;
+  std::vector<std::string> actuator_cancels;
 
 private:
   bool started()
@@ -471,6 +492,80 @@ TEST(Playbook, EveryMistakeStopsTheStartup)
   EXPECT_ANY_THROW(build(plain, {go, files.write("again.xml", kGoAndBack)}));
   EXPECT_ANY_THROW(
     build(files.write("clash.xml", main_tree("<AlwaysSuccess/>") + kGoAndBack), {go}));
+}
+
+TEST(ActuatorTable, KnowsEachActuatorByItsPositionsAndRejectsNonsense)
+{
+  const ActuatorTable table({{"bras", {"haut", "bas"}}});
+  EXPECT_TRUE(table.contains("bras") && table.contains("bras", "bas"));
+  EXPECT_FALSE(table.contains("bras", "milieu") || table.contains("pince", "bas"));
+  EXPECT_THROW(ActuatorTable({{"bras", {}}}), std::invalid_argument);
+  EXPECT_THROW(ActuatorTable({{"bras", {"haut", "haut"}}}), std::invalid_argument);
+}
+
+TEST(MoveActuator, MovesTheActuatorAndFollowsItsVerdict)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<MoveActuator actuator=\"bras\" position=\"bas\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.actuator_moves.size(), 1u);
+  EXPECT_EQ(robot.actuator_moves[0], (std::pair<std::string, std::string>{"bras", "bas"}));
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.actuator_statuses["bras"] = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(robot.cancels, 0) << "an actuator never touches the motion";
+}
+
+TEST(MoveActuator, FailsWhenRefusedOrNotReached)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<MoveActuator actuator=\"bras\" position=\"bas\"/>", robot, factory);
+  robot.accept = false;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  robot.accept = true;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.actuator_statuses["bras"] = MotionStatus::kFailed;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+}
+
+TEST(MoveActuator, RunsAlongsideAMotionAndHaltingCancelsOnlyItself)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Parallel success_count=\"2\" failure_count=\"1\">"
+    "<NavigateTo target=\"tour_a\"/><MoveActuator actuator=\"bras\" position=\"bas\"/>"
+    "</Parallel>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(robot.sent.size(), 1u);
+  EXPECT_EQ(robot.actuator_moves.size(), 1u);
+  tree.haltTree();
+  EXPECT_EQ(robot.actuator_cancels, std::vector<std::string>{"bras"});
+  EXPECT_EQ(robot.cancels, 1);
+}
+
+TEST(Playbook, AnActuatorMoveRobotYamlDoesNotDescribeStopsTheStartup)
+{
+  Files files;
+  FakeRobot robot;
+  const auto build = [&](const std::string & body) {
+      Playbook(&robot, files.write("tree.xml", main_tree(body)), {}, demo_points());
+    };
+  EXPECT_NO_THROW(build("<MoveActuator actuator=\"ventouse\" position=\"aspire\"/>"));
+  EXPECT_ANY_THROW(build("<MoveActuator actuator=\"bras\" position=\"milieu\"/>"));
+  EXPECT_ANY_THROW(build("<MoveActuator actuator=\"pince\" position=\"bas\"/>"));
+  // A sequence parameter is a place: it never names an actuator position.
+  EXPECT_ANY_THROW(
+    Playbook(
+      &robot, files.write("plain.xml", main_tree("<AlwaysSuccess/>")),
+      {files.write(
+          "grab.xml",
+          "<BehaviorTree ID=\"Grab\"><MoveActuator actuator=\"bras\" position=\"{p}\"/>"
+          "</BehaviorTree><TreeNodesModel><SubTree ID=\"Grab\"><input_port name=\"p\"/>"
+          "</SubTree></TreeNodesModel>")},
+      demo_points()));
 }
 
 TEST(Themes, EveryTreeAndSequenceLoadsWithTheLeaves)

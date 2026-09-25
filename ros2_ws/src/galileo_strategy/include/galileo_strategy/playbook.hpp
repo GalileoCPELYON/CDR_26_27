@@ -46,7 +46,8 @@ class Playbook
 {
 public:
   // Throws on a malformed file, a sequence defined twice, a parameter left
-  // out, or any place the tree or a sequence names that `points` lacks.
+  // out, any place the tree or a sequence names that `points` lacks, or any
+  // actuator move the robot's actuators do not offer.
   Playbook(
     Robot * robot, const std::string & tree_file,
     const std::vector<std::string> & sequence_files, PointTable points);

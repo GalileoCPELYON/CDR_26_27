@@ -112,6 +112,16 @@ void require_known_places(
   }
 }
 
+void require_known_actuators(
+  BT::Tree & tree, const ActuatorTable & actuators, const std::string & what)
+{
+  const auto unknown = unknown_actuator_moves(tree, actuators);
+  if (!unknown.empty()) {
+    throw std::invalid_argument(
+            what + " moves actuators robot.yaml does not describe: " + joined(unknown));
+  }
+}
+
 }  // namespace
 
 std::vector<SequenceModel> read_sequences(const std::string & file)
@@ -161,9 +171,11 @@ Playbook::Playbook(
     }
     auto tree = build_sequence(sequence.name, places);
     require_known_places(tree, points_, "sequence " + sequence.name, false);
+    require_known_actuators(tree, robot->actuators(), "sequence " + sequence.name);
   }
   auto tree = match_tree();
   require_known_places(tree, points_, tree_file);
+  require_known_actuators(tree, robot->actuators(), tree_file);
   route_ = navigation_targets(tree);
 }
 

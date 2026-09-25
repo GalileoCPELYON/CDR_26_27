@@ -49,3 +49,18 @@ def test_every_named_place_exists_and_fits_on_the_table(theme: str) -> None:
         if not str(node.get('target')).startswith('{')
     }
     assert recalibrations <= walled, f'{theme} recalibrates from {recalibrations - walled}'
+
+
+@pytest.mark.parametrize('theme', sorted(path.name for path in THEMES.iterdir()))
+def test_every_actuator_move_is_one_robot_yaml_describes(theme: str) -> None:
+    actuators = load_project_config(*installed_config_paths()).robot.actuators
+    files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]
+    moves = {
+        (node.get('actuator'), node.get('position'))
+        for file in files for node in ElementTree.parse(file).iter('MoveActuator')
+    }
+    unknown = {
+        (actuator, position) for actuator, position in moves
+        if actuator not in actuators or position not in actuators[actuator].positions
+    }
+    assert not unknown, f'{theme} moves {unknown}, which robot.yaml does not describe'

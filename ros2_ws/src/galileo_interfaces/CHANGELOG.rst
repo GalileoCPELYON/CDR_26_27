@@ -9,6 +9,8 @@ Forthcoming
   rerun from the current estimate.
 * Add MotionOutcome.CALIBRATION_INCONSISTENT for a contact the sequence rejects.
 * Add simulation-private SimPlaceRobot: the operator's hands in Gazebo.
+* Replace the reserved, never served SetActuator service with the MoveActuator
+  action: actuators and positions named in robot.yaml, closed or open loop.
 
 0.2.0 (2026-09-11)
 ------------------

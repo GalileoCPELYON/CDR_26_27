@@ -89,6 +89,23 @@ protected:
   bool begin() override;
 };
 
+// Move an actuator of robot.yaml to one of its named positions (ADR-033):
+// success once reached (closed loop) or commanded for its whole travel (open
+// loop). It leaves motion alone, so a Parallel node can drive and move it.
+class MoveActuator : public BT::StatefulActionNode
+{
+public:
+  MoveActuator(const std::string & name, const BT::NodeConfig & config, Robot * robot);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus onStart() override;
+  BT::NodeStatus onRunning() override;
+  void onHalted() override;
+
+private:
+  Robot * robot_;
+  std::string actuator_;
+};
+
 // Wait a number of seconds of match time.
 class Wait : public BT::StatefulActionNode
 {
@@ -139,6 +156,10 @@ std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & poi
 // to the caller's own check.
 std::vector<std::string> targets_without_wall(
   BT::Tree & tree, const PointTable & points, bool parameters = true);
+
+// Actuator moves a tree names that robot.yaml does not describe, written
+// "actuator.position". Both are literals: a sequence parameter is a place.
+std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorTable & actuators);
 
 // Places the tree drives to (NavigateTo, and Recalibrate's approach),
 // sequences included, in the order the tree visits them: what the operator

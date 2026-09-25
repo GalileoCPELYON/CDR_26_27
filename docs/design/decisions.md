@@ -174,9 +174,10 @@ covariance ambiguë et crée une dette avant le premier recalage réel.
 Seul le bringup simulation est opérationnel pendant le POC ; le bringup robot
 échoue explicitement tant que le backend CAN n'est pas implémenté. Les interfaces
 futures peuvent être générées contracts-first, mais aucun serveur ne doit
-annoncer une capacité simulée par un stub mensonger. `SetActuator` et `SetLeds`
-sont donc absents du graphe courant ; `Recalibrate` n'y est entré qu'une fois sa
-sémantique de contact définie et vérifiée (ADR-020).
+annoncer une capacité simulée par un stub mensonger. `SetLeds` est donc absent
+du graphe courant ; `Recalibrate` n'y est entré qu'une fois sa sémantique de
+contact définie et vérifiée (ADR-020), les actionneurs qu'une fois leur
+contrat défini (`MoveActuator`, ADR-033, qui remplace `SetActuator`).
 
 **Raisons.** Un échec explicite protège les tests et les couches hautes contre de
 faux succès. Le même jeu de tests de contrat pourra être appliqué au backend CAN
@@ -952,7 +953,7 @@ parcours. L'écran la superpose à sa carte sur demande, sans lire les fichiers
 du thème (ADR-026).
 
 **Reportés.** Recalage en match (réalisé par ADR-032 ; feuille `Recalibrate`, qui devra gérer sa
-lease), actionneurs (Phase 5), adversaires (`galileo_perception`). L'arbre de
+lease), actionneurs (réalisés par ADR-033), adversaires (`galileo_perception`). L'arbre de
 démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour
 dans la salle du trône avant la fin (règle E.3).
 
@@ -1057,3 +1058,66 @@ l'enveloppe (ADR-028) : avant d'armer, seule la séquence de départ le fait.
 ouest, recule, fait demi-tour et rentre ; un mât posé à 2 cm du mur arrête un
 accostage 10 cm trop tôt, le contact est jugé incohérent et l'estimation
 restaurée reste à moins de 5 cm de la vérité.
+
+## ADR-033 — Actionneurs nommés, en boucle ouverte ou fermée
+
+**Décision.** Les actionneurs se déclarent dans `robot.yaml` et se pilotent par
+leur nom, avec l'action `actuators/move` (`MoveActuator`) servie par le HAL.
+Elle remplace `SetActuator`, réservé et jamais servi.
+
+- **Déclaration.** Chaque actionneur a ses bornes (`min`, `max`, dans son
+  unité : rad pour un servo, 0/1 pour une pompe), sa vitesse, sa position
+  initiale et des **positions nommées** (`haut`, `bas`, `aspire`…).
+  `feedback: true` dit que la carte mesure la position (boucle fermée) et
+  exige une `tolerance` ; `feedback: false` qu'on ne connaît que la commande
+  (boucle ouverte). `galileo_config` valide et génère les paramètres pour le
+  HAL et le moteur de stratégie.
+- **Résultat honnête.** Boucle fermée : `REACHED` quand la mesure entre dans la
+  tolérance, `BLOCKED` si elle n'y est pas après une fois et demie la course
+  plus 0,5 s ; l'actionneur reste alors là où il est. Boucle ouverte :
+  `COMMANDED` une fois la course écoulée, sans prétendre rien mesurer. Zéro
+  reste réservé (ADR-023).
+- **Même permission que le mouvement, sans lease.** Refusé quand le HAL
+  n'accorde plus le mouvement (armé, match fini, arrêt d'urgence, ADR-029) ;
+  interrompu (`INTERRUPTED`) si la permission tombe en route. Un actionneur
+  bouge pendant que le robot roule : pas de lease. Un nouveau goal sur le même
+  actionneur remplace le précédent (`PREEMPTED`).
+- **Goal par position nommée ou par valeur.** Les arbres n'utilisent que les
+  positions nommées ; une valeur brute, bornée par `min`/`max`, sert à régler
+  les positions depuis l'écran (incrément suivant), valeurs recopiées ensuite
+  à la main dans `robot.yaml`.
+- **Feuille `MoveActuator actuator="…" position="…"`.** Succès sur `REACHED`
+  ou `COMMANDED`, échec sinon ; stoppée, elle annule son seul actionneur. Elle
+  laisse le mouvement tranquille : sous un `Parallel`, le robot roule et lève
+  son bras en même temps. Actionneur et position sont des littéraux (un
+  paramètre de séquence est un lieu, ADR-031), vérifiés au démarrage contre
+  `robot.yaml`.
+- **Simulation en état seulement.** Le nœud `sim_actuators` de
+  `galileo_hal_sim` fait avancer chaque mécanisme à sa vitesse et lit la
+  permission dans le `hal/status` du HAL (périmé au-delà de 0,5 s : refus).
+  Rien n'est dessiné ni simulé physiquement dans Gazebo.
+
+**Raisons.**
+- **Le thème 2027 est inconnu** : des noms et des positions nommées suffisent
+  à écrire des séquences maintenant ; les vrais mécanismes remplaceront les
+  deux actionneurs **provisoires** (`bras`, servo mesuré ; `ventouse`, pompe
+  sans capteur) sans toucher aux arbres qui gardent les mêmes noms.
+- **Boucle fermée ou non n'est pas encore tranché** : le contrat couvre les
+  deux, et le résultat dit lequel a été obtenu plutôt que de faire passer une
+  commande pour une mesure.
+- **Règles H.1 et fin de match** : un actionneur est un mouvement du robot ;
+  réutiliser la permission du HAL évite une seconde autorité.
+- **Une action plutôt qu'un service** : un mouvement prend du temps, se suit,
+  s'annule et se remplace.
+
+**Limites connues.** Interrompue, une commande en boucle ouverte déjà partie
+est exécutée par la carte : seule une position mesurée peut être tenue. Couper
+les actionneurs (pompe relâchée) en fin de match reste à la carte et au HAL
+CAN. `SetLeds` reste réservé (ADR-013).
+
+**Acceptation Gazebo.** Positions nommées atteintes (`REACHED`) et pompe
+commandée (`COMMANDED`) ; valeur hors bornes, position ou actionneur inconnus
+refusés ; un second goal préempte le premier ; arrêt d'urgence en route :
+`INTERRUPTED`, puis refus ; armé : refus, désarmé : de nouveau permis ; la
+séquence `Prendre` du thème demo roule vers un lieu en levant le bras,
+descend, aspire, remonte et rentre.

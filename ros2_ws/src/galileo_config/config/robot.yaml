@@ -48,3 +48,28 @@ robot:
       scan_rate: 10.0
       # Datasheet accuracy is +/-30 mm, modelled as a 15 mm standard deviation.
       range_noise_stddev: 0.015
+  # Actuators (ADR-033), each in its own unit: rad for a servo, 0/1 for a pump.
+  # PROVISIONAL: the 2027 theme is unknown. These two let sequences be written
+  # and tested in simulation until the real mechanisms replace them.
+  actuators:
+    bras:
+      # Servo with position feedback: the board measures where it is.
+      feedback: true
+      min: 0.0
+      max: 2.0
+      speed: 2.0
+      tolerance: 0.05
+      initial: haut
+      positions:
+        haut: 1.6
+        bas: 0.2
+    ventouse:
+      # Pump without a sensor: what is commanded is known, not what it holds.
+      feedback: false
+      min: 0.0
+      max: 1.0
+      speed: 4.0
+      initial: arret
+      positions:
+        arret: 0.0
+        aspire: 1.0

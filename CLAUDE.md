@@ -63,6 +63,7 @@
 | ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING` ; thème choisi à l'écran en préparation (`strategy/select`). |
 | ADR-031 | Séquences = sous-arbres BT paramétrés par des **lieux** (`themes/<thème>/sequences/`), appelés par `tree.xml` ; échec remonté à l'arbre ; validées au démarrage ; jouées seules par `strategy/run_sequence` **en `PREPARING` seulement**. |
 | ADR-032 | Feuilles `Translate`/`Rotate` relayées par la navigation (même lease) ; `Recalibrate` depuis un lieu qui porte son `wall`, orchestré par **`galileo_localization`** qui juge le contact et **annule** un contact incohérent (pose d'avant redéclarée, enveloppe jamais réduite). |
+| ADR-033 | Actionneurs **nommés dans `robot.yaml`** avec positions nommées, `feedback: true/false` ; action HAL `actuators/move` (`MoveActuator`) : `REACHED` mesuré ou `COMMANDED` en boucle ouverte, **même permission que le mouvement** (refus armé/fin/arrêt d'urgence), pas de lease ; feuille `MoveActuator`. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

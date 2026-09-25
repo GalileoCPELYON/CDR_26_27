@@ -14,7 +14,7 @@ find_package(tinyxml2 REQUIRED)
 
 # Leaves, point table and playbook: no ROS, so the tests drive them with a
 # fake robot.
-add_library(${PROJECT_NAME}_leaves STATIC src/leaves.cpp src/playbook.cpp src/points.cpp)
+add_library(${PROJECT_NAME}_leaves STATIC src/actuators.cpp src/leaves.cpp src/playbook.cpp src/points.cpp)
 target_compile_features(${PROJECT_NAME}_leaves PUBLIC cxx_std_17)
 target_include_directories(${PROJECT_NAME}_leaves PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)

@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  Prendre un élément à un lieu et le rapporter au départ : exerce les
+  actionneurs (ADR-033). Le bras se lève pendant le trajet, en parallèle, puis
+  descend, la ventouse aspire, le bras remonte ; au départ, la ventouse lâche.
+  Paramètre : `lieu`, un lieu nommé du thème (ADR-031).
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="Prendre">
+    <Sequence>
+      <Parallel success_count="2" failure_count="1">
+        <NavigateTo target="{lieu}"/>
+        <MoveActuator actuator="bras" position="haut"/>
+      </Parallel>
+      <MoveActuator actuator="bras" position="bas"/>
+      <MoveActuator actuator="ventouse" position="aspire"/>
+      <MoveActuator actuator="bras" position="haut"/>
+      <NavigateTo target="start"/>
+      <MoveActuator actuator="ventouse" position="arret"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="Prendre">
+      <input_port name="lieu"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

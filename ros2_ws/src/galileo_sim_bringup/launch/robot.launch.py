@@ -396,6 +396,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
     )
+    # The actuator board of the HAL, in state only (ADR-033): it moves on the
+    # HAL's own permission, so it needs nothing from the match directly.
+    actuators = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_hal_sim',
+        executable='actuators',
+        name='sim_actuators',
+        output='screen',
+        parameters=[config.actuator_parameters(), use_sim_time],
+    )
     match = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_match',
@@ -446,6 +456,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[
             os.path.join(strategy_share, 'config', 'strategy.yaml'),
             strategy_themes,
+            # The actuators and positions trees may name, checked at startup.
+            config.actuator_parameters(),
             use_sim_time,
         ],
     )
@@ -515,6 +527,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (match, 'match exited'),
         (strategy, 'strategy exited'),
         (start_cord, 'simulation start cord exited'),
+        (actuators, 'simulation actuators exited'),
     ]
     # The HAL owns motion, the e-stop and the public pose: losing it must take
     # the bringup down rather than leave a half-up simulation. Only the contract
@@ -536,6 +549,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         # Started with the HAL: its grant must arrive before the READY probe.
         match,
         start_cord,
+        actuators,
         readiness,
         navigation,
         start_calibration,

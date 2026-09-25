@@ -112,6 +112,44 @@ bool Recalibrate::begin()
   return pose && wall && robot_->start_recalibration(*pose, *wall);
 }
 
+MoveActuator::MoveActuator(
+  const std::string & name, const BT::NodeConfig & config, Robot * robot)
+: BT::StatefulActionNode(name, config), robot_(robot) {}
+
+BT::PortsList MoveActuator::providedPorts()
+{
+  return {
+    BT::InputPort<std::string>("actuator", "actuator of robot.yaml"),
+    BT::InputPort<std::string>("position", "one of its named positions"),
+  };
+}
+
+BT::NodeStatus MoveActuator::onStart()
+{
+  actuator_ = required_input<std::string>(*this, "actuator");
+  const auto position = required_input<std::string>(*this, "position");
+  return robot_->start_actuator(actuator_, position) ?
+         BT::NodeStatus::RUNNING : BT::NodeStatus::FAILURE;
+}
+
+BT::NodeStatus MoveActuator::onRunning()
+{
+  switch (robot_->actuator_status(actuator_)) {
+    case MotionStatus::kRunning:
+      return BT::NodeStatus::RUNNING;
+    case MotionStatus::kSucceeded:
+      return BT::NodeStatus::SUCCESS;
+    default:
+      // Refused, blocked, interrupted or replaced: never a success (ADR-023).
+      return BT::NodeStatus::FAILURE;
+  }
+}
+
+void MoveActuator::onHalted()
+{
+  robot_->cancel_actuator(actuator_);
+}
+
 Wait::Wait(const std::string & name, const BT::NodeConfig & config, Robot * robot)
 : BT::StatefulActionNode(name, config), robot_(robot) {}
 
@@ -170,6 +208,7 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot)
   factory.registerNodeType<Translate>("Translate", robot);
   factory.registerNodeType<Rotate>("Rotate", robot);
   factory.registerNodeType<Recalibrate>("Recalibrate", robot);
+  factory.registerNodeType<MoveActuator>("MoveActuator", robot);
   factory.registerNodeType<Wait>("Wait", robot);
   factory.registerNodeType<TimeRemainingAbove>("TimeRemainingAbove", robot);
   factory.registerNodeType<IsSide>("IsSide", robot);
@@ -228,6 +267,31 @@ std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & poi
       unknown.push_back(target.empty() ? "<missing target>" : target);
     }
   }
+  return unknown;
+}
+
+std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorTable & actuators)
+{
+  std::vector<std::string> unknown;
+  tree.applyVisitor(
+    [&](BT::TreeNode * node) {
+      if (dynamic_cast<MoveActuator *>(node) == nullptr) {
+        return;
+      }
+      // Read as written: a "{parameter}" is a place, never an actuator.
+      const auto & ports = static_cast<const BT::TreeNode *>(node)->config().input_ports;
+      auto written = [&](const char * port) {
+        const auto found = ports.find(port);
+        return found == ports.end() ? std::string() : found->second;
+      };
+      const auto actuator = written("actuator");
+      const auto position = written("position");
+      if (!actuators.contains(actuator, position)) {
+        unknown.push_back(
+          (actuator.empty() ? "<missing actuator>" : actuator) + "." +
+          (position.empty() ? "<missing position>" : position));
+      }
+    });
   return unknown;
 }
 

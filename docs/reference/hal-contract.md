@@ -149,6 +149,20 @@ sa mesure, jamais une précision que personne ne garantit. Le HAL ne décide rie
 du match : `galileo_match` interprète la tirette et retire sa permission
 `match` pour figer le robot (ADR-029).
 
+## Actionneurs
+
+`actuators/move` (`MoveActuator`, ADR-033) déplace un actionneur déclaré dans
+`robot.yaml`, vers une position nommée ou une valeur dans ses bornes. Pas de
+lease : un actionneur bouge pendant que le robot roule. La permission est
+celle du mouvement : refus sans permission fraîche (armé, match fini, arrêt
+d'urgence), `INTERRUPTED` si elle tombe en route. En boucle fermée, `REACHED`
+exige la mesure dans la tolérance, sinon `BLOCKED` au-delà d'une fois et demie
+la course plus 0,5 s, l'actionneur tenu là où il est. En boucle ouverte,
+`COMMANDED` dit seulement que la commande a été tenue le temps de la course.
+Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. En
+simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
+servira depuis la carte actionneurs.
+
 ## Pose publique et fraîcheur
 
 | Interface | Sémantique |
@@ -254,6 +268,5 @@ blocage et watchdog moteur. Le Pi adapte le protocole transactionnel, les
 horloges et les diagnostics. Reboot ou reconnexion ne reprend aucun ancien goal.
 Les exigences de protocole et les extensions futures sont dans le
 [catalogue CAN](can-catalog.md) et la [roadmap](../project/roadmap.md).
-`SetActuator` et `SetLeds` sont générés
-mais non servis ; le bringup robot échoue explicitement tant que CAN et firmware
+`SetLeds` est généré mais non servi ; le bringup robot échoue explicitement tant que CAN et firmware
 ne sont pas implémentés.

@@ -63,6 +63,23 @@ private:
   std::map<Side, std::map<std::string, int>> walls_;
 };
 
+// Actuators of robot.yaml and their named positions (ADR-033): what a tree
+// may name, checked at startup like its places.
+class ActuatorTable
+{
+public:
+  ActuatorTable() = default;
+  // Throws std::invalid_argument on an actuator without positions, or one
+  // naming a position twice.
+  explicit ActuatorTable(const std::map<std::string, std::vector<std::string>> & positions);
+
+  bool contains(const std::string & actuator) const;
+  bool contains(const std::string & actuator, const std::string & position) const;
+
+private:
+  std::map<std::string, std::vector<std::string>> positions_;
+};
+
 enum class MotionStatus { kIdle, kRunning, kSucceeded, kFailed };
 
 // Everything the leaves may ask of the robot. The ROS node implements it; the
@@ -87,6 +104,12 @@ public:
   virtual bool start_recalibration(const Pose & approach, int wall) = 0;
   virtual MotionStatus motion_status() const = 0;
   virtual void cancel_motion() = 0;
+  // Actuators move alongside motion, each on its own: a new start on one
+  // replaces its previous move and leaves the others alone (ADR-033).
+  virtual const ActuatorTable & actuators() const = 0;
+  virtual bool start_actuator(const std::string & actuator, const std::string & position) = 0;
+  virtual MotionStatus actuator_status(const std::string & actuator) const = 0;
+  virtual void cancel_actuator(const std::string & actuator) = 0;
 };
 
 }  // namespace galileo_strategy
