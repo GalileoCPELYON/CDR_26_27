@@ -27,8 +27,18 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 
+# BUSY is only ever announced once every action server exists (ADR-024): a
+# client may start a motion before this check sees the brief READY before it.
+CAME_UP = frozenset({HalStatus.READY, HalStatus.BUSY})
+
+
+def came_up(status: Optional[HalStatus]) -> bool:
+    """Return whether ``status`` shows a HAL that finished starting."""
+    return status is not None and status.state in CAME_UP
+
+
 class HalReadinessCheck(Node):
-    """Exit successfully on READY and fail after a bounded startup window."""
+    """Exit successfully once the HAL is up and fail after a bounded startup window."""
 
     def __init__(self) -> None:
         super().__init__('hal_readiness_check')
@@ -54,15 +64,15 @@ class HalReadinessCheck(Node):
 
 
 def main(args: Optional[list[str]] = None) -> int:
-    """Return nonzero when the HAL never reaches READY."""
+    """Return nonzero when the HAL never comes up."""
     rclpy.init(args=args)
     node = HalReadinessCheck()
     deadline = time.monotonic() + node.timeout
     try:
         while rclpy.ok() and time.monotonic() < deadline:
             rclpy.spin_once(node, timeout_sec=0.1)
-            if node.status is not None and node.status.state == HalStatus.READY:
-                node.get_logger().info('HAL reached READY')
+            if came_up(node.status):
+                node.get_logger().info('HAL is up')
                 return 0
         detail = node.status.detail if node.status is not None else 'no HAL status received'
         node.get_logger().error(f'HAL startup timed out: {detail}')
