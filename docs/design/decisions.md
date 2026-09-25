@@ -734,6 +734,18 @@ cibles tactiles font au moins 60 px et l'interface tient dans 800 × 480. Le
 bringup simulation lance l'écran sur demande (`hmi:=true`), hors des processus
 critiques ; le bringup robot le lancera en plein écran quand il existera.
 
+**Amendement (septembre 2026) : écran ~7", organisé en pages.** Tout ne tient
+plus lisiblement sur une seule vue de 800 × 480. L'écran devient une pile de
+pages avec historique : un bandeau en haut (← retour, ⌂ accueil, titre, état du
+robot) et, **sur toutes les pages**, le bouton de match et l'arrêt logiciel en
+bas. Pages : **Accueil** (consigne du moment, tuiles), **Préparation**
+(couleur, séquence de départ), **Stratégie** (thème joué), **Carte** (pose
+estimée, LiDAR, stratégie superposée). Une fois armé, l'écran est **forcé** sur
+une page **Match** en lecture seule, avec la carte, jusqu'au nouveau match, qui
+le ramène à l'accueil. La navigation est une logique pure (`pages.py`), testée
+sans Qt comme le reste. Les pages Séquences et Actionneurs (ADR-031) s'y
+ajouteront.
+
 
 ---
 

@@ -21,6 +21,7 @@ from typing import List, Tuple
 
 from galileo_config import installed_config_paths, load_project_config, Pose
 from galileo_hmi.operator_window import OperatorWindow
+from galileo_hmi.pages import Page
 from galileo_hmi.screen_model import (
     HAL_READY,
     MatchAction,
@@ -232,3 +233,60 @@ def test_the_overlay_checkbox_only_changes_the_display(application: QApplication
     window.table.grab()
     window.overlay.setChecked(False)
     assert not window.table.overlay_visible
+
+
+def test_tiles_open_pages_and_the_bars_lead_back(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, calls = screen
+    window.render(present(READY, SequenceState(), window.side))
+    assert window.page is Page.HOME and not window.back.isEnabled()
+    window.tiles[Page.STRATEGY].click()
+    assert window.page is Page.STRATEGY
+    assert window.pages.currentIndex() == list(Page).index(Page.STRATEGY)
+    assert window.title.text() == 'Stratégie'
+    window.back.click()
+    assert window.page is Page.HOME
+    window.tiles[Page.PREPARATION].click()
+    window.home.click()
+    assert window.page is Page.HOME
+    assert calls == [], 'moving between pages asks nothing of the robot'
+
+
+def test_armed_the_screen_locks_on_the_match_then_returns_home(
+    application: QApplication,
+) -> None:
+    config = load_project_config(*installed_config_paths())
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        config=config,
+    )
+    window.render(present(READY, SequenceState(), window.side))
+    window.go_to(Page.MAP)
+    assert window.table is not None and window.table.parent() is window.pages.currentWidget()
+    armed = replace(READY, match=MatchInfo(MatchPhase.ARMED, Side.YELLOW, 100.0))
+    window.render(present(armed, SequenceState(), window.side))
+    assert window.page is Page.MATCH
+    assert not window.back.isEnabled() and not window.home.isEnabled()
+    # The table follows onto the match page, and the stop stays at hand.
+    assert window.table.parent() is window.pages.currentWidget()
+    assert window.stop.isEnabled()
+    preparing = replace(READY, match=MatchInfo(MatchPhase.PREPARING, Side.YELLOW, 100.0))
+    window.render(present(preparing, SequenceState(), window.side))
+    assert window.page is Page.HOME
+
+
+def test_seeing_the_strategy_on_the_map_turns_the_overlay_on(
+    application: QApplication,
+) -> None:
+    config = load_project_config(*installed_config_paths())
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        config=config,
+    )
+    window.go_to(Page.STRATEGY)
+    window.show_on_map.click()
+    assert window.page is Page.MAP
+    assert window.table is not None and window.table.overlay_visible
+    window.back.click()
+    assert window.page is Page.STRATEGY

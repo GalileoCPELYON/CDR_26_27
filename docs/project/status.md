@@ -149,7 +149,10 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   dessus de la pose **estimée** (empreinte, cap, enveloppe d'erreur), dessinée
   sur l'image de la table que seul le bringup simulation fournit ; elle
   remplace le client Gazebo pour le travail courant sur machine sans GPU. Logique
-  d'affichage testée sans Qt ; boutons testés hors écran. Pas encore de cycle de match ni de lancement sur le robot réel.
+  d'affichage testée sans Qt ; boutons testés hors écran. Organisé en pages
+  pour un écran 800 × 480 (Accueil, Préparation, Stratégie, Carte, Match forcé
+  une fois armé), retour et accueil toujours à portée, match et arrêt sur
+  toutes les pages ; navigation testée sans Qt. Pas encore de cycle de match ni de lancement sur le robot réel.
 - Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
   headless sur runners natifs `amd64`/`arm64` et construction de l’image
   multiarchitecture. La CI archive l’ID de l’image et son inventaire de paquets.

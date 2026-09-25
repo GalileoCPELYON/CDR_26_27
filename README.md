@@ -431,7 +431,13 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=true placement:=corner hmi:
 ros2 run galileo_hmi operator_screen --ros-args -p fullscreen:=false
 ```
 
-Choisir la couleur, poser le robot, puis **Calibrer depuis le coin**. Une
+L'écran est organisé en pages (ADR-026) : l'**Accueil** donne la consigne du
+moment et mène par ses tuiles à **Préparation**, **Stratégie** et **Carte** ;
+← revient à la page précédente, ⌂ à l'accueil. Le bouton de match et
+**ARRÊT** restent en bas de toutes les pages. Une fois armé, l'écran reste sur
+la page **Match**, en lecture seule, jusqu'au match suivant.
+
+Dans **Préparation** : choisir la couleur, poser le robot, puis **Calibrer depuis le coin**. Une
 fois le robot recalé, **Armer** fige le robot jusqu'au départ ; tant que c'est
 impossible, l'écran dit pourquoi (« Pour armer : … »). En simulation, **Tirer
 la tirette** lance le match : 100 s de temps simulé, puis le robot est figé
@@ -452,7 +458,7 @@ réarme pas l'arrêt logiciel. La téléportation est refusée pendant un
 mouvement. Sur le vrai robot, ces deux gestes restent à faire à la main : le
 service de simulation `sim/place_robot` n'y existe pas.
 
-À gauche, une **vue de dessus** montre la table et le robot là où il **croit**
+La page **Carte** (et la page Match) montre une **vue de dessus** : la table et le robot là où il **croit**
 être : la pose publiée dans `localization/state`, jamais la vérité Gazebo. Le
 cadre rouge pointillé est l'enveloppe d'erreur annoncée, le robot grisé une
 pose périmée. En simulation elle est dessinée sur l'image de la table ; sans
@@ -554,7 +560,8 @@ copie installée des thèmes : l'éditeur y recopie aussi chaque enregistrement
 quand l'espace de travail est construit, si bien que relancer le bringup
 suffit ; sinon, reconstruire `galileo_strategy`.
 
-Sur l'écran opérateur, **Afficher sur la carte** superpose la stratégie
+Sur l'écran opérateur, **Voir sur la carte** (page Stratégie) ou **Afficher la
+stratégie** (page Carte) superpose la stratégie
 choisie à la vue de dessus : ses lieux et, numérotées, les étapes dans
 l'ordre où l'arbre les vise, du côté de la couleur jouée.
 

@@ -229,6 +229,8 @@ class ScreenView:
     # its tree visits, in order, starting from where the robot starts.
     overlay_places: Tuple[Place, ...] = ()
     overlay_route: Tuple[Place, ...] = ()
+    # Armed, running or finished: the screen stays on the match page.
+    locked: bool = False
 
 
 def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenView:
@@ -280,6 +282,7 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         # Like the side: chosen while preparing, frozen once armed.
         can_choose_strategy=bool(robot.strategies) and preparing and not busy,
         **_overlay(robot, match.side if match is not None else side),
+        locked=not preparing,
     )
 
 
