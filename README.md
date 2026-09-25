@@ -431,34 +431,43 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=true placement:=corner hmi:
 ros2 run galileo_hmi operator_screen --ros-args -p fullscreen:=false
 ```
 
-L'écran est organisé en pages (ADR-026) : l'**Accueil** donne la consigne du
-moment et mène par ses tuiles à **Préparation**, **Stratégie** et **Carte** ;
-← revient à la page précédente, ⌂ à l'accueil. Le bouton de match et
-**ARRÊT** restent en bas de toutes les pages. Une fois armé, l'écran reste sur
-la page **Match**, en lecture seule, jusqu'au match suivant.
+L'écran suit la préparation dans son ordre (ADR-026). Le rail de gauche liste
+les étapes **1 Couleur**, **2 Stratégie**, **3 Recalage** et **4 Match**, chacune
+avec son état (✓ fait, ! à revoir) et un mot sur elle. En dessous se trouvent
+l'outil **Carte**, puis **ARRÊT**, toujours au même endroit. Une touche ouvre
+n'importe quelle page ; **Suivant : … →** mène à l'étape d'après. Chaque page
+dit en une ligne à quoi elle sert. L'écran impose son thème sombre, quel que
+soit celui du bureau.
 
-Dans **Préparation** : choisir la couleur, poser le robot, puis **Calibrer depuis le coin**. Une
-fois le robot recalé, **Armer** fige le robot jusqu'au départ ; tant que c'est
-impossible, l'écran dit pourquoi (« Pour armer : … »). En simulation, **Tirer
-la tirette** lance le match : 100 s de temps simulé, puis le robot est figé
-jusqu'à **Nouveau match**. Sur le vrai robot, ce bouton n'existe pas : on tire
-le vrai cordon. La couleur appartient au match (`match/state`). Pendant
-la séquence, l'écran affiche l'étape et propose **Annuler** ; à la fin, il
-affiche le succès, ou le code d'échec et la consigne. **Relancer sur
-place** n'apparaît qu'après une séquence qui a laissé la pose digne de
-confiance. Le bouton **ARRÊT** engage l'arrêt logiciel, puis devient
-**Réarmer** ; il ne remplace pas l'arrêt d'urgence matériel. Fermer l'écran
+1. **Couleur** : jaune ou bleu. La couleur appartient au match
+   (`match/state`).
+2. **Stratégie** : le thème joué, avec son parcours tracé sur la table.
+3. **Recalage** : poser le robot près du coin, puis **Lancer le recalage**.
+   Pendant la séquence, l'écran affiche l'étape et propose **Annuler** ; à la
+   fin, il affiche le succès, ou le code d'échec et la consigne. **Relancer
+   ici** n'apparaît qu'après une séquence qui a laissé la pose digne de
+   confiance : c'est aussi le moyen de se recaler après des essais qui ont
+   déplacé le robot. On le fait en dernier, juste avant d'armer.
+4. **Match** : liste ce qui empêche encore d'armer, puis **Armer** fige le
+   robot jusqu'au départ. En simulation, **Tirer la tirette** lance le match :
+   100 s de temps simulé, puis le robot est figé jusqu'à **Nouveau match**, qui
+   ramène à l'étape 1. Sur le vrai robot, ce bouton n'existe pas : on tire le
+   vrai cordon. Une fois armé, l'écran reste sur cette page, en lecture seule,
+   avec la carte et le temps restant.
+
+Le bouton **ARRÊT** engage l'arrêt logiciel, puis devient **Réarmer
+l'arrêt** ; il ne remplace pas l'arrêt d'urgence matériel. Fermer l'écran
 n'arrête rien d'autre.
 
 En simulation, **changer d'équipe** téléporte le robot près du coin de la
 nouvelle couleur, à une pose tirée au hasard comme une vraie pose à la main.
-**Réinitialiser** annule la séquence en cours, attend son arrêt, repose le
+**Recommencer** annule la séquence en cours, attend son arrêt, repose le
 robot près du coin de la couleur choisie et remet l'écran au départ ; il ne
 réarme pas l'arrêt logiciel. La téléportation est refusée pendant un
 mouvement. Sur le vrai robot, ces deux gestes restent à faire à la main : le
 service de simulation `sim/place_robot` n'y existe pas.
 
-La page **Carte** (et la page Match) montre une **vue de dessus** : la table et le robot là où il **croit**
+La page **Carte** (et la page Match une fois armé) montre une **vue de dessus** : la table et le robot là où il **croit**
 être : la pose publiée dans `localization/state`, jamais la vérité Gazebo. Le
 cadre rouge pointillé est l'enveloppe d'erreur annoncée, le robot grisé une
 pose périmée. En simulation elle est dessinée sur l'image de la table ; sans

@@ -20,6 +20,7 @@ import signal
 import sys
 import threading
 
+from galileo_hmi import theme
 from galileo_hmi.operator_node import OperatorNode
 from galileo_hmi.operator_window import OperatorWindow
 from galileo_hmi.screen_model import present
@@ -44,6 +45,7 @@ def main() -> None:
     spinner.start()
 
     app = QApplication(sys.argv)
+    theme.apply(app)
     # Qt's event loop holds the interpreter; the refresh timer gives Python a
     # chance to run this handler, so Ctrl+C and the launch shutdown close the
     # window instead of printing a traceback from inside a slot.

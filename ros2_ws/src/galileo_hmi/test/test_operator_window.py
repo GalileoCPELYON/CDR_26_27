@@ -20,6 +20,7 @@ import os
 from typing import List, Tuple
 
 from galileo_config import installed_config_paths, load_project_config, Pose
+from galileo_hmi import theme
 from galileo_hmi.operator_window import OperatorWindow
 from galileo_hmi.pages import Page
 from galileo_hmi.screen_model import (
@@ -37,6 +38,7 @@ from galileo_hmi.screen_model import (
 )
 from galileo_hmi.table_view import fit_table, scan_points
 import pytest
+from python_qt_binding.QtGui import QColor, QPalette
 from python_qt_binding.QtWidgets import QApplication
 
 READY = RobotState(
@@ -209,84 +211,144 @@ def test_picking_a_strategy_asks_the_engine(application: QApplication) -> None:
     )
     robot = replace(READY, strategies=('coupe', 'demo'), strategy='demo')
     window.render(present(robot, SequenceState(), window.side))
-    assert window.strategy.currentText() == 'demo' and window.strategy.isEnabled()
+    demo = window.strategy_buttons['demo']
+    assert demo.isChecked() and demo.isEnabled()
     assert picked == [], 'rendering never picks a strategy'
-    window.strategy.setCurrentIndex(0)
-    window.strategy.activated.emit(0)
+    window.strategy_buttons['coupe'].click()
     assert picked == ['coupe']
+    # The list follows the engine, without asking it anything.
+    window.render(present(replace(robot, strategies=('demo',)), SequenceState(), window.side))
+    assert list(window.strategy_buttons) == ['demo'] and picked == ['coupe']
 
 
-def test_the_overlay_checkbox_only_changes_the_display(application: QApplication) -> None:
+def test_the_overlay_toggle_only_changes_the_display(application: QApplication) -> None:
     config = load_project_config(*installed_config_paths())
     window = OperatorWindow(
         lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
         config=config,
     )
+    window.go_to(Page.MAP)
     assert window.table is not None and not window.table.overlay_visible
     robot = replace(
         READY, yellow_places=(('start', (0.25, 1.0, 0.0)), ('pile', (1.0, 1.4, 0.0))),
         route=('pile', 'start'),
     )
     window.render(present(robot, SequenceState(), window.side))
-    window.overlay.setChecked(True)
+    window.overlay.click()
     assert window.table.overlay_visible
     window.table.grab()
-    window.overlay.setChecked(False)
+    window.overlay.click()
     assert not window.table.overlay_visible
 
 
-def test_tiles_open_pages_and_the_bars_lead_back(
-    screen: Tuple[OperatorWindow, List[object]],
-) -> None:
-    window, calls = screen
-    window.render(present(READY, SequenceState(), window.side))
-    assert window.page is Page.HOME and not window.back.isEnabled()
-    window.tiles[Page.STRATEGY].click()
-    assert window.page is Page.STRATEGY
-    assert window.pages.currentIndex() == list(Page).index(Page.STRATEGY)
-    assert window.title.text() == 'Stratégie'
-    window.back.click()
-    assert window.page is Page.HOME
-    window.tiles[Page.PREPARATION].click()
-    window.home.click()
-    assert window.page is Page.HOME
-    assert calls == [], 'moving between pages asks nothing of the robot'
-
-
-def test_armed_the_screen_locks_on_the_match_then_returns_home(
-    application: QApplication,
-) -> None:
-    config = load_project_config(*installed_config_paths())
-    window = OperatorWindow(
-        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
-        config=config,
-    )
-    window.render(present(READY, SequenceState(), window.side))
-    window.go_to(Page.MAP)
-    assert window.table is not None and window.table.parent() is window.pages.currentWidget()
-    armed = replace(READY, match=MatchInfo(MatchPhase.ARMED, Side.YELLOW, 100.0))
-    window.render(present(armed, SequenceState(), window.side))
-    assert window.page is Page.MATCH
-    assert not window.back.isEnabled() and not window.home.isEnabled()
-    # The table follows onto the match page, and the stop stays at hand.
-    assert window.table.parent() is window.pages.currentWidget()
-    assert window.stop.isEnabled()
-    preparing = replace(READY, match=MatchInfo(MatchPhase.PREPARING, Side.YELLOW, 100.0))
-    window.render(present(preparing, SequenceState(), window.side))
-    assert window.page is Page.HOME
-
-
-def test_seeing_the_strategy_on_the_map_turns_the_overlay_on(
-    application: QApplication,
-) -> None:
+def test_the_strategy_page_always_draws_the_route(application: QApplication) -> None:
     config = load_project_config(*installed_config_paths())
     window = OperatorWindow(
         lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
         config=config,
     )
     window.go_to(Page.STRATEGY)
-    window.show_on_map.click()
-    assert window.page is Page.MAP
     assert window.table is not None and window.table.overlay_visible
-    window.back.click()
-    assert window.page is Page.STRATEGY
+    assert window.table.parent() is window.pages.currentWidget()
+    window.go_to(Page.MAP)
+    assert not window.table.overlay_visible, 'the map keeps the operator’s choice'
+
+
+def test_the_rail_opens_pages_and_next_follows_the_order(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, calls = screen
+    window.render(present(READY, SequenceState(), window.side))
+    assert window.page is Page.COLOUR
+    assert window.entries[Page.COLOUR].property('current')
+    window.entries[Page.MAP].click()
+    assert window.page is Page.MAP and window.title.text() == 'Carte'
+    assert not window.entries[Page.COLOUR].property('current')
+    window.entries[Page.COLOUR].click()
+    for expected in (Page.STRATEGY, Page.CALIBRATION):
+        window._next[window.page].click()
+        assert window.page is expected
+    assert window.pages.currentIndex() == list(Page).index(Page.CALIBRATION)
+    assert calls == [], 'moving between pages asks nothing of the robot'
+
+
+def test_the_rail_shows_each_step_state(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, _ = screen
+    done = SequenceState(phase=Phase.SUCCEEDED, outcome_code=1, session_id='s')
+    preparing = replace(READY, match=MatchInfo(MatchPhase.PREPARING, Side.YELLOW, 100.0))
+    window.render(present(preparing, done, window.side))
+    entry = window.entries[Page.CALIBRATION]
+    assert entry.badge.text() == '✓' and entry.summary.text() == 'Fait · ± 4.0 cm'
+    assert window.entries[Page.MATCH].badge.text() == '4'
+
+
+def test_calibration_offers_only_what_can_be_done_now(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, _ = screen
+    window.show()
+    window.go_to(Page.CALIBRATION)
+    window.render(present(READY, SequenceState(), window.side))
+    assert window.calibrate.isVisible() and not window.cancel.isVisible()
+    assert not window._next[Page.CALIBRATION].isVisible()
+    running = SequenceState(phase=Phase.RUNNING, session_id='s')
+    window.render(present(READY, running, window.side))
+    assert window.cancel.isVisible() and not window.calibrate.isVisible()
+    done = SequenceState(phase=Phase.SUCCEEDED, outcome_code=1, session_id='s')
+    window.render(present(READY, done, window.side))
+    assert window._next[Page.CALIBRATION].isVisible() and window.relaunch.isVisible()
+    assert not window.calibrate.isVisible()
+    window.hide()
+
+
+def test_a_notice_appears_above_the_page(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, _ = screen
+    window.show()
+    window.render(present(READY, SequenceState(notice='Armement refusé'), window.side))
+    assert window.notice.isVisible() and window.notice.text() == 'Armement refusé'
+    window.render(present(READY, SequenceState(), window.side))
+    assert not window.notice.isVisible()
+    window.hide()
+
+
+def test_armed_the_screen_locks_on_the_match_then_returns_to_the_first_step(
+    application: QApplication,
+) -> None:
+    config = load_project_config(*installed_config_paths())
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        config=config,
+    )
+    window.render(present(READY, SequenceState(), window.side))
+    window.go_to(Page.MATCH)
+    assert window.table is not None
+    assert window.table.parent() is not window.pages.currentWidget(), (
+        'preparing, the match page is about arming'
+    )
+    armed = replace(READY, match=MatchInfo(MatchPhase.ARMED, Side.YELLOW, 100.0))
+    window.render(present(armed, SequenceState(), window.side))
+    assert window.page is Page.MATCH
+    window.entries[Page.CALIBRATION].click()
+    assert window.page is Page.MATCH
+    assert not window.entries[Page.CALIBRATION].isEnabled()
+    # The table follows onto the match page, and the stop stays at hand.
+    assert window.table.parent() is window.pages.currentWidget()
+    assert window.stop.isEnabled()
+    preparing = replace(READY, match=MatchInfo(MatchPhase.PREPARING, Side.YELLOW, 100.0))
+    window.render(present(preparing, SequenceState(), window.side))
+    assert window.page is Page.COLOUR
+    assert window.entries[Page.CALIBRATION].isEnabled()
+
+
+def test_the_screen_ignores_the_desktop_palette(application: QApplication) -> None:
+    dark_desktop = QPalette()
+    dark_desktop.setColor(QPalette.ColorRole.ButtonText, QColor('white'))
+    dark_desktop.setColor(QPalette.ColorRole.Button, QColor('#eeeeee'))
+    application.setPalette(dark_desktop)
+    theme.apply(application)
+    assert application.palette().color(QPalette.ColorRole.ButtonText) == QColor(theme.TEXT)
+    assert application.palette().color(QPalette.ColorRole.Button) == QColor(theme.RAISED)

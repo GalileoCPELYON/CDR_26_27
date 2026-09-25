@@ -65,6 +65,22 @@ class Level(Enum):
     ERROR = 'error'
 
 
+class StepState(Enum):
+    """How far a preparation step is, as its badge in the side rail shows it."""
+
+    TODO = 'todo'
+    DONE = 'done'
+    WARN = 'warn'
+
+
+@dataclass(frozen=True)
+class StepView:
+    """One preparation step in the side rail: its state and a word on it."""
+
+    summary: str
+    state: StepState = StepState.TODO
+
+
 class Phase(Enum):
     """Life of the last start sequence this screen launched."""
 
@@ -91,25 +107,27 @@ STEP_DECLARE, STEP_REACH_STAGING, STEP_DOCK, STEP_REACH_START = 0, 1, 2, 3
 OUTCOME_SUCCEEDED = 1
 # Operator advice per outcome code, in the words of the start procedure.
 OUTCOME_ADVICE: Dict[int, Tuple[str, str]] = {
-    2: ('Annulée', 'Relancer quand le robot est prêt.'),
+    2: ('Annulée', '« Relancer ici » quand le robot est prêt.'),
     3: ('Mouvement bloqué',
-        'Vérifier que rien ne gêne le robot, puis relancer sans le déplacer.'),
-    4: ('Temps dépassé', 'Relancer sur place, sans déplacer le robot.'),
-    5: ('Arrêt d’urgence', 'Réarmer l’arrêt, puis relancer sans déplacer le robot.'),
+        'Vérifier que rien ne gêne le robot, puis « Relancer ici » sans le déplacer.'),
+    4: ('Temps dépassé', '« Relancer ici », sans déplacer le robot.'),
+    5: ('Arrêt d’urgence', 'Réarmer l’arrêt, puis « Relancer ici » sans déplacer le robot.'),
     6: ('Pose périmée',
-        'Vérifier le HAL et l’odométrie, reposer le robot près du coin, puis relancer.'),
+        'Vérifier le HAL et l’odométrie, reposer le robot près du coin, puis '
+        '« Lancer le recalage ».'),
     9: ('Mur jamais touché',
         'Le robot était bien plus loin que prévu : le reposer près du coin.'),
     10: ('Refusé par le robot',
          'Une autre manœuvre tient le robot, ou il est trop près d’un mur : '
          'attendre, ou le reposer avec plus de marge.'),
-    11: ('Autorité perdue', 'Relancer sur place, sans déplacer le robot.'),
+    11: ('Autorité perdue', '« Relancer ici », sans déplacer le robot.'),
     12: ('Communication perdue',
-         'Vérifier les nœuds du robot, reposer le robot près du coin, puis relancer.'),
+         'Vérifier les nœuds du robot, reposer le robot près du coin, puis '
+         '« Lancer le recalage ».'),
     13: ('Contact non confirmé',
          'Arrêt loin du mur ou de travers : dégager le chemin, reposer le robot '
          'près du coin.'),
-    14: ('Pose changée en route', 'Reposer le robot près du coin, puis relancer.'),
+    14: ('Pose changée en route', 'Reposer le robot près du coin, puis « Lancer le recalage ».'),
     16: ('Recalage incohérent',
          'Un contact contredit la pose (PAMI, pierre, robot posé trop loin) : '
          'dégager le chemin, reposer le robot près du coin.'),
@@ -231,6 +249,19 @@ class ScreenView:
     overlay_route: Tuple[Place, ...] = ()
     # Armed, running or finished: the screen stays on the match page.
     locked: bool = False
+    # What the match page says, and what still prevents arming.
+    match_headline: str = ''
+    match_advice: str = ''
+    blockers: Tuple[str, ...] = ()
+    # A successful start sequence in this HAL session still vouches for the pose.
+    calibrated: bool = False
+    # Last word from the operator's own actions (placement, a refusal).
+    notice: str = ''
+    # The side rail: one entry per preparation step.
+    colour_step: StepView = StepView('')
+    strategy_step: StepView = StepView('')
+    calibration_step: StepView = StepView('')
+    match_step: StepView = StepView('')
 
 
 def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenView:
@@ -243,19 +274,18 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         preparing and robot.hal_state == HAL_READY and not robot.estop_active
         and robot.calibration_available and robot.pose_valid and not busy
     )
+    same_session = bool(sequence.session_id) and sequence.session_id == robot.session_id
     # Keeping the estimate is only offered once a sequence ran in the current
     # HAL session and ended without discrediting the pose. A new session means
     # a restarted backend whose pose nobody has vouched for yet.
     estimate_kept = (
         sequence.phase in (Phase.SUCCEEDED, Phase.FAILED)
-        and sequence.outcome_code in ESTIMATE_KEPT
-        and bool(sequence.session_id) and sequence.session_id == robot.session_id
+        and sequence.outcome_code in ESTIMATE_KEPT and same_session
     )
+    calibrated = sequence.phase is Phase.SUCCEEDED and same_session and robot.pose_valid
+    shown_side = match.side if match is not None else side
     headline, advice = _describe(robot, sequence, side, ready)
-    if match is not None and match.phase is not MatchPhase.PREPARING:
-        headline, advice = _describe_match(match)
-    elif match is not None and match.blockers and not busy:
-        advice += '\nPour armer : ' + ', '.join(match.blockers) + '.'
+    match_headline, match_advice = _describe_match(match)
     match_text, match_action, match_enabled = _match_button(robot, busy)
     return ScreenView(
         status=_status(robot),
@@ -281,9 +311,58 @@ def present(robot: RobotState, sequence: SequenceState, side: Side) -> ScreenVie
         strategy=robot.strategy,
         # Like the side: chosen while preparing, frozen once armed.
         can_choose_strategy=bool(robot.strategies) and preparing and not busy,
-        **_overlay(robot, match.side if match is not None else side),
+        **_overlay(robot, shown_side),
         locked=not preparing,
+        match_headline=match_headline,
+        match_advice=match_advice,
+        blockers=match.blockers if match is not None and preparing else (),
+        calibrated=calibrated,
+        notice=sequence.notice,
+        colour_step=StepView(SIDE_NAMES[shown_side].capitalize(), StepState.DONE),
+        strategy_step=_strategy_step(robot),
+        calibration_step=_calibration_step(robot, sequence, busy, calibrated),
+        match_step=_match_step(match),
     )
+
+
+def _strategy_step(robot: RobotState) -> StepView:
+    if robot.strategy:
+        return StepView(robot.strategy, StepState.DONE)
+    if not robot.strategies:
+        return StepView('Indisponible', StepState.WARN)
+    return StepView('À choisir')
+
+
+def _calibration_step(
+    robot: RobotState, sequence: SequenceState, busy: bool, calibrated: bool,
+) -> StepView:
+    if busy:
+        return StepView('En cours…')
+    if calibrated:
+        if robot.bounds is None:
+            return StepView('Fait', StepState.DONE)
+        bound = max(robot.bounds[0], robot.bounds[1]) * 100
+        return StepView(f'Fait · ± {bound:.1f} cm', StepState.DONE)
+    if sequence.phase is Phase.FAILED:
+        return StepView('Échec : à refaire', StepState.WARN)
+    return StepView('À faire')
+
+
+def _match_step(match: Optional[MatchInfo]) -> StepView:
+    if match is None:
+        return StepView('Indisponible', StepState.WARN)
+    if match.phase is MatchPhase.PREPARING:
+        if not match.blockers:
+            return StepView('Prêt à armer')
+        count = len(match.blockers)
+        return StepView(f'{count} point{"s" if count > 1 else ""} à régler')
+    if match.phase is MatchPhase.ARMED:
+        return StepView('Armé', StepState.DONE)
+    if match.phase is MatchPhase.RUNNING:
+        return StepView(f'En cours · {match.remaining:.0f} s', StepState.DONE)
+    if match.phase is MatchPhase.FINISHED:
+        return StepView('Terminé', StepState.DONE)
+    return StepView('État inconnu', StepState.WARN)
 
 
 def _overlay(robot: RobotState, side: Side) -> Dict[str, Tuple[Place, ...]]:
@@ -314,16 +393,25 @@ def _match_button(robot: RobotState, busy: bool) -> Tuple[str, MatchAction, bool
     return 'Match indisponible', MatchAction.NONE, False
 
 
-def _describe_match(match: MatchInfo) -> Tuple[str, str]:
+def _describe_match(match: Optional[MatchInfo]) -> Tuple[str, str]:
+    if match is None:
+        return 'Match indisponible', 'Le nœud match ne répond pas : impossible d’armer.'
+    if match.phase is MatchPhase.PREPARING:
+        if match.blockers:
+            return 'Pas encore prêt', 'À régler avant d’armer :'
+        return (
+            'Prêt à armer',
+            'Une fois armé, plus personne ne touche le robot : le match part à la tirette.',
+        )
     if match.phase is MatchPhase.ARMED:
         return 'Armé', 'Ne plus toucher le robot : le match part à la tirette.'
     if match.phase is MatchPhase.RUNNING:
-        return f'Match en cours : {match.remaining:.0f} s', 'Ne pas toucher le robot.'
+        return f'{match.remaining:.0f} s', 'Match en cours. Ne pas toucher le robot.'
     if match.phase is MatchPhase.FINISHED:
         reason = (
             'arrêt d’urgence' if match.end_reason == END_EMERGENCY_STOP else 'temps écoulé'
         )
-        return f'Match terminé : {reason}', '« Nouveau match » pour préparer le suivant.'
+        return 'Match terminé', f'Fin : {reason}. « Nouveau match » pour préparer le suivant.'
     return 'État du match inconnu', 'Vérifier le nœud match.'
 
 
@@ -384,21 +472,20 @@ def _describe(
         code = sequence.outcome_code
         title, advice = OUTCOME_ADVICE.get(
             code if code is not None else -1,
-            ('Échec', 'Reposer le robot près du coin, puis relancer.'),
+            ('Échec', 'Reposer le robot près du coin, puis « Lancer le recalage ».'),
         )
         label = f'{title} (code {code})' if code is not None else title
         detail = f'\n{sequence.outcome_detail}' if sequence.outcome_detail else ''
         return label, advice + detail
-    notice = f'\n{sequence.notice}' if sequence.notice else ''
     if not ready:
         return (
             'En attente du robot',
-            'La séquence sera disponible quand le robot est prêt.' + notice,
+            'Le recalage sera possible dès que le robot est prêt (voir l’état en haut).',
         )
     return (
         f'Poser le robot près du coin sud {colour}',
         'Face à la table, sans toucher les murs : ~4 cm derrière, ~6 cm sur le '
-        'flanc au minimum. Puis « Calibrer depuis le coin ».' + notice,
+        'flanc au minimum. Puis « Lancer le recalage ».',
     )
 
 

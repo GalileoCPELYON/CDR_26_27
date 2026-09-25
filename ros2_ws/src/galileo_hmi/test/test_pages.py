@@ -12,39 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Page history of the operator screen, without Qt."""
+"""Page order of the operator screen, without Qt."""
 
-from galileo_hmi.pages import Navigator, Page
+from galileo_hmi.pages import Navigator, next_step, Page, PURPOSE, STEPS
 
 
-def test_pages_open_on_top_of_each_other_and_back_retraces_them() -> None:
+def test_the_preparation_is_ordered_and_ends_with_the_match() -> None:
+    assert STEPS == (Page.COLOUR, Page.STRATEGY, Page.CALIBRATION, Page.MATCH)
+    assert next_step(Page.COLOUR) is Page.STRATEGY
+    assert next_step(Page.CALIBRATION) is Page.MATCH
+    assert next_step(Page.MATCH) is None
+    assert next_step(Page.MAP) is None, 'a tool is not a step'
+
+
+def test_every_page_says_what_it_is_for() -> None:
+    assert set(PURPOSE) == set(Page)
+
+
+def test_the_screen_opens_on_the_first_step_and_any_page_is_one_touch_away() -> None:
     pages = Navigator()
-    assert pages.current is Page.HOME
-    assert not pages.can_go_back and not pages.can_go_home
-    pages.go_to(Page.STRATEGY)
+    assert pages.current is Page.COLOUR
     pages.go_to(Page.MAP)
-    assert pages.current is Page.MAP and pages.can_go_back
-    pages.back()
-    assert pages.current is Page.STRATEGY
-    pages.back()
-    pages.back()
-    assert pages.current is Page.HOME
-
-
-def test_home_forgets_the_way_back() -> None:
-    pages = Navigator()
-    pages.go_to(Page.PREPARATION)
-    pages.go_to(Page.MAP)
-    pages.home()
-    assert pages.current is Page.HOME and not pages.can_go_back
-
-
-def test_reopening_the_current_page_adds_no_step_back() -> None:
-    pages = Navigator()
-    pages.go_to(Page.MAP)
-    pages.go_to(Page.MAP)
-    pages.back()
-    assert pages.current is Page.HOME
+    assert pages.current is Page.MAP
+    pages.go_to(Page.MATCH)
+    assert pages.current is Page.MATCH
 
 
 def test_armed_the_screen_stays_on_the_match_page() -> None:
@@ -52,22 +43,13 @@ def test_armed_the_screen_stays_on_the_match_page() -> None:
     pages.go_to(Page.STRATEGY)
     pages.set_locked(True)
     assert pages.current is Page.MATCH
-    pages.go_to(Page.PREPARATION)
-    pages.back()
-    pages.home()
+    pages.go_to(Page.CALIBRATION)
     assert pages.current is Page.MATCH
-    assert not pages.can_go_back and not pages.can_go_home
 
 
-def test_the_match_page_is_never_opened_by_hand() -> None:
+def test_a_new_match_starts_again_from_the_first_step() -> None:
     pages = Navigator()
-    pages.go_to(Page.MATCH)
-    assert pages.current is Page.HOME
-
-
-def test_a_new_match_starts_again_from_home() -> None:
-    pages = Navigator()
-    pages.go_to(Page.STRATEGY)
+    pages.go_to(Page.MAP)
     pages.set_locked(True)
     pages.set_locked(False)
-    assert pages.current is Page.HOME and not pages.can_go_back
+    assert pages.current is Page.COLOUR

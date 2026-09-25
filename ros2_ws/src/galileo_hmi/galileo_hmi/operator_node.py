@@ -298,6 +298,10 @@ class OperatorNode(Node):
 
     def _on_new_match(self, future: Any) -> None:
         if self._on_match_reply(future, 'Nouveau match refusé'):
+            # The robot drove a whole match since its last start sequence:
+            # that sequence no longer vouches for the pose.
+            with self._lock:
+                self._sequence = SequenceState()
             # The team puts the cord back while preparing the next match.
             self._set_cord(inserted=True)
 

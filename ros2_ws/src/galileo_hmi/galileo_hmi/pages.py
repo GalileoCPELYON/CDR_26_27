@@ -12,73 +12,78 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Which page the operator screen shows, and the way back: no Qt here."""
+"""Which page the operator screen shows, and in which order: no Qt here."""
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import List
+from typing import Dict, Optional, Tuple
 
 
 class Page(Enum):
     """Pages of the operator screen, with their title."""
 
-    HOME = 'Accueil'
-    PREPARATION = 'Préparation'
+    COLOUR = 'Couleur'
     STRATEGY = 'Stratégie'
-    MAP = 'Carte'
-    # Forced once armed: nothing else is reachable until the next match.
+    CALIBRATION = 'Recalage'
+    # Also forced once armed: nothing else is reachable until the next match.
     MATCH = 'Match'
+    # A tool, not a step: looked at whenever useful.
+    MAP = 'Carte'
+
+
+# The preparation, in the order it is done. The calibration comes last before
+# arming because any motion afterwards widens the envelope again (ADR-028).
+STEPS: Tuple[Page, ...] = (Page.COLOUR, Page.STRATEGY, Page.CALIBRATION, Page.MATCH)
+
+# What each page is for, in the operator's words, under its title.
+PURPOSE: Dict[Page, str] = {
+    Page.COLOUR: 'Le côté de la table où l’on joue. Tout le reste s’adapte par symétrie.',
+    Page.STRATEGY: 'Ce que le robot fera pendant le match. Le tracé montre son parcours.',
+    Page.CALIBRATION: 'Le robot touche les murs de son coin pour savoir où il est. '
+                      'À faire juste avant d’armer : tout déplacement l’annule.',
+    Page.MATCH: 'Armer fige le robot ; le match part quand on tire la tirette.',
+    Page.MAP: 'Où le robot croit être, avec sa marge d’erreur et ce que voit le LiDAR.',
+}
+
+
+def next_step(page: Page) -> Optional[Page]:
+    """Return the step after ``page``, None after the last one or for a tool."""
+    if page not in STEPS:
+        return None
+    index = STEPS.index(page) + 1
+    return STEPS[index] if index < len(STEPS) else None
 
 
 class Navigator:
     """
-    Page history of the screen.
+    Page on screen.
 
-    Opening a page pushes it, back pops it, home clears the history. Once the
-    match is armed the screen is locked on the match page (rules H.1: nobody
-    touches the robot any more); unlocking starts again from home.
+    Every page is one touch away in the side rail, so there is no history to
+    walk back. Once the match is armed the screen is locked on the match page
+    (rules H.1: nobody touches the robot any more); unlocking starts the
+    preparation again from its first step.
     """
 
     def __init__(self) -> None:
-        self._history: List[Page] = [Page.HOME]
+        self._page = STEPS[0]
         self._locked = False
 
     @property
     def current(self) -> Page:
-        return Page.MATCH if self._locked else self._history[-1]
+        return Page.MATCH if self._locked else self._page
 
     @property
     def locked(self) -> bool:
         return self._locked
 
-    @property
-    def can_go_back(self) -> bool:
-        return not self._locked and len(self._history) > 1
-
-    @property
-    def can_go_home(self) -> bool:
-        return not self._locked and self.current is not Page.HOME
-
     def go_to(self, page: Page) -> None:
-        """Show ``page``; the match page is only ever shown by the lock."""
-        if self._locked or page is Page.MATCH or page is self.current:
-            return
-        if page is Page.HOME:
-            self.home()
-            return
-        self._history.append(page)
-
-    def back(self) -> None:
-        if self.can_go_back:
-            self._history.pop()
-
-    def home(self) -> None:
+        """Show ``page``, unless the match holds the screen."""
         if not self._locked:
-            self._history = [Page.HOME]
+            self._page = page
 
     def set_locked(self, locked: bool) -> None:
         """Follow the match: locked from armed until a new match is prepared."""
         if self._locked and not locked:
-            self._history = [Page.HOME]
+            self._page = STEPS[0]
         self._locked = locked

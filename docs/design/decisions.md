@@ -734,18 +734,26 @@ cibles tactiles font au moins 60 px et l'interface tient dans 800 × 480. Le
 bringup simulation lance l'écran sur demande (`hmi:=true`), hors des processus
 critiques ; le bringup robot le lancera en plein écran quand il existera.
 
-**Amendement (septembre 2026) : écran ~7", organisé en pages.** Tout ne tient
-plus lisiblement sur une seule vue de 800 × 480. L'écran devient une pile de
-pages avec historique : un bandeau en haut (← retour, ⌂ accueil, titre, état du
-robot) et, **sur toutes les pages**, le bouton de match et l'arrêt logiciel en
-bas. Pages : **Accueil** (consigne du moment, tuiles), **Préparation**
-(couleur, séquence de départ), **Stratégie** (thème joué), **Carte** (pose
-estimée, LiDAR, stratégie superposée). Une fois armé, l'écran est **forcé** sur
-une page **Match** en lecture seule, avec la carte, jusqu'au nouveau match, qui
-le ramène à l'accueil. La navigation est une logique pure (`pages.py`), testée
-sans Qt comme le reste. Les pages Séquences et Actionneurs (ADR-031) s'y
-ajouteront.
-
+**Amendement (septembre 2026) : écran ~7", préparation guidée par étapes.**
+Tout ne tient plus lisiblement sur une seule vue de 800 × 480, et une pile de
+pages avec accueil et retour laissait l'opérateur deviner l'ordre et l'endroit
+où il se trouvait. L'écran suit donc la préparation **dans son ordre** : un rail
+à gauche liste les étapes numérotées **1 Couleur, 2 Stratégie, 3 Recalage,
+4 Match**, chacune avec un badge d'état (à faire, fait ✓, à revoir !) et un mot
+sur elle (« Jaune », « demo », « Fait · ± 0,4 cm », « 1 point à régler »),
+puis l'outil **Carte**, puis **ARRÊT**, toujours au même endroit. L'étape
+affichée est surlignée ; toute page est à une touche, sans historique, et
+chaque étape se termine par « Suivant : … → ». Le recalage vient **juste avant
+d'armer**, parce que tout mouvement ensuite rouvre l'enveloppe (ADR-028).
+Chaque page dit en une ligne à quoi elle sert et ne montre que les actions
+possibles maintenant. La page Match liste ce qui empêche d'armer, puis le
+bouton **Armer**. Une fois armé, l'écran est **forcé** sur Match, en lecture
+seule, avec la carte et le temps restant, jusqu'au nouveau match, qui ramène à
+l'étape 1. L'écran impose son **propre thème sombre** (style Fusion, palette et
+feuille de style), si bien que le thème du bureau, clair ou sombre, ne peut
+plus rendre un bouton illisible. L'état des étapes et la navigation sont des
+logiques pures (`screen_model.py`, `pages.py`), testées sans Qt. Les pages
+Séquences et Actionneurs (ADR-031) s'y ajouteront.
 
 ---
 

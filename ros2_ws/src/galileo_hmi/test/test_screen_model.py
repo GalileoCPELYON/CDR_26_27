@@ -27,6 +27,7 @@ from galileo_hmi.screen_model import (
     RobotState,
     SequenceState,
     Side,
+    StepState,
 )
 
 READY = RobotState(
@@ -99,9 +100,10 @@ def test_a_failure_is_translated_into_operator_advice() -> None:
     assert unknown.headline == 'Échec'
 
 
-def test_an_operator_notice_is_shown_while_waiting() -> None:
+def test_an_operator_notice_is_shown_apart_from_the_advice() -> None:
     view = present(READY, SequenceState(notice='Robot reposé près du coin bleu.'), Side.BLUE)
-    assert view.advice.endswith('Robot reposé près du coin bleu.')
+    assert view.notice == 'Robot reposé près du coin bleu.'
+    assert 'reposé' not in view.advice
 
 
 PREPARING = MatchInfo(MatchPhase.PREPARING, Side.BLUE, 100.0)
@@ -117,9 +119,11 @@ def test_arming_is_offered_only_without_blockers() -> None:
     blocked = replace(PREPARING, blockers=('tirette absente',))
     view = present(replace(READY, match=blocked), SequenceState(), Side.BLUE)
     assert view.match_action is MatchAction.ARM and not view.match_enabled
-    assert 'Pour armer : tirette absente.' in view.advice
+    assert view.blockers == ('tirette absente',)
+    assert view.match_headline == 'Pas encore prêt'
     view = present(replace(READY, match=PREPARING), SequenceState(), Side.BLUE)
     assert view.match_text == 'Armer' and view.match_enabled
+    assert view.match_headline == 'Prêt à armer' and view.blockers == ()
 
 
 def test_an_armed_robot_is_read_only_but_the_stop() -> None:
@@ -127,7 +131,7 @@ def test_an_armed_robot_is_read_only_but_the_stop() -> None:
     view = present(armed, SequenceState(), Side.BLUE)
     assert not (view.can_calibrate or view.can_relaunch or view.can_choose_side)
     assert not view.can_reset
-    assert view.headline == 'Armé'
+    assert view.match_headline == 'Armé'
     assert not view.match_enabled, 'a real cord starts the match, never the screen'
     sim = present(replace(armed, sim_start_cord=True), SequenceState(), Side.BLUE)
     assert sim.match_action is MatchAction.PULL_CORD and sim.match_enabled
@@ -136,14 +140,15 @@ def test_an_armed_robot_is_read_only_but_the_stop() -> None:
 def test_a_running_match_shows_its_time_left() -> None:
     running = replace(PREPARING, phase=MatchPhase.RUNNING, remaining=73.4)
     view = present(replace(READY, match=running), SequenceState(), Side.BLUE)
-    assert view.headline == 'Match en cours : 73 s'
+    assert view.match_headline == '73 s'
     assert view.match_text == 'Match : 73 s' and not view.match_enabled
 
 
 def test_a_finished_match_offers_a_new_one_and_says_why() -> None:
     finished = replace(PREPARING, phase=MatchPhase.FINISHED, remaining=0.0, end_reason=2)
     view = present(replace(READY, match=finished), SequenceState(), Side.BLUE)
-    assert view.headline == 'Match terminé : arrêt d’urgence'
+    assert view.match_headline == 'Match terminé'
+    assert 'arrêt d’urgence' in view.match_advice
     assert view.match_action is MatchAction.NEW_MATCH and view.match_enabled
 
 
@@ -179,3 +184,41 @@ def test_the_overlay_follows_the_side_being_played() -> None:
     assert [name for name, _ in view.overlay_route] == ['start', 'pile', 'start']
     yellow = present(replace(robot, match=None), SequenceState(), Side.YELLOW)
     assert yellow.overlay_route[1] == ('pile', (1.0, 1.0, 0.0))
+
+
+def test_each_step_says_how_far_it_is() -> None:
+    fresh = present(replace(READY, match=PREPARING), SequenceState(), Side.YELLOW)
+    assert fresh.colour_step.summary == 'Bleu', 'the match holds the side'
+    assert fresh.strategy_step.state is StepState.WARN, 'no strategy engine answers'
+    assert fresh.calibration_step.summary == 'À faire'
+    assert fresh.match_step.summary == 'Prêt à armer'
+    blocked = replace(PREPARING, blockers=('tirette absente', 'pose périmée'))
+    assert present(replace(READY, match=blocked), SequenceState(), Side.YELLOW
+                   ).match_step.summary == '2 points à régler'
+    chosen = replace(READY, strategies=('demo',), strategy='demo')
+    assert present(chosen, SequenceState(), Side.YELLOW).strategy_step.summary == 'demo'
+    assert present(READY, SequenceState(), Side.YELLOW).match_step.state \
+        is StepState.WARN, 'without galileo_match nothing can be armed'
+
+
+def test_the_calibration_step_is_done_only_while_its_session_lasts() -> None:
+    done = SequenceState(phase=Phase.SUCCEEDED, outcome_code=1, session_id='session-1')
+    view = present(READY, done, Side.YELLOW)
+    assert view.calibrated
+    assert view.calibration_step.state is StepState.DONE
+    assert view.calibration_step.summary == 'Fait · ± 4.0 cm'
+    restarted = present(replace(READY, session_id='session-2'), done, Side.YELLOW)
+    assert not restarted.calibrated and restarted.calibration_step.summary == 'À faire'
+    stale = present(replace(READY, pose_valid=False), done, Side.YELLOW)
+    assert not stale.calibrated
+    failed = replace(done, phase=Phase.FAILED, outcome_code=16)
+    assert present(READY, failed, Side.YELLOW).calibration_step.state is StepState.WARN
+    running = SequenceState(phase=Phase.RUNNING, session_id='session-1')
+    assert present(READY, running, Side.YELLOW).calibration_step.summary == 'En cours…'
+
+
+def test_during_the_match_its_step_shows_the_time_left() -> None:
+    running = replace(PREPARING, phase=MatchPhase.RUNNING, remaining=41.6)
+    view = present(replace(READY, match=running), SequenceState(), Side.BLUE)
+    assert view.match_step.summary == 'En cours · 42 s'
+    assert view.blockers == (), 'blockers only matter while preparing'
