@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -27,12 +28,14 @@
 #include "behaviortree_cpp/bt_factory.h"
 #include "galileo_interfaces/action/calibrate_start.hpp"
 #include "galileo_interfaces/action/navigate_to.hpp"
+#include "galileo_interfaces/action/run_sequence.hpp"
 #include "galileo_interfaces/msg/match_state.hpp"
 #include "galileo_interfaces/msg/motion_outcome.hpp"
 #include "galileo_interfaces/msg/pose2_d.hpp"
+#include "galileo_interfaces/msg/sequence_info.hpp"
 #include "galileo_interfaces/msg/strategy_state.hpp"
 #include "galileo_interfaces/srv/select_strategy.hpp"
-#include "galileo_strategy/leaves.hpp"
+#include "galileo_strategy/playbook.hpp"
 #include "galileo_strategy/robot.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
@@ -42,22 +45,16 @@ namespace galileo_strategy
 
 using galileo_interfaces::action::CalibrateStart;
 using NavigateAction = galileo_interfaces::action::NavigateTo;
+using galileo_interfaces::action::RunSequence;
 using galileo_interfaces::msg::MatchState;
 using galileo_interfaces::msg::MotionOutcome;
 using galileo_interfaces::msg::StrategyState;
 using galileo_interfaces::srv::SelectStrategy;
 using NavigateGoal = rclcpp_action::ClientGoalHandle<NavigateAction>;
+using SequenceGoal = rclcpp_action::ServerGoalHandle<RunSequence>;
 
 namespace
 {
-
-struct Theme
-{
-  std::string tree_file;
-  PointTable points;
-  // Places the tree visits, in order: shown on the operator screen.
-  std::vector<std::string> route;
-};
 
 PointTable load_points(rclcpp::Node & node, const std::string & root)
 {
@@ -86,18 +83,22 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
   return PointTable(names, poses);
 }
 
-// Every theme the bringup offers, each with its own places (ADR-030).
-std::map<std::string, Theme> load_themes(rclcpp::Node & node)
+// Every theme the bringup offers, each with its own places and sequences,
+// all checked now: a malformed tree or a misspelt place stops the bringup,
+// not the robot after the operator picked it (ADR-030, ADR-031).
+std::map<std::string, std::unique_ptr<Playbook>> load_themes(rclcpp::Node & node, Robot * robot)
 {
-  std::map<std::string, Theme> themes;
+  std::map<std::string, std::unique_ptr<Playbook>> themes;
   for (const auto & name : node.declare_parameter<std::vector<std::string>>(
       "themes.names", std::vector<std::string>{}))
   {
     const auto root = "themes." + name + ".";
     themes.emplace(
-      name, Theme{
-          node.declare_parameter<std::string>(root + "tree_file", ""),
-          load_points(node, root + "points."), {}});
+      name, std::make_unique<Playbook>(
+        robot, node.declare_parameter<std::string>(root + "tree_file", ""),
+        node.declare_parameter<std::vector<std::string>>(
+          root + "sequence_files", std::vector<std::string>{}),
+        load_points(node, root + "points.")));
   }
   if (themes.empty()) {
     throw std::invalid_argument("themes.names must list at least one theme");
@@ -117,7 +118,7 @@ class Strategy : public rclcpp::Node, public Robot
 public:
   Strategy()
   : rclcpp::Node("strategy"),
-    themes_(load_themes(*this)),
+    themes_(load_themes(*this, this)),
     theme_(declare_parameter<std::string>("theme", themes_.begin()->first))
   {
     if (themes_.count(theme_) == 0) {
@@ -127,21 +128,6 @@ public:
     if (!std::isfinite(tick_period) || tick_period <= 0.0) {
       throw std::invalid_argument("tick_period must be finite and positive");
     }
-    register_leaves(factory_, this);
-    // Every theme is built once now, so that a malformed tree or a misspelt
-    // place stops the bringup, not the robot after the operator picked it.
-    for (auto & [name, theme] : themes_) {
-      auto tree = factory_.createTreeFromFile(theme.tree_file);
-      theme.route = navigation_targets(tree);
-      const auto unknown = unknown_targets(tree, theme.points);
-      if (!unknown.empty()) {
-        std::string names;
-        for (const auto & place : unknown) {
-          names += (names.empty() ? "" : ", ") + place;
-        }
-        throw std::invalid_argument(theme.tree_file + " names unknown places: " + names);
-      }
-    }
     state_pub_ = create_publisher<StrategyState>(
       "strategy/state", rclcpp::QoS(1).reliable().transient_local());
     select_srv_ = create_service<SelectStrategy>(
@@ -149,6 +135,14 @@ public:
       [this](
         const SelectStrategy::Request::SharedPtr request,
         SelectStrategy::Response::SharedPtr response) {select(*request, *response);});
+    run_sequence_ = rclcpp_action::create_server<RunSequence>(
+      this, "strategy/run_sequence",
+      [](const rclcpp_action::GoalUUID &, std::shared_ptr<const RunSequence::Goal>) {
+        // Accepted to be answered: a refusal carries its reason in the result.
+        return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
+      },
+      [](const std::shared_ptr<SequenceGoal>) {return rclcpp_action::CancelResponse::ACCEPT;},
+      [this](const std::shared_ptr<SequenceGoal> goal) {start_sequence(goal);});
     navigate_ = rclcpp_action::create_client<NavigateAction>(this, "navigation/navigate_to");
     match_sub_ = create_subscription<MatchState>(
       "match/state", rclcpp::QoS(1).reliable().transient_local(),
@@ -169,12 +163,17 @@ public:
     if (!match_) {
       return 0.0;
     }
+    // Before the start the whole match lies ahead: a sequence played while
+    // preparing sees the time it would have at the start cord.
+    if (match_->state == MatchState::PREPARING) {
+      return match_->duration;
+    }
     return std::max(0.0, match_->duration - (match_time() - seconds(match_->started_at)));
   }
 
   Side side() const override {return side_;}
 
-  const PointTable & points() const override {return themes_.at(theme_).points;}
+  const PointTable & points() const override {return themes_.at(theme_)->points();}
 
   bool start_navigation(const Pose & target) override
   {
@@ -234,6 +233,9 @@ private:
     if (!match_ || match_->state != MatchState::PREPARING) {
       response.accepted = false;
       response.detail = "the strategy only changes while preparing the match";
+    } else if (sequence_) {
+      response.accepted = false;
+      response.detail = "a sequence is playing";
     } else if (themes_.count(request.theme) == 0) {
       response.accepted = false;
       response.detail = "unknown theme " + request.theme;
@@ -253,12 +255,18 @@ private:
       message.themes.push_back(name);
     }
     message.theme = theme_;
-    const auto & chosen = themes_.at(theme_);
-    message.route = chosen.route;
-    for (const auto & place : chosen.points.names()) {
+    const auto & chosen = *themes_.at(theme_);
+    message.route = chosen.route();
+    for (const auto & sequence : chosen.sequences()) {
+      galileo_interfaces::msg::SequenceInfo info;
+      info.name = sequence.name;
+      info.parameters = sequence.parameters;
+      message.sequences.push_back(info);
+    }
+    for (const auto & place : chosen.points().names()) {
       message.place_names.push_back(place);
       for (const auto side : {Side::kYellow, Side::kBlue}) {
-        const auto pose = chosen.points.find(side, place).value();
+        const auto pose = chosen.points().find(side, place).value();
         galileo_interfaces::msg::Pose2D wire;
         wire.x = pose.x;
         wire.y = pose.y;
@@ -269,8 +277,91 @@ private:
     state_pub_->publish(message);
   }
 
+  void start_sequence(const std::shared_ptr<SequenceGoal> & goal)
+  {
+    const auto & request = *goal->get_goal();
+    auto refuse = [&goal](const std::string & detail) {
+        auto result = std::make_shared<RunSequence::Result>();
+        result->code = RunSequence::Result::REFUSED;
+        result->detail = detail;
+        goal->abort(result);
+      };
+    // Only while preparing: once armed the robot is not touched (rules H.1),
+    // and during the match the match tree alone drives it.
+    if (!match_ || match_->state != MatchState::PREPARING) {
+      refuse("sequences only play while preparing the match");
+      return;
+    }
+    if (sequence_) {
+      refuse("another sequence is playing");
+      return;
+    }
+    if (request.parameters.size() != request.places.size()) {
+      refuse("one place per parameter");
+      return;
+    }
+    std::map<std::string, std::string> places;
+    for (std::size_t index = 0; index < request.parameters.size(); ++index) {
+      if (!places.emplace(request.parameters[index], request.places[index]).second) {
+        refuse("parameter " + request.parameters[index] + " given twice");
+        return;
+      }
+    }
+    try {
+      sequence_tree_ = std::make_unique<BT::Tree>(
+        themes_.at(theme_)->sequence_tree(request.sequence, places));
+    } catch (const std::invalid_argument & error) {
+      refuse(error.what());
+      return;
+    }
+    side_ = match_->side == CalibrateStart::Goal::SIDE_BLUE ? Side::kBlue : Side::kYellow;
+    sequence_ = goal;
+    RCLCPP_INFO(get_logger(), "Playing sequence %s", request.sequence.c_str());
+  }
+
+  void end_sequence(std::uint8_t code, const std::string & detail)
+  {
+    auto result = std::make_shared<RunSequence::Result>();
+    result->code = code;
+    result->detail = detail;
+    if (code == RunSequence::Result::SUCCEEDED) {
+      sequence_->succeed(result);
+    } else if (code == RunSequence::Result::CANCELED) {
+      sequence_->canceled(result);
+    } else {
+      sequence_->abort(result);
+    }
+    RCLCPP_INFO(get_logger(), "Sequence over: %s", detail.c_str());
+    sequence_tree_.reset();
+    sequence_.reset();
+  }
+
+  void tick_sequence()
+  {
+    if (!match_ || match_->state != MatchState::PREPARING) {
+      sequence_tree_->haltTree();
+      end_sequence(RunSequence::Result::INTERRUPTED, "the match left preparation");
+      return;
+    }
+    if (sequence_->is_canceling()) {
+      sequence_tree_->haltTree();
+      end_sequence(RunSequence::Result::CANCELED, "canceled");
+      return;
+    }
+    const auto status = sequence_tree_->tickOnce();
+    if (status == BT::NodeStatus::SUCCESS) {
+      end_sequence(RunSequence::Result::SUCCEEDED, "done");
+    } else if (status != BT::NodeStatus::RUNNING) {
+      end_sequence(RunSequence::Result::FAILED, "the sequence failed");
+    }
+  }
+
   void tick()
   {
+    if (sequence_) {
+      tick_sequence();
+      return;
+    }
     const bool running = match_ && match_->state == MatchState::RUNNING;
     if (!running) {
       if (tree_) {
@@ -287,8 +378,7 @@ private:
     }
     if (!tree_) {
       side_ = match_->side == CalibrateStart::Goal::SIDE_BLUE ? Side::kBlue : Side::kYellow;
-      tree_ = std::make_unique<BT::Tree>(
-        factory_.createTreeFromFile(themes_.at(theme_).tree_file));
+      tree_ = std::make_unique<BT::Tree>(themes_.at(theme_)->match_tree());
       RCLCPP_INFO(get_logger(), "Match started: playing %s", theme_.c_str());
     }
     const auto status = tree_->tickOnce();
@@ -300,13 +390,16 @@ private:
     }
   }
 
-  std::map<std::string, Theme> themes_;
+  std::map<std::string, std::unique_ptr<Playbook>> themes_;
   std::string theme_;
-  BT::BehaviorTreeFactory factory_;
   std::unique_ptr<BT::Tree> tree_;
+  // The one sequence the operator plays while preparing, if any.
+  std::shared_ptr<SequenceGoal> sequence_;
+  std::unique_ptr<BT::Tree> sequence_tree_;
   bool finished_ = false;
   Side side_ = Side::kYellow;
   std::optional<MatchState> match_;
+  rclcpp_action::Server<RunSequence>::SharedPtr run_sequence_;
   rclcpp_action::Client<NavigateAction>::SharedPtr navigate_;
   NavigateGoal::SharedPtr handle_;
   NavigationStatus status_ = NavigationStatus::kIdle;

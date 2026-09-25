@@ -476,7 +476,7 @@ rentre dans la salle du trône ; armer puis tirer la tirette depuis l'écran
 suffit pour le voir.
 
 Écrire un thème, c'est créer `ros2_ws/src/galileo_strategy/themes/<thème>/`
-avec deux fichiers :
+avec deux fichiers, et des séquences si besoin :
 
 - `points.yaml` : des lieux nommés **côté jaune** (`x`, `y`, `theta` en repère
   table). Le bleu est généré ; `start`, la pose de départ, existe toujours.
@@ -485,9 +485,40 @@ avec deux fichiers :
   `IsSide side="yellow|blue"` et les nœuds de contrôle standard
   (`Sequence`, `Fallback`, `ReactiveSequence`, `RetryUntilSuccessful`…).
 
+- `sequences/*.xml` (ADR-031) : des sous-arbres réutilisables — prendre des
+  blocs, les déposer — écrits et mis au point une fois. Chaque paramètre est un
+  lieu, déclaré dans le `<TreeNodesModel>` et lu en `{lieu}` ;
+  `tree.xml` les appelle par `<SubTree ID="AllerRetour" lieu="tour_a"/>`. Une
+  séquence ne reprend pas ses échecs : c'est `tree.xml` qui décide.
+
+```xml
+<root BTCPP_format="4">
+  <BehaviorTree ID="AllerRetour">
+    <Sequence>
+      <NavigateTo target="{lieu}"/>
+      <Wait seconds="1"/>
+      <NavigateTo target="start"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="AllerRetour"><input_port name="lieu"/></SubTree>
+  </TreeNodesModel>
+</root>
+```
+
 Les tests chargent chaque thème avec le vrai moteur et vérifient que chaque
-lieu nommé existe et laisse le robot pivoter ; un lieu mal orthographié
-arrête aussi le bringup au démarrage.
+lieu nommé existe et laisse le robot pivoter ; un lieu mal orthographié, un
+paramètre non déclaré ou oublié par l'arbre arrêtent aussi le bringup au
+démarrage.
+
+Pendant la préparation seulement, une séquence se joue seule, avec la couleur
+du match, pour la mettre au point sur la table (depuis un second terminal du
+conteneur qui fait tourner le bringup) :
+
+```bash
+ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequence \
+  "{sequence: AllerRetour, parameters: [lieu], places: [tour_a]}"
+```
 
 **Éditeur graphique**, dans le conteneur, depuis le dépôt :
 

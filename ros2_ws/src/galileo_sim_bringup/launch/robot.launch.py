@@ -424,6 +424,15 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     for name in themes:
         folder = os.path.join(themes_dir, name)
         strategy_themes[f'themes.{name}.tree_file'] = os.path.join(folder, 'tree.xml')
+        # Reusable subtrees of the theme (ADR-031); an empty list is left out,
+        # since a ROS parameter cannot be declared from one.
+        sequences = os.path.join(folder, 'sequences')
+        sequence_files = [
+            os.path.join(sequences, file) for file in sorted(os.listdir(sequences))
+            if file.endswith('.xml')
+        ] if os.path.isdir(sequences) else []
+        if sequence_files:
+            strategy_themes[f'themes.{name}.sequence_files'] = sequence_files
         strategy_themes.update({
             f'themes.{name}.{key}': value for key, value in
             config.strategy_parameters(os.path.join(folder, 'points.yaml')).items()

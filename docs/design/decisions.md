@@ -935,3 +935,48 @@ du thème (ADR-026).
 lease), actionneurs (Phase 5), adversaires (`galileo_perception`). L'arbre de
 démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour
 dans la salle du trône avant la fin (règle E.3).
+
+## ADR-031 — Séquences : sous-arbres réutilisables, mis au point seuls
+
+**Décision.** Une action de jeu qui revient (prendre des blocs, les déposer,
+se recaler) s'écrit **une fois**, comme une *séquence* : un sous-arbre
+BehaviorTree.CPP nommé, rangé dans `themes/<thème>/sequences/*.xml`.
+
+- **Paramètres = lieux.** Une séquence déclare ses paramètres dans le
+  `<TreeNodesModel>` standard (`<SubTree ID="…"><input_port name="lieu"/>`) et
+  les lit en `{lieu}`. Chaque paramètre reçoit un lieu nommé du thème ; rien
+  d'autre pour l'instant (pas de nombre saisi à l'écran).
+- **`tree.xml` l'appelle** par `<SubTree ID="PrendreBlocs" lieu="stock_2"/>`.
+- **Une séquence ne reprend pas ses échecs** : elle échoue dès qu'une feuille
+  échoue, et `tree.xml` décide des replis. Les séquences restent simples et
+  toutes les décisions de match restent lisibles au même endroit.
+- **Validée au démarrage, comme l'arbre** (`Playbook`) : chaque séquence est
+  construite seule, chaque paramètre remplacé par un lieu connu ; un lieu
+  inconnu, un paramètre lu sans être déclaré, un paramètre que l'arbre
+  n'envoie pas, deux séquences du même nom arrêtent le bringup. La route
+  affichée à l'écran suit les lieux passés aux séquences.
+- **Mise au point seule** : l'action `strategy/run_sequence` (`RunSequence`)
+  joue une séquence du thème choisi avec ses lieux, **seulement en
+  `PREPARING`**, avec la couleur du match ; le temps restant y vaut la durée
+  entière du match. Le moteur répond toujours par un résultat : `REFUSED`
+  (hors préparation, séquence ou lieu inconnu, paramètre manquant ou en trop,
+  autre séquence en cours), `FAILED`, `CANCELED`, ou `INTERRUPTED` si le match
+  quitte la préparation ; zéro réservé (ADR-023). Le thème ne change pas
+  pendant qu'une séquence joue. `StrategyState` liste les séquences du thème
+  et leurs paramètres pour l'écran.
+
+**Raisons.**
+- **Aucun concept nouveau dans le moteur** : BehaviorTree.CPP sait déjà
+  appeler un sous-arbre avec des ports ; le format reste lisible par Groot2.
+- **On teste une fois, on réutilise** : la même séquence tourne sur la table
+  pendant la préparation et dans le match, avec les mêmes feuilles.
+- **Pas de nouvelle autorité de mouvement** : une séquence jouée seule passe
+  par les mêmes feuilles, donc par la navigation et la permission `match`
+  (ADR-029) ; armer l'interrompt.
+
+**Suite prévue.** Petits mouvements et recalage en match relayés par
+`galileo_navigation`, seul détenteur de la lease (feuilles `Translate`,
+`Rotate`, `Recalibrate` ; lieux de recalage portant leur mur, miroité par
+`galileo_config`) ; actionneurs par nom et positions nommées de `robot.yaml`,
+en boucle ouverte ou fermée, refusés armé et après la fin ; pages Séquences et
+Actionneurs sur l'écran opérateur ; séquences dans l'éditeur.

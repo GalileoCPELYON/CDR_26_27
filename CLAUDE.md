@@ -61,6 +61,7 @@
 | ADR-028 | Enveloppe d'erreur : la séquence de départ réussie la **resserre** une fois garée ; en match, un contact sans capteur ne la réduit toujours pas. Borne HAL sim fondée sur des erreurs systématiques. |
 | ADR-029 | `galileo_match` : seule autorité couleur/chrono, **source de permission `match`** (mouvement refusé armé et après la fin) ; tirette publiée par le **HAL** (`StartCord`, zéro réservé). |
 | ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING` ; thème choisi à l'écran en préparation (`strategy/select`). |
+| ADR-031 | Séquences = sous-arbres BT paramétrés par des **lieux** (`themes/<thème>/sequences/`), appelés par `tree.xml` ; échec remonté à l'arbre ; validées au démarrage ; jouées seules par `strategy/run_sequence` **en `PREPARING` seulement**. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

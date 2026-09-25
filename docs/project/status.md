@@ -67,6 +67,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
   (`strategy/select`), jamais une fois armé.
+  **Séquences** (ADR-031) : sous-arbres paramétrés par des lieux, rangés dans
+  `themes/<thème>/sequences/`, appelables depuis `tree.xml` et validés au
+  démarrage ; `strategy/run_sequence` en joue une seule pendant la
+  préparation. Thème `demo` : séquence `AllerRetour(lieu)`. Acceptation
+  Gazebo : lieu inconnu refusé, `AllerRetour` jouée jusqu'à `tour_a` et
+  retour, match encore armable après, séquence refusée une fois armé. Pas
+  encore sur l'écran opérateur ni dans l'éditeur, qui ne réécrit que les
+  arbres sans séquence.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
   match l'empreinte entière dans la salle du trône, jugé sur la vérité
   terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.

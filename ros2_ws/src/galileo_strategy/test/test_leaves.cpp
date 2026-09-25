@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -22,6 +23,7 @@
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "galileo_strategy/leaves.hpp"
+#include "galileo_strategy/playbook.hpp"
 #include "galileo_strategy/robot.hpp"
 
 namespace galileo_strategy
@@ -207,7 +209,159 @@ TEST(ReturnHome, TheTourGivesWayToTheThroneRoomWhenTimeRunsShort)
   EXPECT_DOUBLE_EQ(robot.sent[1].x, 0.25);
 }
 
-TEST(Themes, EveryTreeLoadsWithTheLeaves)
+// Writes XML files for one test and removes them after it.
+class Files
+{
+public:
+  Files()
+  : folder_(std::filesystem::temp_directory_path() /
+      ("galileo_strategy_" + std::to_string(counter_++)))
+  {
+    std::filesystem::create_directories(folder_);
+  }
+  ~Files() {std::filesystem::remove_all(folder_);}
+
+  std::string write(const std::string & name, const std::string & trees)
+  {
+    const auto path = folder_ / name;
+    std::ofstream(path) << "<root BTCPP_format=\"4\" main_tree_to_execute=\"Main\">" <<
+      trees << "</root>";
+    return path.string();
+  }
+
+private:
+  static inline int counter_ = 0;
+  std::filesystem::path folder_;
+};
+
+const char kGoAndBack[] =
+  "<BehaviorTree ID=\"GoAndBack\"><Sequence>"
+  "<NavigateTo target=\"{place}\"/><NavigateTo target=\"start\"/>"
+  "</Sequence></BehaviorTree>"
+  "<TreeNodesModel><SubTree ID=\"GoAndBack\"><input_port name=\"place\"/></SubTree>"
+  "</TreeNodesModel>";
+
+std::string main_tree(const std::string & body)
+{
+  return "<BehaviorTree ID=\"Main\">" + body + "</BehaviorTree>";
+}
+
+TEST(ReadSequences, NamesEachSubtreeWithItsDeclaredParameters)
+{
+  Files files;
+  const auto sequences = read_sequences(
+    files.write("go.xml", kGoAndBack + main_tree("<AlwaysSuccess/>")));
+  ASSERT_EQ(sequences.size(), 2u);
+  EXPECT_EQ(sequences[0].name, "GoAndBack");
+  EXPECT_EQ(sequences[0].parameters, std::vector<std::string>{"place"});
+  EXPECT_TRUE(sequences[1].parameters.empty());
+}
+
+TEST(ReadSequences, RejectsWhatIsNotAPlaceParameterOfAKnownSubtree)
+{
+  Files files;
+  EXPECT_THROW(
+    read_sequences(files.write(
+      "out.xml", main_tree("<AlwaysSuccess/>") +
+      "<TreeNodesModel><SubTree ID=\"Main\"><output_port name=\"x\"/></SubTree>"
+      "</TreeNodesModel>")),
+    std::invalid_argument);
+  EXPECT_THROW(
+    read_sequences(files.write(
+      "orphan.xml", main_tree("<AlwaysSuccess/>") +
+      "<TreeNodesModel><SubTree ID=\"Ghost\"/></TreeNodesModel>")),
+    std::invalid_argument);
+  EXPECT_THROW(read_sequences(files.write("broken.xml", "<BehaviorTree")), std::invalid_argument);
+}
+
+TEST(Playbook, PlaysASequenceAloneAtTheGivenPlaceOfItsSide)
+{
+  Files files;
+  FakeRobot robot;
+  robot.playing = Side::kBlue;
+  Playbook playbook(
+    &robot, files.write("tree.xml", main_tree("<AlwaysSuccess/>")),
+    {files.write("go.xml", kGoAndBack)}, demo_points());
+  ASSERT_EQ(playbook.sequences().size(), 1u);
+  auto tree = playbook.sequence_tree("GoAndBack", {{"place", "tour_a"}});
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.status = NavigationStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.status = NavigationStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  ASSERT_EQ(robot.sent.size(), 2u);
+  EXPECT_DOUBLE_EQ(robot.sent[0].x, 2.1);
+  EXPECT_DOUBLE_EQ(robot.sent[1].x, 2.75);
+}
+
+TEST(Playbook, RefusesToPlayWithoutExactlyItsKnownPlaces)
+{
+  Files files;
+  FakeRobot robot;
+  Playbook playbook(
+    &robot, files.write("tree.xml", main_tree("<AlwaysSuccess/>")),
+    {files.write("go.xml", kGoAndBack)}, demo_points());
+  EXPECT_THROW(playbook.sequence_tree("GoAndBack", {}), std::invalid_argument);
+  EXPECT_THROW(
+    playbook.sequence_tree("GoAndBack", {{"place", "tuor_a"}}), std::invalid_argument);
+  EXPECT_THROW(
+    playbook.sequence_tree("GoAndBack", {{"place", "tour_a"}, {"speed", "start"}}),
+    std::invalid_argument);
+  EXPECT_THROW(playbook.sequence_tree("Main", {}), std::invalid_argument);
+  EXPECT_THROW(playbook.sequence_tree("Nothing", {}), std::invalid_argument);
+}
+
+TEST(Playbook, TheMatchTreeCallsSequencesAndShowsTheirPlacesOnTheRoute)
+{
+  Files files;
+  FakeRobot robot;
+  Playbook playbook(
+    &robot, files.write(
+      "tree.xml", main_tree(
+        "<Sequence><SubTree ID=\"GoAndBack\" place=\"tour_a\"/>"
+        "<NavigateTo target=\"tour_a\"/></Sequence>")),
+    {files.write("go.xml", kGoAndBack)}, demo_points());
+  EXPECT_EQ(playbook.route(), (std::vector<std::string>{"tour_a", "start", "tour_a"}));
+  auto tree = playbook.match_tree();
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.sent.size(), 1u);
+  EXPECT_DOUBLE_EQ(robot.sent[0].x, 0.9);
+}
+
+TEST(Playbook, EveryMistakeStopsTheStartup)
+{
+  Files files;
+  FakeRobot robot;
+  const auto go = files.write("go.xml", kGoAndBack);
+  const auto plain = files.write("tree.xml", main_tree("<AlwaysSuccess/>"));
+  const auto build = [&](const std::string & tree, const std::vector<std::string> & sequences) {
+      Playbook(&robot, tree, sequences, demo_points());
+    };
+  // A place the table lacks, given by the match tree or named by a sequence.
+  EXPECT_ANY_THROW(
+    build(
+      files.write("typo.xml", main_tree("<SubTree ID=\"GoAndBack\" place=\"tuor_a\"/>")),
+      {go}));
+  EXPECT_ANY_THROW(
+    build(
+      plain, {files.write(
+          "literal.xml",
+          "<BehaviorTree ID=\"Lost\"><NavigateTo target=\"nowhere\"/></BehaviorTree>")}));
+  // A parameter the tree forgets, or one the sequence reads undeclared.
+  EXPECT_ANY_THROW(
+    build(files.write("forgot.xml", main_tree("<SubTree ID=\"GoAndBack\"/>")), {go}));
+  EXPECT_ANY_THROW(
+    build(
+      plain, {files.write(
+          "undeclared.xml",
+          "<BehaviorTree ID=\"Stray\"><NavigateTo target=\"{there}\"/></BehaviorTree>")}));
+  // One name, one sequence.
+  EXPECT_ANY_THROW(build(plain, {go, files.write("again.xml", kGoAndBack)}));
+  EXPECT_ANY_THROW(
+    build(files.write("clash.xml", main_tree("<AlwaysSuccess/>") + kGoAndBack), {go}));
+}
+
+TEST(Themes, EveryTreeAndSequenceLoadsWithTheLeaves)
 {
   // Place names are checked against points.yaml by test_themes.py; here the
   // engine proves every node type and port of every theme exists.
@@ -218,6 +372,19 @@ TEST(Themes, EveryTreeLoadsWithTheLeaves)
     register_leaves(factory, &robot);
     EXPECT_NO_THROW(
         {
+          const auto sequences = theme.path() / "sequences";
+          if (std::filesystem::is_directory(sequences)) {
+            for (const auto & file : std::filesystem::directory_iterator(sequences)) {
+              factory.registerBehaviorTreeFromFile(file.path());
+              for (const auto & sequence : read_sequences(file.path())) {
+                auto blackboard = BT::Blackboard::create();
+                for (const auto & parameter : sequence.parameters) {
+                  blackboard->set(parameter, std::string("start"));
+                }
+                EXPECT_NE(factory.createTree(sequence.name, blackboard).rootNode(), nullptr);
+              }
+            }
+          }
           const auto tree = factory.createTreeFromFile(theme.path() / "tree.xml");
           EXPECT_NE(tree.rootNode(), nullptr);
     }) << theme.path();

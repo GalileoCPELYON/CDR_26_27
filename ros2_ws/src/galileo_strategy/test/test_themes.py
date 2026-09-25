@@ -13,7 +13,7 @@
 # limitations under the License.
 
 
-"""Every theme is complete: its tree only names places its points define."""
+"""Every theme is complete: its tree and sequences only name places its points define."""
 
 from pathlib import Path
 import xml.etree.ElementTree as ElementTree
@@ -29,7 +29,16 @@ def test_every_named_place_exists_and_fits_on_the_table(theme: str) -> None:
     config = load_project_config(*installed_config_paths())
     # Loading mirrors blue and rejects any place the robot could not turn at.
     names = config.strategy_parameters(str(THEMES / theme / 'points.yaml'))['points.names']
-    tree = ElementTree.parse(THEMES / theme / 'tree.xml')
-    targets = {node.get('target') for node in tree.iter('NavigateTo')}
-    assert targets, f'{theme} never moves'
-    assert targets <= set(names), f'{theme} names unknown places {targets - set(names)}'
+    files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]
+    trees = [ElementTree.parse(file) for file in files]
+    # A sequence's parameters, written {name}, get their place from its
+    # caller: the literal places, in a NavigateTo or a SubTree call, must exist.
+    targets = {
+        value for tree in trees for node in tree.iter()
+        for key, value in node.attrib.items()
+        if (node.tag, key) == ('NavigateTo', 'target')
+        or (node.tag == 'SubTree' and key not in ('ID', 'name', '_autoremap'))
+    }
+    literal = {target for target in targets if not target.startswith('{')}
+    assert literal, f'{theme} never moves'
+    assert literal <= set(names), f'{theme} names unknown places {literal - set(names)}'

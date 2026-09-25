@@ -17,6 +17,7 @@ set(msg_files
   "msg/DriveCommand.msg"
   "msg/StartCord.msg"
   "msg/MatchState.msg"
+  "msg/SequenceInfo.msg"
   "msg/StrategyState.msg"
 )
 set(srv_files
@@ -38,6 +39,7 @@ set(action_files
   "action/Recalibrate.action"
   "action/NavigateTo.action"
   "action/CalibrateStart.action"
+  "action/RunSequence.action"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

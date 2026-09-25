@@ -12,18 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Gazebo acceptance of the demo strategy: tour the table, end in the throne room."""
+"""Gazebo acceptance of the demo strategy: a sequence alone, then a whole match."""
 
 import math
 import os
 from pathlib import Path
 import sys
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 import unittest
 
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 from galileo_hal_contract_tests import wait_goal
+from galileo_interfaces.action import RunSequence
 from galileo_interfaces.msg import MatchState, StrategyState
 from galileo_interfaces.srv import SelectStrategy, SimSetStartCord
 from launch import LaunchDescription
@@ -31,6 +32,7 @@ from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 import launch_testing.actions
 import rclpy
+from rclpy.action import ActionClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -57,6 +59,27 @@ def generate_test_description() -> LaunchDescription:
 def _call(probe: SimulationProbe, client: Any, request: Any) -> Any:
     assert client.wait_for_service(timeout_sec=10.0), client.srv_name
     return wait_goal(probe, client.call_async(request), timeout=5.0)
+
+
+def _play(
+    probe: SimulationProbe, client: ActionClient, place: str,
+    watch: Callable[[], None] = lambda: None,
+) -> Any:
+    """Play the demo's AllerRetour sequence to ``place`` and return its result."""
+    goal = RunSequence.Goal()
+    goal.sequence = 'AllerRetour'
+    goal.parameters = ['lieu']
+    goal.places = [place]
+    handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
+    assert handle.accepted
+    result = handle.get_result_async()
+
+    def over() -> bool:
+        watch()
+        return bool(result.done())
+
+    probe.wait_for(over, 60.0, 'the end of the sequence')
+    return result.result().result
 
 
 def run_strategy() -> None:
@@ -91,6 +114,26 @@ def run_strategy() -> None:
             lambda: strategy[0] is not None and 'demo' in strategy[0].themes, 5.0,
             'the offered strategies',
         )
+        assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
+            ('AllerRetour', ['lieu']),
+        ]
+        # ADR-031: a sequence plays alone while preparing, with the match colour.
+        sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
+        assert sequences.wait_for_server(timeout_sec=10.0)
+        assert _play(probe, sequences, 'nowhere').code == RunSequence.Result.REFUSED
+        excursion = 0.0
+
+        def watch() -> None:
+            nonlocal excursion
+            here = true_pose(probe)
+            excursion = max(excursion, math.hypot(here.x - start.x, here.y - start.y))
+
+        played = _play(probe, sequences, 'tour_a', watch)
+        assert played.code == RunSequence.Result.SUCCEEDED, played.detail
+        assert excursion >= MIN_EXCURSION, f'the sequence only went {excursion:.2f} m away'
+        probe.wait_for(
+            lambda: not match[0].arm_blockers, 10.0, 'an armable match after the sequence',
+        )
         select = probe.create_client(SelectStrategy, 'strategy/select')
         choice = SelectStrategy.Request()
         choice.theme = 'demo'
@@ -98,6 +141,7 @@ def run_strategy() -> None:
         assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
         probe.wait_for(lambda: state() == MatchState.ARMED, 2.0, 'armed')
         assert not _call(probe, select, choice).accepted, 'frozen once armed'
+        assert _play(probe, sequences, 'tour_a').code == RunSequence.Result.REFUSED
         pull = SimSetStartCord.Request()
         pull.inserted = False
         assert _call(probe, probe.create_client(SimSetStartCord, 'sim/start_cord'), pull).accepted

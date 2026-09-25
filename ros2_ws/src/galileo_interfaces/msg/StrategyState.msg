@@ -11,3 +11,7 @@ string[] place_names             # dont `start`, la pose de départ
 galileo_interfaces/Pose2D[] yellow_places
 galileo_interfaces/Pose2D[] blue_places
 string[] route                   # lieux visés par l'arbre, dans l'ordre où il les parcourt
+
+# Séquences du thème joué, que l'écran propose de jouer seules pendant la
+# préparation (strategy/run_sequence, ADR-031).
+galileo_interfaces/SequenceInfo[] sequences

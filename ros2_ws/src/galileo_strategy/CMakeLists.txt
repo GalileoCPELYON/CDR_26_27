@@ -10,13 +10,17 @@ find_package(behaviortree_cpp REQUIRED)
 find_package(galileo_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
+find_package(tinyxml2 REQUIRED)
 
-# Leaves and point table: no ROS, so the tests drive them with a fake robot.
-add_library(${PROJECT_NAME}_leaves STATIC src/leaves.cpp src/points.cpp)
+# Leaves, point table and playbook: no ROS, so the tests drive them with a
+# fake robot.
+add_library(${PROJECT_NAME}_leaves STATIC src/leaves.cpp src/playbook.cpp src/points.cpp)
 target_compile_features(${PROJECT_NAME}_leaves PUBLIC cxx_std_17)
 target_include_directories(${PROJECT_NAME}_leaves PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(${PROJECT_NAME}_leaves PUBLIC behaviortree_cpp::behaviortree_cpp)
+target_link_libraries(${PROJECT_NAME}_leaves
+  PUBLIC behaviortree_cpp::behaviortree_cpp
+  PRIVATE tinyxml2::tinyxml2)
 
 add_executable(strategy src/strategy_node.cpp)
 target_link_libraries(strategy

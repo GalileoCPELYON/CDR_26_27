@@ -140,7 +140,13 @@ std::vector<std::string> navigation_targets(BT::Tree & tree)
       if (dynamic_cast<NavigateTo *>(node) == nullptr) {
         return;
       }
-      // Literal names only: a place read from the blackboard has no name here.
+      // A place a sequence reads from its parameters resolves through the
+      // blackboard; one no caller gives stays as written, e.g. "{place}".
+      const auto resolved = node->getInput<std::string>("target");
+      if (resolved) {
+        targets.push_back(resolved.value());
+        return;
+      }
       const auto & ports = static_cast<const BT::TreeNode *>(node)->config().input_ports;
       const auto target = ports.find("target");
       targets.push_back(target == ports.end() ? std::string() : target->second);
