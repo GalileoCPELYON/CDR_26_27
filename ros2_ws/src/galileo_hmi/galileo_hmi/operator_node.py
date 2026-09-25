@@ -232,7 +232,7 @@ class OperatorNode(Node):
         request = SelectStrategy.Request()
         request.theme = theme
         self._select_strategy.call_async(request).add_done_callback(
-            lambda future: self._on_match_reply(future, 'Stratégie refusée'),
+            lambda future: self._report(future, 'Stratégie refusée'),
         )
 
     def _on_match(self, message: MatchState) -> None:
@@ -303,7 +303,7 @@ class OperatorNode(Node):
             request = SetMatchSide.Request()
             request.side = int(side)
             self._set_side.call_async(request).add_done_callback(
-                lambda future: self._on_match_reply(future, 'Couleur refusée'),
+                lambda future: self._report(future, 'Couleur refusée'),
             )
         self._place_robot(side)
 
@@ -311,7 +311,7 @@ class OperatorNode(Node):
         """Forward the contextual match button; the match decides."""
         if action is MatchAction.ARM and self._arm.service_is_ready():
             self._arm.call_async(Trigger.Request()).add_done_callback(
-                lambda future: self._on_match_reply(future, 'Armement refusé'),
+                lambda future: self._report(future, 'Armement refusé'),
             )
         elif action is MatchAction.PULL_CORD:
             self._set_cord(inserted=False)
@@ -336,6 +336,10 @@ class OperatorNode(Node):
                 self._sequence = SequenceState()
             # The team puts the cord back while preparing the next match.
             self._set_cord(inserted=True)
+
+    def _report(self, future: Any, refusal: str) -> None:
+        """Say a refusal on the screen; a done callback returns nothing."""
+        self._on_match_reply(future, refusal)
 
     def _on_match_reply(self, future: Any, refusal: str) -> bool:
         response = future.result()

@@ -138,4 +138,4 @@ def test_no_blockers_are_reported_outside_preparation() -> None:
 def test_nonsense_configuration_is_rejected(name: str) -> None:
     values = {'duration': 100.0, 'max_position_bound': 0.03, name: 0.0}
     with pytest.raises(ValueError):
-        MatchCycle(**values)
+        MatchCycle(duration=values['duration'], max_position_bound=values['max_position_bound'])

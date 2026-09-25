@@ -38,7 +38,7 @@ class SimStartCord(Node):
     def __init__(self) -> None:
         super().__init__('sim_start_cord')
         # The team inserts the cord while preparing: a simulation starts there.
-        self._state = StartCord.INSERTED
+        self._state: int = StartCord.INSERTED
         self._publisher = self.create_publisher(
             StartCord, 'match_io/start_cord',
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
