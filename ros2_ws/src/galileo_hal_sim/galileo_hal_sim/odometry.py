@@ -17,8 +17,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import math
-from typing import Optional
+from typing import Optional, Tuple
 
 from galileo_config.geometry import compose_pose, inverse_pose, Pose
 
@@ -38,7 +37,9 @@ class OdometrySample:
     pose: Pose
     linear: float
     angular: float
-    planar_distance: float
+    # Change of the estimate in the odometry frame: the error envelope needs
+    # its direction, not only its length, to let systematic errors cancel.
+    displacement: Tuple[float, float]
 
 
 class DriftingOdometry:
@@ -54,9 +55,9 @@ class DriftingOdometry:
         previous = self._previous_truth
         if previous is None:
             self._previous_truth = truth
-            return OdometrySample(self._estimate, 0.0, 0.0, 0.0)
+            return OdometrySample(self._estimate, 0.0, 0.0, (0.0, 0.0))
         if elapsed <= 0.0:
-            return OdometrySample(self._estimate, 0.0, 0.0, 0.0)
+            return OdometrySample(self._estimate, 0.0, 0.0, (0.0, 0.0))
         self._previous_truth = truth
         step = compose_pose(inverse_pose(previous), truth)
         measured = Pose(
@@ -64,10 +65,11 @@ class DriftingOdometry:
             y=step.y * self._model.distance_scale,
             theta=step.theta + self._model.heading_drift_rate * elapsed,
         )
-        self._estimate = compose_pose(self._estimate, measured)
+        before = self._estimate
+        self._estimate = compose_pose(before, measured)
         return OdometrySample(
             pose=self._estimate,
             linear=measured.x / elapsed,
             angular=measured.theta / elapsed,
-            planar_distance=math.hypot(measured.x, measured.y),
+            displacement=(self._estimate.x - before.x, self._estimate.y - before.y),
         )

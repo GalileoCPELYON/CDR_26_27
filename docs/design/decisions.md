@@ -330,6 +330,11 @@ simulateur. Le garder sous la frontière HAL le confine au backend simulation.
 recalées sur les mesures du robot réel. Elles ne sont **pas** une spécification
 du capteur : leur rôle est de forcer les couches hautes à tolérer l'erreur.
 
+**Amendement (ADR-028).** Le profil par défaut est celui d'un robot étalonné
+(0,5 %, 0,03 °/s). Le profil pessimiste d'origine (2 %, 0,11 °/s) reste dans
+`odometry_stress.yaml`, activé par `odometry_stress:=true` : les acceptances qui
+prouvent qu'un recalage corrige une dérive réelle le demandent explicitement.
+
 ---
 
 ## ADR-020 — Sémantique de contact du recalage mur
@@ -492,7 +497,8 @@ séparées explicitement.
 surcourse dans une zone configurée autorise seulement `CONTACT_INFERRED`, après
 vérification du résidu normal et du cap. Une obstruction trop précoce ou de
 travers donne `CONTACT_UNCONFIRMED`. Recentrer la pose nominale ne réduit jamais
-l'enveloppe d'erreur antérieure. L'hypothèse historique « tout blocage est le mur
+l'enveloppe d'erreur antérieure. Seule exception, à la fin d'une séquence de
+départ réussie : voir ADR-028. L'hypothèse historique « tout blocage est le mur
 et fixe exactement le cap » est abandonnée. Les tests de vérité terrain prouvent
 le scénario simulé, pas l'identification d'un mur dans toutes les situations.
 
@@ -648,6 +654,9 @@ l'enveloppe déclarée le permet aussi. Le coin est l'écurie jaune : les PAMI y
 sont posés une fois la séquence partie. Le futur
 HAL CAN devra servir `InitializePose` avec la même sémantique.
 
+**Amendement (ADR-028).** Une fois garée, la séquence réussie redéclare la pose
+courante avec l'enveloppe serrée `calibrated` de `start_calibration.yaml`.
+
 
 ---
 
@@ -751,3 +760,57 @@ orientation finale. La ligne droite ne comporte plus de freinage puis relance
 au milieu. Des parcours avec plusieurs points traversants nécessiteront une
 action de suivi de trajectoire qui possède toute la route et gère sa vitesse
 aux virages ; enchaîner des `GoToPose` y recréerait le même problème.
+
+---
+
+## ADR-028 — Enveloppe d'erreur resserrée : départ garanti et erreurs systématiques
+
+**Décision.** Trois changements, qui amendent ADR-019, ADR-022 et ADR-025.
+1. **La séquence de départ garantit la pose qu'elle a construite.** Une fois
+   deux bords perpendiculaires accostés, chaque contact jugé cohérent avec
+   l'enveloppe qu'il corrigeait, et le robot garé à la pose de départ, elle
+   redéclare la pose courante au HAL (`InitializePose`) avec l'enveloppe
+   `calibrated` (2 cm, 0,02 rad, provisoires).
+2. **L'enveloppe du HAL simulation traite les erreurs du modèle comme
+   systématiques.** L'échelle de roue et le biais du gyroscope sont constants
+   pendant un match : leur effet dépend du déplacement plus que du chemin
+   parcouru, et un aller-retour se compense en grande partie. La borne suit le
+   déplacement D et le déplacement pondéré par le temps M depuis le dernier
+   réglage de l'enveloppe, avec des termes du second ordre et de glissement le
+   long du chemin. La borne historique, en longueur de chemin, reste calculée et
+   la plus serrée des deux est publiée.
+3. **La simulation représente par défaut un robot étalonné** (ADR-019 amendé).
+
+**Contexte.** Après deux allers-retours sur la table, l'écran opérateur montrait
+une enveloppe d'environ un demi-mètre alors que l'erreur réelle mesurée restait
+de quelques centimètres. Deux causes : l'incertitude de cap déclarée au coin
+(0,1 rad) ne diminuait jamais, puisqu'aucun contact sans capteur ne réduit
+l'enveloppe (ADR-022), et chaque mètre s'additionnait comme si l'erreur allait
+toujours dans le même sens. Une enveloppe aussi large n'informe plus personne.
+
+**Raisons.**
+- **Au départ, la séquence dispose de ce qui manque à un contact isolé.** Elle a
+  déclaré une enveloppe, l'a vue grandir, et a vérifié que les deux corrections
+  y tiennent. Un obstacle qui imiterait les deux bords à la fois, sur une table
+  préparée par l'opérateur, dans l'enveloppe déclarée, est l'hypothèse qu'elle
+  accepte. En match, un contact isolé reste régi par ADR-022.
+- **Déclarer une fois garé, pas contre le mur.** Une déclaration efface le
+  dernier contact, dont la navigation a besoin pour reculer droit avant de
+  pivoter.
+- **Une borne systématique reste une borne.** Sous le modèle d'erreur simulé,
+  `test_uncertainty.py` vérifie à chaque pas que l'erreur réelle reste dans
+  l'enveloppe, sur des allers-retours, des carrés, des parcours aléatoires avec
+  arrêts, avec ou sans recentrage, et sur les profils étalonné et pessimiste.
+  L'acceptance de la séquence de départ vérifie aussi, sur la vérité Gazebo, que
+  l'enveloppe serrée contient l'erreur réelle.
+
+**Alternatives rejetées.**
+- *Réduire seulement la dérive* : l'incertitude de cap héritée du coin continue
+  de dominer ; l'enveloppe ne perd qu'un tiers.
+- *Réduire l'enveloppe à chaque contact en match* : un PAMI ou un robot adverse
+  peuvent arrêter le robot ; c'est exactement ce qu'ADR-022 refuse.
+
+**On reviendrait dessus si** un capteur de contact réel (micro-rupteurs de
+pare-chocs) était ajouté : un contact confirmé pourrait alors réduire
+l'enveloppe à tout moment du match. Le futur HAL CAN publiera la borne issue de
+l'EKF du G474, pas ce modèle.

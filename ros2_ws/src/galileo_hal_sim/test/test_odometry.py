@@ -55,7 +55,7 @@ def test_perfect_sensors_reproduce_the_travelled_distance() -> None:
 
     assert sample.pose.x == pytest.approx(0.25)
     assert sample.linear == pytest.approx(12.5)
-    assert sample.planar_distance == pytest.approx(0.25)
+    assert sample.displacement == pytest.approx((0.25, 0.0))
 
 
 def test_scale_error_makes_the_robot_believe_it_travelled_further() -> None:
@@ -88,7 +88,7 @@ def test_heading_error_deflects_later_translations() -> None:
 
     assert sample.pose.x == pytest.approx(0.0, abs=1e-9)
     assert sample.pose.y == pytest.approx(1.0, abs=1e-9)
-    assert sample.planar_distance == pytest.approx(1.0)
+    assert sample.displacement == pytest.approx((0.0, 1.0), abs=1e-9)
 
 
 def test_lateral_motion_still_counts_towards_uncertainty() -> None:
@@ -98,7 +98,7 @@ def test_lateral_motion_still_counts_towards_uncertainty() -> None:
     sample = odometry.update(Pose(0.0, 0.4, 0.0), elapsed=1.0)
 
     assert sample.linear == pytest.approx(0.0)
-    assert sample.planar_distance == pytest.approx(0.4)
+    assert math.hypot(*sample.displacement) == pytest.approx(0.4)
 
 
 def test_repeated_timestamp_cannot_advance_the_estimate() -> None:

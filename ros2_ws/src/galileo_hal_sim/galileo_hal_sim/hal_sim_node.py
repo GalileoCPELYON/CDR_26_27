@@ -94,9 +94,11 @@ class HalSim(Node):
         self._motion = MotionState()
         self._command_sequence = 0
         self._source_reset = False
+        # The simulated error is exactly this deterministic model, so small
+        # margins suffice; test_uncertainty.py checks the envelope contains it.
         self._error_profile = {
-            'distance_fraction': abs(1.0 - 1.0 / self._error_model.distance_scale) + 0.01,
-            'heading_rate': abs(self._error_model.heading_drift_rate) + 0.001,
+            'distance_fraction': abs(self._error_model.distance_scale - 1.0) + 0.002,
+            'heading_rate': abs(self._error_model.heading_drift_rate) + 0.0001,
         }
         self._local_bounds = ErrorBounds(**self._error_profile)
         self._map_bounds = ErrorBounds(**self._error_profile)
@@ -291,8 +293,10 @@ class HalSim(Node):
             self._pose_monotonic = time.monotonic()
             self._latest_sample = sample
             self._latest_stamp = message.header.stamp
-            self._local_bounds.advance(sample.planar_distance, elapsed)
-            self._map_bounds.advance(sample.planar_distance, elapsed)
+            # Norms of odometry-frame displacements equal their table-frame
+            # norms: one rigid correction separates the two frames.
+            self._local_bounds.advance(*sample.displacement, elapsed)
+            self._map_bounds.advance(*sample.displacement, elapsed)
             self._invalid_odom_received = False
 
     def _publish_latest_public_pose(self) -> None:

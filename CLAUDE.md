@@ -56,6 +56,7 @@
 | ADR-024 | Le HAL publie ses serveurs d'action sur un timer dédié, hors du chemin de l'odométrie, et `READY` n'est annoncé qu'une fois les quatre créés. |
 | ADR-025 | Séquence de départ annexe : pose de coin **déclarée** au HAL (`InitializePose`), deux bords perpendiculaires, contact incohérent **rejeté**, orchestrée par `galileo_localization`. |
 | ADR-026 | Écran tactile opérateur `galileo_hmi` : Qt natif sur le Pi, client des interfaces publiques uniquement, **jamais** de départ de match ni de rôle de sûreté. |
+| ADR-028 | Enveloppe d'erreur : la séquence de départ réussie la **resserre** une fois garée ; en match, un contact sans capteur ne la réduit toujours pas. Borne HAL sim fondée sur des erreurs systématiques. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

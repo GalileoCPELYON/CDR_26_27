@@ -133,7 +133,7 @@ def _run_odometry_drift_check(probe: SimulationProbe) -> None:
     # The robot closes the loop on its own estimate, so it stops once it
     # believes it has arrived. An over-reading wheel therefore leaves it short
     # of the real distance by the configured scale error.
-    scale = hal_parameter('odometry', 'distance_scale')
+    scale = hal_parameter('odometry', 'distance_scale', stress=True)
     expected_excess = believed_travel * (scale - 1.0) / scale
     required = MIN_DETECTED_DRIFT_FRACTION * expected_excess
     assert believed_travel - true_travel >= required, (

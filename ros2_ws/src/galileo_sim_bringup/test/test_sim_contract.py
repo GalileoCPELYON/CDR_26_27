@@ -30,6 +30,7 @@ import launch_testing.actions
 sys.path.insert(0, str(Path(__file__).parent))
 
 from sim_contract_runner import run_simulation_contract  # noqa: E402
+from simulation_probe import ODOMETRY_STRESS  # noqa: E402
 
 
 @launch_testing.parametrize('start_side', ['yellow', 'blue'])
@@ -46,6 +47,7 @@ def generate_test_description(start_side: str) -> LaunchDescription:
             'gui': 'false',
             'hal_critical': 'false',
             'start_side': start_side,
+            **ODOMETRY_STRESS,
         }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])

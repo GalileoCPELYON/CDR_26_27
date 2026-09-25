@@ -149,19 +149,25 @@ def assert_gazebo_spawn(expected: Pose, tolerance: float = 0.005) -> None:
     )) <= tolerance, f'Gazebo spawned at {actual}, expected {expected}'
 
 
-def hal_parameter(*path: str) -> float:
+# Launch arguments of the acceptances that must prove a correction removes real
+# drift: a calibrated robot hardly drifts over their short routes (ADR-019).
+ODOMETRY_STRESS = {'odometry_stress': 'true'}
+
+
+def hal_parameter(*path: str, stress: bool = False) -> float:
     """Read a value the HAL is actually configured with."""
-    config_path = Path(
-        get_package_share_directory('galileo_hal_sim'),
-        'config',
-        'hal_sim.yaml',
-    )
-    with open(config_path, encoding='utf-8') as stream:
-        document = yaml.safe_load(stream)
-    value = document['/**/hal_sim']['ros__parameters']
-    for key in path:
-        value = value[key]
-    return float(value)
+    def lookup(name: str) -> object:
+        config_path = Path(get_package_share_directory('galileo_hal_sim'), 'config', name)
+        with open(config_path, encoding='utf-8') as stream:
+            value = yaml.safe_load(stream)['/**/hal_sim']['ros__parameters']
+        for key in path:
+            value = value[key]
+        return value
+
+    # The stress file overrides only the odometry model, as the launch layers it.
+    if stress and path[0] == 'odometry':
+        return float(lookup('odometry_stress.yaml'))  # type: ignore[arg-type]
+    return float(lookup('hal_sim.yaml'))  # type: ignore[arg-type]
 
 
 def believed_pose(probe: SimulationProbe) -> Pose:

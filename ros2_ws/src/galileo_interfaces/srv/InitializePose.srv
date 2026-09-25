@@ -1,4 +1,5 @@
-# Déclare la pose table d'un robot que l'opérateur vient de poser à la main.
+# Déclare la pose table d'un robot que l'opérateur vient de poser à la main,
+# ou que la séquence de départ vient de garantir par deux bords (ADR-028).
 # Toute la correction est réécrite dans map -> odom ; odom -> base_footprint
 # reste continu (ADR-012). La déclaration n'est pas une mesure : l'enveloppe
 # d'erreur publiée devient exactement celle fournie ici, et aucun contact n'est

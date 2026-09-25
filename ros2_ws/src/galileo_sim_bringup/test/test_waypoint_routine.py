@@ -29,6 +29,7 @@ import launch_testing.actions
 # path rather than relying on whatever PYTHONPATH the caller happens to have.
 sys.path.insert(0, str(Path(__file__).parent))
 
+from simulation_probe import ODOMETRY_STRESS  # noqa: E402
 from waypoint_routine_runner import run_waypoint_routine  # noqa: E402
 
 
@@ -54,6 +55,7 @@ def generate_test_description(
         launch_arguments={
             'gui': 'false',
             'start_side': start_side,
+            **ODOMETRY_STRESS,
         }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])

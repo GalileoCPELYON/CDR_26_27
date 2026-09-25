@@ -114,7 +114,9 @@ pose : des topics DDS différents n'offrent pas un ordre global de livraison.
 ## Déclaration de pose
 
 `localization/initialize` (`InitializePose`) déclare la pose table d'un robot
-posé à la main, avec l'enveloppe d'erreur que l'opérateur garantit. Toute la
+posé à la main, avec l'enveloppe d'erreur que l'opérateur garantit. La séquence
+de départ s'en sert aussi, une fois garée, pour garantir la pose qu'elle vient
+de construire sur deux bords (ADR-028). Toute la
 correction est réécrite dans `map -> odom` ; l'odométrie locale reste continue.
 La révision de correction est incrémentée, et le HAL ne répond qu'une fois la
 pose déclarée publiée. Comme après un recalage, l'appelant observe cette

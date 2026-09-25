@@ -216,7 +216,7 @@ def test_sensorless_recentering_preserves_previous_error_envelope() -> None:
     assert after.x + bounds.x >= before.x + 0.05
     assert bounds.y == 0.07
     assert bounds.theta >= abs(after.theta - before.theta) + 0.02
-    bounds.advance(-1.0, 2.0)
+    bounds.advance(-1.0, 0.0, 2.0)
     covariance = bounds.covariance()
     assert covariance[0] > 0.0 and covariance[35] > 0.0
     assert covariance[14] == 1e6

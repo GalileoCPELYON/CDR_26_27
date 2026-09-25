@@ -26,10 +26,13 @@
     # Erreur d'odométrie simulée. Elle existe pour que les couches supérieures
     # soient développées contre un robot qui se trompe, comme le vrai : sans
     # elle, le recalage mur (ADR-007) n'aurait jamais rien à corriger.
-    # Valeurs provisoires, à recaler sur les mesures du robot réel.
+    # Profil « robot calibré » : roues folles étalonnées à 0,5 % près et biais
+    # résiduel du gyroscope de 0,03 °/s après son étalonnage à l'arrêt.
+    # Valeurs provisoires, à recaler sur les mesures du robot réel. Le profil
+    # pessimiste des acceptances de dérive est odometry_stress.yaml.
     odometry:
-      distance_scale: 1.02
-      heading_drift_rate: 0.002
+      distance_scale: 1.005
+      heading_drift_rate: 0.0005
     # Profil d'accostage du recalage mur (ADR-020). Il appartient au backend,
     # jamais au goal (ADR-018) : c'est l'équivalent simulation de ce que le
     # firmware G474 possédera. contact_margin est ce qui rend la primitive

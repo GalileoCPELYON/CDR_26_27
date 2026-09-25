@@ -29,7 +29,7 @@ from galileo_interfaces.action import CalibrateStart
 from galileo_interfaces.msg import MotionOutcome
 import rclpy
 from rclpy.action import ActionClient
-from simulation_probe import gazebo_model_pose, SimulationProbe, true_pose
+from simulation_probe import believed_pose, gazebo_model_pose, SimulationProbe, true_pose
 import yaml  # type: ignore[import-untyped]
 
 
@@ -40,17 +40,20 @@ import yaml  # type: ignore[import-untyped]
 MISSION_TOLERANCE = 0.035
 MISSION_HEADING_TOLERANCE = 0.05
 SEQUENCE_TIMEOUT = 120.0
+# Growth the envelope may show between the declaration and this check, the
+# robot standing still meanwhile: only the gyro bias keeps adding up.
+ENVELOPE_GROWTH_ALLOWANCE = 0.005
 SPAWN_TIMEOUT = 20.0
 
 
-def _placement_envelope() -> tuple[float, float]:
-    """Read the envelope the sequence declares, which bounds the random spawn."""
+def _declared_envelope(name: str) -> tuple[float, float]:
+    """Read an envelope the sequence declares: at the corner, or once calibrated."""
     path = Path(
         get_package_share_directory('galileo_localization'), 'config', 'start_calibration.yaml',
     )
     with open(path, encoding='utf-8') as stream:
         document = yaml.safe_load(stream)
-    envelope = document['/**/start_calibration']['ros__parameters']['placement']
+    envelope = document['/**/start_calibration']['ros__parameters'][name]
     return float(envelope['position_bound']), float(envelope['heading_bound'])
 
 
@@ -108,12 +111,32 @@ def _calibrate(
     ]
     assert not outside, f'footprint leaves the start zone at {outside}; {report}'
 
+    # The completed sequence tightens the envelope, and it must still contain
+    # the truth: a tight envelope that lies would fool every later consumer.
+    position_bound, heading_bound = _declared_envelope('calibrated')
+    state = probe.localization
+    assert state is not None
+    believed = believed_pose(probe)
+    for axis, bound, error in (
+        ('x', state.error_bound_x, abs(believed.x - reached.x)),
+        ('y', state.error_bound_y, abs(believed.y - reached.y)),
+        ('theta', state.error_bound_theta,
+         abs(normalize_angle(believed.theta - reached.theta))),
+    ):
+        declared = heading_bound if axis == 'theta' else position_bound
+        assert bound <= declared + ENVELOPE_GROWTH_ALLOWANCE, (
+            f'{label}: {axis} envelope {bound:.4f} was not tightened to {declared:.4f}'
+        )
+        assert error <= bound, (
+            f'{label}: real {axis} error {error:.4f} lies outside the {bound:.4f} envelope'
+        )
+
 
 def run_start_calibration(start_side: str) -> None:
     """Calibrate from a random corner placement, then rerun from the estimate."""
     config = load_project_config(*installed_config_paths())
     nominal = config.field.corner_placement(start_side)
-    position_bound, heading_bound = _placement_envelope()
+    position_bound, heading_bound = _declared_envelope('placement')
 
     spawn = _actual_spawn()
     assert abs(spawn.x - nominal.x) <= position_bound + 0.005, (spawn, nominal)

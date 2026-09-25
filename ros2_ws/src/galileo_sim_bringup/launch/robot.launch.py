@@ -177,6 +177,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if lidar_value not in ('true', 'false'):
         raise RuntimeError("lidar must be exactly 'true' or 'false'")
     lidar = lidar_value == 'true'
+    odometry_stress = LaunchConfiguration('odometry_stress').perform(context).lower()
+    if odometry_stress not in ('true', 'false'):
+        raise RuntimeError("odometry_stress must be exactly 'true' or 'false'")
     if hmi_value not in ('true', 'false'):
         raise RuntimeError("hmi must be exactly 'true' or 'false'")
     if placement not in ('start', 'corner'):
@@ -342,6 +345,11 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         ],
     )
     controller_config = os.path.join(hal_share, 'config', 'hal_sim.yaml')
+    # Layered after hal_sim.yaml: only the odometry error model changes.
+    odometry_overrides = (
+        [os.path.join(hal_share, 'config', 'odometry_stress.yaml')]
+        if odometry_stress == 'true' else []
+    )
     watchdog = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_hal_sim',
@@ -358,6 +366,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[
             controller_config,
+            *odometry_overrides,
             config.hal_parameters(start_side),
             {'frames.map': frame_prefix + 'map',
              'frames.odom': frame_prefix + 'odom',
@@ -553,6 +562,12 @@ def generate_launch_description() -> LaunchDescription:
                 'hmi',
                 default_value='false',
                 description='open the operator touch screen in a window',
+            ),
+            DeclareLaunchArgument(
+                'odometry_stress',
+                default_value='false',
+                description='simulate an uncalibrated robot (2 % scale, 0.11 deg/s '
+                'gyro bias) instead of a calibrated one, see odometry_stress.yaml',
             ),
             DeclareLaunchArgument(
                 'lidar',

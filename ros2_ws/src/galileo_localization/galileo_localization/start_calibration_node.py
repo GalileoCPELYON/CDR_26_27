@@ -54,6 +54,7 @@ PLACEMENTS = (CalibrateStart.Goal.PLACED_AT_CORNER, CalibrateStart.Goal.KEEP_EST
 FLOAT_PARAMETERS = (
     'field.length_x', 'field.width_y', 'robot.footprint_radius',
     'placement.position_bound', 'placement.heading_bound',
+    'calibrated.position_bound', 'calibrated.heading_bound',
     'consistency.position_margin', 'consistency.heading_margin',
     'consistency.heading_agreement', 'timeout',
     'transport_timeout', 'pose_timeout', 'lease_duration', 'result_grace',
@@ -158,6 +159,11 @@ class StartCalibration(Node):
             heading_agreement=value('consistency.heading_agreement'),
         )
         validate_consistency_config(self._consistency)
+        self._calibrated_position_bound = value('calibrated.position_bound')
+        self._calibrated_heading_bound = value('calibrated.heading_bound')
+        if (self._calibrated_position_bound > self._consistency.placement_position_bound
+                or self._calibrated_heading_bound > self._consistency.placement_heading_bound):
+            raise ValueError('a completed sequence cannot vouch for less than a hand placement')
         self._plans: Dict[int, StartPlan] = {}
         for constant, side in SIDES.items():
             def pose(name: str, side: str = side) -> Pose:
@@ -303,7 +309,10 @@ class StartCalibration(Node):
         if run.goal.request.placement == CalibrateStart.Goal.PLACED_AT_CORNER:
             self._feedback(run, CalibrateStart.Feedback.STEP_DECLARE_PLACEMENT, 0, 0, count)
             await self._acquire(run)
-            await self._await_revision(run, await self._declare(run, plan.placement))
+            await self._await_revision(run, await self._declare(
+                run, plan.placement, self._consistency.placement_position_bound,
+                self._consistency.placement_heading_bound,
+            ))
             await self._release(run)
 
         heading_fixed = False
@@ -354,7 +363,21 @@ class StartCalibration(Node):
         code, detail = await self._navigate_to(run, plan.start)
         if code != MotionOutcome.SUCCEEDED:
             return code, f'start pose: {detail}'
-        return MotionOutcome.SUCCEEDED, 'calibrated on two edges and parked at the start pose'
+        # Two perpendicular edges, each judged consistent with the envelope it
+        # corrected, now vouch for the pose (ADR-022 amendment). Declared once
+        # parked: a declaration forgets the last contact, which navigation
+        # still needs to back away from a wall before turning.
+        await self._acquire(run)
+        parked = self._require_state()
+        await self._await_revision(run, await self._declare(
+            run, Pose(parked.pose.x, parked.pose.y, parked.pose.theta),
+            self._calibrated_position_bound, self._calibrated_heading_bound,
+        ))
+        await self._release(run)
+        return (
+            MotionOutcome.SUCCEEDED,
+            'calibrated on two edges, parked at the start pose, envelope tightened',
+        )
 
     def _require_state(self) -> LocalizationState:
         state = self._snapshot()
@@ -448,14 +471,14 @@ class StartCalibration(Node):
         if not reply.accepted:
             raise SequenceStopped(MotionOutcome.AUTHORITY_LOST, 'motion lease was lost')
 
-    async def _declare(self, run: SequenceRun, placement: Pose) -> int:
+    async def _declare(
+        self, run: SequenceRun, pose: Pose, position_bound: float, heading_bound: float,
+    ) -> int:
         request = InitializePose.Request()
-        request.pose.x, request.pose.y, request.pose.theta = (
-            placement.x, placement.y, placement.theta,
-        )
-        request.error_bound_x = self._consistency.placement_position_bound
-        request.error_bound_y = self._consistency.placement_position_bound
-        request.error_bound_theta = self._consistency.placement_heading_bound
+        request.pose.x, request.pose.y, request.pose.theta = pose.x, pose.y, pose.theta
+        request.error_bound_x = position_bound
+        request.error_bound_y = position_bound
+        request.error_bound_theta = heading_bound
         request.session_id = run.session
         request.lease_id = run.lease
         # The HAL replies once the declared pose is on the wire, which takes
@@ -466,7 +489,7 @@ class StartCalibration(Node):
         )
         if not reply.accepted or reply.session_id != run.session:
             raise SequenceStopped(
-                MotionOutcome.HAL_REJECTED, f'placement declaration: {reply.detail}',
+                MotionOutcome.HAL_REJECTED, f'pose declaration: {reply.detail}',
             )
         return int(reply.correction_revision)
 

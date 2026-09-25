@@ -14,11 +14,18 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Odométrie simulée qui dérive** (erreur d'échelle + biais de gyroscope,
   déterministe) : la vérité terrain Gazebo n'est jamais republiée, si bien que
   les couches supérieures sont développées contre un robot qui se trompe sur sa
-  position, comme le vrai. Voir ADR-019.
+  position, comme le vrai. Voir ADR-019. Profil par défaut d'un robot
+  étalonné (0,5 %, 0,03 °/s) ; le profil pessimiste (2 %, 0,11 °/s) sert aux
+  acceptances de dérive via `odometry_stress:=true` (ADR-028).
+- **Enveloppe d'erreur fondée sur des erreurs systématiques** : un aller-retour
+  se compense au lieu de s'additionner ; environ ±11 cm après deux
+  allers-retours de table en profil étalonné, au lieu d'un demi-mètre. Un test
+  vérifie à chaque pas que l'erreur réelle du modèle reste dedans (ADR-028).
 - **Accostage sensorless borné** : approche lente avec surcourse dans les zones
   configurées, rejet des blocages précoces ou de travers, correction nominale
   `CONTACT_INFERRED`. Un mur n'est pas identifié par le blocage seul ; aucune
-  réduction d'incertitude n'est revendiquée. Voir ADR-022.
+  réduction d'incertitude n'est revendiquée, sauf à la fin d'une séquence de
+  départ réussie. Voir ADR-022 et ADR-028.
 - **Localisation cohérente** : pose table, correction, session, révision, date
   source et enveloppes d'erreur dans `localization/state`. Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
@@ -80,11 +87,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   le robot posé à l'œil près du coin de table déclare cette pose au HAL
   (`localization/initialize`), accoste le bord sud puis le bord de sa couleur,
   rejette un contact que l'enveloppe déclarée ne peut pas expliquer
-  (`CALIBRATION_INCONSISTENT`), puis se gare à la pose de départ. Relançable
+  (`CALIBRATION_INCONSISTENT`), puis se gare à la pose de départ et y
+  redéclare sa pose avec l'enveloppe serrée `calibrated` (ADR-028). Relançable
   depuis l'estimation courante (`KEEP_ESTIMATE`) ou après avoir reposé le robot.
   Acceptation Gazebo sur les deux couleurs, depuis une pose d'apparition tirée
   au hasard dans l'enveloppe déclarée, puis relance : jugée sur la vérité
-  terrain, pose atteinte et empreinte entière dans la zone à chaque fois.
+  terrain, pose atteinte et empreinte entière dans la zone à chaque fois, et
+  enveloppe serrée qui contient bien l'erreur réelle.
 - **Écran opérateur** `galileo_hmi` (ADR-026), dans une fenêtre en simulation
   (`hmi:=true`) : état du HAL et pose, choix de la couleur, séquence de départ
   depuis le coin ou relance, étape en cours, échec traduit en consigne, arrêt
@@ -119,7 +128,8 @@ stub ne doit annoncer une capacité absente.
 
 Ces chiffres viennent de l'acceptation headless et se recalculeront le jour où
 les valeurs provisoires de `hal_sim.yaml` seront remplacées par des mesures du
-robot réel. Ils ne sont pas une spécification.
+robot réel. Ils ne sont pas une spécification. Ils ont été relevés avec le
+profil d'odométrie pessimiste, que ces acceptances utilisent toujours.
 
 | Grandeur | Valeur observée |
 |---|---|
