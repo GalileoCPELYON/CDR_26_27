@@ -1,0 +1,11 @@
+# Petit mouvement en ligne droite pour une stratégie : navigation -> Translate
+# du HAL, sous la lease de navigation (ADR-032). Refusé si la pose d'arrivée
+# ne laisse plus pivoter le robot dans l'aire de jeu.
+# Goal
+float32 distance            # m, signé (+ avant / - arrière), cap conservé
+float32 timeout             # budget total en secondes monotones ; 0 = défaut
+---
+# Result
+galileo_interfaces/MotionOutcome outcome
+---
+# Feedback

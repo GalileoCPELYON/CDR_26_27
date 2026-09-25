@@ -33,18 +33,26 @@ struct Pose
   double theta;
 };
 
+// In the walls arrays, a place that names no edge: NO_WALL of galileo_config.
+constexpr int kNoWall = -1;
+
 // Named places of a theme, for both colours. Mirroring happens once, in
-// galileo_config, before the values reach this table (ADR-006).
+// galileo_config, before the values reach this table (ADR-006). A place may
+// also name the edge to recalibrate against from it (ADR-032), mirrored too.
 class PointTable
 {
 public:
   // Build from the parallel arrays galileo_config generates; throws
-  // std::invalid_argument on any length mismatch or duplicate name.
+  // std::invalid_argument on any length mismatch, duplicate name or unknown
+  // edge. Without walls, no place names an edge.
   PointTable(
     const std::vector<std::string> & names,
-    const std::map<Side, std::vector<Pose>> & poses);
+    const std::map<Side, std::vector<Pose>> & poses,
+    const std::map<Side, std::vector<int>> & walls = {});
 
   std::optional<Pose> find(Side side, const std::string & name) const;
+  // Recalibrate wall constant of the place's edge, if it names one.
+  std::optional<int> wall(Side side, const std::string & name) const;
   bool contains(const std::string & name) const;
   // Names in the order the theme lists them.
   const std::vector<std::string> & names() const {return names_;}
@@ -52,9 +60,10 @@ public:
 private:
   std::vector<std::string> names_;
   std::map<Side, std::map<std::string, Pose>> poses_;
+  std::map<Side, std::map<std::string, int>> walls_;
 };
 
-enum class NavigationStatus { kIdle, kRunning, kSucceeded, kFailed };
+enum class MotionStatus { kIdle, kRunning, kSucceeded, kFailed };
 
 // Everything the leaves may ask of the robot. The ROS node implements it; the
 // tests use a fake, so no leaf ever depends on a transport.
@@ -67,10 +76,17 @@ public:
   virtual double remaining() const = 0;
   virtual Side side() const = 0;
   virtual const PointTable & points() const = 0;
-  // Starts one route; returns false when it could not even be sent.
+  // One motion at a time, whichever kind: each start returns false when it
+  // could not even be sent, and a new start replaces the one before.
   virtual bool start_navigation(const Pose & target) = 0;
-  virtual NavigationStatus navigation_status() const = 0;
-  virtual void cancel_navigation() = 0;
+  // Straight, heading kept: + forward, - backward (ADR-032).
+  virtual bool start_translation(double distance) = 0;
+  // On the spot, relative to the current heading, counterclockwise positive.
+  virtual bool start_rotation(double angle) = 0;
+  // Reach `approach`, dock `wall`, and keep the contact only if believable.
+  virtual bool start_recalibration(const Pose & approach, int wall) = 0;
+  virtual MotionStatus motion_status() const = 0;
+  virtual void cancel_motion() = 0;
 };
 
 }  // namespace galileo_strategy

@@ -13,3 +13,4 @@ points:
   lieu_5: {x: 0.850, y: 0.430, theta: 2.3562}
   lieu_6: {x: 0.750, y: 0.240, theta: -1.5708}
   lieu_7: {x: 0.250, y: 0.640, theta: -1.5708}
+  recal_ouest: {x: 0.400, y: 1.400, theta: 3.1416, wall: west}

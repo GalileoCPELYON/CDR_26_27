@@ -19,6 +19,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "behaviortree_cpp/bt_factory.h"
@@ -33,10 +34,12 @@ namespace
 
 PointTable demo_points()
 {
+  // Recalibrate wall constants: 3 is west, mirrored to 2, east.
   return PointTable(
-    {"start", "tour_a"},
-    {{Side::kYellow, {{0.25, 1.0, 0.0}, {0.9, 1.4, 0.0}}},
-      {Side::kBlue, {{2.75, 1.0, 3.14}, {2.1, 1.4, 3.14}}}});
+    {"start", "tour_a", "recal"},
+    {{Side::kYellow, {{0.25, 1.0, 0.0}, {0.9, 1.4, 0.0}, {0.4, 1.0, 3.14}}},
+      {Side::kBlue, {{2.75, 1.0, 3.14}, {2.1, 1.4, 3.14}, {2.6, 1.0, 0.0}}}},
+    {{Side::kYellow, {kNoWall, kNoWall, 3}}, {Side::kBlue, {kNoWall, kNoWall, 2}}});
 }
 
 class FakeRobot : public Robot
@@ -49,23 +52,47 @@ public:
   bool start_navigation(const Pose & target) override
   {
     sent.push_back(target);
-    status = accept ? NavigationStatus::kRunning : NavigationStatus::kIdle;
-    return accept;
+    return started();
   }
-  NavigationStatus navigation_status() const override {return status;}
-  void cancel_navigation() override
+  bool start_translation(double distance) override
+  {
+    moves.push_back({"translate", distance});
+    return started();
+  }
+  bool start_rotation(double angle) override
+  {
+    moves.push_back({"rotate", angle});
+    return started();
+  }
+  bool start_recalibration(const Pose & approach, int wall) override
+  {
+    sent.push_back(approach);
+    walls.push_back(wall);
+    return started();
+  }
+  MotionStatus motion_status() const override {return status;}
+  void cancel_motion() override
   {
     ++cancels;
-    status = NavigationStatus::kIdle;
+    status = MotionStatus::kIdle;
   }
 
   double clock = 0.0;
   Side playing = Side::kYellow;
   PointTable table = demo_points();
   bool accept = true;
-  NavigationStatus status = NavigationStatus::kIdle;
+  MotionStatus status = MotionStatus::kIdle;
   std::vector<Pose> sent;
+  std::vector<std::pair<std::string, double>> moves;
+  std::vector<int> walls;
   int cancels = 0;
+
+private:
+  bool started()
+  {
+    status = accept ? MotionStatus::kRunning : MotionStatus::kIdle;
+    return accept;
+  }
 };
 
 BT::Tree tree_from(const std::string & body, FakeRobot & robot, BT::BehaviorTreeFactory & factory)
@@ -96,13 +123,13 @@ TEST(NavigateTo, SendsThePoseOfItsSideAndFollowsTheRoute)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.sent.size(), 1u);
   EXPECT_DOUBLE_EQ(robot.sent[0].x, 2.1);
-  robot.status = NavigationStatus::kSucceeded;
+  robot.status = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
 }
 
 TEST(NavigateTo, FailsOnAnyRouteThatDidNotArrive)
 {
-  for (const auto outcome : {NavigationStatus::kFailed, NavigationStatus::kIdle}) {
+  for (const auto outcome : {MotionStatus::kFailed, MotionStatus::kIdle}) {
     FakeRobot robot;
     BT::BehaviorTreeFactory factory;
     auto tree = tree_from("<NavigateTo target=\"tour_a\"/>", robot, factory);
@@ -183,7 +210,7 @@ TEST(NavigationTargets, ListsPlacesInVisitOrder)
     robot, factory);
   EXPECT_EQ(
     navigation_targets(tree), (std::vector<std::string>{"tour_a", "start", "tour_a"}));
-  EXPECT_EQ(robot.table.names(), (std::vector<std::string>{"start", "tour_a"}));
+  EXPECT_EQ(robot.table.names(), (std::vector<std::string>{"start", "tour_a", "recal"}));
 }
 
 TEST(ReturnHome, TheTourGivesWayToTheThroneRoomWhenTimeRunsShort)
@@ -207,6 +234,69 @@ TEST(ReturnHome, TheTourGivesWayToTheThroneRoomWhenTimeRunsShort)
   EXPECT_EQ(robot.cancels, 1);
   ASSERT_EQ(robot.sent.size(), 2u);
   EXPECT_DOUBLE_EQ(robot.sent[1].x, 0.25);
+}
+
+TEST(PointTable, KeepsTheEdgeOfEachSideAndRejectsNonsense)
+{
+  const auto table = demo_points();
+  EXPECT_EQ(table.wall(Side::kYellow, "recal"), 3);
+  EXPECT_EQ(table.wall(Side::kBlue, "recal"), 2);
+  EXPECT_FALSE(table.wall(Side::kYellow, "tour_a"));
+  EXPECT_THROW(
+    PointTable(
+      {"a"}, {{Side::kYellow, {{0, 0, 0}}}, {Side::kBlue, {{0, 0, 0}}}},
+      {{Side::kYellow, {7}}}),
+    std::invalid_argument);
+}
+
+TEST(Translate, SendsItsDistanceOnEitherSide)
+{
+  FakeRobot robot;
+  robot.playing = Side::kBlue;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<Translate distance=\"-0.1\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.moves.size(), 1u);
+  EXPECT_DOUBLE_EQ(robot.moves[0].second, -0.1);
+  robot.status = MotionStatus::kFailed;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+}
+
+TEST(Rotate, BlueTurnsTheOtherWay)
+{
+  for (const auto side : {Side::kYellow, Side::kBlue}) {
+    FakeRobot robot;
+    robot.playing = side;
+    BT::BehaviorTreeFactory factory;
+    auto tree = tree_from("<Rotate angle=\"1.5\"/>", robot, factory);
+    tree.tickOnce();
+    ASSERT_EQ(robot.moves.size(), 1u);
+    EXPECT_DOUBLE_EQ(robot.moves[0].second, side == Side::kBlue ? -1.5 : 1.5);
+    robot.status = MotionStatus::kSucceeded;
+    EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  }
+}
+
+TEST(Recalibrate, DocksTheMirroredEdgeFromItsPlaceAndCancelsWhenHalted)
+{
+  FakeRobot robot;
+  robot.playing = Side::kBlue;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<Recalibrate target=\"recal\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.walls, std::vector<int>{2});
+  EXPECT_DOUBLE_EQ(robot.sent[0].x, 2.6);
+  tree.haltTree();
+  EXPECT_EQ(robot.cancels, 1);
+}
+
+TEST(Recalibrate, APlaceWithoutEdgeFails)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<Recalibrate target=\"tour_a\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(targets_without_wall(tree, robot.table), std::vector<std::string>{"tour_a"});
 }
 
 // Writes XML files for one test and removes them after it.
@@ -285,9 +375,9 @@ TEST(Playbook, PlaysASequenceAloneAtTheGivenPlaceOfItsSide)
   ASSERT_EQ(playbook.sequences().size(), 1u);
   auto tree = playbook.sequence_tree("GoAndBack", {{"place", "tour_a"}});
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.status = NavigationStatus::kSucceeded;
+  robot.status = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.status = NavigationStatus::kSucceeded;
+  robot.status = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
   ASSERT_EQ(robot.sent.size(), 2u);
   EXPECT_DOUBLE_EQ(robot.sent[0].x, 2.1);
@@ -328,6 +418,25 @@ TEST(Playbook, TheMatchTreeCallsSequencesAndShowsTheirPlacesOnTheRoute)
   EXPECT_DOUBLE_EQ(robot.sent[0].x, 0.9);
 }
 
+TEST(Playbook, AParameterIsCheckedForAWallWhereItIsGiven)
+{
+  Files files;
+  FakeRobot robot;
+  const auto dock = files.write(
+    "dock.xml",
+    "<BehaviorTree ID=\"Dock\"><Recalibrate target=\"{place}\"/></BehaviorTree>"
+    "<TreeNodesModel><SubTree ID=\"Dock\"><input_port name=\"place\"/></SubTree>"
+    "</TreeNodesModel>");
+  Playbook playbook(
+    &robot, files.write("tree.xml", main_tree("<AlwaysSuccess/>")), {dock}, demo_points());
+  EXPECT_THROW(playbook.sequence_tree("Dock", {{"place", "tour_a"}}), std::invalid_argument);
+  EXPECT_NO_THROW(playbook.sequence_tree("Dock", {{"place", "recal"}}));
+  EXPECT_ANY_THROW(
+    Playbook(
+      &robot, files.write("bad.xml", main_tree("<SubTree ID=\"Dock\" place=\"start\"/>")),
+      {dock}, demo_points()));
+}
+
 TEST(Playbook, EveryMistakeStopsTheStartup)
 {
   Files files;
@@ -355,6 +464,9 @@ TEST(Playbook, EveryMistakeStopsTheStartup)
       plain, {files.write(
           "undeclared.xml",
           "<BehaviorTree ID=\"Stray\"><NavigateTo target=\"{there}\"/></BehaviorTree>")}));
+  // Recalibrating from a place that names no edge.
+  EXPECT_ANY_THROW(
+    build(files.write("edge.xml", main_tree("<Recalibrate target=\"tour_a\"/>")), {}));
   // One name, one sequence.
   EXPECT_ANY_THROW(build(plain, {go, files.write("again.xml", kGoAndBack)}));
   EXPECT_ANY_THROW(

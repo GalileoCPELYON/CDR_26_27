@@ -486,10 +486,17 @@ avec deux fichiers, et des séquences si besoin :
 
 - `points.yaml` : des lieux nommés **côté jaune** (`x`, `y`, `theta` en repère
   table). Le bleu est généré ; `start`, la pose de départ, existe toujours.
+  Un lieu peut porter `wall: north|south|east|west` : le bord à accoster
+  depuis ce lieu pour se recaler (miroité pour le bleu, ADR-032).
 - `tree.xml` : un arbre BehaviorTree.CPP v4 qui combine les feuilles
-  `NavigateTo target="…"`, `Wait seconds="…"`, `TimeRemainingAbove seconds="…"`,
+  `NavigateTo target="…"`, `Translate distance="…"` (m, + avant),
+  `Rotate angle="…"` (rad, sens trigonométrique pour le jaune, inversé pour le
+  bleu), `Recalibrate target="…"` (lieu qui porte un `wall`),
+  `Wait seconds="…"`, `TimeRemainingAbove seconds="…"`,
   `IsSide side="yellow|blue"` et les nœuds de contrôle standard
   (`Sequence`, `Fallback`, `ReactiveSequence`, `RetryUntilSuccessful`…).
+  `Recalibrate` échoue sur un contact jugé incohérent (PAMI, adversaire) :
+  la localisation a alors remis la pose d'avant.
 
 - `sequences/*.xml` (ADR-031) : des sous-arbres réutilisables — prendre des
   blocs, les déposer — écrits et mis au point une fois. Chaque paramètre est un

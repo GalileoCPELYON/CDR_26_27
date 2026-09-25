@@ -70,9 +70,17 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   **Séquences** (ADR-031) : sous-arbres paramétrés par des lieux, rangés dans
   `themes/<thème>/sequences/`, appelables depuis `tree.xml` et validés au
   démarrage ; `strategy/run_sequence` en joue une seule pendant la
-  préparation. Thème `demo` : séquence `AllerRetour(lieu)`. Acceptation
+  préparation. Thème `demo` : séquences `AllerRetour(lieu)` et `Recaler(lieu)`. Acceptation
   Gazebo : lieu inconnu refusé, `AllerRetour` jouée jusqu'à `tour_a` et
-  retour, match encore armable après, séquence refusée une fois armé. Pas
+  retour, séquence refusée une fois armé.
+  **Petits mouvements et recalage en match** (ADR-032) : feuilles `Translate`
+  et `Rotate` relayées par la navigation sous sa lease, `Recalibrate` depuis
+  un lieu qui porte son bord (`wall`, miroité par `galileo_config`),
+  orchestré par `localization/recalibrate` qui juge le contact et annule un
+  contact incohérent. Acceptation Gazebo : séquence `Recaler` (accostage
+  ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
+  rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
+  pose d'avant restaurée, à moins de 5 cm de la vérité. Pas
   encore sur l'écran opérateur ni dans l'éditeur, qui ne réécrit que les
   arbres sans séquence.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le

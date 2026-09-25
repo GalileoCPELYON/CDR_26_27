@@ -943,7 +943,7 @@ bleus (miroir de `galileo_config`) et lieux visés par l'arbre dans l'ordre de
 parcours. L'écran la superpose à sa carte sur demande, sans lire les fichiers
 du thème (ADR-026).
 
-**Reportés.** Recalage en match (feuille `Recalibrate`, qui devra gérer sa
+**Reportés.** Recalage en match (réalisé par ADR-032 ; feuille `Recalibrate`, qui devra gérer sa
 lease), actionneurs (Phase 5), adversaires (`galileo_perception`). L'arbre de
 démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour
 dans la salle du trône avant la fin (règle E.3).
@@ -992,3 +992,60 @@ BehaviorTree.CPP nommé, rangé dans `themes/<thème>/sequences/*.xml`.
 `galileo_config`) ; actionneurs par nom et positions nommées de `robot.yaml`,
 en boucle ouverte ou fermée, refusés armé et après la fin ; pages Séquences et
 Actionneurs sur l'écran opérateur ; séquences dans l'éditeur.
+
+## ADR-032 — Petits mouvements et recalage en match pour les séquences
+
+**Décision.** Trois feuilles de plus pour écrire des séquences (ADR-031) :
+`Translate distance="…"`, `Rotate angle="…"` et `Recalibrate target="…"`.
+
+- **Petits mouvements relayés par la navigation.** `navigation/translate`
+  (`NavigateTranslate`) et `navigation/rotate` (`NavigateRotate`) passent par
+  la même lease, la même admission (un mouvement à la fois, rien après une
+  faute non réconciliée) et la même réconciliation que les routes. Une
+  translation est refusée si son arrivée ne laisse plus pivoter le robot ; une
+  rotation recule d'abord droit d'un mur qui vient d'être touché, comme une
+  route. La stratégie ne voit jamais le HAL.
+- **Angles écrits pour le jaune.** Les lieux arrivent miroités de
+  `galileo_config` ; un angle relatif est la seule grandeur que le moteur
+  miroite lui-même : le bleu, image par réflexion, tourne dans l'autre sens.
+- **Lieux de recalage.** Un lieu de `points.yaml` peut porter `wall:
+  north|south|east|west`, le bord à accoster depuis ce lieu. `galileo_config`
+  miroite le bord avec le lieu (est ↔ ouest) et vérifie que le lieu est dans
+  la plage d'accostage de `field.yaml`. Le moteur refuse au démarrage un
+  `Recalibrate` depuis un lieu sans bord ; pour un paramètre de séquence, la
+  vérification a lieu là où le lieu est donné (appel dans `tree.xml`, ou
+  `run_sequence`).
+- **Recalage orchestré par `galileo_localization`**, pas par la navigation :
+  l'action `localization/recalibrate` (`RecalibrateAt`) rejoint le point
+  d'approche par la navigation, accoste sous sa propre lease, puis **juge le
+  contact avec la règle de la séquence de départ** (la correction doit tenir
+  dans l'enveloppe publiée juste avant, plus les marges). En match, le cap a
+  dérivé depuis le départ : c'est l'enveloppe de cap, pas l'accord entre deux
+  bords, qui borne sa correction.
+- **Un contact incohérent est annulé.** Le HAL a déjà appliqué la correction ;
+  la localisation redéclare (`InitializePose`) la pose que l'ancienne
+  correction donnerait maintenant, avec une enveloppe au moins aussi large que
+  celles d'avant et d'après le contact, puis répond
+  `CALIBRATION_INCONSISTENT`. L'arbre décide de la suite.
+
+**Raisons.**
+- **En match, un PAMI ou le robot adverse peuvent arrêter l'accostage.** Le
+  HAL accepte tout arrêt plausible dans sa fenêtre (0,18 m en simulation) ;
+  sans jugement, la suite du match partirait d'une pose fausse sans que
+  personne ne le signale. ADR-021 interdit à la navigation de juger un
+  recalage ; la localisation sait déjà le faire (ADR-025).
+- **Annuler plutôt que signaler seulement** : la pose d'avant, avec une
+  enveloppe élargie, reste vraie ; la pose corrigée à tort ne l'est pas.
+- **Un seul client de mouvement pour la stratégie** : la navigation, qui
+  possède déjà lease, bornes et réconciliation ; la localisation prend la
+  lease comme pendant la séquence de départ, jamais en même temps.
+
+**Limites connues.** Un contact annulé laisse le robot contre l'obstacle, sa
+dernière position de contact oubliée par la redéclaration : la route suivante
+pivote sans recul préalable. Un recalage en match ne resserre jamais
+l'enveloppe (ADR-028) : avant d'armer, seule la séquence de départ le fait.
+
+**Acceptation Gazebo.** La séquence `Recaler` du thème demo accoste le bord
+ouest, recule, fait demi-tour et rentre ; un mât posé à 2 cm du mur arrête un
+accostage 10 cm trop tôt, le contact est jugé incohérent et l'estimation
+restaurée reste à moins de 5 cm de la vérité.

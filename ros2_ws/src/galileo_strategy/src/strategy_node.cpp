@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -27,7 +28,10 @@
 
 #include "behaviortree_cpp/bt_factory.h"
 #include "galileo_interfaces/action/calibrate_start.hpp"
+#include "galileo_interfaces/action/navigate_rotate.hpp"
 #include "galileo_interfaces/action/navigate_to.hpp"
+#include "galileo_interfaces/action/navigate_translate.hpp"
+#include "galileo_interfaces/action/recalibrate_at.hpp"
 #include "galileo_interfaces/action/run_sequence.hpp"
 #include "galileo_interfaces/msg/match_state.hpp"
 #include "galileo_interfaces/msg/motion_outcome.hpp"
@@ -45,12 +49,14 @@ namespace galileo_strategy
 
 using galileo_interfaces::action::CalibrateStart;
 using NavigateAction = galileo_interfaces::action::NavigateTo;
+using TranslateAction = galileo_interfaces::action::NavigateTranslate;
+using RotateAction = galileo_interfaces::action::NavigateRotate;
+using RecalibrateAction = galileo_interfaces::action::RecalibrateAt;
 using galileo_interfaces::action::RunSequence;
 using galileo_interfaces::msg::MatchState;
 using galileo_interfaces::msg::MotionOutcome;
 using galileo_interfaces::msg::StrategyState;
 using galileo_interfaces::srv::SelectStrategy;
-using NavigateGoal = rclcpp_action::ClientGoalHandle<NavigateAction>;
 using SequenceGoal = rclcpp_action::ServerGoalHandle<RunSequence>;
 
 namespace
@@ -61,6 +67,7 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
   const auto names = node.declare_parameter<std::vector<std::string>>(
     root + "names", std::vector<std::string>{});
   std::map<Side, std::vector<Pose>> poses;
+  std::map<Side, std::vector<int>> walls;
   for (const auto & [side, key] : {std::pair{Side::kYellow, "yellow"},
       std::pair{Side::kBlue, "blue"}})
   {
@@ -79,8 +86,12 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
     for (std::size_t index = 0; index < names.size(); ++index) {
       poses[side].push_back({x[index], y[index], theta[index]});
     }
+    // A theme without any edge to recalibrate against may leave walls out.
+    const auto edges = node.declare_parameter<std::vector<int64_t>>(
+      prefix + "wall", std::vector<int64_t>(names.size(), kNoWall));
+    walls[side].assign(edges.begin(), edges.end());
   }
-  return PointTable(names, poses);
+  return PointTable(names, poses, walls);
 }
 
 // Every theme the bringup offers, each with its own places and sequences,
@@ -144,6 +155,10 @@ public:
       [](const std::shared_ptr<SequenceGoal>) {return rclcpp_action::CancelResponse::ACCEPT;},
       [this](const std::shared_ptr<SequenceGoal> goal) {start_sequence(goal);});
     navigate_ = rclcpp_action::create_client<NavigateAction>(this, "navigation/navigate_to");
+    translate_ = rclcpp_action::create_client<TranslateAction>(this, "navigation/translate");
+    rotate_ = rclcpp_action::create_client<RotateAction>(this, "navigation/rotate");
+    recalibrate_ = rclcpp_action::create_client<RecalibrateAction>(
+      this, "localization/recalibrate");
     match_sub_ = create_subscription<MatchState>(
       "match/state", rclcpp::QoS(1).reliable().transient_local(),
       [this](MatchState::ConstSharedPtr message) {match_ = *message;});
@@ -177,56 +192,96 @@ public:
 
   bool start_navigation(const Pose & target) override
   {
-    if (!navigate_->action_server_is_ready()) {
-      RCLCPP_WARN(get_logger(), "navigation is not available");
-      return false;
-    }
     NavigateAction::Goal goal;
     goal.target.x = target.x;
     goal.target.y = target.y;
     goal.target.theta = target.theta;
-    const auto generation = ++generation_;
-    status_ = NavigationStatus::kRunning;
-    rclcpp_action::Client<NavigateAction>::SendGoalOptions options;
-    options.goal_response_callback =
-      [this, generation](const NavigateGoal::SharedPtr & handle) {
-        if (generation != generation_) {
-          return;
-        }
-        if (!handle) {
-          status_ = NavigationStatus::kFailed;
-          return;
-        }
-        handle_ = handle;
-      };
-    options.result_callback =
-      [this, generation](const NavigateGoal::WrappedResult & result) {
-        if (generation != generation_) {
-          return;
-        }
-        // Success only when both authorities agree (ADR-023).
-        const bool arrived = result.code == rclcpp_action::ResultCode::SUCCEEDED &&
-          result.result && result.result->outcome.code == MotionOutcome::SUCCEEDED;
-        status_ = arrived ? NavigationStatus::kSucceeded : NavigationStatus::kFailed;
-        handle_.reset();
-      };
-    navigate_->async_send_goal(goal, options);
-    return true;
+    return send<NavigateAction>(navigate_, goal, "navigation");
   }
 
-  NavigationStatus navigation_status() const override {return status_;}
+  bool start_translation(double distance) override
+  {
+    TranslateAction::Goal goal;
+    goal.distance = static_cast<float>(distance);
+    return send<TranslateAction>(translate_, goal, "navigation translation");
+  }
 
-  void cancel_navigation() override
+  bool start_rotation(double angle) override
+  {
+    RotateAction::Goal goal;
+    goal.angle = static_cast<float>(angle);
+    return send<RotateAction>(rotate_, goal, "navigation rotation");
+  }
+
+  bool start_recalibration(const Pose & approach, int wall) override
+  {
+    RecalibrateAction::Goal goal;
+    goal.approach.x = approach.x;
+    goal.approach.y = approach.y;
+    goal.approach.theta = approach.theta;
+    goal.wall = static_cast<std::uint8_t>(wall);
+    return send<RecalibrateAction>(recalibrate_, goal, "recalibration");
+  }
+
+  MotionStatus motion_status() const override {return status_;}
+
+  void cancel_motion() override
   {
     ++generation_;
-    status_ = NavigationStatus::kIdle;
-    if (handle_) {
-      navigate_->async_cancel_goal(handle_);
-      handle_.reset();
+    status_ = MotionStatus::kIdle;
+    if (cancel_) {
+      cancel_();
+      cancel_ = nullptr;
     }
   }
 
 private:
+  // Sends one motion and follows it; a newer motion or a cancel makes every
+  // later reply about it stale.
+  template<typename ActionT>
+  bool send(
+    const typename rclcpp_action::Client<ActionT>::SharedPtr & client,
+    const typename ActionT::Goal & goal, const char * what)
+  {
+    using GoalHandle = rclcpp_action::ClientGoalHandle<ActionT>;
+    if (!client->action_server_is_ready()) {
+      RCLCPP_WARN(get_logger(), "%s is not available", what);
+      return false;
+    }
+    const auto generation = ++generation_;
+    status_ = MotionStatus::kRunning;
+    cancel_ = nullptr;
+    typename rclcpp_action::Client<ActionT>::SendGoalOptions options;
+    options.goal_response_callback =
+      [this, generation, client](const typename GoalHandle::SharedPtr & handle) {
+        if (generation != generation_) {
+          // Halted before the server answered: stop what it just accepted.
+          if (handle) {
+            client->async_cancel_goal(handle);
+          }
+          return;
+        }
+        if (!handle) {
+          status_ = MotionStatus::kFailed;
+          return;
+        }
+        cancel_ = [client, handle]() {client->async_cancel_goal(handle);};
+      };
+    options.result_callback =
+      [this, generation](const typename GoalHandle::WrappedResult & result) {
+        if (generation != generation_) {
+          return;
+        }
+        // Success only when both authorities agree (ADR-023).
+        const bool done = result.code == rclcpp_action::ResultCode::SUCCEEDED &&
+          result.result && result.result->outcome.code == MotionOutcome::SUCCEEDED;
+        status_ = done ? MotionStatus::kSucceeded : MotionStatus::kFailed;
+        cancel_ = nullptr;
+      };
+    client->async_send_goal(goal, options);
+    return true;
+  }
+
   void select(const SelectStrategy::Request & request, SelectStrategy::Response & response)
   {
     // Once armed the robot is not touched (rules H.1): neither is its plan.
@@ -401,8 +456,12 @@ private:
   std::optional<MatchState> match_;
   rclcpp_action::Server<RunSequence>::SharedPtr run_sequence_;
   rclcpp_action::Client<NavigateAction>::SharedPtr navigate_;
-  NavigateGoal::SharedPtr handle_;
-  NavigationStatus status_ = NavigationStatus::kIdle;
+  rclcpp_action::Client<TranslateAction>::SharedPtr translate_;
+  rclcpp_action::Client<RotateAction>::SharedPtr rotate_;
+  rclcpp_action::Client<RecalibrateAction>::SharedPtr recalibrate_;
+  // Cancels the motion the server accepted, once it has.
+  std::function<void()> cancel_;
+  MotionStatus status_ = MotionStatus::kIdle;
   unsigned generation_ = 0;
   rclcpp::Subscription<MatchState>::SharedPtr match_sub_;
   rclcpp::Publisher<StrategyState>::SharedPtr state_pub_;

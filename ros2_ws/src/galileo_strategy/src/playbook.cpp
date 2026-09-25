@@ -98,11 +98,17 @@ std::string joined(const std::vector<std::string> & names)
   return text;
 }
 
-void require_known_places(BT::Tree & tree, const PointTable & points, const std::string & what)
+void require_known_places(
+  BT::Tree & tree, const PointTable & points, const std::string & what, bool parameters = true)
 {
   const auto unknown = unknown_targets(tree, points);
   if (!unknown.empty()) {
     throw std::invalid_argument(what + " names unknown places: " + joined(unknown));
+  }
+  const auto wall_less = targets_without_wall(tree, points, parameters);
+  if (!wall_less.empty()) {
+    throw std::invalid_argument(
+            what + " recalibrates from places that name no wall: " + joined(wall_less));
   }
 }
 
@@ -146,14 +152,15 @@ Playbook::Playbook(
   factory_.registerBehaviorTreeFromFile(tree_file);
   // Each sequence is built alone with every parameter set to a known place:
   // a literal place it names, or a parameter it reads without declaring it,
-  // shows up here as an unknown place.
+  // shows up here as an unknown place. Whether a parameter's place names a
+  // wall is up to whoever gives it: the match tree below, or the operator.
   for (const auto & sequence : sequences_) {
     std::map<std::string, std::string> places;
     for (const auto & parameter : sequence.parameters) {
       places[parameter] = points_.names().front();
     }
-    auto tree = sequence_tree(sequence.name, places);
-    require_known_places(tree, points_, "sequence " + sequence.name);
+    auto tree = build_sequence(sequence.name, places);
+    require_known_places(tree, points_, "sequence " + sequence.name, false);
   }
   auto tree = match_tree();
   require_known_places(tree, points_, tree_file);
@@ -166,6 +173,18 @@ BT::Tree Playbook::match_tree()
 }
 
 BT::Tree Playbook::sequence_tree(
+  const std::string & name, const std::map<std::string, std::string> & places)
+{
+  auto tree = build_sequence(name, places);
+  const auto wall_less = targets_without_wall(tree, points_);
+  if (!wall_less.empty()) {
+    throw std::invalid_argument(
+            name + " recalibrates from places that name no wall: " + joined(wall_less));
+  }
+  return tree;
+}
+
+BT::Tree Playbook::build_sequence(
   const std::string & name, const std::map<std::string, std::string> & places)
 {
   const auto found = std::find_if(

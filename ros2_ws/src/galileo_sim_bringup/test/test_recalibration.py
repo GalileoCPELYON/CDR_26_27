@@ -1,0 +1,125 @@
+# Copyright 2026 Équipe Galileo
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Gazebo acceptance of a mid-game recalibration stopped short of its wall."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+from ament_index_python.packages import get_package_share_directory
+from galileo_config import installed_config_paths, load_project_config, Wall
+from galileo_hal_contract_tests import wait_goal
+from galileo_interfaces.action import RecalibrateAt
+from galileo_interfaces.msg import MotionOutcome
+from launch import LaunchDescription
+from launch.actions import IncludeLaunchDescription
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+import launch_testing.actions
+import rclpy
+from rclpy.action import ActionClient
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from simulation_probe import believed_pose, SimulationProbe, true_pose  # noqa: E402
+
+
+# Approach of the demo theme's west recalibration place, facing the wall.
+APPROACH = (0.40, 1.40, 3.141592653589793)
+# A post standing in for a PAMI 2 cm off the west wall: the robot stops about
+# 10 cm early, which the HAL still takes for the wall (its window is 0.18 m)
+# but which lies far outside the published envelope.
+MAST_RADIUS = 0.04
+MAST_HEIGHT = 0.40
+MAST = (0.06, 1.40)
+# Whatever the restored envelope, a kept false contact would be ~10 cm off.
+RESTORED_ERROR = 0.05
+
+
+def generate_test_description() -> LaunchDescription:
+    """Launch the supported entry point, robot at its yellow start."""
+    share = get_package_share_directory('galileo_sim_bringup')
+    bringup = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'robot.launch.py')),
+        launch_arguments={'gui': 'false', 'start_side': 'yellow'}.items(),
+    )
+    return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
+
+
+def _spawn_mast() -> None:
+    geometry = f'<cylinder><radius>{MAST_RADIUS}</radius><length>{MAST_HEIGHT}</length></cylinder>'
+    mast = (
+        '<sdf version="1.10"><model name="false_wall"><static>true</static>'
+        f'<link name="link"><collision name="collision"><geometry>{geometry}</geometry>'
+        f'</collision><visual name="visual"><geometry>{geometry}</geometry></visual>'
+        '</link></model></sdf>'
+    )
+    subprocess.run(
+        [
+            'ros2', 'run', 'ros_gz_sim', 'create', '-world', 'table', '-string', mast,
+            '-name', 'false_wall', '-x', str(MAST[0]), '-y', str(MAST[1]),
+            '-z', str(MAST_HEIGHT / 2.0),
+        ],
+        check=True, capture_output=True, text=True, timeout=10.0,
+    )
+
+
+def run_false_contact() -> None:
+    config = load_project_config(*installed_config_paths())
+    rclpy.init()
+    probe = SimulationProbe(config.field.start_pose('yellow'))
+    try:
+        recalibrate = ActionClient(probe, RecalibrateAt, 'localization/recalibrate')
+        assert recalibrate.wait_for_server(timeout_sec=40.0)
+        probe.wait_for(
+            lambda: probe.localization is not None and probe.true_pose is not None,
+            10.0, 'the estimate and the truth',
+        )
+        _spawn_mast()
+        goal = RecalibrateAt.Goal()
+        goal.approach.x, goal.approach.y, goal.approach.theta = APPROACH
+        goal.wall = int(Wall.WEST)
+        handle = wait_goal(probe, recalibrate.send_goal_async(goal), timeout=5.0)
+        assert handle.accepted
+        result = wait_goal(probe, handle.get_result_async(), timeout=90.0).result
+        assert result.outcome.code == MotionOutcome.CALIBRATION_INCONSISTENT, (
+            result.outcome.code, result.outcome.detail,
+        )
+        assert 'restored' in result.outcome.detail
+        probe.wait_for(
+            lambda: probe.localization is not None
+            and probe.localization.correction_revision >= result.correction_revision,
+            5.0, 'the restored estimate',
+        )
+        # The false correction was undone: the estimate still matches the
+        # truth within its envelope, far from the ~10 cm the post implied.
+        state = probe.localization
+        assert state is not None and state.valid
+        believed, truth = believed_pose(probe), true_pose(probe)
+        error = abs(believed.x - truth.x)
+        assert error <= state.error_bound_x + 0.01, (error, state.error_bound_x)
+        assert error < RESTORED_ERROR, f'estimate {believed} kept the false contact ({truth})'
+    finally:
+        probe.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+class TestRecalibration(unittest.TestCase):
+    """Dock west mid-game with a post in the way."""
+
+    def test_a_false_contact_is_undone(self) -> None:
+        run_false_contact()

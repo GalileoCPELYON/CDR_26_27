@@ -27,18 +27,66 @@ namespace galileo_strategy
 // Theme-agnostic leaves (ADR-006). Trees written for a theme only combine
 // them; they never reach ROS, the HAL or a coordinate directly.
 
-// Drive to a named place of the theme, on the robot's side.
-class NavigateTo : public BT::StatefulActionNode
+// One motion of the robot, followed to its verdict: running while it runs,
+// success only on a confirmed success (ADR-023), canceled when halted.
+class MotionLeaf : public BT::StatefulActionNode
 {
 public:
-  NavigateTo(const std::string & name, const BT::NodeConfig & config, Robot * robot);
-  static BT::PortsList providedPorts();
+  MotionLeaf(const std::string & name, const BT::NodeConfig & config, Robot * robot);
   BT::NodeStatus onStart() override;
   BT::NodeStatus onRunning() override;
   void onHalted() override;
 
-private:
+protected:
+  // Sends the motion; false when it cannot even start.
+  virtual bool begin() = 0;
   Robot * robot_;
+};
+
+// Drive to a named place of the theme, on the robot's side.
+class NavigateTo : public MotionLeaf
+{
+public:
+  using MotionLeaf::MotionLeaf;
+  static BT::PortsList providedPorts();
+
+protected:
+  bool begin() override;
+};
+
+// Move straight by a signed distance, heading kept (ADR-032).
+class Translate : public MotionLeaf
+{
+public:
+  using MotionLeaf::MotionLeaf;
+  static BT::PortsList providedPorts();
+
+protected:
+  bool begin() override;
+};
+
+// Turn on the spot by an angle written for yellow: blue, its mirror image,
+// turns the other way.
+class Rotate : public MotionLeaf
+{
+public:
+  using MotionLeaf::MotionLeaf;
+  static BT::PortsList providedPorts();
+
+protected:
+  bool begin() override;
+};
+
+// Recalibrate from a named place that names its edge (ADR-032). Fails on a
+// contact galileo_localization judged unbelievable, which it has undone.
+class Recalibrate : public MotionLeaf
+{
+public:
+  using MotionLeaf::MotionLeaf;
+  static BT::PortsList providedPorts();
+
+protected:
+  bool begin() override;
 };
 
 // Wait a number of seconds of match time.
@@ -86,8 +134,15 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot);
 // startup and not in front of the referee.
 std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & points);
 
-// Places the tree's NavigateTo leaves name, sequences included, in the order
-// the tree visits them: what the operator screen draws as the route.
+// Places a tree recalibrates from that name no edge to recalibrate against.
+// Without `parameters`, places a sequence receives from its caller are left
+// to the caller's own check.
+std::vector<std::string> targets_without_wall(
+  BT::Tree & tree, const PointTable & points, bool parameters = true);
+
+// Places the tree drives to (NavigateTo, and Recalibrate's approach),
+// sequences included, in the order the tree visits them: what the operator
+// screen draws as the route.
 std::vector<std::string> navigation_targets(BT::Tree & tree);
 
 }  // namespace galileo_strategy

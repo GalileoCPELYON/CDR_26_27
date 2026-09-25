@@ -23,6 +23,7 @@ if(BUILD_TESTING)
   add_launch_test(test/test_start_calibration.py TIMEOUT 600)
   add_launch_test(test/test_match.py TIMEOUT 600)
   add_launch_test(test/test_strategy.py TIMEOUT 600)
+  add_launch_test(test/test_recalibration.py TIMEOUT 300)
 endif()
 
 ament_package()

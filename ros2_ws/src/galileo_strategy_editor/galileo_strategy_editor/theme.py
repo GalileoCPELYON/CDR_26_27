@@ -77,8 +77,18 @@ def load_points(text: str) -> Dict[str, Pose]:
     }
 
 
-def dump_points(points: Dict[str, Pose]) -> str:
-    """Write a points.yaml document, yellow side only."""
+def load_walls(text: str) -> Dict[str, str]:
+    """Read the edge each place recalibrates against, where it names one."""
+    document = yaml.safe_load(text) or {}
+    return {
+        str(name): str(value['wall'])
+        for name, value in (document.get('points') or {}).items() if 'wall' in value
+    }
+
+
+def dump_points(points: Dict[str, Pose], walls: Optional[Dict[str, str]] = None) -> str:
+    """Write a points.yaml document, yellow side only, keeping each place's edge."""
+    walls = walls or {}
     lines = [
         '# Lieux nommés du thème, côté jaune seulement : galileo_config génère le',
         '# bleu, et `start` (la pose de départ de field.yaml) existe toujours.',
@@ -87,8 +97,9 @@ def dump_points(points: Dict[str, Pose]) -> str:
         'points:',
     ]
     for name, pose in points.items():
+        wall = f', wall: {walls[name]}' if name in walls else ''
         lines.append(
-            f'  {name}: {{x: {pose.x:.3f}, y: {pose.y:.3f}, theta: {pose.theta:.4f}}}',
+            f'  {name}: {{x: {pose.x:.3f}, y: {pose.y:.3f}, theta: {pose.theta:.4f}{wall}}}',
         )
     return '\n'.join(lines) + '\n'
 

@@ -21,7 +21,7 @@ import sys
 from types import MappingProxyType
 from typing import Any
 
-from galileo_config import installed_config_paths, load_project_config
+from galileo_config import installed_config_paths, load_project_config, Wall
 import pytest
 import yaml  # type: ignore[import-untyped]
 
@@ -315,8 +315,21 @@ def test_strategy_points_are_mirrored_for_blue(tmp_path: Path) -> None:
     assert values['points.yellow.y'] == values['points.blue.y']
 
 
+def test_a_place_carries_its_edge_mirrored_for_blue(tmp_path: Path) -> None:
+    config = load_project_config(*installed_config_paths())
+    values = config.strategy_parameters(_points(
+        tmp_path,
+        '  recal: {x: 0.4, y: 1.0, theta: 3.1416, wall: west}\n'
+        '  tour_a: {x: 0.9, y: 1.4, theta: 0.0}\n',
+    ))
+    assert values['points.yellow.wall'] == [-1, int(Wall.WEST), -1]
+    assert values['points.blue.wall'] == [-1, int(Wall.EAST), -1]
+
+
 @pytest.mark.parametrize('body', [
     '  start: {x: 1.0, y: 1.0, theta: 0.0}\n',
+    '  recal: {x: 0.4, y: 1.9, theta: 3.1416, wall: west}\n',
+    '  recal: {x: 0.4, y: 1.0, theta: 3.1416, wall: up}\n',
     '  corner: {x: 0.05, y: 0.05, theta: 0.0}\n',
     '  Bad-Name: {x: 1.0, y: 1.0, theta: 0.0}\n',
 ])

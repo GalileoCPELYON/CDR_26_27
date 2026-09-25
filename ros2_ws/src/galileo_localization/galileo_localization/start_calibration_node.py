@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Run the on-demand start sequence above the HAL and navigation contracts."""
+"""
+Dock table edges above the HAL and navigation contracts, judging every contact.
+
+Two actions share the docking and its judgement: the on-demand start sequence
+(ADR-025) and one recalibration during the match (ADR-032).
+"""
 
 from __future__ import annotations
 
@@ -20,12 +25,12 @@ from dataclasses import dataclass
 import math
 import threading
 import time
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
 from galileo_config.walls import Wall
-from galileo_interfaces.action import CalibrateStart, NavigateTo, Recalibrate
+from galileo_interfaces.action import CalibrateStart, NavigateTo, Recalibrate, RecalibrateAt
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_interfaces.srv import InitializePose, MotionLease
 from galileo_localization.sequence import (
@@ -33,6 +38,7 @@ from galileo_localization.sequence import (
     contact_inconsistency,
     Envelope,
     odom_from_base,
+    restored_estimate,
     StartPlan,
     validate_consistency_config,
 )
@@ -60,6 +66,11 @@ FLOAT_PARAMETERS = (
     'transport_timeout', 'pose_timeout', 'lease_duration', 'result_grace',
 )
 SUCCESS_CODES = (MotionOutcome.SUCCEEDED, MotionOutcome.CONTACT_INFERRED)
+
+
+def _pose(message: Any) -> Pose:
+    """Read a Pose2D message."""
+    return Pose(message.x, message.y, message.theta)
 
 
 class SequenceStopped(Exception):
@@ -100,7 +111,7 @@ class StartCalibration(Node):
         # consistency check judges that correction against.
         self._superseded: Optional[LocalizationState] = None
         self._pose_received = 0.0
-        self._server: Optional[ActionServer] = None
+        self._servers: List[ActionServer] = []
         self._initialize = self.create_client(InitializePose, 'localization/initialize')
         self._lease_client = self.create_client(MotionLease, 'motion/lease')
         self._recalibrate = ActionClient(self, Recalibrate, 'motion/recalibrate')
@@ -144,6 +155,7 @@ class StartCalibration(Node):
         self._field_length = value('field.length_x')
         self._field_width = value('field.width_y')
         footprint_radius = value('robot.footprint_radius')
+        self._footprint_radius = footprint_radius
         self._timeout = value('timeout')
         self._transport_timeout = value('transport_timeout')
         self._pose_timeout = value('pose_timeout')
@@ -233,20 +245,28 @@ class StartCalibration(Node):
         return message
 
     def _advertise_when_ready(self) -> None:
-        if self._server is not None or self._snapshot() is None:
+        if self._servers or self._snapshot() is None:
             return
         if not (self._initialize.service_is_ready()
                 and self._lease_client.service_is_ready()
                 and self._recalibrate.server_is_ready()
                 and self._navigate.server_is_ready()):
             return
-        self._server = ActionServer(
-            self, CalibrateStart, 'localization/calibrate_start',
-            execute_callback=self._execute, goal_callback=self._admit,
-            cancel_callback=self._accept_cancel,
-        )
+        self._servers = [
+            ActionServer(
+                self, CalibrateStart, 'localization/calibrate_start',
+                execute_callback=self._execute, goal_callback=self._admit,
+                cancel_callback=self._accept_cancel,
+            ),
+            ActionServer(
+                self, RecalibrateAt, 'localization/recalibrate',
+                execute_callback=self._execute_recalibration,
+                goal_callback=self._admit_recalibration,
+                cancel_callback=self._accept_cancel,
+            ),
+        ]
         self._readiness_timer.cancel()
-        self.get_logger().info('Start calibration is READY')
+        self.get_logger().info('Start calibration and recalibration are READY')
 
     def _admit(self, request: CalibrateStart.Goal) -> GoalResponse:
         # An unset placement is refused: guessing it would either declare a
@@ -255,6 +275,19 @@ class StartCalibration(Node):
                 or not math.isfinite(request.timeout)
                 or request.timeout < 0.0 or self._snapshot() is None):
             return GoalResponse.REJECT
+        return self._claim()
+
+    def _admit_recalibration(self, request: RecalibrateAt.Goal) -> GoalResponse:
+        approach = Pose(request.approach.x, request.approach.y, request.approach.theta)
+        if (request.wall not in {int(wall) for wall in Wall} or not is_pose_within_field(
+            approach, self._field_length, self._field_width, self._footprint_radius,
+        ) or not math.isfinite(request.timeout) or request.timeout < 0.0
+                or self._snapshot() is None):
+            return GoalResponse.REJECT
+        return self._claim()
+
+    def _claim(self) -> GoalResponse:
+        """Run one docking action at a time."""
         with self._run_lock:
             if self._running:
                 return GoalResponse.REJECT
@@ -266,17 +299,35 @@ class StartCalibration(Node):
         return CancelResponse.ACCEPT
 
     async def _execute(self, goal_handle: Any) -> CalibrateStart.Result:
+        result = CalibrateStart.Result()
+        await self._run(goal_handle, result, self._run_sequence)
+        with self._pose_lock:
+            state = self._localization
+        if state is not None:
+            result.pose = state.pose
+        return result
+
+    async def _execute_recalibration(self, goal_handle: Any) -> RecalibrateAt.Result:
+        result = RecalibrateAt.Result()
+        await self._run(goal_handle, result, self._run_recalibration)
+        return result
+
+    async def _run(
+        self, goal_handle: Any, result: Any,
+        body: Callable[[SequenceRun], Awaitable[Tuple[int, str]]],
+    ) -> None:
+        """Run one docking action to a settled, reported end."""
         budget = float(goal_handle.request.timeout) or self._timeout
         run = SequenceRun(goal_handle, time.monotonic() + min(budget, self._timeout))
         code: int = MotionOutcome.INTERNAL_ERROR
         detail = 'sequence did not execute'
         try:
-            code, detail = await self._run_sequence(run)
+            code, detail = await body(run)
         except SequenceStopped as error:
             code, detail = error.code, str(error)
         except Exception as error:
             code, detail = MotionOutcome.INTERNAL_ERROR, str(error)
-            self.get_logger().error(f'Start calibration failed internally: {error}')
+            self.get_logger().error(f'Docking failed internally: {error}')
         finally:
             if not await self._settle(run):
                 code = MotionOutcome.TRANSPORT_LOST
@@ -290,16 +341,13 @@ class StartCalibration(Node):
             goal_handle.canceled()
         else:
             goal_handle.abort()
-            self.get_logger().warning(f'Start calibration stopped: {detail}')
-        result = CalibrateStart.Result()
+            self.get_logger().warning(f'Docking stopped: {detail}')
         result.outcome.code, result.outcome.detail = int(code), detail
         with self._pose_lock:
             state = self._localization
         if state is not None:
-            result.pose = state.pose
             result.session_id = state.session_id
             result.correction_revision = state.correction_revision
-        return result
 
     async def _run_sequence(self, run: SequenceRun) -> Tuple[int, str]:
         plan = self._plans[int(run.goal.request.side)]
@@ -311,6 +359,7 @@ class StartCalibration(Node):
             await self._acquire(run)
             await self._await_revision(run, await self._declare(
                 run, plan.placement, self._consistency.placement_position_bound,
+                self._consistency.placement_position_bound,
                 self._consistency.placement_heading_bound,
             ))
             await self._release(run)
@@ -322,39 +371,7 @@ class StartCalibration(Node):
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'{wall.name} staging: {detail}'
             self._feedback(run, CalibrateStart.Feedback.STEP_DOCK, wall, index, count)
-            before = self._require_state()
-            await self._acquire(run)
-            docking = Recalibrate.Goal()
-            docking.wall = int(wall)
-            docking.lease_id = run.lease
-            code, detail, reply = await self._delegate(
-                run, self._recalibrate, docking, f'{wall.name} contact',
-            )
-            if code != MotionOutcome.CONTACT_INFERRED:
-                return code, f'{wall.name} contact: {detail}'
-            await self._release(run)
-            after = await self._await_revision(run, int(reply.correction_revision))
-            with self._pose_lock:
-                superseded = self._superseded
-            if (superseded is not None and superseded.session_id == before.session_id
-                    and superseded.correction_revision == before.correction_revision):
-                before = superseded
-            problem = contact_inconsistency(
-                wall,
-                Envelope(
-                    Pose(before.map_from_odom.x, before.map_from_odom.y,
-                         before.map_from_odom.theta),
-                    before.error_bound_x, before.error_bound_y, before.error_bound_theta,
-                ),
-                Pose(after.map_from_odom.x, after.map_from_odom.y, after.map_from_odom.theta),
-                odom_from_base(
-                    Pose(after.map_from_odom.x, after.map_from_odom.y,
-                         after.map_from_odom.theta),
-                    Pose(after.pose.x, after.pose.y, after.pose.theta),
-                ),
-                heading_fixed,
-                self._consistency,
-            )
+            _, _, problem = await self._dock(run, wall, heading_fixed)
             if problem is not None:
                 return MotionOutcome.CALIBRATION_INCONSISTENT, f'{problem}; place the robot again'
             heading_fixed = True
@@ -371,13 +388,80 @@ class StartCalibration(Node):
         parked = self._require_state()
         await self._await_revision(run, await self._declare(
             run, Pose(parked.pose.x, parked.pose.y, parked.pose.theta),
-            self._calibrated_position_bound, self._calibrated_heading_bound,
+            self._calibrated_position_bound, self._calibrated_position_bound,
+            self._calibrated_heading_bound,
         ))
         await self._release(run)
         return (
             MotionOutcome.SUCCEEDED,
             'calibrated on two edges, parked at the start pose, envelope tightened',
         )
+
+    async def _run_recalibration(self, run: SequenceRun) -> Tuple[int, str]:
+        request = run.goal.request
+        wall = Wall(request.wall)
+        run.session = self._require_state().session_id
+        self._recalibration_feedback(run, RecalibrateAt.Feedback.STEP_REACH_APPROACH)
+        approach = Pose(request.approach.x, request.approach.y, request.approach.theta)
+        code, detail = await self._navigate_to(run, approach)
+        if code != MotionOutcome.SUCCEEDED:
+            return code, f'{wall.name} approach: {detail}'
+        self._recalibration_feedback(run, RecalibrateAt.Feedback.STEP_DOCK)
+        # Mid-match the heading has drifted since the start: the published
+        # envelope, not the start sequence's agreement, bounds its correction.
+        before, after, problem = await self._dock(run, wall, heading_already_fixed=False)
+        if problem is None:
+            return MotionOutcome.SUCCEEDED, f'{wall.name} contact consistent with the estimate'
+        # A PAMI or an opponent stopped the robot: the HAL already applied the
+        # correction. Undo it, never narrowing the envelope (ADR-032).
+        pose, bounds = restored_estimate(
+            before, _pose(after.map_from_odom), _pose(after.pose),
+            (after.error_bound_x, after.error_bound_y, after.error_bound_theta),
+        )
+        await self._acquire(run)
+        await self._await_revision(run, await self._declare(run, pose, *bounds))
+        await self._release(run)
+        return (
+            MotionOutcome.CALIBRATION_INCONSISTENT,
+            f'{problem}; the estimate from before the contact was restored',
+        )
+
+    async def _dock(
+        self, run: SequenceRun, wall: Wall, heading_already_fixed: bool,
+    ) -> Tuple[Envelope, LocalizationState, Optional[str]]:
+        """
+        Dock one edge under a lease of its own and judge the contact.
+
+        Return the envelope the correction replaced, the corrected state, and
+        why the contact is not believable, or None.
+        """
+        before = self._require_state()
+        await self._acquire(run)
+        docking = Recalibrate.Goal()
+        docking.wall = int(wall)
+        docking.lease_id = run.lease
+        code, detail, reply = await self._delegate(
+            run, self._recalibrate, docking, f'{wall.name} contact',
+        )
+        if code != MotionOutcome.CONTACT_INFERRED:
+            raise SequenceStopped(code, f'{wall.name} contact: {detail}')
+        await self._release(run)
+        after = await self._await_revision(run, int(reply.correction_revision))
+        with self._pose_lock:
+            superseded = self._superseded
+        if (superseded is not None and superseded.session_id == before.session_id
+                and superseded.correction_revision == before.correction_revision):
+            before = superseded
+        envelope = Envelope(
+            _pose(before.map_from_odom),
+            before.error_bound_x, before.error_bound_y, before.error_bound_theta,
+        )
+        problem = contact_inconsistency(
+            wall, envelope, _pose(after.map_from_odom),
+            odom_from_base(_pose(after.map_from_odom), _pose(after.pose)),
+            heading_already_fixed, self._consistency,
+        )
+        return envelope, after, problem
 
     def _require_state(self) -> LocalizationState:
         state = self._snapshot()
@@ -389,10 +473,10 @@ class StartCalibration(Node):
         if not rclpy.ok():
             raise SequenceStopped(MotionOutcome.TRANSPORT_LOST, 'ROS is shutting down')
         if run.goal.is_cancel_requested:
-            raise SequenceStopped(MotionOutcome.CANCELED, 'start calibration canceled')
+            raise SequenceStopped(MotionOutcome.CANCELED, 'docking canceled')
         now = time.monotonic()
         if now >= run.deadline:
-            raise SequenceStopped(MotionOutcome.TIMEOUT, 'start calibration deadline expired')
+            raise SequenceStopped(MotionOutcome.TIMEOUT, 'docking deadline expired')
         state = self._snapshot()
         if state is not None and state.session_id != run.session:
             raise SequenceStopped(MotionOutcome.POSE_CHANGED, 'HAL session changed')
@@ -472,12 +556,13 @@ class StartCalibration(Node):
             raise SequenceStopped(MotionOutcome.AUTHORITY_LOST, 'motion lease was lost')
 
     async def _declare(
-        self, run: SequenceRun, pose: Pose, position_bound: float, heading_bound: float,
+        self, run: SequenceRun, pose: Pose, bound_x: float, bound_y: float,
+        heading_bound: float,
     ) -> int:
         request = InitializePose.Request()
         request.pose.x, request.pose.y, request.pose.theta = pose.x, pose.y, pose.theta
-        request.error_bound_x = position_bound
-        request.error_bound_y = position_bound
+        request.error_bound_x = bound_x
+        request.error_bound_y = bound_y
         request.error_bound_theta = heading_bound
         request.session_id = run.session
         request.lease_id = run.lease
@@ -577,15 +662,21 @@ class StartCalibration(Node):
                 run.child.cancel_goal_async()
                 await self._await(run.child.get_result_async(), self._result_grace)
         except SequenceStopped as error:
-            self.get_logger().warning(f'Start calibration reconciliation: {error}')
+            self.get_logger().warning(f'Docking reconciliation: {error}')
             settled = False
         try:
             await self._release(run)
         except SequenceStopped as error:
             # An unreleased lease still expires on its own within one duration,
             # and the HAL inhibits motion on expiry.
-            self.get_logger().warning(f'Start calibration lease release: {error}')
+            self.get_logger().warning(f'Docking lease release: {error}')
         return settled
+
+    @staticmethod
+    def _recalibration_feedback(run: SequenceRun, step: int) -> None:
+        message = RecalibrateAt.Feedback()
+        message.step = step
+        run.goal.publish_feedback(message)
 
     def _feedback(
         self, run: SequenceRun, step: int, wall: int, index: int, count: int,

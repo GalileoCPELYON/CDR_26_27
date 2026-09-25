@@ -62,6 +62,7 @@
 | ADR-029 | `galileo_match` : seule autorité couleur/chrono, **source de permission `match`** (mouvement refusé armé et après la fin) ; tirette publiée par le **HAL** (`StartCord`, zéro réservé). |
 | ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING` ; thème choisi à l'écran en préparation (`strategy/select`). |
 | ADR-031 | Séquences = sous-arbres BT paramétrés par des **lieux** (`themes/<thème>/sequences/`), appelés par `tree.xml` ; échec remonté à l'arbre ; validées au démarrage ; jouées seules par `strategy/run_sequence` **en `PREPARING` seulement**. |
+| ADR-032 | Feuilles `Translate`/`Rotate` relayées par la navigation (même lease) ; `Recalibrate` depuis un lieu qui porte son `wall`, orchestré par **`galileo_localization`** qui juge le contact et **annule** un contact incohérent (pose d'avant redéclarée, enveloppe jamais réduite). |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

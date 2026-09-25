@@ -105,6 +105,29 @@ def contact_inconsistency(
     return None
 
 
+def restored_estimate(
+    before: Envelope, after_map_from_odom: Pose, after_pose: Pose,
+    after_bounds: Tuple[float, float, float],
+) -> Tuple[Pose, Tuple[float, float, float]]:
+    """
+    Return the estimate to declare again once a contact was judged wrong.
+
+    The robot kept moving on its continuous odometry since the correction:
+    it is placed where the correction it replaced would put it now. The
+    envelope is never narrower than either side of the rejected contact, so
+    undoing it can only lose confidence, never gain some (ADR-032).
+    """
+    believed = compose_pose(
+        before.map_from_odom, odom_from_base(after_map_from_odom, after_pose),
+    )
+    bounds = (
+        max(before.bound_x, after_bounds[0]),
+        max(before.bound_y, after_bounds[1]),
+        max(before.bound_theta, after_bounds[2]),
+    )
+    return believed, bounds
+
+
 def odom_from_base(map_from_odom: Pose, pose: Pose) -> Pose:
     """Recover the continuous local estimate from one coherent table snapshot."""
     return compose_pose(inverse_pose(map_from_odom), pose)

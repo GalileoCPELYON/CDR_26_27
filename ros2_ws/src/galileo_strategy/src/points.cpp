@@ -25,7 +25,8 @@ namespace galileo_strategy
 
 PointTable::PointTable(
   const std::vector<std::string> & names,
-  const std::map<Side, std::vector<Pose>> & poses)
+  const std::map<Side, std::vector<Pose>> & poses,
+  const std::map<Side, std::vector<int>> & walls)
 : names_(names)
 {
   for (const auto side : {Side::kYellow, Side::kBlue}) {
@@ -39,7 +40,37 @@ PointTable::PointTable(
         throw std::invalid_argument("duplicate point name: " + names[index]);
       }
     }
+    const auto edges = walls.find(side);
+    if (edges == walls.end()) {
+      continue;
+    }
+    if (edges->second.size() != names.size()) {
+      throw std::invalid_argument("every point needs a wall entry, kNoWall for none");
+    }
+    for (std::size_t index = 0; index < names.size(); ++index) {
+      const auto wall = edges->second[index];
+      // Recalibrate wall constants: north, south, east, west.
+      if (wall < kNoWall || wall > 3) {
+        throw std::invalid_argument("unknown wall for point " + names[index]);
+      }
+      if (wall != kNoWall) {
+        walls_[side][names[index]] = wall;
+      }
+    }
   }
+}
+
+std::optional<int> PointTable::wall(Side side, const std::string & name) const
+{
+  const auto table = walls_.find(side);
+  if (table == walls_.end()) {
+    return std::nullopt;
+  }
+  const auto found = table->second.find(name);
+  if (found == table->second.end()) {
+    return std::nullopt;
+  }
+  return found->second;
 }
 
 std::optional<Pose> PointTable::find(Side side, const std::string & name) const

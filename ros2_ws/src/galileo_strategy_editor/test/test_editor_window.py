@@ -25,6 +25,7 @@ from galileo_strategy_editor.editor_window import EditorWindow
 from galileo_strategy_editor.theme import (
     dump_points,
     load_points,
+    load_walls,
     Motion,
     parse_tree,
     Plan,
@@ -191,6 +192,8 @@ def test_saving_also_updates_the_installed_copy(
     installed = tmp_path / 'ws' / 'install' / 'galileo_strategy' / 'share' / 'galileo_strategy'
     (themes / 'demo').mkdir(parents=True)
     (themes / 'demo' / 'points.yaml').write_text(dump_points(PLACES), encoding='utf-8')
+    (themes / 'demo' / 'sequences').mkdir()
+    (themes / 'demo' / 'sequences' / 'go.xml').write_text('<root/>', encoding='utf-8')
     (installed / 'themes' / 'demo').mkdir(parents=True)
     (installed / 'themes' / 'demo' / 'points.yaml').write_text('stale', encoding='utf-8')
     editor = EditorWindow(load_project_config(*installed_config_paths()), MOTION, themes)
@@ -200,4 +203,20 @@ def test_saving_also_updates_the_installed_copy(
         (installed / 'themes' / 'demo' / 'points.yaml').read_text(encoding='utf-8'))
     assert 'lieu_1' in copied
     assert (installed / 'themes' / 'demo' / 'tree.xml').is_file()
+    assert (installed / 'themes' / 'demo' / 'sequences' / 'go.xml').is_file()
     assert 'Relancer le bringup' in editor.messages.text()
+
+
+def test_a_place_keeps_its_edge_through_a_rename_and_a_save(
+    application: QApplication, tmp_path: Path,
+) -> None:
+    """The editor does not edit edges (ADR-032), but must never lose them."""
+    (tmp_path / 'demo').mkdir()
+    (tmp_path / 'demo' / 'points.yaml').write_text(
+        dump_points({'recal': Pose(0.4, 1.0, math.pi)}, {'recal': 'west'}), encoding='utf-8',
+    )
+    editor = EditorWindow(load_project_config(*installed_config_paths()), MOTION, tmp_path)
+    assert editor.rename_place('recal', 'recal_ouest') is None
+    assert editor.save()
+    text = (tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8')
+    assert load_walls(text) == {'recal_ouest': 'west'}

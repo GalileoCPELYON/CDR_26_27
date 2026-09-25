@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Execute routes under expiring HAL ownership with bounded fault recovery."""
+"""Execute routes and small moves under expiring HAL ownership with bounded fault recovery."""
 
 from __future__ import annotations
 
@@ -20,11 +20,18 @@ from dataclasses import dataclass
 import math
 import threading
 import time
-from typing import Any, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
-from galileo_interfaces.action import GoToPose, NavigateTo, Translate
+from galileo_interfaces.action import (
+    GoToPose,
+    NavigateRotate,
+    NavigateTo,
+    NavigateTranslate,
+    Rotate,
+    Translate,
+)
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_interfaces.srv import MotionLease
 from galileo_navigation.planner import (
@@ -82,9 +89,10 @@ class Navigation(Node):
         self._faulted = False
         self._localization: Optional[LocalizationState] = None
         self._pose_received = 0.0
-        self._server: Optional[ActionServer] = None
+        self._servers: List[ActionServer] = []
         self._goto = ActionClient(self, GoToPose, 'motion/go_to_pose')
         self._translate = ActionClient(self, Translate, 'motion/translate')
+        self._rotate = ActionClient(self, Rotate, 'motion/rotate')
         self._lease_client = self.create_client(MotionLease, 'motion/lease')
         self.create_service(Trigger, 'navigation/recover', self._recover)
         self.create_subscription(
@@ -169,17 +177,26 @@ class Navigation(Node):
         return message
 
     def _advertise_when_ready(self) -> None:
-        if self._server is not None or self._snapshot() is None:
+        if self._servers or self._snapshot() is None:
             return
         if (not self._goto.server_is_ready()
                 or not self._translate.server_is_ready()
+                or not self._rotate.server_is_ready()
                 or not self._lease_client.service_is_ready()):
             return
-        self._server = ActionServer(
-            self, NavigateTo, 'navigation/navigate_to',
-            execute_callback=self._execute_route, goal_callback=self._admit_route,
-            cancel_callback=self._accept_cancel,
-        )
+        # Small moves for strategy sequences share the route's single lease,
+        # admission and reconciliation (ADR-032): one motion client of the HAL.
+        for kind, name, execute, admit in (
+            (NavigateTo, 'navigation/navigate_to', self._execute_route, self._admit_route),
+            (NavigateTranslate, 'navigation/translate', self._execute_translation,
+             self._admit_translation),
+            (NavigateRotate, 'navigation/rotate', self._execute_rotation,
+             self._admit_rotation),
+        ):
+            self._servers.append(ActionServer(
+                self, kind, name, execute_callback=execute, goal_callback=admit,
+                cancel_callback=self._accept_cancel,
+            ))
         self._readiness_timer.cancel()
         self.get_logger().info('Navigation is READY')
 
@@ -194,6 +211,35 @@ class Navigation(Node):
             return GoalResponse.REJECT
         if request.expected_session_id and request.expected_session_id != state.session_id:
             return GoalResponse.REJECT
+        return self._claim()
+
+    def _admit_translation(self, request: NavigateTranslate.Goal) -> GoalResponse:
+        state = self._snapshot()
+        if (state is None or not math.isfinite(request.distance)
+                or not math.isfinite(request.timeout) or request.timeout < 0.0):
+            return GoalResponse.REJECT
+        # The heading is kept: the arrival is known now. It must still leave
+        # room to turn, or the next route could not even start.
+        heading = state.pose.theta
+        arrival = Pose(
+            state.pose.x + request.distance * math.cos(heading),
+            state.pose.y + request.distance * math.sin(heading),
+            heading,
+        )
+        if not is_pose_within_field(
+            arrival, self._field_length, self._field_width, self._footprint_radius,
+        ):
+            return GoalResponse.REJECT
+        return self._claim()
+
+    def _admit_rotation(self, request: NavigateRotate.Goal) -> GoalResponse:
+        if (self._snapshot() is None or not math.isfinite(request.angle)
+                or not math.isfinite(request.timeout) or request.timeout < 0.0):
+            return GoalResponse.REJECT
+        return self._claim()
+
+    def _claim(self) -> GoalResponse:
+        """Admit one motion at a time, and none after an unreconciled fault."""
         with self._route_lock:
             if self._route_active or self._faulted:
                 return GoalResponse.REJECT
@@ -311,20 +357,43 @@ class Navigation(Node):
         return settled
 
     async def _execute_route(self, goal_handle: Any) -> NavigateTo.Result:
-        result = NavigateTo.Result()
+        request = goal_handle.request
+
+        def epoch_changed(state: LocalizationState) -> bool:
+            return bool(
+                state.correction_revision < request.min_correction_revision
+                or (request.expected_session_id
+                    and state.session_id != request.expected_session_id)
+            )
+
+        return await self._execute(
+            goal_handle, NavigateTo.Result(), self._drive_route, epoch_changed,
+        )
+
+    async def _execute_translation(self, goal_handle: Any) -> NavigateTranslate.Result:
+        return await self._execute(
+            goal_handle, NavigateTranslate.Result(), self._drive_translation,
+        )
+
+    async def _execute_rotation(self, goal_handle: Any) -> NavigateRotate.Result:
+        return await self._execute(goal_handle, NavigateRotate.Result(), self._drive_rotation)
+
+    async def _execute(
+        self, goal_handle: Any, result: Any,
+        drive: Callable[[Any, RouteTransaction], Awaitable[Tuple[int, str]]],
+        epoch_changed: Callable[[LocalizationState], bool] = lambda _: False,
+    ) -> Any:
+        """Own one motion from lease to reconciliation, whatever it drives."""
         tx: Optional[RouteTransaction] = None
         code: int = MotionOutcome.INTERNAL_ERROR
-        detail = 'route did not execute'
+        detail = 'motion did not execute'
         try:
             state = self._snapshot()
             if state is None:
                 raise RouteStopped(MotionOutcome.ODOM_STALE, 'no fresh localization')
-            request = goal_handle.request
-            if (state.correction_revision < request.min_correction_revision
-                    or (request.expected_session_id
-                        and state.session_id != request.expected_session_id)):
+            if epoch_changed(state):
                 raise RouteStopped(MotionOutcome.POSE_CHANGED, 'goal localization epoch changed')
-            budget = request.timeout or self._route_timeout
+            budget = goal_handle.request.timeout or self._route_timeout
             tx = RouteTransaction(
                 state.session_id, state.correction_revision,
                 time.monotonic() + min(budget, self._route_timeout),
@@ -335,12 +404,12 @@ class Navigation(Node):
             if not reply.accepted or reply.session_id != tx.session:
                 raise RouteStopped(MotionOutcome.HAL_REJECTED, reply.detail)
             tx.lease = reply.lease_id
-            code, detail = await self._drive_route(goal_handle, tx)
+            code, detail = await drive(goal_handle, tx)
         except RouteStopped as error:
             code, detail = error.code, str(error)
         except Exception as error:
             code, detail = MotionOutcome.INTERNAL_ERROR, str(error)
-            self.get_logger().error(f'Route failed internally: {error}')
+            self.get_logger().error(f'Motion failed internally: {error}')
         finally:
             if tx is not None and not await self._settle(tx):
                 code = MotionOutcome.TRANSPORT_LOST
@@ -360,20 +429,9 @@ class Navigation(Node):
 
     async def _drive_route(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)
-        state = self._snapshot()
-        assert state is not None
-        start = Pose(state.pose.x, state.pose.y, state.pose.theta)
-        departure = plan_wall_departure(
-            start, state.last_contact_wall,
-            self._field_length, self._field_width, self._footprint_radius,
-            self._route_config,
-        )
-        if departure is not None:
-            self.get_logger().info(f'Backing away from wall by {-departure:.3f} m')
-            code, detail = await self._drive_departure(goal, departure, tx)
-            if code != MotionOutcome.SUCCEEDED:
-                return code, f'wall departure: {detail}'
-            start = await self._await_departure_pose(goal, tx, state)
+        start, failure = await self._clear_wall(goal, tx)
+        if failure is not None:
+            return failure
         target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
         route = plan_straight_route(start, target)
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
@@ -384,6 +442,44 @@ class Navigation(Node):
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
         return MotionOutcome.SUCCEEDED, 'route completed'
+
+    async def _drive_translation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
+        self._tick(tx, goal)
+        motion = Translate.Goal()
+        motion.distance = goal.request.distance
+        motion.lease_id = tx.lease
+        return await self._drive_hal_motion(goal, tx, self._translate, motion, 'the translation')
+
+    async def _drive_rotation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
+        self._tick(tx, goal)
+        # Right after a wall contact the robot cannot turn where it stands.
+        _, failure = await self._clear_wall(goal, tx)
+        if failure is not None:
+            return failure
+        motion = Rotate.Goal()
+        motion.angle = goal.request.angle
+        motion.lease_id = tx.lease
+        return await self._drive_hal_motion(goal, tx, self._rotate, motion, 'the rotation')
+
+    async def _clear_wall(
+        self, goal: Any, tx: RouteTransaction,
+    ) -> Tuple[Pose, Optional[Tuple[int, str]]]:
+        """Back straight away from a just-touched wall; return where turning may start."""
+        state = self._snapshot()
+        assert state is not None
+        start = Pose(state.pose.x, state.pose.y, state.pose.theta)
+        departure = plan_wall_departure(
+            start, state.last_contact_wall,
+            self._field_length, self._field_width, self._footprint_radius,
+            self._route_config,
+        )
+        if departure is None:
+            return start, None
+        self.get_logger().info(f'Backing away from wall by {-departure:.3f} m')
+        code, detail = await self._drive_departure(goal, departure, tx)
+        if code != MotionOutcome.SUCCEEDED:
+            return start, (code, f'wall departure: {detail}')
+        return await self._await_departure_pose(goal, tx, state), None
 
     async def _drive_departure(
         self, goal: Any, distance: float, tx: RouteTransaction,

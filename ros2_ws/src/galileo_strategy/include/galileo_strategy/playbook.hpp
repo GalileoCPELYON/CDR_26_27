@@ -54,7 +54,8 @@ public:
   BT::Tree match_tree();
 
   // Throws std::invalid_argument, with the reason, unless `places` gives a
-  // known place to every parameter of a known sequence and nothing else.
+  // known place to every parameter of a known sequence and nothing else, and
+  // every place it recalibrates from names a wall.
   BT::Tree sequence_tree(
     const std::string & name, const std::map<std::string, std::string> & places);
 
@@ -64,6 +65,10 @@ public:
   const std::vector<std::string> & route() const {return route_;}
 
 private:
+  // sequence_tree without the check that recalibrations name a wall.
+  BT::Tree build_sequence(
+    const std::string & name, const std::map<std::string, std::string> & places);
+
   BT::BehaviorTreeFactory factory_;
   PointTable points_;
   std::vector<SequenceModel> sequences_;

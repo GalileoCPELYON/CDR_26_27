@@ -23,6 +23,7 @@ from galileo_strategy_editor.theme import (
     estimate,
     leg_duration,
     load_points,
+    load_walls,
     Motion,
     parse_tree,
     Plan,
@@ -57,6 +58,8 @@ def test_points_survive_a_round_trip() -> None:
     loaded = load_points(dump_points(points))
     assert list(loaded) == list(points)
     assert loaded['pile'].theta == pytest.approx(-math.pi / 2, abs=1e-4)
+    assert load_walls(dump_points(points, {'pile': 'south'})) == {'pile': 'south'}
+    assert load_walls(dump_points(points)) == {}
 
 
 def test_a_hand_written_tree_is_left_alone() -> None:

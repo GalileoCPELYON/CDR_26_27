@@ -35,6 +35,9 @@ import yaml  # type: ignore[import-untyped]
 
 
 EXPECTED_SCHEMA_VERSION = 2
+# In points.<side>.wall, a place that names no edge to recalibrate against;
+# galileo_strategy reads the same value (ADR-032).
+NO_WALL = -1
 
 
 @dataclass(frozen=True)
@@ -237,15 +240,28 @@ class ProjectConfig:
         """
         document = _load_and_validate(points_path, 'points.schema.json')
         yellow = {'start': self.field.start_pose('yellow')}
+        # A place may name the edge to recalibrate against from it (ADR-032).
+        walls: Dict[str, Wall] = {}
         for name, values in document['points'].items():
             if name in yellow:
                 raise ValueError(f'{points_path}: point {name!r} is reserved')
             yellow[name] = _pose(values, f'points.{name}')
+            if 'wall' in values:
+                walls[name] = Wall[values['wall'].upper()]
         for name, pose in yellow.items():
             if not is_pose_within_field(
                 pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
             ):
                 raise ValueError(f'{points_path}: point {name!r} leaves no room to turn')
+        for name, wall in walls.items():
+            lower, upper = self.field.docking[wall.name.lower()]
+            contact = self.field.wall_contact(wall, self.robot.bumper_offset)
+            pose = yellow[name]
+            tangent = pose.y if contact.axis is ContactAxis.X else pose.x
+            if not lower <= tangent <= upper:
+                raise ValueError(
+                    f'{points_path}: point {name!r} faces {wall.name} outside its docking span',
+                )
         values: Dict[str, Any] = {'points.names': list(yellow)}
         for side in ('yellow', 'blue'):
             poses = [
@@ -255,6 +271,12 @@ class ProjectConfig:
             values[f'points.{side}.x'] = [pose.x for pose in poses]
             values[f'points.{side}.y'] = [pose.y for pose in poses]
             values[f'points.{side}.theta'] = [pose.theta for pose in poses]
+            # Recalibrate wall constants; NO_WALL where a place names none.
+            values[f'points.{side}.wall'] = [
+                NO_WALL if name not in walls
+                else int(walls[name] if side == 'yellow' else walls[name].mirrored())
+                for name in yellow
+            ]
         return values
 
     def match_parameters(self) -> Dict[str, float]:

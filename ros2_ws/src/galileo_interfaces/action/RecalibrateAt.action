@@ -1,0 +1,23 @@
+# Recalage en cours de match, orchestré par galileo_localization (ADR-032) :
+# rejoindre le point d'approche par la navigation, accoster le bord donné, puis
+# juger le contact avec la même règle que la séquence de départ. Un contact
+# incohérent (PAMI, robot adverse) est annulé : la pose d'avant l'accostage est
+# redéclarée au HAL, avec une enveloppe au moins aussi large, et le résultat
+# vaut CALIBRATION_INCONSISTENT. Un contact sans capteur ne réduit jamais
+# l'enveloppe (ADR-022, ADR-028).
+# Goal
+galileo_interfaces/Pose2D approach  # repère table, face au bord de préférence
+uint8 wall                          # constantes WALL_* de Recalibrate
+float32 timeout                     # budget total en secondes monotones ; 0 = défaut
+---
+# Result
+# SUCCEEDED seulement pour un contact jugé cohérent ; les codes des couches
+# déléguées (navigation, HAL) sont propagés tels quels.
+galileo_interfaces/MotionOutcome outcome
+string session_id
+uint64 correction_revision
+---
+# Feedback
+uint8 STEP_REACH_APPROACH=0
+uint8 STEP_DOCK=1
+uint8 step

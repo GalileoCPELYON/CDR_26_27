@@ -16,6 +16,7 @@
 
 import asyncio
 from concurrent.futures import Future
+import math
 import threading
 import time
 from types import SimpleNamespace
@@ -24,7 +25,7 @@ from typing import Any, Coroutine, Optional
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import Pose
 from galileo_config.walls import Wall
-from galileo_interfaces.action import NavigateTo
+from galileo_interfaces.action import NavigateRotate, NavigateTo, NavigateTranslate
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_navigation.navigation_node import Navigation, RouteStopped, RouteTransaction
 from galileo_navigation.planner import RouteConfig
@@ -183,6 +184,7 @@ def test_failed_wall_departure_never_sends_a_waypoint() -> None:
         _drive_departure=depart, _drive_waypoint=drive,
         get_logger=lambda: SimpleNamespace(info=lambda _: None),
     )
+    node._clear_wall = lambda *args: Navigation._clear_wall(node, *args)
 
     code, detail = _run(Navigation._drive_route(
         node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0),
@@ -225,6 +227,7 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
         _drive_waypoint=drive,
         get_logger=lambda: SimpleNamespace(info=lambda _: None),
     )
+    node._clear_wall = lambda *args: Navigation._clear_wall(node, *args)
     goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.0, 1.4, 0.0)))
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
 
@@ -274,14 +277,20 @@ def test_duplicate_state_does_not_renew_freshness() -> None:
     assert node._pose_received == 0.0
 
 
+def _admission_node(state: LocalizationState) -> Any:
+    node: Any = SimpleNamespace(
+        _snapshot=lambda: state, _field_length=3., _field_width=2.,
+        _footprint_radius=0.1665, _route_lock=threading.Lock(),
+        _route_active=False, _faulted=False,
+    )
+    node._claim = lambda: Navigation._claim(node)
+    return node
+
+
 def test_route_requires_observed_correction_and_matching_session() -> None:
     state = LocalizationState()
     state.session_id, state.correction_revision = 'current', 4
-    node: Any = SimpleNamespace(
-        _snapshot=lambda: state, _field_length=3., _field_width=2.,
-        _footprint_radius=0.2, _route_lock=threading.Lock(),
-        _route_active=False, _faulted=False,
-    )
+    node = _admission_node(state)
     goal = NavigateTo.Goal()
     goal.target.x, goal.target.y = 1.0, 1.0
     goal.expected_session_id, goal.min_correction_revision = 'current', 5
@@ -291,6 +300,66 @@ def test_route_requires_observed_correction_and_matching_session() -> None:
     assert Navigation._admit_route(node, goal) == GoalResponse.REJECT
     goal.expected_session_id = 'current'
     assert Navigation._admit_route(node, goal) == GoalResponse.ACCEPT
+
+
+def test_a_translation_must_end_where_the_robot_can_still_turn() -> None:
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.5, -1.5707963267948966
+    goal = NavigateTranslate.Goal()
+    goal.distance = 0.4
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    goal.distance = -0.4
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
+    goal.distance = math.nan
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+
+
+def test_small_moves_wait_for_the_route_like_any_motion() -> None:
+    node = _admission_node(LocalizationState())
+    node._route_active = True
+    assert Navigation._admit_rotation(node, NavigateRotate.Goal()) == GoalResponse.REJECT
+    node._route_active, node._faulted = False, True
+    assert Navigation._admit_translation(node, NavigateTranslate.Goal()) == GoalResponse.REJECT
+    node._faulted = False
+    assert Navigation._admit_rotation(node, NavigateRotate.Goal()) == GoalResponse.ACCEPT
+    assert node._route_active
+
+
+def test_a_rotation_backs_away_from_a_touched_wall_first() -> None:
+    contact = LocalizationState()
+    contact.pose.x, contact.pose.y, contact.pose.theta = 1.0, 0.125, -1.5707963267948966
+    contact.last_contact_wall = int(Wall.SOUTH)
+    contact.stamp.sec = 1
+    cleared = LocalizationState()
+    cleared.pose.x, cleared.pose.y, cleared.pose.theta = 1.0, 0.22, contact.pose.theta
+    cleared.stamp.sec = 2
+    observed = [contact]
+    sent: list[Any] = []
+
+    async def depart(_goal: Any, distance: float, _tx: RouteTransaction) -> tuple[int, str]:
+        sent.append(('departure', distance))
+        observed[0] = cleared
+        return MotionOutcome.SUCCEEDED, 'ok'
+
+    async def motion(_goal: Any, _tx: Any, client: Any, request: Any, _label: str) -> Any:
+        sent.append((client, request.angle, request.lease_id))
+        return MotionOutcome.SUCCEEDED, 'ok'
+
+    node: Any = _node(
+        _tick=lambda *_: None, _snapshot=lambda: observed[0],
+        _seconds=Navigation._seconds, _transport_timeout=0.1,
+        _field_length=3.0, _field_width=2.0,
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
+        _drive_departure=depart, _drive_hal_motion=motion, _rotate='rotate',
+        get_logger=lambda: SimpleNamespace(info=lambda _: None),
+    )
+    node._await_departure_pose = lambda *args: Navigation._await_departure_pose(node, *args)
+    node._clear_wall = lambda *args: Navigation._clear_wall(node, *args)
+    goal = SimpleNamespace(request=SimpleNamespace(angle=1.5))
+    tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='lease')
+    assert _run(Navigation._drive_rotation(node, goal, tx))[0] == MotionOutcome.SUCCEEDED
+    assert sent[0][0] == 'departure' and sent[0][1] < 0.0
+    assert sent[1] == ('rotate', pytest.approx(1.5), 'lease')
 
 
 def _response(status: int, code: int, detail: str = 'done') -> Any:

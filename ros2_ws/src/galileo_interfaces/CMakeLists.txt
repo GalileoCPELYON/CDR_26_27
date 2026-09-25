@@ -38,7 +38,10 @@ set(action_files
   "action/Translate.action"
   "action/Recalibrate.action"
   "action/NavigateTo.action"
+  "action/NavigateTranslate.action"
+  "action/NavigateRotate.action"
   "action/CalibrateStart.action"
+  "action/RecalibrateAt.action"
   "action/RunSequence.action"
 )
 

@@ -24,8 +24,15 @@ import unittest
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 from galileo_hal_contract_tests import wait_goal
-from galileo_interfaces.action import RunSequence
-from galileo_interfaces.msg import MatchState, StrategyState
+from galileo_interfaces.action import (
+    CalibrateStart,
+    NavigateRotate,
+    NavigateTo,
+    NavigateTranslate,
+    RecalibrateAt,
+    RunSequence,
+)
+from galileo_interfaces.msg import MatchState, MotionOutcome, StrategyState
 from galileo_interfaces.srv import SelectStrategy, SimSetStartCord
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
@@ -63,11 +70,11 @@ def _call(probe: SimulationProbe, client: Any, request: Any) -> Any:
 
 def _play(
     probe: SimulationProbe, client: ActionClient, place: str,
-    watch: Callable[[], None] = lambda: None,
+    watch: Callable[[], None] = lambda: None, sequence: str = 'AllerRetour',
 ) -> Any:
-    """Play the demo's AllerRetour sequence to ``place`` and return its result."""
+    """Play one of the demo's sequences from ``place`` and return its result."""
     goal = RunSequence.Goal()
-    goal.sequence = 'AllerRetour'
+    goal.sequence = sequence
     goal.parameters = ['lieu']
     goal.places = [place]
     handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
@@ -115,11 +122,17 @@ def run_strategy() -> None:
             'the offered strategies',
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
-            ('AllerRetour', ['lieu']),
+            ('AllerRetour', ['lieu']), ('Recaler', ['lieu']),
         ]
         # ADR-031: a sequence plays alone while preparing, with the match colour.
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
         assert sequences.wait_for_server(timeout_sec=10.0)
+        # The engine is up before the motion servers its leaves call.
+        for kind, name in (
+            (NavigateTo, 'navigation/navigate_to'), (NavigateTranslate, 'navigation/translate'),
+            (NavigateRotate, 'navigation/rotate'), (RecalibrateAt, 'localization/recalibrate'),
+        ):
+            assert ActionClient(probe, kind, name).wait_for_server(timeout_sec=30.0), name
         assert _play(probe, sequences, 'nowhere').code == RunSequence.Result.REFUSED
         excursion = 0.0
 
@@ -131,8 +144,24 @@ def run_strategy() -> None:
         played = _play(probe, sequences, 'tour_a', watch)
         assert played.code == RunSequence.Result.SUCCEEDED, played.detail
         assert excursion >= MIN_EXCURSION, f'the sequence only went {excursion:.2f} m away'
+        # ADR-032: dock the west edge mid-game, judged consistent, then back
+        # away, turn around and drive home with the small moves.
+        recalibrated = _play(probe, sequences, 'recal_ouest', sequence='Recaler')
+        assert recalibrated.code == RunSequence.Result.SUCCEEDED, recalibrated.detail
+        # Moving widened the envelope, and a contact mid-game never narrows it
+        # (ADR-028): as on the real table, the start sequence runs again from
+        # where the robot stands before arming.
+        calibration = ActionClient(probe, CalibrateStart, 'localization/calibrate_start')
+        assert calibration.wait_for_server(timeout_sec=10.0)
+        again = CalibrateStart.Goal()
+        again.side = CalibrateStart.Goal.SIDE_YELLOW
+        again.placement = CalibrateStart.Goal.KEEP_ESTIMATE
+        handle = wait_goal(probe, calibration.send_goal_async(again), timeout=5.0)
+        assert handle.accepted
+        calibrated = wait_goal(probe, handle.get_result_async(), timeout=90.0).result
+        assert calibrated.outcome.code == MotionOutcome.SUCCEEDED, calibrated.outcome.detail
         probe.wait_for(
-            lambda: not match[0].arm_blockers, 10.0, 'an armable match after the sequence',
+            lambda: not match[0].arm_blockers, 10.0, 'an armable match after the sequences',
         )
         select = probe.create_client(SelectStrategy, 'strategy/select')
         choice = SelectStrategy.Request()

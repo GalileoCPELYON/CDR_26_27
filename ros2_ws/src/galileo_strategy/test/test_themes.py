@@ -28,7 +28,9 @@ THEMES = Path(__file__).resolve().parent.parent / 'themes'
 def test_every_named_place_exists_and_fits_on_the_table(theme: str) -> None:
     config = load_project_config(*installed_config_paths())
     # Loading mirrors blue and rejects any place the robot could not turn at.
-    names = config.strategy_parameters(str(THEMES / theme / 'points.yaml'))['points.names']
+    values = config.strategy_parameters(str(THEMES / theme / 'points.yaml'))
+    names = values['points.names']
+    walled = {name for name, wall in zip(names, values['points.yellow.wall']) if wall >= 0}
     files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]
     trees = [ElementTree.parse(file) for file in files]
     # A sequence's parameters, written {name}, get their place from its
@@ -36,9 +38,14 @@ def test_every_named_place_exists_and_fits_on_the_table(theme: str) -> None:
     targets = {
         value for tree in trees for node in tree.iter()
         for key, value in node.attrib.items()
-        if (node.tag, key) == ('NavigateTo', 'target')
+        if (node.tag, key) in (('NavigateTo', 'target'), ('Recalibrate', 'target'))
         or (node.tag == 'SubTree' and key not in ('ID', 'name', '_autoremap'))
     }
     literal = {target for target in targets if not target.startswith('{')}
     assert literal, f'{theme} never moves'
     assert literal <= set(names), f'{theme} names unknown places {literal - set(names)}'
+    recalibrations = {
+        node.get('target') for tree in trees for node in tree.iter('Recalibrate')
+        if not str(node.get('target')).startswith('{')
+    }
+    assert recalibrations <= walled, f'{theme} recalibrates from {recalibrations - walled}'

@@ -33,6 +33,7 @@ from galileo_strategy_editor.theme import (
     estimate,
     HOME_DEFAULT,
     load_points,
+    load_walls,
     Motion,
     parse_tree,
     Plan,
@@ -95,6 +96,8 @@ class EditorWindow(QWidget):
         self.resize(1480, 860)
         self._config, self._motion, self._themes_dir = config, motion, themes_dir
         self._points: Dict[str, Pose] = {}
+        # Edges some places recalibrate against (ADR-032): kept, not edited here.
+        self._walls: Dict[str, str] = {}
         self._plan: Optional[Plan] = Plan()
         self._theme = ''
         self._selected = ''
@@ -313,7 +316,8 @@ class EditorWindow(QWidget):
     def load_theme(self, name: str) -> None:
         """Read a theme folder; a hand-written tree keeps only its places editable."""
         folder = self._themes_dir / name
-        self._points = load_points((folder / 'points.yaml').read_text(encoding='utf-8'))
+        text = (folder / 'points.yaml').read_text(encoding='utf-8')
+        self._points, self._walls = load_points(text), load_walls(text)
         tree = folder / 'tree.xml'
         self._plan = parse_tree(tree.read_text(encoding='utf-8')) if tree.is_file() else Plan()
         self._theme, self._selected, self._dirty = name, '', False
@@ -329,6 +333,7 @@ class EditorWindow(QWidget):
         if (self._themes_dir / name).exists() or self.theme_box.findText(name) >= 0:
             return f'le thème « {name} » existe déjà'
         self._theme, self._points, self._plan = name, {}, Plan()
+        self._walls = {}
         self._selected, self._dirty = '', True
         self._undo.clear()
         self._redo.clear()
@@ -369,7 +374,7 @@ class EditorWindow(QWidget):
             return found
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'points.yaml'
-            path.write_text(dump_points(self._points), encoding='utf-8')
+            path.write_text(dump_points(self._points, self._walls), encoding='utf-8')
             try:
                 # The same check the bringup runs: schema, names, turning room.
                 self._config.strategy_parameters(str(path))
@@ -385,7 +390,9 @@ class EditorWindow(QWidget):
             return False
         folder = self._themes_dir / self._theme
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / 'points.yaml').write_text(dump_points(self._points), encoding='utf-8')
+        (folder / 'points.yaml').write_text(
+            dump_points(self._points, self._walls), encoding='utf-8',
+        )
         if self._plan is not None:
             (folder / 'tree.xml').write_text(render_tree(self._plan), encoding='utf-8')
         installed = self._publish_installed(folder)
@@ -425,7 +432,11 @@ class EditorWindow(QWidget):
             # A --symlink-install build already points at the sources.
             if copy_to.exists() and os.path.samefile(source, copy_to):
                 continue
-            shutil.copyfile(source, copy_to)
+            # sequences/ holds the theme's reusable subtrees (ADR-031).
+            if source.is_dir():
+                shutil.copytree(source, copy_to, dirs_exist_ok=True)
+            else:
+                shutil.copyfile(source, copy_to)
         return True
 
     # -- undo -----------------------------------------------------------------
@@ -550,6 +561,8 @@ class EditorWindow(QWidget):
             return f'nom refusé : « {new} »'
         self._checkpoint()
         self._points = {new if key == old else key: pose for key, pose in self._points.items()}
+        if old in self._walls:
+            self._walls[new] = self._walls.pop(old)
         if self._plan is not None:
             self._plan.steps = [
                 Step(target=new) if step.target == old else step for step in self._plan.steps

@@ -24,6 +24,7 @@ from galileo_localization.sequence import (
     ConsistencyConfig,
     contact_inconsistency,
     Envelope,
+    restored_estimate,
     validate_consistency_config,
 )
 import pytest
@@ -96,3 +97,15 @@ def test_tolerances_must_be_positive() -> None:
         validate_consistency_config(replace(CONFIG, heading_agreement=0.0))
     with pytest.raises(ValueError, match='position_margin'):
         validate_consistency_config(replace(CONFIG, position_margin=math.nan))
+
+
+def test_a_rejected_contact_is_undone_without_gaining_confidence() -> None:
+    before = Envelope(Pose(0.02, -0.01, 0.01), 0.03, 0.04, 0.05)
+    odom = Pose(1.2, 0.3, 1.5)
+    # The HAL shifted the table estimate by 0.12 m in y on a false contact.
+    after_map_from_odom = Pose(0.02, 0.11, 0.01)
+    after_pose = compose_pose(after_map_from_odom, odom)
+    pose, bounds = restored_estimate(before, after_map_from_odom, after_pose, (0.05, 0.02, 0.05))
+    expected = compose_pose(before.map_from_odom, odom)
+    assert (pose.x, pose.y, pose.theta) == pytest.approx((expected.x, expected.y, expected.theta))
+    assert bounds == (0.05, 0.04, 0.05)
