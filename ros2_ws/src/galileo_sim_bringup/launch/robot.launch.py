@@ -465,7 +465,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         namespace=namespace,
         remappings=ros_remappings,
         additional_env=simulation_env,
-        package='galileo_hal_sim',
+        package='galileo_hal_core',
         executable='wait_ready',
         name='hal_readiness_check',
         output='screen',

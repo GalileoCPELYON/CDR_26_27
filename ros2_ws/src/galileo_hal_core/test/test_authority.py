@@ -14,7 +14,7 @@
 
 """Failure-oriented tests for motion ownership and independent inhibits."""
 
-from galileo_hal_sim.authority import MotionAuthority
+from galileo_hal_core.authority import MotionAuthority
 
 
 def test_expired_or_released_ownership_cannot_be_revived() -> None:

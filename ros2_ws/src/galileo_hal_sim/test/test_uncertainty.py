@@ -153,3 +153,17 @@ def test_a_wide_heading_envelope_falls_back_to_the_path_bound() -> None:
     bounds = ErrorBounds(x=0.0, y=0.0, theta=1.0, distance_fraction=0.01, heading_rate=0.0)
     bounds.advance(1.0, 0.0, 1.0)
     assert bounds.x == pytest.approx(0.01 + 1.0 * 1.01)
+
+
+def test_sensorless_recentering_preserves_previous_error_envelope() -> None:
+    before, after = Pose(0.25, 1.0, 3.0), Pose(0.125, 1.0, math.pi)
+    bounds = ErrorBounds(x=0.05, y=0.07, theta=0.02)
+    bounds.recenter(before, after)
+    assert after.x - bounds.x <= before.x - 0.05
+    assert after.x + bounds.x >= before.x + 0.05
+    assert bounds.y == 0.07
+    assert bounds.theta >= abs(after.theta - before.theta) + 0.02
+    bounds.advance(-1.0, 0.0, 2.0)
+    covariance = bounds.covariance()
+    assert covariance[0] > 0.0 and covariance[35] > 0.0
+    assert covariance[14] == 1e6

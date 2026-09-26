@@ -13,6 +13,7 @@
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>galileo_config</exec_depend>
   <exec_depend>galileo_description</exec_depend>
+  <exec_depend>galileo_hal_core</exec_depend>
   <exec_depend>galileo_hal_sim</exec_depend>
   <exec_depend>galileo_hmi</exec_depend>
   <exec_depend>galileo_localization</exec_depend>

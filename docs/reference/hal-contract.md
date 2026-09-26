@@ -1,7 +1,8 @@
 # Contrat HAL — fondation v0.2
 
-Le HAL actif est la frontière remplaçable entre ROS 2 et le backend. `sim` est
-implémenté ; `can` devra satisfaire le même contrat observable. Les fichiers
+Le HAL est la frontière entre ROS 2 et les cartes. Ce contrat est servi une
+seule fois par `galileo_hal_core`, au-dessus d'un backend remplaçable : `sim`
+est implémenté, `can` le sera (ADR-034). Les fichiers
 `galileo_interfaces/{action,msg,srv}` sont la référence des champs et constantes.
 La v0.2 modifie les types ROS : reconstruire et redémarrer tous les participants.
 Ne pas mélanger des binaires v0.1 et v0.2.
@@ -268,6 +269,23 @@ l'autre.
 Le futur STM32G474 possède PID, phases de mouvement, estimation, détection de
 blocage et watchdog moteur. Le Pi adapte le protocole transactionnel, les
 horloges et les diagnostics. Reboot ou reconnexion ne reprend aucun ancien goal.
+
+Sous `galileo_hal_core`, un backend implémente `MotionBackend` (carte moteurs)
+et `Mechanisms` (carte actionneurs), définis dans
+`galileo_hal_core/backend.py` et `galileo_hal_core/actuators.py` :
+
+| Frontière | Ce que la carte fournit |
+|---|---|
+| `estimate()` | Pose locale continue, correction `map -> odom`, révision, enveloppe, dernier contact, datés à la mesure et cohérents entre eux |
+| `begin(motion)` puis `step()` | Un mouvement à la fois, avancé à chaque période jusqu'à son `MotionOutcome` ; une correction retournée n'est répondue qu'une fois publiée |
+| `grant(session, valid_until, allowed)` | Droit de rouler jusqu'à une échéance monotone, que la carte applique seule ; `allowed=false` arrête tout de suite |
+| `declare_pose(pose, bounds)` | Correction réécrite, enveloppe déclarée, contact oublié, révision incrémentée |
+| `admission_error(motion, estimate)` | Limites propres à la carte, par exemple la portée d'accostage |
+| `Mechanisms.command` / `measure` | Cible d'un actionneur, position mesurée en boucle fermée |
+
+Tout le reste (propriété, permissions, e-stop, fraîcheur, échéances, statut,
+verdicts des actionneurs) appartient au cœur et n'est jamais réécrit par un
+backend.
 Les exigences de protocole et les extensions futures sont dans le
 [catalogue CAN](can-catalog.md) et la [roadmap](../project/roadmap.md).
 `SetLeds` est généré mais non servi ; le bringup robot échoue explicitement tant que CAN et firmware

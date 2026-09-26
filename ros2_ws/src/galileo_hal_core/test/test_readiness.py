@@ -14,7 +14,7 @@
 
 """The startup check accepts a HAL that is up, even one already moving."""
 
-from galileo_hal_sim.readiness_node import came_up
+from galileo_hal_core.readiness_node import came_up
 from galileo_interfaces.msg import HalStatus
 
 

@@ -12,10 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulated actuators, state only: where each one is and how its moves end."""
+"""Actuator moves and their verdicts, whatever board carries them out (ADR-033)."""
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import IntEnum
 import math
@@ -36,8 +37,6 @@ class Code(IntEnum):
     CANCELED = 7
 
 
-# A closed-loop move may lag its nominal travel (load, acceleration): it is
-# only declared blocked once it has had half as long again, plus this.
 TRAVEL_SLACK = 1.5
 SETTLE_TIME = 0.5
 
@@ -65,23 +64,37 @@ class Ending:
     value: float
 
 
+class Mechanisms(ABC):
+    """The actuator board, emulated or real: it moves, and measures what it can."""
+
+    @abstractmethod
+    def command(self, actuator: str, target: float) -> None:
+        """Send ``actuator`` toward ``target``."""
+
+    @abstractmethod
+    def measure(self, actuator: str) -> float:
+        """Return where a closed-loop actuator is measured to be."""
+
+    def update(self, now: float) -> None:
+        """Bring measures up to date before every verdict; a pushing board needs nothing."""
+
+
 class ActuatorBank:
     """
-    Every actuator of robot.yaml, with the mechanism the simulation stands for.
+    Every actuator of robot.yaml, and the verdict on each of its moves.
 
-    ``values`` is where each mechanism is; ``commands`` what it was told. A
-    closed-loop actuator reports its measure; an open-loop one only what it
-    was commanded, never a measure. ``jams`` stands for an obstruction
-    occupying the open interval (low, high): the mechanism cannot enter it.
+    A closed-loop actuator reports its measure; an open-loop one only what it
+    was commanded, never a measure: its move is COMMANDED once its travel is
+    over, not REACHED.
     """
 
-    def __init__(self, actuators: Mapping[str, ActuatorConfig]) -> None:
+    def __init__(self, actuators: Mapping[str, ActuatorConfig], mechanisms: Mechanisms) -> None:
         self._configs = dict(actuators)
-        self.values: Dict[str, float] = {
+        self._mechanisms = mechanisms
+        # What each board was last told; the board boots at the initial position.
+        self.commands: Dict[str, float] = {
             name: config.positions[config.initial] for name, config in self._configs.items()
         }
-        self.commands = dict(self.values)
-        self.jams: Dict[str, Tuple[float, float]] = {}
         self._moves: Dict[str, Move] = {}
         self._last_ident = 0
 
@@ -99,7 +112,7 @@ class ActuatorBank:
     def reported(self, actuator: str) -> float:
         """Return the measure in closed loop, the command in open loop."""
         if self._configs[actuator].feedback:
-            return self.values[actuator]
+            return self._mechanisms.measure(actuator)
         return self.commands[actuator]
 
     def resolve(self, actuator: str, position: str, value: float) -> Tuple[Optional[float], str]:
@@ -124,29 +137,18 @@ class ActuatorBank:
         replaced = None if previous is None else Ending(
             previous, Code.PREEMPTED, 'replaced by a newer goal', self.reported(actuator),
         )
-        travel = config.travel_time(self.values[actuator], target)
+        # From what is known of the actuator: its measure, or in open loop the
+        # last command, which the board is assumed to have carried out.
+        travel = config.travel_time(self.reported(actuator), target)
         self._last_ident += 1
         move = Move(
             self._last_ident, actuator, target,
             finishes=now + travel, deadline=now + travel * TRAVEL_SLACK + SETTLE_TIME,
         )
         self.commands[actuator] = target
+        self._mechanisms.command(actuator, target)
         self._moves[actuator] = move
         return move, replaced
-
-    def advance(self, elapsed: float) -> None:
-        """Move each mechanism toward its command, at its speed, up to a jam."""
-        for name, config in self._configs.items():
-            value, command = self.values[name], self.commands[name]
-            step = min(abs(command - value), config.speed * elapsed)
-            moved = value + math.copysign(step, command - value)
-            if name in self.jams:
-                low, high = self.jams[name]
-                if value >= high > moved:
-                    moved = high
-                elif value <= low < moved:
-                    moved = low
-            self.values[name] = moved
 
     def settle(self, now: float) -> List[Ending]:
         """End the moves that are over: reached, carried out or blocked."""
@@ -154,12 +156,12 @@ class ActuatorBank:
         for name, move in list(self._moves.items()):
             config = self._configs[name]
             if config.feedback:
-                value = self.values[name]
+                value = self._mechanisms.measure(name)
                 if abs(value - move.target) <= config.tolerance:
                     ending = Ending(move, Code.REACHED, 'reached', value)
                 elif now >= move.deadline:
                     # Stop pushing against whatever holds it.
-                    self.commands[name] = value
+                    self._hold(name)
                     ending = Ending(
                         move, Code.BLOCKED,
                         f'stopped at {value:.3f}, {move.target:.3f} not reached in time', value,
@@ -195,5 +197,10 @@ class ActuatorBank:
         # Only a measured mechanism can be told to stay where it is; an
         # open-loop command already sent is carried out by the board.
         if self._configs[move.actuator].feedback:
-            self.commands[move.actuator] = self.values[move.actuator]
+            self._hold(move.actuator)
         return Ending(move, code, detail, self.reported(move.actuator))
+
+    def _hold(self, actuator: str) -> None:
+        value = self._mechanisms.measure(actuator)
+        self.commands[actuator] = value
+        self._mechanisms.command(actuator, value)

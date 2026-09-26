@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Pure motion-control logic for the simulation HAL."""
+"""Pure motion machine the simulation backend runs in place of the G474 firmware."""
 
 from __future__ import annotations
 
@@ -46,15 +46,6 @@ class StepState(Enum):
     RUNNING = 'running'
     SUCCEEDED = 'succeeded'
     BLOCKED = 'blocked'
-
-
-class SafetyStop(Enum):
-    """Safety condition which must terminate an active motion."""
-
-    NONE = 'none'
-    CANCELED = 'canceled'
-    ESTOPPED = 'estopped'
-    ODOM_STALE = 'odom_stale'
 
 
 @dataclass(frozen=True)
@@ -91,23 +82,6 @@ class ControllerConfig:
 def clamp(value: float, lower: float, upper: float) -> float:
     """Clamp a numeric value to an inclusive range."""
     return max(lower, min(upper, value))
-
-
-def evaluate_motion_safety(
-    cancel_requested: bool,
-    estop_active: bool,
-    estop_generation_changed: bool,
-    odom_age: float,
-    odom_stale_timeout: float,
-) -> SafetyStop:
-    """Apply safety termination precedence without any ROS dependencies."""
-    if cancel_requested:
-        return SafetyStop.CANCELED
-    if estop_active or estop_generation_changed:
-        return SafetyStop.ESTOPPED
-    if odom_age > odom_stale_timeout:
-        return SafetyStop.ODOM_STALE
-    return SafetyStop.NONE
 
 
 class _ProgressMonitor:

@@ -35,8 +35,10 @@ flowchart TB
         ESTOP["E-stop logiciel"]
     end
 
+    HALCORE["galileo_hal_core<br/>contrat servi une seule fois"]
+
     subgraph SIM["Backend simulation — actuel"]
-        HALSIM["galileo_hal_sim<br/>adaptateur ROS + contrôleur pur"]
+        HALSIM["galileo_hal_sim<br/>carte moteurs émulée"]
         RAWCMD["/sim/cmd_vel_raw"]
         WATCHDOG["Watchdog indépendant<br/>expiration 150 ms"]
         CMD["/sim/cmd_vel"]
@@ -49,7 +51,7 @@ flowchart TB
     end
 
     subgraph REAL["Backend réel — futur"]
-        HALCAN["galileo_hal_can<br/>pont ROS ↔ SocketCAN"]
+        HALCAN["galileo_hal_can<br/>backend SocketCAN"]
         CAN["Bus CAN"]
         MOTOR["STM32G474 moteurs<br/>PID · EKF · watchdog"]
         ACT["STM32G0B1<br/>actionneurs"]
@@ -64,10 +66,10 @@ flowchart TB
     end
 
     NAV --> CONTRACT
-    CONTRACT <--> HALSIM
-    CONTRACT <-. "remplacement futur" .-> HALCAN
-    HALSIM --> STATE
-    HALCAN -.-> STATE
+    CONTRACT <--> HALCORE
+    HALCORE <--> HALSIM
+    HALCORE <-. "remplacement futur" .-> HALCAN
+    HALCORE --> STATE
 
     classDef future fill:#f5f5f5,stroke:#888,stroke-dasharray:5 5;
     class FUTURE,MATCH,STRATEGY,PERCEPTION,HALCAN,DRIVER,CAN,MOTOR,ACT,IO future;
@@ -86,15 +88,22 @@ Couches métier
       │
       │ actions, services et état public
       ▼
-┌────────────── HAL ──────────────┐
-│                                 │
-│  galileo_hal_sim   OU   galileo_hal_can
-│                                 │
-└─────────────────────────────────┘
+┌──────────────────── HAL ────────────────────┐
+│  galileo_hal_core : le contrat, une fois     │
+│        │ MotionBackend · Mechanisms          │
+│  galileo_hal_sim   OU   galileo_hal_can      │
+└──────────────────────────────────────────────┘
       │
       ▼
 Gazebo ou matériel réel
 ```
+
+Le contrat (propriété, permissions, admission, e-stop, échéances, pose publique,
+statut, verdicts des actionneurs) est servi **une seule fois** par
+`galileo_hal_core`. Un backend ne représente que les cartes : il estime la
+pose, exécute un mouvement à la fois, s'arrête dès qu'il n'est plus autorisé,
+et déplace les actionneurs. Ce qui traverse cette frontière est exactement ce
+que le catalogue CAN devra transporter (ADR-034).
 
 Les consommateurs utilisent uniquement :
 
@@ -110,8 +119,9 @@ Les consommateurs utilisent uniquement :
 Les interfaces `/sim/*` sont privées. Les utiliser depuis une couche métier
 couplerait cette couche à Gazebo et détruirait l’interchangeabilité du backend.
 
-Un seul HAL est actif à la fois. Les deux implémentations doivent exposer les
-mêmes noms, types, règles d’acceptation, résultats et comportements de sûreté.
+Un seul backend est actif à la fois. Comme le cœur est commun, les noms, types,
+règles d’acceptation, résultats et comportements de sûreté sont identiques par
+construction ; les tests de contrat le vérifient en boîte noire.
 
 ## 3. Organisation des paquets
 
@@ -121,6 +131,7 @@ flowchart LR
     CONFIG["galileo_config<br/>configuration validée"]
     DESCRIPTION["galileo_description<br/>URDF / Xacro"]
     SIMULATION["galileo_simulation<br/>assets Gazebo"]
+    HALCORE["galileo_hal_core<br/>contrat commun du HAL"]
     HALSIM["galileo_hal_sim<br/>backend actuel"]
     NAVIGATION["galileo_navigation<br/>planification actuelle"]
     LOCALIZATION["galileo_localization<br/>séquence de départ"]
@@ -130,12 +141,13 @@ flowchart LR
     SIMBRINGUP["galileo_sim_bringup<br/>composition simulation"]
     ROBOTBRINGUP["galileo_robot_bringup<br/>cible matérielle future"]
 
-    INTERFACES --> HALSIM
+    INTERFACES --> HALCORE
+    HALCORE --> HALSIM
     INTERFACES --> NAVIGATION
     INTERFACES --> LOCALIZATION
     INTERFACES --> HMI
     INTERFACES --> CONTRACTTESTS
-    CONFIG --> HALSIM
+    CONFIG --> HALCORE
     CONFIG --> NAVIGATION
     CONFIG --> LOCALIZATION
     CONFIG --> DESCRIPTION
@@ -177,11 +189,22 @@ Le premier génère le modèle du robot et ses transformations fixes. Le second
 contient le monde et les plugins Gazebo. Tous deux consomment la configuration au
 lieu de recopier les dimensions.
 
+### `galileo_hal_core`
+
+Sert le contrat HAL une seule fois, au-dessus de n'importe quel backend :
+serveurs d'action, lease et permissions, admission, supervision d'un mouvement
+(annulation, e-stop, fraîcheur, échéance), publication REP-105, statut,
+diagnostics, déclaration de pose, et `actuators/move` avec ses verdicts. Il
+définit les deux frontières qu'un backend implémente : `MotionBackend` (carte
+moteurs) et `Mechanisms` (carte actionneurs). Un faux backend en processus le
+teste sans simulateur.
+
 ### `galileo_hal_sim`
 
-Contient le contrôleur pur, l’adaptateur ROS, le recalage par contact mur et le
-watchdog indépendant. Il est le seul backend fonctionnel pendant la phase
-software-only.
+Backend simulation : la carte moteurs émulée sur Gazebo (odométrie qui dérive,
+contrôleur trois temps, profil d'accostage), le watchdog indépendant, les
+mécanismes d'actionneurs simulés et la tirette tenue par l'opérateur. Il est le
+seul backend fonctionnel pendant la phase software-only.
 
 ### `galileo_navigation`
 
@@ -236,7 +259,7 @@ CAN n’existe pas. Cette séparation évite d’installer Gazebo sur le robot.
 ```mermaid
 sequenceDiagram
     participant Client as Navigation ou client
-    participant HAL as HAL simulation
+    participant HAL as HAL (cœur + backend sim)
     participant WD as Watchdog
     participant GZ as Gazebo
 
@@ -261,9 +284,11 @@ goals simultanés ne peuvent donc pas être acceptés par deux callbacks concurr
 
 Le contrôleur de simulation est indépendant de ROS : il reçoit une pose et un
 temps de mesure ROS, puis retourne un état et une commande. Les échéances de
-sûreté restent monotoniques et indépendantes de cette horloge. L’adaptateur ROS possède
-les actions, les messages, les QoS et la concurrence. Cette séparation rend la
-machine d’état testable sans DDS ni Gazebo.
+sûreté restent monotoniques et indépendantes de cette horloge. Le cœur
+(`galileo_hal_core`) possède les actions, les messages, les QoS et la
+concurrence ; à chaque période il vérifie le contrat, fait avancer le mouvement
+du backend, puis lui accorde (ou retire) le droit de rouler jusqu'à une échéance.
+Cette séparation rend la machine d’état testable sans DDS ni Gazebo.
 
 ## 5. Sémantique des mouvements
 
@@ -484,7 +509,10 @@ flowchart TB
 ```
 
 Les tests unitaires couvrent les mathématiques, la machine d’état, le
-planificateur et les chemins timeout/annulation sans Gazebo. Les tests de contrat
+planificateur et les chemins timeout/annulation sans Gazebo. Le cœur du HAL est
+en plus servi en processus au-dessus d'une fausse carte moteurs : un second
+backend, même minuscule, empêche le contrat de dépendre en douce de la
+simulation, et sert de modèle au backend CAN. Les tests de contrat
 ignorent l’implémentation du backend. L’intégration Gazebo ajoute la physique et
 vérifie notamment le recalage, la dérive, la routine de waypoints, le blocage,
 le watchdog et la mort réelle du processus HAL sur les deux couleurs.
@@ -497,13 +525,13 @@ une propriété exécutable et réutilisable.
 ```mermaid
 flowchart LR
     subgraph TODAY["Aujourd’hui"]
-        CLIENT1["Couches hautes"] --> API1["Contrat HAL"]
+        CLIENT1["Couches hautes"] --> API1["galileo_hal_core"]
         API1 --> SIMHAL["galileo_hal_sim"]
         SIMHAL --> GZ["Gazebo"]
     end
 
     subgraph TOMORROW["Robot réel"]
-        CLIENT2["Mêmes couches hautes"] --> API2["Même contrat HAL"]
+        CLIENT2["Mêmes couches hautes"] --> API2["Même galileo_hal_core"]
         API2 --> CANHAL["galileo_hal_can"]
         CANHAL --> STM["SocketCAN → STM32"]
     end
@@ -515,11 +543,12 @@ Ne changent pas :
 - les résultats et règles d’annulation ;
 - les repères publics ;
 - les couches métier ;
+- le cœur `galileo_hal_core`, qui sert le contrat ;
 - les tests de contrat.
 
 Changent uniquement :
 
-- l’implémentation sous le HAL ;
+- le backend sous `galileo_hal_core` (`galileo_hal_sim` → `galileo_hal_can`) ;
 - la provenance de l’odométrie ;
 - le transport des commandes ;
 - les diagnostics du backend ;
@@ -532,11 +561,14 @@ Avant d’ajouter une fonctionnalité :
 1. définir ou confirmer son contrat public dans `galileo_interfaces` ;
 2. décider quelle couche possède réellement la responsabilité ;
 3. empêcher les topics privés ou détails CAN de traverser le HAL ;
-4. écrire le comportement attendu dans la suite de contrat si les deux backends
+4. coder ce que le contrat promet dans `galileo_hal_core`, jamais dans un
+   backend ; un backend n'apporte que ce que fait une carte, derrière
+   `MotionBackend` ou `Mechanisms` ;
+5. écrire le comportement attendu dans la suite de contrat si les deux backends
    doivent le partager ;
-5. implémenter une vraie capacité avant de créer ou d’annoncer son paquet ;
-6. garder PID, EKF, détection de blocage et watchdog moteur sur le STM32 ;
-7. mettre l’état changeant uniquement dans
+6. implémenter une vraie capacité avant de créer ou d’annoncer son paquet ;
+7. garder PID, EKF, détection de blocage et watchdog moteur sur le STM32 ;
+8. mettre l’état changeant uniquement dans
    [`project/status.md`](../project/status.md).
 
 Ces invariants sont plus importants que l’organisation exacte des fichiers : ce

@@ -8,6 +8,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - Contrats ROS 2 v0.2 pour les quatre actions de mouvement, la navigation,
   l’e-stop logiciel, les résultats communs et l’état du HAL.
 - Modèle Gazebo provisoire généré depuis la configuration mécanique validée.
+- **HAL en deux couches** (ADR-034) : `galileo_hal_core` sert le contrat une
+  seule fois (lease, permissions, admission, e-stop, supervision, pose REP-105,
+  statut, actionneurs) ; `galileo_hal_sim` n'émule que les cartes (odométrie
+  qui dérive, contrôleur trois temps, accostage, mécanismes). Le cœur est
+  testé en processus sur une fausse carte moteurs, sans simulateur.
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.

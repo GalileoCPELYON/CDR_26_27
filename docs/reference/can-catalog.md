@@ -40,6 +40,16 @@ Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'av
 
 > Ces IDs/noms sont **indicatifs**. À arbitrer avec l'électronique, puis à figer dans le fichier source unique et à régénérer firmware + pont.
 
+## Ce que la frontière backend impose
+
+`galileo_hal_can` implémentera `MotionBackend` et `Mechanisms` de
+`galileo_hal_core` (ADR-034, tableau dans le [contrat HAL](hal-contract.md#frontière-matérielle)).
+Chaque ligne de ce tableau doit avoir ses trames : estimation cohérente et
+révisée, lancement d'un mouvement et son issue, autorisation de rouler avec
+échéance appliquée par le G474, déclaration de pose, cible et mesure
+d'actionneur. Le catalogue n'a rien d'autre à transporter pour le contrat ;
+lease, permissions et statut restent sur le Pi.
+
 ## Robustesse
 
 - **Heartbeat** par carte (trame périodique) → le pont/watchdog détecte une carte muette.

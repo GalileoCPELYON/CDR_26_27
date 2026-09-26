@@ -3,26 +3,27 @@
 <package format="3">
   <name>galileo_hal_sim</name>
   <version>0.2.0</version>
-  <description>HAL simulation : pont Gazebo imitant le mouvement 3 temps.</description>
+  <description>Backend simulation du HAL : carte moteurs émulée sur Gazebo (odométrie qui dérive, mouvement 3 temps, accostage), watchdog, tirette et actionneurs simulés, sous le contrat de galileo_hal_core.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
 
-  <depend>rclpy</depend>
-  <depend>rcl_interfaces</depend>
+  <depend>builtin_interfaces</depend>
   <depend>galileo_config</depend>
+  <depend>galileo_hal_core</depend>
   <depend>galileo_interfaces</depend>
   <depend>geometry_msgs</depend>
-  <depend>diagnostic_msgs</depend>
   <depend>nav_msgs</depend>
-  <depend>std_msgs</depend>
-  <depend>tf2_ros</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>rclpy</depend>
 
   <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_index_python</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_mypy</test_depend>
   <test_depend>ament_pep257</test_depend>
   <test_depend>ament_xmllint</test_depend>
   <test_depend>python3-pytest</test_depend>
+  <test_depend>python3-yaml</test_depend>
 
   <export>
     <build_type>ament_python</build_type>

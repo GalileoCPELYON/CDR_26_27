@@ -29,7 +29,7 @@
 
 1. **Contrats d'abord.** Rien ne se code avant que les types concernés existent dans `galileo_interfaces`. Toutes les couches communiquent par actions/topics/services, **jamais** par import direct d'un autre paquet métier.
 2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel se fait en remplaçant `galileo_hal_sim` par `galileo_hal_can`, point.
-3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Si tu ajoutes une primitive HAL, implémente-la des **deux** côtés (sim + can).
+3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Ce que le contrat promet se code dans `galileo_hal_core`, jamais dans un backend ; si tu ajoutes une primitive HAL, son exécution va des **deux** côtés (sim + can).
 4. **Ne réintroduis JAMAIS les anti-patterns de l'ancien repo** (cf. `docs/project/conventions.md`) : pas de code mort/commenté dans `main`, une seule source de vérité pour les constantes, pas de dérive commentaire↔valeur, une seule autorité par topic, manifestes complets, tests + CI.
 5. **Complexité justifiée seulement.** On accepte une complexité si elle simplifie le futur ; sinon on s'en passe. En cas de doute, propose l'option la plus simple d'abord.
 6. **Pas de Nav2, pas de `ros2_control` complet, pas de micro-ROS** (décisions verrouillées, cf. `docs/design/decisions.md`). Si tu penses qu'il faut y revenir, ouvre la discussion explicitement, ne le fais pas en douce.
@@ -64,6 +64,7 @@
 | ADR-031 | Séquences = sous-arbres BT paramétrés par des **lieux** (`themes/<thème>/sequences/`), appelés par `tree.xml` ; échec remonté à l'arbre ; validées au démarrage ; jouées seules par `strategy/run_sequence` **en `PREPARING` seulement**. |
 | ADR-032 | Feuilles `Translate`/`Rotate` relayées par la navigation (même lease) ; `Recalibrate` depuis un lieu qui porte son `wall`, orchestré par **`galileo_localization`** qui juge le contact et **annule** un contact incohérent (pose d'avant redéclarée, enveloppe jamais réduite). |
 | ADR-033 | Actionneurs **nommés dans `robot.yaml`** avec positions nommées, `feedback: true/false` ; action HAL `actuators/move` (`MoveActuator`) : `REACHED` mesuré ou `COMMANDED` en boucle ouverte, **même permission que le mouvement** (refus armé/fin/arrêt d'urgence), pas de lease ; feuille `MoveActuator`. |
+| ADR-034 | Contrat HAL servi **une fois** par `galileo_hal_core` ; un backend n'est que les cartes (`MotionBackend` : estimation, mouvement pas à pas, droit de rouler expirant, déclaration ; `Mechanisms` : cible, mesure). |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -83,8 +84,9 @@
 │   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
 │   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
 │   ├── galileo_description/    # URDF/xacro + meshes
-│   ├── galileo_hal_can/        # futur pont SocketCAN (réel)┐ même contrat
-│   ├── galileo_hal_sim/        # pont Gazebo (sim)          ┘ un seul actif
+│   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
+│   ├── galileo_hal_can/        # futur backend SocketCAN (réel)┐ cartes seulement
+│   ├── galileo_hal_sim/        # backend Gazebo (sim)          ┘ un seul actif
 │   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
 │   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
 │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité

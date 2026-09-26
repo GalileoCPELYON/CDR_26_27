@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulated actuators: targets, travel, verdicts and holds, without ROS."""
+"""Actuator verdicts over a board whose measures the test sets by hand."""
 
 from types import MappingProxyType
+from typing import Dict, List, Tuple
 
 from galileo_config.configuration import ActuatorConfig
-from galileo_hal_sim.actuators import ActuatorBank, Code
+from galileo_hal_core.actuators import ActuatorBank, Code, Mechanisms
 from galileo_interfaces.action import MoveActuator
 import pytest
 
@@ -31,17 +32,23 @@ PUMP = ActuatorConfig(
 )
 
 
-def _bank() -> ActuatorBank:
-    return ActuatorBank({'arm': ARM, 'vacuum': PUMP})
+class Board(Mechanisms):
+    """A board that records what it is told and measures what the test says."""
+
+    def __init__(self) -> None:
+        self.measures: Dict[str, float] = {'arm': 1.6, 'vacuum': -1.0}
+        self.sent: List[Tuple[str, float]] = []
+
+    def command(self, actuator: str, target: float) -> None:
+        self.sent.append((actuator, target))
+
+    def measure(self, actuator: str) -> float:
+        return self.measures[actuator]
 
 
-def _run(bank: ActuatorBank, start: float, end: float, step: float = 0.02) -> list:
-    endings, now = [], start
-    while now < end:
-        now += step
-        bank.advance(step)
-        endings += bank.settle(now)
-    return endings
+def _bank() -> Tuple[ActuatorBank, Board]:
+    board = Board()
+    return ActuatorBank({'arm': ARM, 'vacuum': PUMP}, board), board
 
 
 def test_codes_match_the_contract() -> None:
@@ -49,13 +56,17 @@ def test_codes_match_the_contract() -> None:
         assert getattr(MoveActuator.Result, code.name) == code.value
 
 
-def test_actuators_start_at_their_initial_position() -> None:
-    bank = _bank()
-    assert bank.values == {'arm': 1.6, 'vacuum': 0.0}
+def test_closed_loop_reports_its_measure_open_loop_its_command() -> None:
+    bank, board = _bank()
+    assert bank.reported('arm') == 1.6
+    board.measures['arm'] = 1.2
+    assert bank.reported('arm') == 1.2
+    # An open-loop board is never asked where it is.
+    assert bank.reported('vacuum') == 0.0
 
 
 def test_named_positions_and_bounded_values_resolve_everything_else_is_refused() -> None:
-    bank = _bank()
+    bank, _ = _bank()
     assert bank.resolve('arm', 'down', 0.0) == (0.2, 'down')
     assert bank.resolve('arm', '', 1.0)[0] == 1.0
     for actuator, position, value in (
@@ -66,36 +77,48 @@ def test_named_positions_and_bounded_values_resolve_everything_else_is_refused()
         assert target is None and reason, (actuator, position, value)
 
 
-def test_a_closed_loop_move_is_reached_once_measured_there() -> None:
-    bank = _bank()
+def test_a_closed_loop_move_is_reached_only_once_measured_there() -> None:
+    bank, board = _bank()
     move, replaced = bank.start('arm', 0.2, now=0.0)
     assert replaced is None and bank.moving('arm')
-    endings = _run(bank, 0.0, 1.0)
-    assert [(e.code, e.move) for e in endings] == [(Code.REACHED, move)]
-    # 1.4 rad at 2 rad/s: reached once within tolerance, a little early.
-    assert abs(endings[0].value - 0.2) <= ARM.tolerance
+    assert board.sent == [('arm', 0.2)]
+    assert bank.settle(0.5) == []
+    board.measures['arm'] = 0.23
+    (ending,) = bank.settle(0.6)
+    assert (ending.code, ending.move, ending.value) == (Code.REACHED, move, 0.23)
     assert not bank.moving('arm')
 
 
+def test_a_closed_loop_move_not_measured_there_in_time_is_blocked_and_held() -> None:
+    bank, board = _bank()
+    bank.start('arm', 0.2, now=0.0)
+    board.measures['arm'] = 1.0
+    # 1.4 of travel at 2 per second, with slack and settling time.
+    assert bank.settle(0.7 * 1.5 + 0.49) == []
+    (ending,) = bank.settle(0.7 * 1.5 + 0.51)
+    assert ending.code is Code.BLOCKED and ending.value == 1.0
+    assert board.sent[-1] == ('arm', 1.0), 'no more pushing on the obstruction'
+
+
 def test_an_open_loop_move_counts_as_commanded_after_its_travel() -> None:
-    bank = _bank()
+    bank, _ = _bank()
     bank.start('vacuum', 1.0, now=0.0)
-    assert _run(bank, 0.0, 0.2) == [], 'the travel takes 0.25 s'
-    (ending,) = _run(bank, 0.2, 0.3)
+    assert bank.settle(0.24) == [], 'the travel takes 0.25 s'
+    (ending,) = bank.settle(0.26)
     assert ending.code is Code.COMMANDED and ending.value == 1.0
 
 
-def test_a_jammed_closed_loop_move_is_blocked_and_holds_there() -> None:
-    bank = _bank()
-    bank.jams['arm'] = (0.0, 1.0)
-    bank.start('arm', 0.2, now=0.0)
-    (ending,) = _run(bank, 0.0, 2.0)
-    assert ending.code is Code.BLOCKED and ending.value == pytest.approx(1.0)
-    assert bank.commands['arm'] == pytest.approx(1.0), 'no more pushing on the jam'
+def test_an_open_loop_travel_starts_from_its_last_command() -> None:
+    bank, _ = _bank()
+    bank.start('vacuum', 1.0, now=0.0)
+    bank.interrupt('armed')
+    # Nothing measures the pump: it is assumed where it was last sent.
+    move, _ = bank.start('vacuum', 0.0, now=1.0)
+    assert move.finishes == pytest.approx(1.25)
 
 
 def test_a_new_goal_preempts_the_one_before() -> None:
-    bank = _bank()
+    bank, _ = _bank()
     first, _ = bank.start('arm', 0.2, now=0.0)
     second, replaced = bank.start('arm', 1.0, now=0.1)
     assert replaced is not None and replaced.move == first
@@ -104,20 +127,20 @@ def test_a_new_goal_preempts_the_one_before() -> None:
 
 
 def test_an_interruption_ends_every_move_holding_what_is_measured() -> None:
-    bank = _bank()
+    bank, board = _bank()
     bank.start('arm', 0.2, now=0.0)
     bank.start('vacuum', 1.0, now=0.0)
-    _run(bank, 0.0, 0.1)
+    board.measures['arm'] = 1.3
     endings = {e.move.actuator: e for e in bank.interrupt('armed')}
     assert {e.code for e in endings.values()} == {Code.INTERRUPTED}
-    assert bank.commands['arm'] == pytest.approx(bank.values['arm'])
+    assert bank.commands['arm'] == 1.3 and board.sent[-1] == ('arm', 1.3)
     # The pump command already went out: an open-loop board carries it out.
     assert bank.commands['vacuum'] == 1.0
     assert not bank.moving('arm') and not bank.moving('vacuum')
 
 
 def test_cancel_ends_only_its_own_move() -> None:
-    bank = _bank()
+    bank, _ = _bank()
     arm, _ = bank.start('arm', 0.2, now=0.0)
     bank.start('vacuum', 1.0, now=0.0)
     ending = bank.cancel(arm.ident)

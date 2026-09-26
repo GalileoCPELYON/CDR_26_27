@@ -12,14 +12,46 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Pure pose-declaration logic: an operator states where the robot stands."""
+"""Pure admission rules of the contract: which requests the HAL may accept."""
 
 from __future__ import annotations
 
 import math
 from typing import Optional, Tuple
 
-from galileo_config.geometry import compose_pose, inverse_pose, is_pose_within_field, Pose
+from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
+
+
+def rotation_has_clearance(
+    pose: Pose,
+    angle: float,
+    angle_tolerance: float,
+    field: Tuple[float, float],
+    footprint_radius: float,
+) -> bool:
+    """Require the conservative turning circle for a meaningful rotation."""
+    if abs(normalize_angle(angle)) <= angle_tolerance:
+        return True
+    return is_pose_within_field(pose, field[0], field[1], footprint_radius)
+
+
+def first_rotation(pose: Pose, target: Pose, distance_tolerance: float) -> float:
+    """Return the rotation a GoToPose starts with from ``pose``."""
+    distance = math.hypot(target.x - pose.x, target.y - pose.y)
+    heading = (
+        target.theta if distance <= distance_tolerance
+        else math.atan2(target.y - pose.y, target.x - pose.x)
+    )
+    return normalize_angle(heading - pose.theta)
+
+
+def translation_target(pose: Pose, distance: float) -> Pose:
+    """Return where a Translate of ``distance`` ends, heading unchanged."""
+    return Pose(
+        pose.x + distance * math.cos(pose.theta),
+        pose.y + distance * math.sin(pose.theta),
+        pose.theta,
+    )
 
 
 def declaration_error(
@@ -37,10 +69,3 @@ def declaration_error(
     if not all(math.isfinite(bound) and bound >= 0.0 for bound in bounds):
         return 'declared error bounds must be finite and non-negative'
     return None
-
-
-def declared_map_from_odom(pose: Pose, odom_from_base: Pose) -> Pose:
-    """Return the table correction that makes the current estimate ``pose``."""
-    # Like a wall contact, a declaration lands entirely in map -> odom, so the
-    # continuous odom -> base_footprint estimate is never rewritten (ADR-012).
-    return compose_pose(pose, inverse_pose(odom_from_base))

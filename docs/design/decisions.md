@@ -1143,7 +1143,9 @@ Elle remplace `SetActuator`, réservé et jamais servi.
 - **Simulation en état seulement.** Le nœud `sim_actuators` de
   `galileo_hal_sim` fait avancer chaque mécanisme à sa vitesse et lit la
   permission dans le `hal/status` du HAL (périmé au-delà de 0,5 s : refus).
-  Rien n'est dessiné ni simulé physiquement dans Gazebo.
+  Rien n'est dessiné ni simulé physiquement dans Gazebo. Depuis ADR-034, la
+  permission et les verdicts sont servis par `galileo_hal_core` ; le sim ne
+  fournit que les mécanismes.
 - **Réglage à l'écran.** La page Actionneurs de l'écran opérateur (ADR-026)
   envoie les positions nommées et ajuste pas à pas ; les valeurs trouvées se
   recopient à la main dans `robot.yaml`.
@@ -1172,3 +1174,56 @@ refusés ; un second goal préempte le premier ; arrêt d'urgence en route :
 `INTERRUPTED`, puis refus ; armé : refus, désarmé : de nouveau permis ; la
 séquence `PickUp` du thème demo roule vers un lieu en levant le bras,
 descend, aspire, remonte et rentre.
+
+---
+
+## ADR-034 — Un seul cœur de HAL, des backends qui ne sont que des cartes
+
+**Décision.** Le contrat HAL est servi **une seule fois**, par
+`galileo_hal_core` : serveurs d'action, lease et permissions, admission,
+supervision d'un mouvement (annulation, e-stop, fraîcheur, échéance), pose
+publique REP-105, statut, diagnostics, déclaration de pose, et
+`actuators/move` avec ses verdicts. Un backend n'implémente que deux
+frontières, taillées sur les cartes :
+
+- `MotionBackend`, la carte moteurs : une estimation cohérente (pose locale,
+  correction, révision, enveloppe, contact), un mouvement exécuté pas à pas
+  jusqu'à son `Outcome`, une autorisation de rouler **expirante** (`grant`),
+  une déclaration de pose, et ses propres limites d'admission (portée
+  d'accostage, ADR-018) ;
+- `Mechanisms`, la carte actionneurs : commander une cible, mesurer.
+
+`galileo_hal_sim` émule ces cartes sur Gazebo ; `galileo_hal_can` les pilotera
+en SocketCAN. Un faux backend en processus teste le cœur sans simulateur.
+
+**Contexte.** `HalSim` (1 300 lignes) mêlait le contrat et Gazebo, et le nœud
+des actionneurs simulés portait aussi la permission et les verdicts. Le HAL
+CAN aurait dû tout recopier ou tout réécrire : deux comportements qui
+divergent sans que rien ne le voie, précisément ce que la convention « une
+implémentation, une seule » interdit.
+
+**Raisons.**
+- **Le contrat ne peut plus diverger entre sim et réel** : il n'existe qu'une
+  fois. Les tests boîte noire vérifient ce qui reste propre à chaque carte.
+- **La frontière est la spécification du catalogue CAN.** Ce qu'elle transporte
+  (estimation datée et révisée, mouvement et issue, autorisation expirante,
+  déclaration, cible et mesure d'actionneur) est ce que les trames devront
+  porter ; le firmware sait ce qu'il doit fournir avant qu'on écrive une trame.
+- **ADR-015 respecté** : `grant` porte une échéance monotone que la carte doit
+  appliquer seule ; le Pi ne ferme aucune boucle, il autorise.
+- **Un second backend, même factice, garde la frontière honnête** : si le cœur
+  ne tournait que sur Gazebo, rien n'empêcherait une dépendance cachée à la
+  simulation.
+
+**Alternatives rejetées.**
+- *Écrire `galileo_hal_can` en copiant `HalSim`* : rapide, puis deux contrats.
+- *Une frontière au niveau vitesse (`cmd_vel` privé)* : contredit ADR-015,
+  le PID trois temps et la détection de blocage vivent sur le G474.
+- *Mettre tout l'accostage dans le cœur* : le profil appartient à la carte
+  (ADR-018) ; le cœur ne vérifie que ce que la table configure (zone
+  d'accostage, dégagement de rotation).
+
+**Conséquences.** Le point d'entrée `wait_ready` vient de `galileo_hal_core`.
+Les noms de nœuds, topics, paramètres et `hal_sim.yaml` sont inchangés. Une
+nouvelle primitive de mouvement ajoute un type `Motion` au cœur et son
+exécution dans **chaque** backend.

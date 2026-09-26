@@ -29,13 +29,14 @@ source install/setup.bash
 
 ```bash
 # Logique pure, linters et types des paquets touchés.
-colcon test --packages-select galileo_config galileo_hal_sim \
+colcon test --packages-select galileo_config galileo_hal_core galileo_hal_sim \
   galileo_hal_contract_tests galileo_localization
 colcon test-result --verbose
 
 # Un fichier précis, avec la sortie pytest.
 python3 -m pytest src/galileo_localization/test/test_sequence.py -q
-python3 -m pytest src/galileo_hal_sim/test/test_initialization.py -q
+python3 -m pytest src/galileo_hal_core/test/test_admission.py -q
+python3 -m pytest src/galileo_hal_sim/test/test_estimator.py -q
 python3 -m pytest src/galileo_config/test/test_configuration.py -q
 
 # Acceptation Gazebo de la séquence seule, les deux couleurs : pose tirée au

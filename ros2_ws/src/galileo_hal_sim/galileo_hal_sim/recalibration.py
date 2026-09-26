@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Pure wall-recalibration logic: budget, verdict and pose correction."""
+"""Pure docking logic of the emulated board: budget, verdict and pose correction."""
 
 from __future__ import annotations
 
@@ -47,7 +47,6 @@ class ContactVerdict(Enum):
     INFERRED = 'inferred'
     UNCONFIRMED = 'unconfirmed'
     NO_CONTACT = 'no_contact'
-    PROPAGATE = 'propagate'
 
 
 def approach_controller_config(
@@ -91,17 +90,14 @@ def approach_distance(
     return contact.remaining_approach(pose) + config.contact_margin
 
 
-def classify_approach(
-    *, blocked: bool, succeeded: bool, plausible: bool = False,
-) -> ContactVerdict:
-    """Read the docking translation as a statement about the wall."""
+def classify_approach(*, blocked: bool, plausible: bool = False) -> ContactVerdict:
+    """Read the end of the docking translation as a statement about the wall."""
     # Loss of progress establishes an obstruction, never its identity.
     # Only the configured docking envelope permits a sensorless inference.
+    # An approach that travelled its whole budget touched nothing.
     if blocked:
         return ContactVerdict.INFERRED if plausible else ContactVerdict.UNCONFIRMED
-    if succeeded:
-        return ContactVerdict.NO_CONTACT
-    return ContactVerdict.PROPAGATE
+    return ContactVerdict.NO_CONTACT
 
 
 def plausible_contact(pose: Pose, contact: WallContact, config: RecalibrationConfig) -> bool:

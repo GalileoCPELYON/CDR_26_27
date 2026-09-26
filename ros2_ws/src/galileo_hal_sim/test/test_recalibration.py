@@ -12,20 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for the pure wall-recalibration logic of the simulation HAL."""
+"""Tests for the pure docking logic of the emulated board."""
 
-import asyncio
 from dataclasses import replace
 import math
 from pathlib import Path
-import threading
-from typing import cast
 
 from ament_index_python.packages import get_package_share_directory
 from galileo_config.geometry import compose_pose, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_sim.controller import ControllerConfig
-from galileo_hal_sim.hal_sim_node import HalSim
 from galileo_hal_sim.recalibration import (
     approach_controller_config,
     approach_distance,
@@ -86,27 +82,6 @@ WEST = wall_contact(3.0, 2.0, Wall.WEST, 0.125)
 NORTH = wall_contact(3.0, 2.0, Wall.NORTH, 0.125)
 
 
-class _Logger:
-
-    def warning(self, _message: str) -> None:
-        pass
-
-
-class _PublicationState:
-
-    def __init__(self, published_revision: int, timeout: float) -> None:
-        self._pose_lock = threading.Lock()
-        self._published_correction_revision = published_revision
-        self._odom_stale_timeout = timeout
-        self._control_period = 0.0001
-
-    async def _sleep(self, duration: float) -> None:
-        await asyncio.sleep(duration)
-
-    def get_logger(self) -> _Logger:
-        return _Logger()
-
-
 def test_docking_slows_the_shared_controller_without_replacing_it() -> None:
     """Contact must be read from a short stall, not the mid-match window."""
     config = approach_controller_config(BASE, PROFILE)
@@ -140,19 +115,10 @@ def test_the_commanded_budget_covers_the_believed_gap_plus_the_margin() -> None:
 
 def test_loss_of_progress_is_contact_and_completion_is_its_absence() -> None:
     """The docking translation is read as a statement about the wall."""
-    assert classify_approach(
-        blocked=True, succeeded=False,
-    ) is ContactVerdict.UNCONFIRMED
-    assert classify_approach(
-        blocked=True, succeeded=False, plausible=True,
-    ) is ContactVerdict.INFERRED
-    assert (
-        classify_approach(blocked=False, succeeded=True)
-        is ContactVerdict.NO_CONTACT
-    )
-    assert classify_approach(
-        blocked=False, succeeded=False,
-    ) is ContactVerdict.PROPAGATE
+    assert classify_approach(blocked=True) is ContactVerdict.UNCONFIRMED
+    assert classify_approach(blocked=True, plausible=True) is ContactVerdict.INFERRED
+    assert classify_approach(blocked=False) is ContactVerdict.NO_CONTACT
+    assert classify_approach(blocked=False, plausible=True) is ContactVerdict.NO_CONTACT
 
 
 def test_the_correction_lands_entirely_in_the_table_transform() -> None:
@@ -216,21 +182,6 @@ def test_an_undetectable_contact_profile_is_rejected() -> None:
         validate_config(
             replace(PROFILE, approach_speed=0.0)
         )
-
-
-def test_recalibration_waits_for_its_exact_published_revision() -> None:
-    """An older pose publication cannot acknowledge a newer correction."""
-    current = cast(
-        HalSim,
-        _PublicationState(published_revision=4, timeout=0.001),
-    )
-    complete = cast(
-        HalSim,
-        _PublicationState(published_revision=5, timeout=0.001),
-    )
-
-    assert not asyncio.run(HalSim._await_published_correction(current, 5))
-    assert asyncio.run(HalSim._await_published_correction(complete, 5))
 
 
 def test_early_and_off_angle_stalls_do_not_establish_contact() -> None:

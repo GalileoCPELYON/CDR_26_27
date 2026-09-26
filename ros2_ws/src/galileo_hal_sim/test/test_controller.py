@@ -19,10 +19,8 @@ import math
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_hal_sim.controller import (
     ControllerConfig,
-    evaluate_motion_safety,
     MotionController,
     Phase,
-    SafetyStop,
     StepState,
 )
 from galileo_interfaces.action import GoToPose
@@ -167,24 +165,4 @@ def test_conservative_field_bounds_account_for_footprint() -> None:
         3.0,
         2.0,
         0.15,
-    )
-
-
-def test_cancel_estop_and_stale_odometry_terminate_motion() -> None:
-    assert evaluate_motion_safety(False, False, False, 0.1, 0.25) == SafetyStop.NONE
-    assert (
-        evaluate_motion_safety(True, False, False, 0.1, 0.25)
-        == SafetyStop.CANCELED
-    )
-    assert (
-        evaluate_motion_safety(False, True, False, 0.1, 0.25)
-        == SafetyStop.ESTOPPED
-    )
-    assert (
-        evaluate_motion_safety(False, False, True, 0.1, 0.25)
-        == SafetyStop.ESTOPPED
-    )
-    assert (
-        evaluate_motion_safety(False, False, False, 0.251, 0.25)
-        == SafetyStop.ODOM_STALE
     )

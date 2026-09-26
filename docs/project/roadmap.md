@@ -57,7 +57,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 
 ### Phase 4 — Bascule au réel
 - `firmware/` : firmware G474 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
-- `galileo_hal_can` : pont SocketCAN implémentant **le même contrat**.
+- `galileo_hal_can` : backend SocketCAN implémentant `MotionBackend` et
+  `Mechanisms` sous le même `galileo_hal_core` (ADR-034) ; le contrat n'est
+  pas réécrit.
 - *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
 - Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `tools/`).
 - Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.
