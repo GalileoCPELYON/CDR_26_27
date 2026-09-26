@@ -175,9 +175,11 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     placement = LaunchConfiguration('placement').perform(context).lower()
     hmi_value = LaunchConfiguration('hmi').perform(context).lower()
     lidar_value = LaunchConfiguration('lidar').perform(context).lower()
-    if lidar_value not in ('true', 'false'):
-        raise RuntimeError("lidar must be exactly 'true' or 'false'")
-    lidar = lidar_value == 'true'
+    if lidar_value not in ('computed', 'rendered'):
+        raise RuntimeError("lidar must be exactly 'computed' or 'rendered'")
+    # Rendered by Gazebo, the scan sees every model but pauses physics at
+    # times; computed, it sees only the simulated opponents (ADR-038).
+    lidar = lidar_value == 'rendered'
     odometry_stress = LaunchConfiguration('odometry_stress').perform(context).lower()
     if odometry_stress not in ('true', 'false'):
         raise RuntimeError("odometry_stress must be exactly 'true' or 'false'")
@@ -223,7 +225,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             **config.robot_xacro_mappings(),
             'sim_topic_prefix': topic_prefix,
             'frame_prefix': frame_prefix,
-            'lidar_sensor': lidar_value,
+            'lidar_sensor': str(lidar).lower(),
         },
     )
     # Resolve every executable before creating the temporary world: a failure
@@ -353,6 +355,42 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{topic_prefix}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
         ],
     )
+    # The opponents' Gazebo models, created and moved through these services.
+    world_name = 'table'
+    entity_bridge = Node(
+        namespace=namespace,
+        remappings=[
+            *ros_remappings,
+            (f'/world/{world_name}/create', 'sim/create_entity'),
+            (f'/world/{world_name}/set_pose', 'sim/set_entity_pose'),
+        ],
+        additional_env=simulation_env,
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='simulation_entity_bridge',
+        output='screen',
+        arguments=[
+            f'/world/{world_name}/create@ros_gz_interfaces/srv/SpawnEntity',
+            f'/world/{world_name}/set_pose@ros_gz_interfaces/srv/SetEntityPose',
+        ],
+    )
+    # The other robots on the table, and, unless Gazebo renders the scan, the
+    # LiDAR that sees them: computed from geometry, it never pauses physics.
+    opponents = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_sim_opponents',
+        executable='opponents',
+        name='sim_opponents',
+        output='screen',
+        parameters=[
+            os.path.join(
+                get_package_share_directory('galileo_sim_opponents'), 'config', 'opponents.yaml',
+            ),
+            config.lidar_parameters(),
+            {'frame_id': frame_prefix + 'laser', 'publish_scan': not lidar, 'seed': seed},
+            use_sim_time,
+        ],
+    )
     controller_config = os.path.join(hal_share, 'config', 'hal_sim.yaml')
     # Layered after hal_sim.yaml: only the odometry error model changes.
     odometry_overrides = (
@@ -382,8 +420,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
              'frames.odom': frame_prefix + 'odom',
              'frames.base': frame_prefix + 'base_footprint',
              # The match withholds motion once armed and after the end
-             # (ADR-029); without its fresh grant nothing moves.
-             'safety.required_permits': ['match']},
+             # (ADR-029), perception in front of an obstacle (ADR-038);
+             # without both fresh grants nothing moves.
+             'safety.required_permits': ['match', 'perception']},
             use_sim_time,
         ],
     )
@@ -416,6 +455,20 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             os.path.join(get_package_share_directory('galileo_match'), 'config', 'match.yaml'),
             config.match_parameters(),
             {'side': start_side},
+            use_sim_time,
+        ],
+    )
+    perception = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_perception',
+        executable='perception',
+        name='perception',
+        output='screen',
+        parameters=[
+            os.path.join(
+                get_package_share_directory('galileo_perception'), 'config', 'perception.yaml',
+            ),
+            config.perception_parameters(),
             use_sim_time,
         ],
     )
@@ -525,6 +578,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         # Its grant is what lets anything move: a silent match must not leave
         # a frozen robot behind a bringup that looks alive.
         (match, 'match exited'),
+        # Its grant too: a blind robot must not drive.
+        (perception, 'perception exited'),
+        (opponents, 'simulated opponents exited'),
+        (entity_bridge, 'simulation entity bridge exited'),
         (strategy, 'strategy exited'),
         (start_cord, 'simulation start cord exited'),
         (actuators, 'simulation actuators exited'),
@@ -542,12 +599,15 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         clock_bridge,
         odometry_bridge,
         command_bridge,
+        entity_bridge,
+        opponents,
         watchdog,
     ]
     robot_stack = [
         hal,
-        # Started with the HAL: its grant must arrive before the READY probe.
+        # Started with the HAL: their grants must arrive before the READY probe.
         match,
+        perception,
         start_cord,
         actuators,
         readiness,
@@ -678,9 +738,10 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 'lidar',
-                default_value='false',
-                description='simulate the LiDAR on scan; software rendering then '
-                'pauses physics at times, see docs/project/status.md',
+                default_value='computed',
+                description='computed: the scan sees the simulated opponents only, '
+                'without rendering; rendered: Gazebo renders it, seeing every model '
+                'but pausing physics at times, see docs/project/status.md',
             ),
             DeclareLaunchArgument(
                 'placement_seed',

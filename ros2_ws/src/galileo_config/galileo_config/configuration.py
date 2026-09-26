@@ -326,6 +326,31 @@ class ProjectConfig:
             })
         return values
 
+    def perception_parameters(self) -> Dict[str, float]:
+        """Return the table, the chassis and where the LiDAR sits on it."""
+        return {
+            'field.length_x': self.field.length_x,
+            'field.width_y': self.field.width_y,
+            'robot.front': self.robot.bumper_offset,
+            'robot.rear': self.robot.rear_reach,
+            'robot.half_width': self.robot.footprint['width_y'] / 2.0,
+            'robot.footprint_radius': self.robot.footprint_radius,
+            'lidar.x': self.robot.lidar['x'],
+            'lidar.y': self.robot.lidar['y'],
+            'lidar.yaw': self.robot.lidar['yaw'],
+        }
+
+    def lidar_parameters(self) -> Dict[str, Any]:
+        """Return the LiDAR mount and datasheet, for whatever stands in for it."""
+        lidar = self.robot.lidar
+        return {
+            **{f'lidar.{name}': lidar[name] for name in (
+                'x', 'y', 'yaw', 'range_min', 'range_max', 'scan_rate',
+                'range_noise_stddev',
+            )},
+            'lidar.samples': int(lidar['samples']),
+        }
+
     def match_parameters(self) -> Dict[str, float]:
         """Return the rules timing the match cycle enforces."""
         return {'match.duration': self.field.match_duration}

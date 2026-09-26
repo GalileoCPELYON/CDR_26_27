@@ -21,6 +21,8 @@ set(msg_files
   "msg/StrategyState.msg"
   "msg/ActuatorState.msg"
   "msg/ActuatorStates.msg"
+  "msg/Obstacle.msg"
+  "msg/Obstacles.msg"
 )
 set(srv_files
   "srv/SetLeds.srv"

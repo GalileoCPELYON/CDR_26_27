@@ -16,17 +16,16 @@ est dans Gazebo ou physiquement connecté au Raspberry Pi.
 
 ```mermaid
 flowchart TB
-    subgraph FUTURE["Couches métier — futures"]
+    subgraph LAYERS["Couches métier"]
         MATCH["Match<br/>tirette, couleur, timer"]
         STRATEGY["Stratégie<br/>Behavior Tree"]
-        PERCEPTION["Perception<br/>LiDAR, adversaires"]
+        PERCEPTION["Perception<br/>obstacles, arrêt devant"]
     end
 
-    NAV["galileo_navigation — actuel<br/>pose cible → waypoints"]
+    NAV["galileo_navigation<br/>pose cible → waypoints"]
     MATCH --> STRATEGY --> NAV
-    PERCEPTION --> NAV
 
-    SCAN["scan — actuel<br/>LaserScan · frame laser"]
+    SCAN["scan<br/>LaserScan · frame laser"]
     SCAN --> PERCEPTION
 
     subgraph CONTRACT["Contrat ROS 2 public et stable"]
@@ -47,7 +46,9 @@ flowchart TB
 
         HALSIM --> RAWCMD --> WATCHDOG --> CMD --> GAZEBO
         GAZEBO --> RAWODOM --> HALSIM
-        GAZEBO -->|"gpu_lidar"| SCAN
+        OPPONENTS["galileo_sim_opponents<br/>adversaires · scan calculé"]
+        GAZEBO -.->|"gpu_lidar (rendered)"| SCAN
+        OPPONENTS --> SCAN
     end
 
     subgraph REAL["Backend réel — futur"]
@@ -66,13 +67,15 @@ flowchart TB
     end
 
     NAV --> CONTRACT
+    MATCH -->|"permission match"| CONTRACT
+    PERCEPTION -->|"permission perception"| CONTRACT
     CONTRACT <--> HALCORE
     HALCORE <--> HALSIM
     HALCORE <-. "remplacement futur" .-> HALCAN
     HALCORE --> STATE
 
     classDef future fill:#f5f5f5,stroke:#888,stroke-dasharray:5 5;
-    class FUTURE,MATCH,STRATEGY,PERCEPTION,HALCAN,DRIVER,CAN,MOTOR,ACT,IO future;
+    class HALCAN,DRIVER,CAN,MOTOR,ACT,IO future;
 ```
 
 Le simulateur n’est donc pas l’architecture. Il est une implémentation actuelle

@@ -406,3 +406,48 @@ def test_a_consistent_verdict_is_propagated_untranslated() -> None:
     assert Navigation._hal_verdict(
         _response(GoalStatus.STATUS_ABORTED, MotionOutcome.BLOCKED, 'obstacle'),
     ) == (MotionOutcome.BLOCKED, 'obstacle')
+
+
+def _acquisition(replies: list, admission_wait: float) -> Any:
+    """Serve lease replies in order, the last one repeated."""
+    def request(*_: Any) -> Future:
+        reply: Future[Any] = Future()
+        reply.set_result(replies.pop(0) if len(replies) > 1 else replies[0])
+        return reply
+
+    return _node(
+        _lease_request=request, _transport_timeout=0.1, _admission_wait=admission_wait,
+    )
+
+
+def test_a_withheld_authority_is_awaited_until_it_returns() -> None:
+    refused = SimpleNamespace(accepted=False, session_id='session', detail='unavailable')
+    granted = SimpleNamespace(accepted=True, session_id='session', lease_id='lease')
+    node = _acquisition([refused, refused, granted], admission_wait=1.0)
+    tx = RouteTransaction('session', 0, time.monotonic() + 1.0)
+    _run(Navigation._acquire(node, SimpleNamespace(is_cancel_requested=False), tx))
+    assert tx.lease == 'lease'
+
+
+def test_a_withheld_authority_is_awaited_only_for_a_bounded_time() -> None:
+    refused = SimpleNamespace(accepted=False, session_id='session', detail='unavailable')
+    node = _acquisition([refused], admission_wait=0.12)
+    tx = RouteTransaction('session', 0, time.monotonic() + 1.0)
+    started = time.monotonic()
+    with pytest.raises(RouteStopped) as caught:
+        _run(Navigation._acquire(node, SimpleNamespace(is_cancel_requested=False), tx))
+    assert caught.value.code == MotionOutcome.HAL_REJECTED
+    assert 0.05 <= time.monotonic() - started < 0.3
+    assert not tx.lease
+
+
+def test_another_session_is_refused_without_waiting() -> None:
+    other = SimpleNamespace(accepted=False, session_id='other', detail='backend session changed')
+    node = _acquisition([other], admission_wait=1.0)
+    started = time.monotonic()
+    with pytest.raises(RouteStopped):
+        _run(Navigation._acquire(
+            node, SimpleNamespace(is_cancel_requested=False),
+            RouteTransaction('session', 0, time.monotonic() + 1.0),
+        ))
+    assert time.monotonic() - started < 0.05

@@ -52,7 +52,7 @@ un mécanisme d'authentification DDS.
 ## Permissions indépendantes
 
 `safety.required_permits` configure les sources obligatoires, par exemple
-`[match, perception]`. La liste est vide dans la simulation sans ces composants.
+`[match, perception]`, la liste du bringup simulation.
 Une source configurée absente, expirée ou négative interdit tout mouvement.
 `motion/permit` (`SetMotionPermit`) porte la session HAL, la source, une séquence
 strictement croissante, la permission et une durée maximale d'une seconde.
@@ -66,7 +66,10 @@ une nouvelle session HAL ; un compteur remis à zéro ne réarme pas un ancien
 accord. Toutes les sources requises doivent accorder simultanément leur permission.
 Réarmer une source ne réarme ni une autre source ni l'e-stop. Une interruption
 invalide la génération du mouvement : un nouvel accord n'en reprend pas la
-trajectoire. `HalStatus.inhibit_causes` expose les sources bloquantes ;
+trajectoire. Un mouvement interrompu par la source `perception`, qui retire
+sa permission devant un obstacle (ADR-038), se termine `PREEMPTED` ; par toute
+autre perte d'autorité, `AUTHORITY_LOST`. Un actionneur n'est pas retenu par
+la seule perception. `HalStatus.inhibit_causes` expose les sources bloquantes ;
 `motion_permitted` combine celles-ci, les défauts et l'e-stop. Ce champ n'est pas
 une garantie de disponibilité : l'admission vérifie aussi la pose et la propriété.
 
@@ -213,7 +216,7 @@ marge de rotation, puis planifie les waypoints depuis cette pose. Le mur
 mémorisé n'est qu'un indice : aucun état « collé au mur » n'est verrouillé. En
 l'absence de recul géométriquement admissible, le HAL conserve son autorité
 d'admission ; la navigation n'essaie jamais de forcer un virage refusé. Cette
-géométrie ne remplace pas la perception d'obstacles, encore absente.
+géométrie ne remplace pas la perception d'obstacles (ADR-038).
 
 Le budget du goal borne l’exécution ; le résultat peut arriver ensuite pendant
 l’arrêt et la réconciliation, eux aussi bornés. Chaque attente d’admission, de

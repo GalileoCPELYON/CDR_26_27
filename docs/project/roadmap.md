@@ -35,14 +35,16 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   sur la vérité terrain et vérifié en CI.
 
 ### Phase 3 — Stratégie & match
-- **Capteur LiDAR en simulation — implémenté** : `scan` publié par un
-  `gpu_lidar` Gazebo aux caractéristiques du RPLIDAR C1 (`robot.yaml`),
-  optionnel (`lidar:=true`) car le rendu logiciel suspend la physique ; à
-  résoudre avant que `galileo_perception` roule avec (voir l'état).
-- `galileo_perception` : adversaire **simulé** (LiDAR sim) + préemption sécurité,
-  qui émettra `MotionOutcome.PREEMPTED` (déjà réservé au contrat). Reprendre le
-  filtre arène de l'ancien repo, mais **fail-safe** : l'ancien republiait le scan
-  brut sur erreur TF.
+- **Capteur LiDAR en simulation — implémenté** : `scan` aux caractéristiques
+  du RPLIDAR C1 (`robot.yaml`), calculé sans rendu contre les adversaires
+  simulés par défaut, ou rendu par un `gpu_lidar` Gazebo (`lidar:=rendered`),
+  qui suspend la physique par moments (voir l'état).
+- **`galileo_perception` — implémenté** (ADR-038) : obstacles sur la table et
+  permission `perception` du HAL, retirée quand le robot roule vers un
+  obstacle ; mouvement interrompu `PREEMPTED`. Filtre arène **fail-safe** :
+  pose incertaine, scan ou odométrie périmés ne laissent jamais passer un
+  robot aveugle. Adversaires simulés par `galileo_sim_opponents`. Reste :
+  contournement, si le thème 2027 le justifie.
 - **`galileo_match` — implémenté** (ADR-029) : tirette simulée publiée par le
   HAL, couleur, chrono en temps simulé, arrêt par la permission `match`.
 - `galileo_hmi` : l'écran opérateur v1 (ADR-026) sert déjà la séquence de départ ;

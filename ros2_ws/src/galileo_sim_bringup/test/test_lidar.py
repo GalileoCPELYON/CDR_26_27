@@ -97,7 +97,7 @@ def generate_test_description() -> LaunchDescription:
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('galileo_sim_bringup'), 'launch', 'robot.launch.py',
         )),
-        launch_arguments={'gui': 'false', 'lidar': 'true'}.items(),
+        launch_arguments={'gui': 'false', 'lidar': 'rendered'}.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 

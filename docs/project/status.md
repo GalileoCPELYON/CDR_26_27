@@ -42,10 +42,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   sous cette même lease si la pose courante manque de dégagement pour tourner ;
   nouvelle pose observée avant les waypoints. Attentes bornées, nettoyage sur
   exception et annulation, expiration indépendante puis récupération explicite
-  si le transport est perdu. Aucun évitement d'obstacle n'est revendiqué.
+  si le transport est perdu. Aucun contournement : devant un adversaire, la
+  perception arrête le robot (ADR-038). Une autorité refusée est attendue au
+  plus 1 s avant de répondre `HAL_REJECTED`.
 - **Permissions indépendantes** : les sources configurées doivent toutes fournir
-  un accord frais. Aucun composant match/perception n'est simulé par un stub ;
-  la liste de sources est vide dans le POC actuel.
+  un accord frais ; le bringup simulation requiert `match` et `perception`.
 - **Cycle de match** `galileo_match` (ADR-029) : préparation, armé, match,
   fin. Seule autorité de la couleur ; source de permission `match` du HAL, qui
   refuse le mouvement une fois armé et après la fin, et laisse le robot
@@ -62,6 +63,16 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   et, dans l'acceptation de la séquence de départ, robot posé au coin refusé
   puis accepté une fois recalé. Aucune stratégie ne joue encore pendant le
   match.
+- **Perception** `galileo_perception` (ADR-038) : retours du LiDAR sur la
+  table groupés en obstacles (`perception/obstacles`), et source de
+  permission `perception` retirée quand le robot roule ou tourne vers un
+  retour plus proche que sa distance d'arrêt, jamais à l'arrêt. Un mouvement
+  ainsi interrompu finit `PREEMPTED`, lu `blocked` par l'arbre. Scan ou
+  odométrie périmés : plus rien ne roule. Les actionneurs ne sont pas retenus
+  par la perception seule. Acceptation Gazebo : un adversaire sur la route
+  est vu à sa place, le robot lancé à 0,4 m/s s'arrête avant lui avec
+  `PREEMPTED`, relancé aussitôt s'arrête de nouveau sans le toucher, puis
+  passe une fois l'adversaire écarté.
 - **Actionneurs** (ADR-033) : déclarés et nommés dans `robot.yaml` avec
   leurs positions, en boucle fermée (`feedback: true`, mesure dans une
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
@@ -145,21 +156,28 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   commande privée et **maintient** ce zéro tant que le heartbeat manque.
   Les commandes portent session, séquence et expiration ; un paquet retardé
   ne peut pas renouveler un mouvement expiré.
-- Ponts Gazebo séparés pour horloge, odométrie, commandes et scan : aucun flux
-  ne peut bloquer la fraîcheur d'un autre ; sans LiDAR, rien n'est rendu en
-  mode headless.
-- **LiDAR simulé, optionnel** (`lidar:=true`, RPLIDAR C1) : `gpu_lidar` Gazebo
-  sur le lien `laser`, publié en `scan` (`sensor_msgs/LaserScan`, frame
-  `laser`, préfixés par le namespace). Portée, nombre de rayons, cadence et
-  bruit viennent de `robot.yaml`, relevés sur la fiche technique ; aucune valeur
-  n'est répétée dans l'URDF. Un seul plan horizontal : les bordures et le
-  châssis sont sous le faisceau, ce que `galileo_config` vérifie au chargement.
-  Acceptation Gazebo : table vide sans aucun retour, puis un mât posé à une
-  position connue vu au bon relèvement et à la bonne distance, à ~10 Hz en
-  moyenne. Pas de modèle de réflectivité (les surfaces sombres portent moins
-  loin sur le vrai capteur), pas de distorsion due à la rotation pendant le
-  mouvement. Seul l'écran opérateur le lit, pour l'afficher ; aucune
-  perception ni évitement ne s'en sert encore.
+- Ponts Gazebo séparés pour horloge, odométrie, commandes, scan et entités :
+  aucun flux ne peut bloquer la fraîcheur d'un autre ; avec le LiDAR calculé,
+  rien n'est rendu en mode headless.
+- **LiDAR simulé** (RPLIDAR C1), publié en `scan` (`sensor_msgs/LaserScan`,
+  frame `laser`, préfixés par le namespace). Portée, nombre de rayons, cadence
+  et bruit viennent de `robot.yaml`, relevés sur la fiche technique. Un seul
+  plan horizontal : les bordures et le châssis sont sous le faisceau, ce que
+  `galileo_config` vérifie au chargement. Deux sources (ADR-038) :
+  - **calculé**, par défaut (`lidar:=computed`) : `galileo_sim_opponents`
+    lance les rayons contre les adversaires posés sur `sim/opponents`, depuis
+    la vérité terrain, sans rendu ni pause de la physique. Il ne voit que ces
+    adversaires. Testé hors simulateur : relèvement, distance, masquage,
+    portée, bruit.
+  - **rendu** (`lidar:=rendered`) : `gpu_lidar` Gazebo, qui voit tous les
+    modèles mais suspend la physique par moments (voir plus bas).
+    Acceptation Gazebo : table vide sans aucun retour, puis un mât posé à une
+    position connue vu au bon relèvement et à la bonne distance, à ~10 Hz en
+    moyenne.
+
+  Ni l'un ni l'autre ne modélise la réflectivité (les surfaces sombres portent
+  moins loin sur le vrai capteur) ni la distorsion due à la rotation pendant le
+  mouvement.
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
@@ -220,8 +238,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
-| Évitement d'obstacle dans la navigation | La route est une ligne droite ; aucun contournement ni trajectoire continue multi-points | Phase 3, avec `galileo_perception` |
-| Stratégie, match, perception | Paquets non créés | Phase 3 |
+| Contournement d'obstacle | La route est une ligne droite ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
+| Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
 | Firmware et e-stop matériel | Non implémentés | Phase 4 |
 
 Les anciens scaffolds générés et vides ont été retirés : ils ne gonflent pas
@@ -260,11 +278,11 @@ Le bringup limite le rendu à deux threads et ne démarre la pile robot qu'aprè
 le premier scan, ce qui supprime le gel du démarrage. Les pauses en mouvement
 restent : le HAL (fraîcheur 250 ms) et la navigation (0,5 s) les rejettent à
 juste titre comme une odométrie périmée, et sur trois exécutions complètes, la
-routine de waypoints comme la séquence de départ ont chaque fois échoué. D'où
-`lidar:=false` par défaut, et une acceptation HAL/navigation qui tourne sans
-LiDAR. Les seuils de sûreté ne sont **pas** relâchés pour compenser. À
-reprendre avec `galileo_perception`, qui devra rouler avec le scan : GPU réel,
-LiDAR non rendu, ou version de Gazebo qui ne bloque plus la physique.
+routine de waypoints comme la séquence de départ ont chaque fois échoué. Les
+seuils de sûreté ne sont **pas** relâchés pour compenser : le scan est
+**calculé** par défaut (ADR-038), et le capteur rendu (`lidar:=rendered`) ne
+sert qu'à vérifier la géométrie à l'arrêt. À revoir avec un GPU réel ou une
+version de Gazebo qui ne bloque plus la physique.
 
 ## Limite externe observée : arrêt des ponts
 

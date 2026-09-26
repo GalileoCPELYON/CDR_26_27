@@ -14,12 +14,14 @@
 
 """Actuator verdicts over a board whose measures the test sets by hand."""
 
-from types import MappingProxyType
-from typing import Dict, List, Tuple
+from types import MappingProxyType, SimpleNamespace
+from typing import Any, Dict, List, Tuple
 
 from galileo_config.configuration import ActuatorConfig
+from galileo_hal_core.actuator_node import ActuatorNode
 from galileo_hal_core.actuators import ActuatorBank, Code, Mechanisms
 from galileo_interfaces.action import MoveActuator
+from galileo_interfaces.msg import HalStatus
 import pytest
 
 ARM = ActuatorConfig(
@@ -147,3 +149,21 @@ def test_cancel_ends_only_its_own_move() -> None:
     assert ending is not None and ending.code is Code.CANCELED
     assert bank.cancel(arm.ident) is None
     assert bank.moving('vacuum')
+
+
+def _refusal(**status: Any) -> str:
+    fields: Dict[str, Any] = {
+        'motion_permitted': False, 'inhibit_causes': [], 'emergency_stop_active': False,
+        'state': HalStatus.DEGRADED, 'detail': 'withheld',
+    }
+    fields.update(status)
+    node: Any = SimpleNamespace(_status=HalStatus(**fields), _status_received=0.0)
+    return ActuatorNode._refusal(node, 0.1)
+
+
+def test_perception_stops_the_base_not_the_mechanisms() -> None:
+    assert _refusal(inhibit_causes=['perception']) == ''
+    assert _refusal(inhibit_causes=['match', 'perception'])
+    assert _refusal(inhibit_causes=['perception'], emergency_stop_active=True)
+    assert _refusal(inhibit_causes=['perception'], state=HalStatus.FAULT)
+    assert _refusal(motion_permitted=True, state=HalStatus.READY) == ''

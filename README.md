@@ -194,16 +194,25 @@ Exemple pour jouer la séquence de départ avec l'écran :
 ros2 launch galileo_sim_bringup robot.launch.py gui:=true start_side:=blue placement:=corner hmi:=true
 ```
 
-Avec `lidar:=true`, le LiDAR simulé publie sur `scan`, y compris en headless.
-Sur la table vide il ne voit rien : les bordures passent sous le faisceau. Pour
-voir ce qu'il mesure, poser un mât sur la table puis lire un tour :
+Le LiDAR simulé publie sur `scan`, y compris en headless. Par défaut
+(`lidar:=computed`), le scan est calculé sans rendu contre les robots adverses
+simulés : sur la table vide il ne voit rien, les bordures passant sous le
+faisceau. Poser un adversaire, puis le voir dans les obstacles de la perception
+(ADR-038) ; un `NavigateTo` qui le traverse s'arrête devant lui avec
+`PREEMPTED` :
 
 ```bash
-ros2 launch galileo_sim_bringup robot.launch.py lidar:=true
-ros2 run ros_gz_sim create -world table -name mat -x 1.0 -y 1.4 -z 0.3 -string \
-  '<sdf version="1.10"><model name="mat"><static>true</static><link name="l"><collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.6</length></cylinder></geometry></collision><visual name="v"><geometry><cylinder><radius>0.04</radius><length>0.6</length></cylinder></geometry></visual></link></model></sdf>'
-ros2 topic echo /scan --once --field ranges
+ros2 launch galileo_sim_bringup robot.launch.py gui:=false
+tools/place_opponents.sh 1.3 1.0
+ros2 topic echo /perception/obstacles --once
+ros2 action send_goal /navigation/navigate_to galileo_interfaces/action/NavigateTo \
+  "{target: {x: 2.0, y: 1.0, theta: 0.0}}"
+tools/place_opponents.sh
 ```
+
+Avec `lidar:=rendered`, Gazebo rend le capteur : il voit tous les modèles, mais
+suspend la physique par moments (voir l'état du projet), ce qui fait échouer
+les mouvements longs.
 
 Le futur point d’entrée matériel est séparé afin que l’image robot ne dépende
 jamais de Gazebo :
@@ -486,11 +495,11 @@ cadre rouge pointillé est l'enveloppe d'erreur annoncée, le robot grisé une
 pose périmée. En simulation elle est dessinée sur l'image de la table ; sans
 image, depuis `field.yaml` seul. Elle coûte presque rien : sur une machine sans
 GPU, préférer `gui:=false hmi:=true` au client Gazebo pour le travail courant.
-Avec `lidar:=true`, les retours du scan s'y affichent en violet, placés
+Les retours du scan s'y affichent en violet, placés
 depuis la même pose estimée : un scan qui ne colle pas aux mâts montre une pose
 fausse. Les bordures sont sous le faisceau (ADR-007) : sur une table vide, rien
 ne s'affiche. Un scan de plus de 0,5 s n'est plus montré.
-Pour voir quelque chose, poser un mât : `tools/spawn_mast.sh 2.2 1.4`.
+Pour voir quelque chose, poser un adversaire : `tools/place_opponents.sh 2.2 1.4`.
 
 L'image doit contenir `python_qt_binding` : reconstruire le conteneur après
 cette mise à jour du `Dockerfile`.

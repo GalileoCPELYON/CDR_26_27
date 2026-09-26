@@ -570,12 +570,17 @@ class HalNode(Node):
                     self._authority.generation != self._motion.authority_generation
                     or bool(self._authority.causes(now))
                 )
+                preempted = self._authority.preempted
                 faulted = bool(self._motion.fault) or (
                     self._motion.fault_generation != self._motion.reserved_fault_generation
                 )
                 estop_active = self._motion.estopped
                 estop_generation_changed = (
                     self._motion.estop_generation != self._motion.reserved_estop_generation
+                )
+            if authority_lost and preempted:
+                return Outcome(
+                    MotionOutcome.PREEMPTED, 'an obstacle ahead: perception withheld motion',
                 )
             if authority_lost:
                 return Outcome(

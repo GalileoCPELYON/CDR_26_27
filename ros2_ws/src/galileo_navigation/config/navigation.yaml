@@ -13,3 +13,6 @@
     pose_timeout: 0.5
     transport_timeout: 0.5
     lease_duration: 0.8
+    # Attente bornée d'une autorité de mouvement refusée : la perception la
+    # rend dès que le robot s'est arrêté devant un obstacle (ADR-038).
+    admission_wait: 1.0

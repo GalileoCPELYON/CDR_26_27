@@ -47,9 +47,11 @@ The table borders are modelled **outside** the play area, so a wall's inner face
 coincides exactly with the `field.yaml` boundary and the corrected pose follows
 from the configuration alone, with no hidden thickness term (ADR-020).
 
-The LiDAR is not behind the HAL: it is wired to the Pi. In simulation a
-dedicated bridge publishes Gazebo's scan as the public `scan`, the name and
-frame the real driver will use; `/sim/scan` exists only on the Gazebo side.
+The LiDAR is not behind the HAL: it is wired to the Pi. In simulation the
+public `scan` is either computed from the ground truth against the simulated
+opponents (`galileo_sim_opponents`, the default), or rendered by Gazebo and
+bridged from `/sim/scan` (`lidar:=rendered`). Both use the name and frame the
+real driver will use. `perception/obstacles` is expressed in `map`.
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, and `/sim/cmd_vel`
 interfaces are below the HAL boundary. Higher packages consume public HAL

@@ -967,7 +967,7 @@ parcours. L'écran la superpose à sa carte sur demande, sans lire les fichiers
 du thème (ADR-026).
 
 **Reportés.** Recalage en match (réalisé par ADR-032 ; feuille `Recalibrate`, qui devra gérer sa
-lease), actionneurs (réalisés par ADR-033), adversaires (`galileo_perception`). L'arbre de
+lease), actionneurs (réalisés par ADR-033), adversaires (réalisés par ADR-038). L'arbre de
 démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour
 dans la salle du trône avant la fin (règle E.3).
 
@@ -1271,9 +1271,8 @@ numérotation de `MotionOutcome`. *Une feuille « réessayer si bloqué »* : fi
 une seule politique, alors que `Fallback` + `FailedBecause` + `Wait` exprime
 attendre, réessayer ou abandonner.
 
-**Limite.** Tant que `galileo_perception` n'existe pas, `blocked` ne vient que
-d'un blocage mécanique détecté par le HAL : la navigation ne voit pas encore
-un adversaire avant de le toucher.
+**Limite.** Levée par ADR-038 : un adversaire vu par le LiDAR arrête le robot
+avant contact, avec `PREEMPTED`, lu `blocked` comme un blocage mécanique.
 
 ---
 
@@ -1371,3 +1370,70 @@ Avant d'enregistrer, une copie temporaire du thème complet passe par le même
 servent aux diagnostics immédiats ; le moteur décide de la validité finale,
 y compris pour les XML conservés tels quels. Un refus ou une validation
 indisponible laisse les fichiers sources inchangés.
+
+---
+
+## ADR-038 — Perception : la permission de rouler vers un obstacle
+
+**Décision.** `galileo_perception` lit le `scan` public, l'odométrie et la pose
+table, et fait deux choses :
+
+- **publier `perception/obstacles`** (`Obstacles`) : les retours du dernier tour,
+  sur la table seulement, groupés en obstacles (centre et rayon en repère
+  table) ;
+- **tenir la source de permission `perception`** du HAL (ADR-022). Elle est
+  retirée tant que le robot **roule vers** un retour situé dans le couloir de
+  son châssis, plus proche que sa distance d'arrêt
+  `base + v × réaction + v² / (2 × décélération)` (`perception.yaml`), ou tourne
+  sur place avec un retour dans son cercle balayé. Un robot à l'arrêt n'est
+  jamais retenu : il peut toujours s'éloigner. Une fois retirée, la permission
+  ne revient qu'une fois le robot arrêté.
+
+Le HAL requiert désormais `match` **et** `perception`. Un mouvement que la
+perception interrompt se termine `PREEMPTED` (`MotionAuthority.interrupted_by`),
+propagé tel quel par la navigation et lu `blocked` par l'arbre (ADR-035) : les
+décisions d'ADR-036 (réessayer après W s, sinon ailleurs) s'appliquent sans rien
+de nouveau. La navigation attend au plus `admission_wait` (1 s) une autorité
+refusée avant de répondre `HAL_REJECTED`, pour que l'étape qui suit une
+préemption ne soit pas refusée pendant le freinage. Les actionneurs ignorent un
+refus venu de la seule perception : elle garde la base, pas un mécanisme.
+
+**Sûreté par défaut.** Scan plus vieux que 0,35 s, odométrie plus vieille que
+0,25 s ou perception arrêtée (permission expirée en 0,4 s) : plus rien ne roule.
+Les retours hors table ne comptent que si la pose est connue à 10 cm près ;
+sinon tout ce que voit le LiDAR compte, public compris. Les points sont tenus
+dans le repère `odom`, continu : un robot qui avance entre deux tours ne se
+rapproche pas d'un obstacle figé à la distance du tour précédent.
+
+**Simulation.** Le `gpu_lidar` de Gazebo suspend la physique pendant son rendu
+logiciel (voir l'état du projet) : la perception ne pouvait pas rouler avec.
+`galileo_sim_opponents` pose des adversaires (cylindres) dans Gazebo sur
+`sim/opponents` (`PoseArray`) et **calcule** le `scan` par lancer de rayons
+contre eux, depuis la vérité terrain et le montage de `robot.yaml`, avec le
+bruit de la fiche technique. C'est le défaut (`lidar:=computed`) ;
+`lidar:=rendered` garde le capteur rendu, qui voit tous les modèles.
+
+**Raisons.**
+- **La permission existait pour cela** (ADR-022) : un seul chemin d'arrêt, déjà
+  borné, déjà testé, au lieu d'un canal de préemption parallèle.
+- **Juger le mouvement réel, pas l'intention** : la vitesse mesurée dit où va
+  le robot, quelle que soit la couche qui l'a commandé (navigation, séquence de
+  départ, recalage).
+- **Un résultat qui dit pourquoi** : `PREEMPTED` distingue « quelqu'un devant »
+  d'un match fini ou d'un arrêt d'urgence (`AUTHORITY_LOST`, `stopped`).
+
+**Alternatives rejetées.** *Arrêter dans la navigation* : la séquence de départ
+et le recalage ne passent pas par elle. *Retirer la permission tant qu'un
+obstacle est proche, même à l'arrêt* : le robot ne pourrait plus s'en éloigner.
+*Transmettre au HAL la direction du mouvement demandé* : élargit le contrat
+alors que la vitesse mesurée suffit. *Rendre le LiDAR plus rarement* : chaque
+rendu gèle quand même la physique.
+
+**Limites.** Un robot relancé vers un obstacle immobile repart, puis s'arrête
+de nouveau un peu plus près, jamais en deçà d'environ `base_distance` : les
+réessais de l'arbre sont bornés (ADR-036). Aucun contournement : la route reste
+une ligne droite. Le scan calculé ne voit que les adversaires simulés, pas les
+éléments de jeu ni les modèles posés par un test. Distance d'arrêt, latence du
+pilote et freinage réels restent à mesurer sur le robot. Le bringup robot
+devra lancer le pilote LiDAR et la perception.
+

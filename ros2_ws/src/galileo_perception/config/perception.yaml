@@ -1,0 +1,37 @@
+/**/perception:
+  ros__parameters:
+    # Distance d'arrêt devant la face qui avance, à la vitesse v :
+    # base_distance + v × reaction_time + v² / (2 × deceleration).
+    # PROVISOIRE : à mesurer sur le robot réel (freinage du G474, latence du
+    # pilote LiDAR). À 0,4 m/s, cela laisse 0,27 m.
+    guard:
+      base_distance: 0.10
+      # Un tour de LiDAR (0,1 s), le trajet de la permission et une période HAL.
+      reaction_time: 0.30
+      # Sous les 2 m/s² que tient la base simulée.
+      deceleration: 1.5
+      lateral_margin: 0.05
+      # En dessous, la base est à l'arrêt : jamais retenue, elle peut toujours
+      # s'éloigner de ce qui la gêne.
+      moving_speed: 0.02
+      turning_speed: 0.2
+      turning_margin: 0.03
+    table:
+      # Ce qui est à moins de cette marge d'un bord est hors table (public,
+      # arbitres), tant que la pose est connue à max_position_bound près.
+      margin: 0.03
+      max_position_bound: 0.10
+    obstacles:
+      # Deux retours plus proches que cela appartiennent au même obstacle.
+      gap: 0.10
+    # Plus vieux que trois tours ou qu'un demi-cycle HAL : le robot est
+    # aveugle, ou ne sait plus où il est, et ne roule plus.
+    scan:
+      max_age: 0.35
+    odom:
+      max_age: 0.25
+    # Renouvelée plus souvent qu'elle n'expire : une perception qui plante
+    # laisse expirer sa permission et le HAL s'arrête en moins d'une demi-seconde.
+    permit:
+      period: 0.1
+      duration: 0.4

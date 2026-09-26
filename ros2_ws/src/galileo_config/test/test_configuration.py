@@ -78,6 +78,19 @@ def test_hal_parameters_contain_only_backend_neutral_values() -> None:
     assert parameters['start_pose.x'] == 0.25
 
 
+def test_perception_sees_the_chassis_faces_around_its_reference_point() -> None:
+    config = load_project_config(*installed_config_paths())
+    parameters = config.perception_parameters()
+
+    assert math.isclose(
+        parameters['robot.front'] + parameters['robot.rear'],
+        config.robot.footprint['length_x'],
+    )
+    assert parameters['robot.half_width'] == config.robot.footprint['width_y'] / 2.0
+    assert parameters['lidar.yaw'] == config.robot.lidar['yaw']
+    assert config.lidar_parameters()['lidar.samples'] == 500
+
+
 def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
     config = load_project_config(*installed_config_paths())
     mappings = config.robot_xacro_mappings()

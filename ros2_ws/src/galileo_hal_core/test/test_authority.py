@@ -77,3 +77,21 @@ def test_ownership_for_a_pose_declaration_ignores_missing_safety_permits() -> No
     assert authority.owns(token, 0.5)
     assert not authority.owns('', 0.5)
     assert not authority.owns(token, 1.5)
+
+
+def test_only_a_perception_interruption_is_a_preemption() -> None:
+    authority = MotionAuthority(['match', 'perception'], 1.0)
+    authority.set_permit(authority.session, 'match', 1, True, 1.0, 0.0)
+    authority.set_permit(authority.session, 'perception', 1, True, 1.0, 0.0)
+    authority.lease_request(0, authority.session, '', 1.0, False, 0.0)
+    assert not authority.preempted
+    generation = authority.generation
+    authority.set_permit(authority.session, 'perception', 2, False, 1.0, 0.1)
+    assert authority.generation > generation and authority.preempted
+    # Granted again at once: the interruption, and its cause, remain.
+    authority.set_permit(authority.session, 'perception', 3, True, 1.0, 0.12)
+    assert authority.causes(0.12) == () and authority.preempted
+    authority.set_permit(authority.session, 'match', 2, False, 1.0, 0.2)
+    assert not authority.preempted
+    authority.lease_request(2, authority.session, authority.lease, 0.0, True, 0.3)
+    assert authority.interrupted_by == ()

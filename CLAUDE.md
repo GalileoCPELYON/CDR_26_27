@@ -19,8 +19,9 @@
   la navigation par waypoints et le bringup sont en place. Voir
   **`docs/project/status.md`**, source unique de l'état réellement disponible.
 - `galileo_match` sert le cycle de match (ADR-029) ; `galileo_strategy` joue un
-  arbre BehaviorTree.CPP par thème pendant le match (ADR-030). Les paquets
-  perception et CAN ne sont pas encore créés.
+  arbre BehaviorTree.CPP par thème pendant le match (ADR-030) ;
+  `galileo_perception` arrête le robot devant un adversaire (ADR-038). Le
+  paquet CAN n'est pas encore créé.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
@@ -68,6 +69,7 @@
 | ADR-035 | Chaque mouvement/actionneur écrit sa raison d'échec (`none`, `blocked`, `timeout`, `refused`, `stopped`, `lost`, `fault`) dans `{@failure}` du blackboard racine ; condition `FailedBecause reason=…`, vérifiée au chargement. |
 | ADR-036 | Étapes du plan à **décisions** (temps restant, drapeaux, réessai si bloqué, « sinon », drapeaux levés si réussite) rendues en BT standard ; **mémoire du match** = drapeaux booléens `SetFlag`/`FlagIs` sur le blackboard racine, lecture sans écriture refusée au démarrage. |
 | ADR-037 | Chaque feuille possède son opération ; conflits de ressources parallèles refusés, attentes monotones bornées, arrêt des enfants confirmé avant fin de séquence. XML réécrit seulement si entièrement représentable et validé par le moteur avant sauvegarde. |
+| ADR-038 | `galileo_perception` : source de permission **`perception`** retirée quand le robot **roule vers** un obstacle plus proche que sa distance d'arrêt (jamais à l'arrêt) ; mouvement interrompu → `PREEMPTED` ; publie `perception/obstacles`. En sim, **scan calculé** sans rendu contre les adversaires de `galileo_sim_opponents` (`sim/opponents`). |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -100,6 +102,7 @@
 │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
 │   ├── galileo_simulation/     # assets Gazebo privés
 │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
+│   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
 │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
 │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
 ├── firmware/                   # projets STM32 (hors colcon)

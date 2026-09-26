@@ -21,6 +21,7 @@ from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuators import ActuatorBank, Code, Ending, Mechanisms
+from galileo_hal_core.authority import PREEMPTING_SOURCE
 from galileo_interfaces.action import MoveActuator
 from galileo_interfaces.msg import ActuatorState, ActuatorStates, HalStatus
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -126,8 +127,15 @@ class ActuatorNode(Node):
         """Return why nothing may move now, or an empty string."""
         if self._status is None or now - self._status_received > STATUS_MAX_AGE:
             return 'no fresh HAL status: permission unknown'
-        if not self._status.motion_permitted:
-            return f'motion not permitted: {self._status.detail}'
+        status = self._status
+        # Perception keeps the base from driving into an obstacle; a mechanism
+        # moving in place is not what it guards (ADR-038).
+        driving_only = (
+            set(status.inhibit_causes) == {PREEMPTING_SOURCE}
+            and not status.emergency_stop_active and status.state != HalStatus.FAULT
+        )
+        if not status.motion_permitted and not driving_only:
+            return f'motion not permitted: {status.detail}'
         return ''
 
     async def _execute(self, goal_handle: Any) -> MoveActuator.Result:

@@ -51,6 +51,10 @@ from rclpy.task import Future
 from std_srvs.srv import Trigger
 
 
+# Between two lease requests while motion authority is withheld.
+ADMISSION_RETRY = 0.05
+
+
 class RouteStopped(Exception):
     """A route must stop and reconcile before reporting this outcome."""
 
@@ -114,7 +118,7 @@ class Navigation(Node):
                      'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
-                     'lease_duration'):
+                     'lease_duration', 'admission_wait'):
             self.declare_parameter(name, 0.0, read_only)
 
     def _load_parameters(self) -> None:
@@ -129,6 +133,7 @@ class Navigation(Node):
         self._pose_timeout = value('pose_timeout')
         self._transport_timeout = value('transport_timeout')
         self._lease_duration = value('lease_duration')
+        self._admission_wait = value('admission_wait')
         self._route_config = RouteConfig(
             value('route.departure_clearance'),
             value('route.max_departure_length'),
@@ -136,7 +141,7 @@ class Navigation(Node):
         for name, item in vars(self).copy().items():
             if name in ('_field_length', '_field_width', '_footprint_radius',
                         '_waypoint_timeout', '_route_timeout', '_pose_timeout',
-                        '_transport_timeout', '_lease_duration'):
+                        '_transport_timeout', '_lease_duration', '_admission_wait'):
                 if not math.isfinite(item) or item <= 0.0:
                     raise ValueError(f'{name} must be finite and positive')
         if self._lease_duration > MotionLease.Request.MAX_DURATION:
@@ -392,6 +397,24 @@ class Navigation(Node):
     async def _execute_rotation(self, goal_handle: Any) -> NavigateRotate.Result:
         return await self._execute(goal_handle, NavigateRotate.Result(), self._drive_rotation)
 
+    async def _acquire(self, goal_handle: Any, tx: RouteTransaction) -> None:
+        """Take the motion lease, waiting a bounded moment for authority to return."""
+        # Perception withholds motion while the robot still rolls toward an
+        # obstacle, and grants it again once stopped (ADR-038): a step that
+        # follows a preempted one must not be refused for that brief moment.
+        deadline = time.monotonic() + self._admission_wait
+        while True:
+            reply = await self._await(
+                self._lease_request(MotionLease.Request.ACQUIRE, tx), self._transport_timeout,
+            )
+            if reply.accepted and reply.session_id == tx.session:
+                tx.lease = reply.lease_id
+                return
+            if (reply.session_id != tx.session or goal_handle.is_cancel_requested
+                    or time.monotonic() + ADMISSION_RETRY > deadline):
+                raise RouteStopped(MotionOutcome.HAL_REJECTED, reply.detail)
+            await self._wait(None, ADMISSION_RETRY)
+
     async def _execute(
         self, goal_handle: Any, result: Any,
         drive: Callable[[Any, RouteTransaction], Awaitable[Tuple[int, str]]],
@@ -412,12 +435,7 @@ class Navigation(Node):
                 state.session_id, state.correction_revision,
                 time.monotonic() + min(budget, self._route_timeout),
             )
-            reply = await self._await(
-                self._lease_request(MotionLease.Request.ACQUIRE, tx), self._transport_timeout,
-            )
-            if not reply.accepted or reply.session_id != tx.session:
-                raise RouteStopped(MotionOutcome.HAL_REJECTED, reply.detail)
-            tx.lease = reply.lease_id
+            await self._acquire(goal_handle, tx)
             code, detail = await drive(goal_handle, tx)
         except RouteStopped as error:
             code, detail = error.code, str(error)

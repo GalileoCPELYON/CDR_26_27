@@ -22,6 +22,11 @@ from typing import Dict, Iterable, Tuple
 import uuid
 
 
+# The source that stops the robot in front of an obstacle (ADR-038): a motion it
+# interrupts ends PREEMPTED, which tells the strategy something is in the way.
+PREEMPTING_SOURCE = 'perception'
+
+
 @dataclass
 class Permit:
     """Latest permission from one configured safety source."""
@@ -44,19 +49,32 @@ class MotionAuthority:
         self.generation = 0
         self.permits: Dict[str, Permit] = {name: Permit() for name in sources}
         self._causes: Tuple[str, ...] = tuple(sorted(self.permits))
+        # The permits whose loss caused the latest interruption; empty when
+        # it was ownership that changed.
+        self.interrupted_by: Tuple[str, ...] = ()
 
     def refresh(self, now: float) -> None:
         """Expire ownership and remember every interruption across rearming."""
         if self.lease and now >= self.lease_deadline:
             self.lease = ''
-            self.generation += 1
+            self._interrupt(())
         causes = tuple(sorted(
             name for name, permit in self.permits.items()
             if not permit.allowed or now >= permit.deadline
         ))
-        if set(causes) - set(self._causes):
-            self.generation += 1
+        lost = tuple(sorted(set(causes) - set(self._causes)))
+        if lost:
+            self._interrupt(lost)
         self._causes = causes
+
+    def _interrupt(self, permits: Tuple[str, ...]) -> None:
+        self.generation += 1
+        self.interrupted_by = permits
+
+    @property
+    def preempted(self) -> bool:
+        """Return whether perception caused the latest interruption."""
+        return PREEMPTING_SOURCE in self.interrupted_by
 
     def causes(self, now: float) -> Tuple[str, ...]:
         """Return each independent cause preventing motion."""
@@ -105,7 +123,7 @@ class MotionAuthority:
                 return False, 'motion authority is unavailable'
             self.lease = str(uuid.uuid4())
             self.lease_deadline = now + duration
-            self.generation += 1
+            self._interrupt(())
             return True, 'lease acquired'
         if not lease or lease != self.lease:
             return False, 'lease is absent, expired or owned by another client'
@@ -115,7 +133,7 @@ class MotionAuthority:
         if operation == 2:
             self.lease = ''
             self.lease_deadline = now
-            self.generation += 1
+            self._interrupt(())
             return True, 'lease released; any active motion is inhibited'
         return False, 'unknown lease operation'
 
