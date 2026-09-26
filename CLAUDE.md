@@ -65,6 +65,7 @@
 | ADR-032 | Feuilles `Translate`/`Rotate` relayées par la navigation (même lease) ; `Recalibrate` depuis un lieu qui porte son `wall`, orchestré par **`galileo_localization`** qui juge le contact et **annule** un contact incohérent (pose d'avant redéclarée, enveloppe jamais réduite). |
 | ADR-033 | Actionneurs **nommés dans `robot.yaml`** avec positions nommées, `feedback: true/false` ; action HAL `actuators/move` (`MoveActuator`) : `REACHED` mesuré ou `COMMANDED` en boucle ouverte, **même permission que le mouvement** (refus armé/fin/arrêt d'urgence), pas de lease ; feuille `MoveActuator`. |
 | ADR-034 | Contrat HAL servi **une fois** par `galileo_hal_core` ; un backend n'est que les cartes (`MotionBackend` : estimation, mouvement pas à pas, droit de rouler expirant, déclaration ; `Mechanisms` : cible, mesure). |
+| ADR-035 | Chaque mouvement/actionneur écrit sa raison d'échec (`none`, `blocked`, `timeout`, `refused`, `stopped`, `lost`, `fault`) dans `{@failure}` du blackboard racine ; condition `FailedBecause reason=…`, vérifiée au chargement. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

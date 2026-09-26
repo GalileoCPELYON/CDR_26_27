@@ -82,6 +82,19 @@ private:
 
 enum class MotionStatus { kIdle, kRunning, kSucceeded, kFailed };
 
+// Why a motion or an actuator move failed, in the terms a strategy decides
+// with (ADR-035); the HAL's codes are finer than any tree needs.
+enum class Failure
+{
+  kNone,  // it did not fail
+  kBlocked,  // something is in the way: wait, try again, or go elsewhere
+  kTimeout,  // it took longer than its budget
+  kRefused,  // it could not even start: unreachable, unknown or rejected
+  kStopped,  // the match, the emergency stop or a newer order stopped it
+  kLost,  // the robot is not where it believes: recalibrate first
+  kFault,  // something below the strategy broke
+};
+
 // Everything the leaves may ask of the robot. The ROS node implements it; the
 // tests use a fake, so no leaf ever depends on a transport.
 class Robot
@@ -103,12 +116,15 @@ public:
   // Reach `approach`, dock `wall`, and keep the contact only if believable.
   virtual bool start_recalibration(const Pose & approach, int wall) = 0;
   virtual MotionStatus motion_status() const = 0;
+  // Why the last motion failed; kNone unless motion_status() is kFailed.
+  virtual Failure motion_failure() const = 0;
   virtual void cancel_motion() = 0;
   // Actuators move alongside motion, each on its own: a new start on one
   // replaces its previous move and leaves the others alone (ADR-033).
   virtual const ActuatorTable & actuators() const = 0;
   virtual bool start_actuator(const std::string & actuator, const std::string & position) = 0;
   virtual MotionStatus actuator_status(const std::string & actuator) const = 0;
+  virtual Failure actuator_failure(const std::string & actuator) const = 0;
   virtual void cancel_actuator(const std::string & actuator) = 0;
 };
 

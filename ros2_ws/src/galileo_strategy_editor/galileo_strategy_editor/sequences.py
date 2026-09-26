@@ -36,7 +36,8 @@ PARAMETER_NAME = re.compile(r'^[a-z][a-z0-9_]*$')
 # A tree node of that name already exists: a sequence cannot take it.
 RESERVED = frozenset({
     'Main', 'NavigateTo', 'Translate', 'Rotate', 'Recalibrate', 'MoveActuator', 'Wait',
-    'TimeRemainingAbove', 'IsSide', 'Sequence', 'Parallel', 'Fallback', 'ReactiveSequence',
+    'TimeRemainingAbove', 'IsSide', 'FailedBecause', 'Sequence', 'Parallel', 'Fallback',
+    'ReactiveSequence', 'ForceSuccess',
     'RetryUntilSuccessful', 'SubTree', 'AlwaysSuccess', 'AlwaysFailure',
 })
 # Docking and backing off a wall, on top of reaching the approach: an

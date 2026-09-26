@@ -82,6 +82,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   côté jaune, bleu miroité par `galileo_config`. Feuilles `NavigateTo`,
   `Wait`, `TimeRemainingAbove`, `IsSide`, testées sans ROS avec un robot
   simulé ; chaque thème est chargé par le vrai moteur et ses lieux vérifiés.
+  **Raison d'un échec** (ADR-035) : chaque mouvement et chaque actionneur
+  écrit `none`, `blocked`, `timeout`, `refused`, `stopped`, `lost` ou `fault`
+  dans `{@failure}` ; la condition `FailedBecause` permet à l'arbre de
+  réessayer un lieu bloqué et d'abandonner un lieu refusé. L'éditeur ne
+  l'écrit pas encore.
   Thème `demo` : un tour de trois lieux puis retour dans la salle du trône.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation

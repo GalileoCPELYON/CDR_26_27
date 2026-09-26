@@ -35,11 +35,11 @@
 #include "galileo_interfaces/action/recalibrate_at.hpp"
 #include "galileo_interfaces/action/run_sequence.hpp"
 #include "galileo_interfaces/msg/match_state.hpp"
-#include "galileo_interfaces/msg/motion_outcome.hpp"
 #include "galileo_interfaces/msg/pose2_d.hpp"
 #include "galileo_interfaces/msg/sequence_info.hpp"
 #include "galileo_interfaces/msg/strategy_state.hpp"
 #include "galileo_interfaces/srv/select_strategy.hpp"
+#include "galileo_strategy/failures.hpp"
 #include "galileo_strategy/playbook.hpp"
 #include "galileo_strategy/robot.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -56,7 +56,6 @@ using RotateAction = galileo_interfaces::action::NavigateRotate;
 using RecalibrateAction = galileo_interfaces::action::RecalibrateAt;
 using galileo_interfaces::action::RunSequence;
 using galileo_interfaces::msg::MatchState;
-using galileo_interfaces::msg::MotionOutcome;
 using galileo_interfaces::msg::StrategyState;
 using galileo_interfaces::srv::SelectStrategy;
 using SequenceGoal = rclcpp_action::ServerGoalHandle<RunSequence>;
@@ -244,10 +243,13 @@ public:
 
   MotionStatus motion_status() const override {return status_;}
 
+  Failure motion_failure() const override {return failure_;}
+
   void cancel_motion() override
   {
     ++generation_;
     status_ = MotionStatus::kIdle;
+    failure_ = Failure::kNone;
     if (cancel_) {
       cancel_();
       cancel_ = nullptr;
@@ -267,6 +269,7 @@ public:
     // The HAL preempts the previous move on this actuator: nothing to cancel.
     const auto generation = ++move.generation;
     move.status = MotionStatus::kRunning;
+    move.failure = Failure::kNone;
     move.cancel = nullptr;
     MoveActuator::Goal goal;
     goal.actuator = actuator;
@@ -283,6 +286,7 @@ public:
         }
         if (!handle) {
           move.status = MotionStatus::kFailed;
+          move.failure = Failure::kRefused;
           return;
         }
         move.cancel = [this, handle]() {move_actuator_->async_cancel_goal(handle);};
@@ -294,14 +298,16 @@ public:
           return;
         }
         // Reached, or commanded in open loop, and both authorities agree (ADR-023).
-        const bool done = result.code == rclcpp_action::ResultCode::SUCCEEDED &&
-          result.result && (result.result->code == MoveActuator::Result::REACHED ||
-          result.result->code == MoveActuator::Result::COMMANDED);
-        if (!done && result.result) {
+        move.failure = result.result ?
+          agreed(result.code, actuator_failure_of(result.result->code)) : Failure::kFault;
+        if (move.failure != Failure::kNone) {
           RCLCPP_WARN(
-            get_logger(), "%s: %s", actuator.c_str(), result.result->detail.c_str());
+            get_logger(), "%s failed (%s): %s", actuator.c_str(),
+            failure_name(move.failure).c_str(),
+            result.result ? result.result->detail.c_str() : "no result");
         }
-        move.status = done ? MotionStatus::kSucceeded : MotionStatus::kFailed;
+        move.status = move.failure == Failure::kNone ?
+          MotionStatus::kSucceeded : MotionStatus::kFailed;
         move.cancel = nullptr;
       };
     move_actuator_->async_send_goal(goal, options);
@@ -314,11 +320,18 @@ public:
     return found == moves_.end() ? MotionStatus::kIdle : found->second.status;
   }
 
+  Failure actuator_failure(const std::string & actuator) const override
+  {
+    const auto found = moves_.find(actuator);
+    return found == moves_.end() ? Failure::kNone : found->second.failure;
+  }
+
   void cancel_actuator(const std::string & actuator) override
   {
     auto & move = moves_[actuator];
     ++move.generation;
     move.status = MotionStatus::kIdle;
+    move.failure = Failure::kNone;
     if (move.cancel) {
       move.cancel();
       move.cancel = nullptr;
@@ -331,9 +344,17 @@ private:
   struct ActuatorMove
   {
     MotionStatus status = MotionStatus::kIdle;
+    Failure failure = Failure::kNone;
     unsigned generation = 0;
     std::function<void()> cancel;
   };
+
+  // A success the ROS status contradicts is no success (ADR-023).
+  static Failure agreed(rclcpp_action::ResultCode status, Failure failure)
+  {
+    const bool succeeded = status == rclcpp_action::ResultCode::SUCCEEDED;
+    return failure == Failure::kNone && !succeeded ? Failure::kFault : failure;
+  }
 
   // Sends one motion and follows it; a newer motion or a cancel makes every
   // later reply about it stale.
@@ -349,6 +370,7 @@ private:
     }
     const auto generation = ++generation_;
     status_ = MotionStatus::kRunning;
+    failure_ = Failure::kNone;
     cancel_ = nullptr;
     typename rclcpp_action::Client<ActionT>::SendGoalOptions options;
     options.goal_response_callback =
@@ -362,19 +384,25 @@ private:
         }
         if (!handle) {
           status_ = MotionStatus::kFailed;
+          failure_ = Failure::kRefused;
           return;
         }
         cancel_ = [client, handle]() {client->async_cancel_goal(handle);};
       };
     options.result_callback =
-      [this, generation](const typename GoalHandle::WrappedResult & result) {
+      [this, generation, what](const typename GoalHandle::WrappedResult & result) {
         if (generation != generation_) {
           return;
         }
         // Success only when both authorities agree (ADR-023).
-        const bool done = result.code == rclcpp_action::ResultCode::SUCCEEDED &&
-          result.result && result.result->outcome.code == MotionOutcome::SUCCEEDED;
-        status_ = done ? MotionStatus::kSucceeded : MotionStatus::kFailed;
+        failure_ = result.result ?
+          agreed(result.code, motion_failure_of(result.result->outcome.code)) : Failure::kFault;
+        if (failure_ != Failure::kNone) {
+          RCLCPP_WARN(
+            get_logger(), "%s failed (%s): %s", what, failure_name(failure_).c_str(),
+            result.result ? result.result->outcome.detail.c_str() : "no result");
+        }
+        status_ = failure_ == Failure::kNone ? MotionStatus::kSucceeded : MotionStatus::kFailed;
         cancel_ = nullptr;
       };
     client->async_send_goal(goal, options);
@@ -564,6 +592,7 @@ private:
   // Cancels the motion the server accepted, once it has.
   std::function<void()> cancel_;
   MotionStatus status_ = MotionStatus::kIdle;
+  Failure failure_ = Failure::kNone;
   unsigned generation_ = 0;
   rclcpp::Subscription<MatchState>::SharedPtr match_sub_;
   rclcpp::Publisher<StrategyState>::SharedPtr state_pub_;

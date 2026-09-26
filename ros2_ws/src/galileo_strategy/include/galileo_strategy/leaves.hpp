@@ -24,6 +24,10 @@
 namespace galileo_strategy
 {
 
+// Root blackboard entry every motion and actuator leaf writes on ending:
+// "none" after a success, the failure word otherwise. The "@" puts it on the
+// match tree's blackboard, so a failure inside a sequence reaches its caller.
+constexpr const char * kFailureEntry = "{@failure}";
 // Theme-agnostic leaves (ADR-006). Trees written for a theme only combine
 // them; they never reach ROS, the HAL or a coordinate directly.
 
@@ -40,6 +44,8 @@ public:
 protected:
   // Sends the motion; false when it cannot even start.
   virtual bool begin() = 0;
+  // Every motion leaf reports why it failed on its `reason` output.
+  static BT::PortsList with_reason(BT::PortsList ports);
   Robot * robot_;
 };
 
@@ -107,6 +113,16 @@ private:
 };
 
 // Wait a number of seconds of match time.
+// Succeeds when the last motion or actuator move failed for `reason`; fails
+// when it did not, or when nothing has moved yet (ADR-035).
+class FailedBecause : public BT::ConditionNode
+{
+public:
+  FailedBecause(const std::string & name, const BT::NodeConfig & config);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
 class Wait : public BT::StatefulActionNode
 {
 public:

@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "galileo_strategy/failures.hpp"
 #include "galileo_strategy/leaves.hpp"
 
 namespace galileo_strategy
@@ -33,14 +34,36 @@ T required_input(const BT::TreeNode & node, const std::string & port)
   return value.value();
 }
 
+BT::NodeStatus report(BT::TreeNode & node, Failure failure)
+{
+  const auto written = node.setOutput("reason", failure_name(failure));
+  if (!written) {
+    throw BT::RuntimeError(node.name(), ": cannot write [reason]: ", written.error());
+  }
+  return failure == Failure::kNone ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
+// A failed status whose cause went missing is still a failure, never "none".
+Failure known(Failure failure)
+{
+  return failure == Failure::kNone ? Failure::kFault : failure;
+}
+
 }  // namespace
 
 MotionLeaf::MotionLeaf(const std::string & name, const BT::NodeConfig & config, Robot * robot)
 : BT::StatefulActionNode(name, config), robot_(robot) {}
 
+BT::PortsList MotionLeaf::with_reason(BT::PortsList ports)
+{
+  ports.insert(
+    BT::OutputPort<std::string>("reason", kFailureEntry, "none, or why the motion failed"));
+  return ports;
+}
+
 BT::NodeStatus MotionLeaf::onStart()
 {
-  return begin() ? BT::NodeStatus::RUNNING : BT::NodeStatus::FAILURE;
+  return begin() ? BT::NodeStatus::RUNNING : report(*this, Failure::kRefused);
 }
 
 BT::NodeStatus MotionLeaf::onRunning()
@@ -49,11 +72,11 @@ BT::NodeStatus MotionLeaf::onRunning()
     case MotionStatus::kRunning:
       return BT::NodeStatus::RUNNING;
     case MotionStatus::kSucceeded:
-      return BT::NodeStatus::SUCCESS;
+      return report(*this, Failure::kNone);
     default:
       // A blank, refused, blocked or preempted motion is a failure the tree
       // handles, never an arrival (ADR-023).
-      return BT::NodeStatus::FAILURE;
+      return report(*this, known(robot_->motion_failure()));
   }
 }
 
@@ -64,7 +87,7 @@ void MotionLeaf::onHalted()
 
 BT::PortsList NavigateTo::providedPorts()
 {
-  return {BT::InputPort<std::string>("target", "named place of the theme")};
+  return with_reason({BT::InputPort<std::string>("target", "named place of the theme")});
 }
 
 bool NavigateTo::begin()
@@ -76,7 +99,7 @@ bool NavigateTo::begin()
 
 BT::PortsList Translate::providedPorts()
 {
-  return {BT::InputPort<double>("distance", "m, + forward, - backward")};
+  return with_reason({BT::InputPort<double>("distance", "m, + forward, - backward")});
 }
 
 bool Translate::begin()
@@ -86,7 +109,7 @@ bool Translate::begin()
 
 BT::PortsList Rotate::providedPorts()
 {
-  return {BT::InputPort<double>("angle", "rad, counterclockwise for yellow")};
+  return with_reason({BT::InputPort<double>("angle", "rad, counterclockwise for yellow")});
 }
 
 bool Rotate::begin()
@@ -100,7 +123,8 @@ bool Rotate::begin()
 
 BT::PortsList Recalibrate::providedPorts()
 {
-  return {BT::InputPort<std::string>("target", "named place that names its edge")};
+  return with_reason(
+    {BT::InputPort<std::string>("target", "named place that names its edge")});
 }
 
 bool Recalibrate::begin()
@@ -121,6 +145,7 @@ BT::PortsList MoveActuator::providedPorts()
   return {
     BT::InputPort<std::string>("actuator", "actuator of robot.yaml"),
     BT::InputPort<std::string>("position", "one of its named positions"),
+    BT::OutputPort<std::string>("reason", kFailureEntry, "none, or why the move failed"),
   };
 }
 
@@ -129,7 +154,7 @@ BT::NodeStatus MoveActuator::onStart()
   actuator_ = required_input<std::string>(*this, "actuator");
   const auto position = required_input<std::string>(*this, "position");
   return robot_->start_actuator(actuator_, position) ?
-         BT::NodeStatus::RUNNING : BT::NodeStatus::FAILURE;
+         BT::NodeStatus::RUNNING : report(*this, Failure::kRefused);
 }
 
 BT::NodeStatus MoveActuator::onRunning()
@@ -138,16 +163,49 @@ BT::NodeStatus MoveActuator::onRunning()
     case MotionStatus::kRunning:
       return BT::NodeStatus::RUNNING;
     case MotionStatus::kSucceeded:
-      return BT::NodeStatus::SUCCESS;
+      return report(*this, Failure::kNone);
     default:
       // Refused, blocked, interrupted or replaced: never a success (ADR-023).
-      return BT::NodeStatus::FAILURE;
+      return report(*this, known(robot_->actuator_failure(actuator_)));
   }
 }
 
 void MoveActuator::onHalted()
 {
   robot_->cancel_actuator(actuator_);
+}
+
+FailedBecause::FailedBecause(const std::string & name, const BT::NodeConfig & config)
+: BT::ConditionNode(name, config)
+{
+  // A misspelt reason would silently never match: refuse it with the tree.
+  const auto & ports = config.input_ports;
+  const auto reason = ports.find("reason");
+  const auto written = reason == ports.end() ? std::string() : reason->second;
+  if (!isBlackboardPointer(written) && (!failure_named(written) || written == "none")) {
+    throw BT::RuntimeError(
+      name, ": reason must be blocked, timeout, refused, stopped, lost or fault, not [",
+      written, "]");
+  }
+}
+
+BT::PortsList FailedBecause::providedPorts()
+{
+  return {
+    BT::InputPort<std::string>("reason", "blocked, timeout, refused, stopped, lost or fault"),
+    BT::InputPort<std::string>("failure", kFailureEntry, "what the last move reported"),
+  };
+}
+
+BT::NodeStatus FailedBecause::tick()
+{
+  const auto failure = getInput<std::string>("failure");
+  // Nothing has moved yet: nothing has failed.
+  if (!failure) {
+    return BT::NodeStatus::FAILURE;
+  }
+  return failure.value() == required_input<std::string>(*this, "reason") ?
+         BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
 Wait::Wait(const std::string & name, const BT::NodeConfig & config, Robot * robot)
@@ -212,6 +270,7 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot)
   factory.registerNodeType<Wait>("Wait", robot);
   factory.registerNodeType<TimeRemainingAbove>("TimeRemainingAbove", robot);
   factory.registerNodeType<IsSide>("IsSide", robot);
+  factory.registerNodeType<FailedBecause>("FailedBecause");
 }
 
 namespace

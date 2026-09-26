@@ -23,6 +23,9 @@
 #include <vector>
 
 #include "behaviortree_cpp/bt_factory.h"
+#include "galileo_interfaces/action/move_actuator.hpp"
+#include "galileo_interfaces/msg/motion_outcome.hpp"
+#include "galileo_strategy/failures.hpp"
 #include "galileo_strategy/leaves.hpp"
 #include "galileo_strategy/playbook.hpp"
 #include "galileo_strategy/robot.hpp"
@@ -71,6 +74,7 @@ public:
     return started();
   }
   MotionStatus motion_status() const override {return status;}
+  Failure motion_failure() const override {return failure;}
   void cancel_motion() override
   {
     ++cancels;
@@ -88,6 +92,11 @@ public:
     const auto found = actuator_statuses.find(actuator);
     return found == actuator_statuses.end() ? MotionStatus::kIdle : found->second;
   }
+  Failure actuator_failure(const std::string & actuator) const override
+  {
+    const auto found = actuator_failures.find(actuator);
+    return found == actuator_failures.end() ? Failure::kNone : found->second;
+  }
   void cancel_actuator(const std::string & actuator) override
   {
     actuator_cancels.push_back(actuator);
@@ -99,6 +108,7 @@ public:
   PointTable table = demo_points();
   bool accept = true;
   MotionStatus status = MotionStatus::kIdle;
+  Failure failure = Failure::kNone;
   std::vector<Pose> sent;
   std::vector<std::pair<std::string, double>> moves;
   std::vector<int> walls;
@@ -106,6 +116,7 @@ public:
   ActuatorTable actuator_table{{{"arm", {"up", "down"}}, {"vacuum", {"idle", "suction"}}}};
   std::vector<std::pair<std::string, std::string>> actuator_moves;
   std::map<std::string, MotionStatus> actuator_statuses;
+  std::map<std::string, Failure> actuator_failures;
   std::vector<std::string> actuator_cancels;
 
 private:
@@ -629,6 +640,203 @@ TEST(Themes, EveryTreeAndSequenceLoadsWithTheLeaves)
     ++trees;
   }
   EXPECT_GT(trees, 0);
+}
+
+std::string last_failure(BT::Tree & tree)
+{
+  return tree.rootBlackboard()->get<std::string>("failure");
+}
+
+TEST(Failures, EveryMotionOutcomeReadsAsAStrategyDecides)
+{
+  using galileo_interfaces::msg::MotionOutcome;
+  const std::vector<std::pair<std::uint8_t, Failure>> expected{
+    {MotionOutcome::UNKNOWN, Failure::kFault},
+    {MotionOutcome::SUCCEEDED, Failure::kNone},
+    {MotionOutcome::CANCELED, Failure::kStopped},
+    {MotionOutcome::BLOCKED, Failure::kBlocked},
+    {MotionOutcome::TIMEOUT, Failure::kTimeout},
+    {MotionOutcome::ESTOPPED, Failure::kStopped},
+    {MotionOutcome::ODOM_STALE, Failure::kFault},
+    {MotionOutcome::INTERNAL_ERROR, Failure::kFault},
+    {MotionOutcome::PREEMPTED, Failure::kBlocked},
+    {MotionOutcome::NO_CONTACT, Failure::kLost},
+    {MotionOutcome::HAL_REJECTED, Failure::kRefused},
+    {MotionOutcome::AUTHORITY_LOST, Failure::kStopped},
+    {MotionOutcome::TRANSPORT_LOST, Failure::kFault},
+    {MotionOutcome::CONTACT_UNCONFIRMED, Failure::kBlocked},
+    {MotionOutcome::POSE_CHANGED, Failure::kFault},
+    // Only SUCCEEDED ends a strategy motion: an inference reaching this far
+    // was not judged by galileo_localization.
+    {MotionOutcome::CONTACT_INFERRED, Failure::kFault},
+    {MotionOutcome::CALIBRATION_INCONSISTENT, Failure::kBlocked},
+    {200, Failure::kFault},
+  };
+  for (const auto & [code, failure] : expected) {
+    EXPECT_EQ(motion_failure_of(code), failure) << static_cast<int>(code);
+  }
+}
+
+TEST(Failures, EveryActuatorResultReadsAsAStrategyDecides)
+{
+  using Result = galileo_interfaces::action::MoveActuator::Result;
+  EXPECT_EQ(actuator_failure_of(Result::REACHED), Failure::kNone);
+  EXPECT_EQ(actuator_failure_of(Result::COMMANDED), Failure::kNone);
+  EXPECT_EQ(actuator_failure_of(Result::BLOCKED), Failure::kBlocked);
+  EXPECT_EQ(actuator_failure_of(Result::REFUSED), Failure::kRefused);
+  for (const auto code : {Result::INTERRUPTED, Result::PREEMPTED, Result::CANCELED}) {
+    EXPECT_EQ(actuator_failure_of(code), Failure::kStopped);
+  }
+  EXPECT_EQ(actuator_failure_of(0), Failure::kFault);
+}
+
+TEST(Failures, EachWordNamesOneFailureBothWays)
+{
+  for (const auto failure : {Failure::kNone, Failure::kBlocked, Failure::kTimeout,
+      Failure::kRefused, Failure::kStopped, Failure::kLost, Failure::kFault})
+  {
+    EXPECT_EQ(failure_named(failure_name(failure)), failure);
+  }
+  EXPECT_FALSE(failure_named("stuck"));
+}
+
+TEST(MotionLeaf, ReportsWhyItEndedOnTheMatchBlackboard)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<NavigateTo target=\"tour_a\"/>", robot, factory);
+  tree.tickOnce();
+  robot.status = MotionStatus::kFailed;
+  robot.failure = Failure::kBlocked;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(last_failure(tree), "blocked");
+  tree.tickOnce();
+  robot.status = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(last_failure(tree), "none");
+  // A failure whose cause went missing is never read as none.
+  tree.tickOnce();
+  robot.status = MotionStatus::kFailed;
+  robot.failure = Failure::kNone;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(last_failure(tree), "fault");
+}
+
+TEST(MotionLeaf, AMotionThatCannotStartIsRefusedAndTheReasonCanGoElsewhere)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><NavigateTo target=\"nowhere\" reason=\"{why}\"/></Sequence>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(tree.rootBlackboard()->get<std::string>("why"), "refused");
+  EXPECT_FALSE(tree.rootBlackboard()->getAnyLocked("failure"));
+}
+
+TEST(MoveActuator, ReportsWhyItEnded)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<MoveActuator actuator=\"arm\" position=\"down\"/>", robot, factory);
+  tree.tickOnce();
+  robot.actuator_statuses["arm"] = MotionStatus::kFailed;
+  robot.actuator_failures["arm"] = Failure::kBlocked;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(last_failure(tree), "blocked");
+}
+
+TEST(FailedBecause, MatchesOnlyTheReasonOfTheLastFailure)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><ForceSuccess><NavigateTo target=\"tour_a\"/></ForceSuccess>"
+    "<FailedBecause reason=\"blocked\"/></Sequence>", robot, factory);
+  tree.tickOnce();
+  robot.status = MotionStatus::kFailed;
+  robot.failure = Failure::kTimeout;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  tree.tickOnce();
+  robot.status = MotionStatus::kFailed;
+  robot.failure = Failure::kBlocked;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  tree.tickOnce();
+  robot.status = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE) << "a success clears the failure";
+}
+
+TEST(FailedBecause, NothingHasFailedBeforeTheFirstMove)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<FailedBecause reason=\"blocked\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+}
+
+TEST(FailedBecause, AMisspeltReasonStopsTheTreeFromLoading)
+{
+  for (const auto * reason : {"stuck", "none", ""}) {
+    FakeRobot robot;
+    BT::BehaviorTreeFactory factory;
+    EXPECT_ANY_THROW(
+      tree_from("<FailedBecause reason=\"" + std::string(reason) + "\"/>", robot, factory))
+      << reason;
+  }
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  EXPECT_ANY_THROW(tree_from("<FailedBecause/>", robot, factory));
+}
+
+TEST(FailedBecause, ABlockedPlaceIsTriedAgainARefusedOneIsNot)
+{
+  // What a theme writes to wait for an opponent to pass, once.
+  const std::string retry =
+    "<Fallback>"
+    "  <NavigateTo target=\"tour_a\"/>"
+    "  <Sequence>"
+    "    <FailedBecause reason=\"blocked\"/>"
+    "    <Wait seconds=\"1\"/>"
+    "    <NavigateTo target=\"tour_a\"/>"
+    "  </Sequence>"
+    "</Fallback>";
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(retry, robot, factory);
+  tree.tickOnce();
+  robot.status = MotionStatus::kFailed;
+  robot.failure = Failure::kBlocked;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING) << "waiting for the way to clear";
+  robot.clock = 1.0;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(robot.sent.size(), 2u);
+  robot.status = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+
+  FakeRobot refused;
+  refused.accept = false;
+  BT::BehaviorTreeFactory other;
+  auto again = tree_from(retry, refused, other);
+  EXPECT_EQ(again.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(refused.sent.size(), 1u) << "an unreachable place is not tried twice";
+}
+
+TEST(FailedBecause, AFailureInsideASequenceReachesItsCaller)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  register_leaves(factory, &robot);
+  auto tree = factory.createTreeFromText(
+    "<root BTCPP_format=\"4\" main_tree_to_execute=\"Main\">"
+    "<BehaviorTree ID=\"Main\"><Sequence>"
+    "  <ForceSuccess><SubTree ID=\"Go\" place=\"tour_a\"/></ForceSuccess>"
+    "  <FailedBecause reason=\"timeout\"/>"
+    "</Sequence></BehaviorTree>"
+    "<BehaviorTree ID=\"Go\"><NavigateTo target=\"{place}\"/></BehaviorTree>"
+    "</root>");
+  tree.tickOnce();
+  robot.status = MotionStatus::kFailed;
+  robot.failure = Failure::kTimeout;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
 }
 
 }  // namespace

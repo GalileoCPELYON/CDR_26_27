@@ -1227,3 +1227,50 @@ implémentation, une seule » interdit.
 Les noms de nœuds, topics, paramètres et `hal_sim.yaml` sont inchangés. Une
 nouvelle primitive de mouvement ajoute un type `Motion` au cœur et son
 exécution dans **chaque** backend.
+
+---
+
+## ADR-035 — L'arbre sait pourquoi un mouvement a échoué
+
+**Décision.** Chaque feuille de mouvement (`NavigateTo`, `Translate`,
+`Rotate`, `Recalibrate`) et `MoveActuator` écrit en finissant, sur son port
+de sortie `reason`, un mot parmi un vocabulaire court :
+
+| Mot | Sens pour la stratégie | Codes lus |
+|---|---|---|
+| `none` | Réussi | `SUCCEEDED` confirmé par le statut ROS ; `REACHED`, `COMMANDED` |
+| `blocked` | Quelque chose barre le chemin : attendre, réessayer ou aller ailleurs | `BLOCKED`, `PREEMPTED`, `CONTACT_UNCONFIRMED`, `CALIBRATION_INCONSISTENT` ; actionneur `BLOCKED` |
+| `timeout` | Plus long que son budget | `TIMEOUT` |
+| `refused` | N'a pas pu partir : lieu inconnu, serveur absent, goal rejeté | `HAL_REJECTED`, goal non envoyé ou rejeté ; actionneur `REFUSED` |
+| `stopped` | Arrêté par le match, l'arrêt d'urgence ou un ordre plus récent | `CANCELED`, `ESTOPPED`, `AUTHORITY_LOST` ; actionneur `INTERRUPTED`, `PREEMPTED`, `CANCELED` |
+| `lost` | Le robot n'est pas où il croit : se recaler d'abord | `NO_CONTACT` |
+| `fault` | Quelque chose sous la stratégie a cassé | tout le reste, `UNKNOWN` d'abord, et un succès que le statut ROS contredit |
+
+Sans remappage, le mot va dans l'entrée `{@failure}` du blackboard **racine** :
+un échec dans une séquence (sous-arbre) atteint l'arbre qui l'appelle. La
+condition `FailedBecause reason="blocked"` réussit si le dernier mouvement a
+échoué pour cette raison ; elle échoue si rien n'a encore bougé ou si le
+dernier mouvement a réussi. Une raison mal orthographiée arrête le chargement
+de l'arbre, comme un lieu inconnu. Le nœud ROS journalise chaque échec avec
+son mot et le détail du HAL.
+
+**Raisons.**
+- **L'arbre ne peut pas choisir sans cause** : attendre qu'un adversaire passe
+  n'a de sens que pour `blocked` ; réessayer un lieu `refused` échouera encore.
+- **Un vocabulaire de décision, pas de transport** : les 17 codes de
+  `MotionOutcome` décrivent qui a échoué dans la pile ; un auteur de thème
+  n'en exploite que quelques cas, et `ODOM_STALE` ou `TRANSPORT_LOST` ne
+  changent pas sa décision. La table vit en un seul endroit
+  (`galileo_strategy/failures.cpp`), testée code par code.
+- **Une condition nommée plutôt qu'un script** : l'éditeur pourra l'écrire, et
+  le chargement la vérifie ; une comparaison de chaînes dans un script BT se
+  tromperait en silence.
+
+**Alternatives rejetées.** *Exposer le code brut* : l'arbre dépendrait de la
+numérotation de `MotionOutcome`. *Une feuille « réessayer si bloqué »* : fige
+une seule politique, alors que `Fallback` + `FailedBecause` + `Wait` exprime
+attendre, réessayer ou abandonner.
+
+**Limite.** Tant que `galileo_perception` n'existe pas, `blocked` ne vient que
+d'un blocage mécanique détecté par le HAL : la navigation ne voit pas encore
+un adversaire avant de le toucher.
