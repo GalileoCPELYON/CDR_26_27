@@ -41,23 +41,41 @@ from sensor_msgs.msg import LaserScan
 
 FLOAT_PARAMETERS = (
     'lidar.x', 'lidar.y', 'lidar.yaw', 'lidar.range_min', 'lidar.range_max',
-    'lidar.scan_rate', 'lidar.range_noise_stddev', 'opponent.radius', 'opponent.height',
+    'lidar.scan_rate', 'lidar.range_noise_stddev', 'lidar.height',
+    'opponent.radius', 'opponent.height', 'opponent.mast_radius', 'opponent.mast_height',
 )
 # Where an opponent no longer on the table waits, well off it.
 PARKING = (-1.0, -1.0)
 
 
-def opponent_sdf(radius: float, height: float) -> str:
-    """Return a static cylinder standing for an opponent robot."""
-    geometry = f'<cylinder><radius>{radius}</radius><length>{height}</length></cylinder>'
+def _cylinder(name: str, radius: float, bottom: float, top: float) -> str:
+    geometry = (f'<cylinder><radius>{radius}</radius>'
+                f'<length>{top - bottom}</length></cylinder>')
     return (
-        '<sdf version="1.10"><model name="opponent"><static>true</static>'
-        f'<pose>0 0 {height / 2.0} 0 0 0</pose><link name="body">'
+        f'<link name="{name}"><pose>0 0 {(bottom + top) / 2.0} 0 0 0</pose>'
         f'<collision name="collision"><geometry>{geometry}</geometry></collision>'
         f'<visual name="visual"><geometry>{geometry}</geometry><material>'
-        '<diffuse>0.8 0.1 0.1 1</diffuse></material></visual>'
-        '</link></model></sdf>'
+        '<diffuse>0.8 0.1 0.1 1</diffuse></material></visual></link>'
     )
+
+
+def opponent_sdf(radius: float, height: float, mast_radius: float, mast_height: float) -> str:
+    """Return a static opponent robot: its body, and its beacon mast above it."""
+    return (
+        '<sdf version="1.10"><model name="opponent"><static>true</static>'
+        + _cylinder('body', radius, 0.0, height)
+        + _cylinder('mast', mast_radius, height, mast_height)
+        + '</model></sdf>'
+    )
+
+
+def seen_radius(
+    scan_height: float, radius: float, height: float, mast_radius: float, mast_height: float,
+) -> float:
+    """Return the radius of the opponent the scan plane cuts, or 0 above it."""
+    if scan_height < height:
+        return radius
+    return mast_radius if scan_height < mast_height else 0.0
 
 
 class Opponents(Node):
@@ -84,8 +102,13 @@ class Opponents(Node):
             raise ValueError('the LiDAR needs samples and a scan rate')
         self._mount = Pose(value['lidar.x'], value['lidar.y'], value['lidar.yaw'])
         self._scan_time = 1.0 / value['lidar.scan_rate']
-        self._radius = value['opponent.radius']
-        self._sdf = opponent_sdf(self._radius, value['opponent.height'])
+        shape = (value['opponent.radius'], value['opponent.height'],
+                 value['opponent.mast_radius'], value['opponent.mast_height'])
+        if not 0.0 < shape[2] <= shape[0] or not 0.0 < shape[1] < shape[3]:
+            raise ValueError('an opponent is a body with a thinner, taller mast above it')
+        # What the scan plane cuts of each opponent: its body, or only its mast.
+        self._radius = seen_radius(value['lidar.height'], *shape)
+        self._sdf = opponent_sdf(*shape)
         self._frame = str(self.get_parameter('frame_id').value)
         self._draw = random.Random(str(self.get_parameter('seed').value) or None)
 
@@ -165,7 +188,9 @@ class Opponents(Node):
             self._place(index)
 
     def circles(self) -> List[Circle]:
-        """Return the opponents standing on the table."""
+        """Return what the scan plane cuts of the opponents on the table."""
+        if self._radius <= 0.0:
+            return []
         return [(x, y, self._radius) for x, y in filter(None, self._wanted)]
 
     def _publish_scan(self) -> None:

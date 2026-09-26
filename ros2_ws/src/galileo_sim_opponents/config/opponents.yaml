@@ -1,8 +1,11 @@
 /**/sim_opponents:
   ros__parameters:
-    # Un adversaire vu par le LiDAR : un cylindre plus haut que son plan.
-    # PROVISOIRE, règlement 2027 : un robot au périmètre de départ maximal
-    # (1,2 m) inscrit dans un cercle de 0,19 m, 0,35 m de haut.
+    # Un adversaire : son corps et son mât de balise. PROVISOIRE, règlement
+    # général 1.3 : corps au périmètre de départ maximal (1,2 m) inscrit dans
+    # un cercle de 0,19 m, haut de 350 mm (F.3) ; mât de 80 mm dont le
+    # plateau est à 430 mm (F.6). Le LiDAR voit ce qui dépasse son plan.
     opponent:
       radius: 0.19
       height: 0.35
+      mast_radius: 0.04
+      mast_height: 0.43

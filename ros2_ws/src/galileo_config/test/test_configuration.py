@@ -147,17 +147,42 @@ def test_wheels_and_caster_contribute_to_the_turning_envelope(tmp_path: Path) ->
     assert config.robot.footprint_radius >= expected_wheel_reach
 
 
-def test_high_lidar_visual_rests_on_the_chassis() -> None:
-    """Keep the provisional model connected instead of floating in Gazebo."""
-    config = load_project_config(*installed_config_paths())
-    lidar = config.robot.lidar
-    lidar_lower_face = lidar['z'] - lidar['visual_length'] / 2.0
+def test_the_robot_is_one_the_general_rules_homologate() -> None:
+    """Chassis, emergency stop, beacon mast and the LiDAR in it (rules F.3, F.6)."""
+    robot = load_project_config(*installed_config_paths()).robot
+    rules = robot.rules
+    assert 2 * (robot.footprint['length_x'] + robot.footprint['width_y']) <= 1.2
+    assert robot.chassis_top <= rules['max_height'] == 0.35
+    assert robot.chassis_top + robot.emergency_stop['height'] <= 0.375
+    assert abs(robot.mast['top_z'] - 0.43) <= 0.005
+    # The scan plane clears the 330 mm quarry stacks and stays under the
+    # opponents' beacon supports, in the band the rules keep solid.
+    assert 0.35 < robot.scan_height < 0.43
+    assert robot.scan_height > 0.33 + 0.04
+    assert robot.lidar['visual_length'] < 0.02
 
-    assert math.isclose(
-        lidar_lower_face,
-        config.robot.footprint['height_z'],
-        abs_tol=1e-9,
-    )
+
+@pytest.mark.parametrize('edit,problem', [
+    (lambda r: r['robot']['footprint'].update(length_x=0.40), 'perimeter'),
+    (lambda r: r['robot']['footprint'].update(height_z=0.34), 'chassis top'),
+    (lambda r: r['robot']['emergency_stop'].update(height=0.05), 'too high'),
+    (lambda r: r['robot']['emergency_stop'].update(diameter=0.015), 'too small'),
+    (lambda r: r['robot']['mast'].update(top_z=0.44), '430'),
+    (lambda r: r['robot']['mast'].update(side=0.12), 'section'),
+    (lambda r: r['robot']['mast'].update(y=0.09), 'on the chassis'),
+    (lambda r: r['robot']['sensors']['lidar'].update(visual_length=0.03), 'opening'),
+    (lambda r: r['robot']['sensors']['lidar'].update(z=0.40), 'below the beacon'),
+])
+def test_a_robot_outside_the_rules_is_refused(
+    tmp_path: Path, edit: Any, problem: str,
+) -> None:
+    field_path, robot_path = installed_config_paths()
+    document = yaml.safe_load(Path(robot_path).read_text(encoding='utf-8'))
+    edit(document)
+    path = tmp_path / 'robot.yaml'
+    path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    with pytest.raises(ValueError, match=problem):
+        load_project_config(field_path, str(path))
 
 
 def test_smaller_caster_uses_its_own_mounting_height(tmp_path: Path) -> None:

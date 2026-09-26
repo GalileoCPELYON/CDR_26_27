@@ -1528,12 +1528,10 @@ mais pas à 0,5 m ; suspendues, aucune boîte au-dessus du plan n'est vue, ni
 une boîte qui le traverse de 330 à 530 mm à 1 m ; à 2 000 points, l'écart
 disparaît presque. Le champ vertical y vaut bien zéro : l'unique rangée lit
 l'image de profondeur rendue un demi-texel sous l'horizon. À 2 m, le rayon
-passe ~13 mm sous le plan, et une pile de carrière (330 mm) n'en est qu'à 5 mm.
-C'est un artefact du rendu, pas du modèle du robot ; `stones:=false` laisse la
-table nue au seul test qui vérifie la géométrie du capteur contre un mât. Sur la
-vraie table, 5 mm de marge au-dessus des piles ne résistent ni à la divergence
-du faisceau ni aux tolérances de montage : le LiDAR verra les carrières, et les constructions jusqu'à 430 mm seront vues : hauteur du LiDAR ou
-filtrage des objets connus à décider avec la mécanique.
+passe ~13 mm sous le plan. C'est un artefact du rendu, pas du modèle du robot.
+Avec le plan d'alors à 335 mm, il voyait le haut des piles (330 mm) : le LiDAR
+est depuis monté dans le mât de balise, plan à 380 mm (ADR-043).
+`stones:=false` laisse la table nue pour un contrôle du capteur seul.
 
 **Portée et limites.** L'empreinte d'une carrière reste un obstacle tout le
 match, même vidée : sans suivi des objets, rien n'indique qu'une pierre est
@@ -1596,4 +1594,40 @@ autour des pierres initiales, sans simuler les constructions du plan.
 plus que le robot réel. Garder cet état dans les drapeaux de la stratégie : la
 navigation ne les voit pas. Le confier à `galileo_match` : il en deviendrait
 un paquet-dieu, pour une remise à zéro qu'un abonnement suffit à suivre.
+
+## ADR-043 — Un modèle du robot conforme au règlement, LiDAR dans le mât de balise
+
+**Contexte.** Le plan du LiDAR à 335 mm ne passait que 5 mm au-dessus des piles
+des carrières (330 mm). Le règlement général 1.3 fixe la hauteur du robot à
+350 mm (F.3), mais en exclut le mât du support de balise et les capteurs qui y
+sont intégrés ; ce mât porte un plateau à 430 ± 5 mm, a une section entre un
+cercle de 70 mm et un carré de 100 mm, se tient à moins de 100 mm du centre du
+robot, et ne peut être ouvert que sur moins de 20 mm pour un dispositif
+tournant (F.6). Le bouton d'arrêt d'urgence, rouge, d'au moins 20 mm, peut
+monter à 375 mm (F.3, F.4.c).
+
+**Décision.** `robot.yaml` passe au schéma 3 : châssis haut de 350 mm, mât de
+80 mm de section au centre avec son plateau à 430 mm, bouton d'arrêt de 40 mm
+dont le sommet est à 375 mm, et le LiDAR qui tourne dans une fente de 18 mm du
+mât, plan à **380 mm**. Ce plan passe 50 mm au-dessus des piles, murs et tours
+(≤ 330 mm) et reste sous le plateau adverse, dans la bande 350–430 mm que le
+règlement garde pleine. Une section `rules` porte les limites du règlement et
+`galileo_config` refuse au chargement un robot qui ne les respecte pas
+(périmètre de départ, hauteurs, bouton, mât, fente). L'URDF dessine le mât en
+deux tronçons autour de la fente, et le bouton.
+
+**Conséquences.** À 380 mm, le LiDAR ne voit de l'adversaire que son **mât** :
+son corps s'étend dessous. La perception ajoute donc `guard.opponent_reach`
+(0,20 m, provisoire : un robot au périmètre de départ maximal tient dans un
+cercle de 0,19 m) à sa distance d'arrêt, à son couloir et à son cercle de
+rotation. L'adversaire simulé a un corps de 350 mm et un mât de 430 mm ; le
+LiDAR calculé coupe celui qu'atteint son plan. Les constructions hautes (porte
+de 430 mm, Graal surélevé) restent visibles, dans les zones du château.
+
+**Limites.** L'empreinte du châssis (250 × 220 mm, périmètre 0,94 m) reste
+provisoire : le règlement autorise jusqu'à 1,2 m. Aucun mécanisme, ni la zone
+d'autocollant de 100 × 70 mm, ni le périmètre déployé ne sont encore modélisés.
+Un robot adverse très allongé, ou au mât décentré, peut dépasser la marge
+`opponent_reach`, à revoir avec des mesures. Les PAMI, sous le plan, restent
+invisibles au LiDAR.
 

@@ -19,7 +19,7 @@ import random
 
 from galileo_config.geometry import Pose
 from galileo_sim_opponents.lidar import Beams, cast
-from galileo_sim_opponents.opponents_node import opponent_sdf
+from galileo_sim_opponents.opponents_node import opponent_sdf, seen_radius
 import pytest
 
 BEAMS = Beams(samples=360, range_min=0.05, range_max=12.0, noise_stddev=0.0)
@@ -73,6 +73,15 @@ def test_noise_follows_the_datasheet_deviation() -> None:
     assert abs(mean) < 0.003 and deviation == pytest.approx(0.015, rel=0.15)
 
 
-def test_an_opponent_stands_on_the_floor() -> None:
-    sdf = opponent_sdf(0.19, 0.35)
+def test_an_opponent_stands_on_the_floor_its_mast_above_its_body() -> None:
+    sdf = opponent_sdf(0.19, 0.35, 0.04, 0.43)
     assert '<radius>0.19</radius>' in sdf and '<pose>0 0 0.175 0 0 0</pose>' in sdf
+    assert '<radius>0.04</radius>' in sdf and '<pose>0 0 0.39 0 0 0</pose>' in sdf
+
+
+def test_the_scan_plane_cuts_the_body_the_mast_or_nothing() -> None:
+    shape = (0.19, 0.35, 0.04, 0.43)
+    assert seen_radius(0.30, *shape) == 0.19
+    # Mounted in our own mast, the LiDAR only sees theirs (rules F.6).
+    assert seen_radius(0.38, *shape) == 0.04
+    assert seen_radius(0.50, *shape) == 0.0

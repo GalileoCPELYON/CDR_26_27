@@ -45,7 +45,7 @@ PARAMETERS = (
     'lidar.x', 'lidar.y', 'lidar.yaw',
     'guard.base_distance', 'guard.reaction_time', 'guard.deceleration',
     'guard.lateral_margin', 'guard.moving_speed', 'guard.turning_speed',
-    'guard.turning_margin',
+    'guard.turning_margin', 'guard.opponent_reach',
     'table.margin', 'table.max_position_bound', 'obstacles.gap',
     'scan.max_age', 'odom.max_age', 'permit.period', 'permit.duration',
 )
@@ -90,7 +90,7 @@ class Perception(Node):
         )
         self._guard = Guard(*(value[f'guard.{name}'] for name in (
             'base_distance', 'reaction_time', 'deceleration', 'lateral_margin',
-            'moving_speed', 'turning_speed', 'turning_margin',
+            'moving_speed', 'turning_speed', 'turning_margin', 'opponent_reach',
         )))
         self._mount = Pose(value['lidar.x'], value['lidar.y'], value['lidar.yaw'])
         self._margin = value['table.margin']

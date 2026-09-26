@@ -53,6 +53,9 @@ class Guard:
     turning_speed: float
     # Added to the swept circle while turning in place.
     turning_margin: float
+    # How far an opponent's body may reach beyond what the scan sees of it:
+    # at mast height, only the mast, while the body spreads around it below.
+    opponent_reach: float = 0.0
 
     def stopping_distance(self, speed: float) -> float:
         """Return the room needed ahead of the face moving at ``speed``."""
@@ -81,8 +84,8 @@ def hazard(
     if speed >= guard.moving_speed:
         forward = linear > 0.0
         face = body.front if forward else body.rear
-        reach = face + guard.stopping_distance(speed)
-        corridor = body.half_width + guard.lateral_margin
+        reach = face + guard.stopping_distance(speed) + guard.opponent_reach
+        corridor = body.half_width + guard.lateral_margin + guard.opponent_reach
         nearest = min(
             (x if forward else -x for x, y in points
              if 0.0 < (x if forward else -x) <= reach and abs(y) <= corridor),
@@ -90,10 +93,11 @@ def hazard(
         )
         if nearest is not None:
             where = 'ahead' if forward else 'behind'
-            return f'obstacle {max(0.0, nearest - face):.2f} m {where} at {speed:.2f} m/s'
+            gap = max(0.0, nearest - face - guard.opponent_reach)
+            return f'obstacle {gap:.2f} m {where} at {speed:.2f} m/s'
         return ''
     if abs(angular) >= guard.turning_speed:
-        swept = body.radius + guard.turning_margin
+        swept = body.radius + guard.turning_margin + guard.opponent_reach
         nearest_turn = min((math.hypot(x, y) for x, y in points), default=math.inf)
         if nearest_turn <= swept:
             return f'obstacle {nearest_turn:.2f} m away, within the turning circle'

@@ -168,7 +168,27 @@ class RobotConfig:
     mass: Mapping[str, float]
     caster: Mapping[str, float]
     lidar: Mapping[str, float]
+    # Beacon support mast holding the LiDAR, and the emergency stop button.
+    mast: Mapping[str, float] = MappingProxyType({})
+    emergency_stop: Mapping[str, float] = MappingProxyType({})
+    # Construction limits of the general rules, checked on load.
+    rules: Mapping[str, float] = MappingProxyType({})
     actuators: Mapping[str, ActuatorConfig] = MappingProxyType({})
+
+    @property
+    def chassis_top(self) -> float:
+        """Return the height of the chassis top above the table."""
+        return self.footprint['ground_clearance'] + self.footprint['height_z']
+
+    @property
+    def scan_height(self) -> float:
+        """Return the height of the LiDAR scan plane above the table."""
+        return self.drive['wheel_radius'] + self.lidar['z']
+
+    @property
+    def centre_x(self) -> float:
+        """Return where the footprint centre lies ahead of base_link."""
+        return (self.bumper_offset - self.rear_reach) / 2.0
 
     @property
     def footprint_radius(self) -> float:
@@ -448,6 +468,8 @@ class ProjectConfig:
         """Return the LiDAR mount and datasheet, for whatever stands in for it."""
         lidar = self.robot.lidar
         return {
+            # Above the table: what stands taller is seen.
+            'lidar.height': self.robot.scan_height,
             **{f'lidar.{name}': lidar[name] for name in (
                 'x', 'y', 'yaw', 'range_min', 'range_max', 'scan_rate',
                 'range_noise_stddev',
@@ -502,6 +524,14 @@ class ProjectConfig:
             'lidar_samples': int(robot.lidar['samples']),
             'lidar_scan_rate': robot.lidar['scan_rate'],
             'lidar_range_noise_stddev': robot.lidar['range_noise_stddev'],
+            'mast_x': robot.mast['x'],
+            'mast_y': robot.mast['y'],
+            'mast_side': robot.mast['side'],
+            'mast_top_z': robot.mast['top_z'],
+            'estop_x': robot.emergency_stop['x'],
+            'estop_y': robot.emergency_stop['y'],
+            'estop_diameter': robot.emergency_stop['diameter'],
+            'estop_height': robot.emergency_stop['height'],
         }
         return {name: str(value) for name, value in values.items()}
 
@@ -605,6 +635,9 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
         mass=_immutable_float_mapping(robot_values['mass']),
         caster=_immutable_float_mapping(robot_values['caster']),
         lidar=_immutable_float_mapping(robot_values['sensors']['lidar']),
+        mast=_immutable_float_mapping(robot_values['mast']),
+        emergency_stop=_immutable_float_mapping(robot_values['emergency_stop']),
+        rules=_immutable_float_mapping(robot_doc['rules']),
         actuators=MappingProxyType({
             name: _actuator(name, values)
             for name, values in robot_values.get('actuators', {}).items()
@@ -612,6 +645,46 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
+
+
+def _validate_rules(robot: RobotConfig) -> None:
+    """Refuse a robot the general rules would not homologate (F.3, F.4.c, F.6)."""
+    rules, mast, stop = robot.rules, robot.mast, robot.emergency_stop
+    length, width = robot.footprint['length_x'], robot.footprint['width_y']
+    if 2.0 * (length + width) > rules['max_start_perimeter']:
+        raise ValueError(f'start perimeter {2.0 * (length + width):.3f} m exceeds '
+                         f'{rules["max_start_perimeter"]} m (rules F.3)')
+    if robot.chassis_top > rules['max_height']:
+        raise ValueError(f'chassis top {robot.chassis_top:.3f} m exceeds '
+                         f'{rules["max_height"]} m (rules F.3)')
+
+    def inside(x: float, y: float, half: float) -> bool:
+        return (abs(y) + half <= width / 2.0 + 1e-9
+                and -robot.rear_reach - 1e-9 <= x - half
+                and x + half <= robot.bumper_offset + 1e-9)
+
+    if stop['diameter'] < rules['min_emergency_stop_diameter']:
+        raise ValueError('the emergency stop button is too small (rules F.4.c)')
+    if robot.chassis_top + stop['height'] > rules['max_emergency_stop_height']:
+        raise ValueError('the emergency stop button stands too high (rules F.3)')
+    if not inside(stop['x'], stop['y'], stop['diameter'] / 2.0):
+        raise ValueError('the emergency stop button must stand on the chassis top')
+    if abs(mast['top_z'] - rules['beacon_support_height']) > rules['beacon_support_tolerance']:
+        raise ValueError('the beacon support must stand at 430 +/- 5 mm (rules F.6)')
+    if not rules['mast_min_width'] <= mast['side'] <= rules['mast_max_width']:
+        raise ValueError('the mast section must lie between 70 and 100 mm (rules F.6)')
+    if math.hypot(mast['x'] - robot.centre_x, mast['y']) > rules['mast_max_offset']:
+        raise ValueError('the mast must stand within 100 mm of the robot centre (rules F.6)')
+    if not inside(mast['x'], mast['y'], mast['side'] / 2.0):
+        raise ValueError('the mast must stand on the chassis')
+    lidar = robot.lidar
+    if (max(abs(lidar['x'] - mast['x']), abs(lidar['y'] - mast['y'])) + lidar['visual_radius']
+            > mast['side'] / 2.0):
+        raise ValueError('the LiDAR must turn inside the mast section')
+    if lidar['visual_length'] > rules['mast_max_opening']:
+        raise ValueError('the mast opening for the LiDAR must stay under 20 mm (rules F.6)')
+    if robot.scan_height + lidar['visual_length'] / 2.0 >= mast['top_z']:
+        raise ValueError('the LiDAR slot must lie below the beacon support')
 
 
 def _actuator(name: str, values: Mapping[str, Any]) -> ActuatorConfig:
@@ -677,13 +750,9 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
             'the LiDAR must sit above the table borders so it only detects '
             'opponents, never the field walls'
         )
-    chassis_top = (
-        robot.footprint['ground_clearance']
-        - robot.drive['wheel_radius']
-        + robot.footprint['height_z']
-    )
-    if robot.lidar['z'] <= chassis_top:
+    if robot.scan_height <= robot.chassis_top:
         raise ValueError('the LiDAR scan plane must clear the chassis it sits on')
+    _validate_rules(robot)
     if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:
         raise ValueError(
             'LiDAR ranges must start beyond its own housing and end past their start'

@@ -16,6 +16,11 @@
       moving_speed: 0.02
       turning_speed: 0.2
       turning_margin: 0.03
+      # Le LiDAR, dans notre mât à 380 mm, ne voit de l'adversaire que son
+      # mât (règlement F.6), centré à 100 mm près ; son corps s'étend autour,
+      # sous le plan. PROVISOIRE : un robot au périmètre de départ maximal
+      # (1,2 m) tient dans un cercle de 0,19 m, plus un mât décentré.
+      opponent_reach: 0.20
     table:
       # Ce qui est à moins de cette marge d'un bord est hors table (public,
       # arbitres), tant que la pose est connue à max_position_bound près.

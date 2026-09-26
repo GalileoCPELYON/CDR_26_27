@@ -14,6 +14,8 @@
 
 """The robot stops short of what it drives toward, and only of that."""
 
+from dataclasses import replace
+
 from galileo_perception.guard import at_rest, Body, Guard, hazard
 import pytest
 
@@ -57,3 +59,13 @@ def test_at_rest_means_neither_driving_nor_turning() -> None:
     assert at_rest(0.01, 0.1, GUARD)
     assert not at_rest(-0.05, 0.0, GUARD)
     assert not at_rest(0.0, -0.5, GUARD)
+
+
+def test_a_seen_mast_keeps_room_for_the_body_around_it() -> None:
+    """The scan cuts an opponent's mast; its body spreads below the plane."""
+    wide = replace(GUARD, opponent_reach=0.20)
+    mast = [(0.55, 0.0)]
+    assert hazard(mast, 0.4, 0.0, BODY, GUARD) == ''
+    assert 'ahead' in hazard(mast, 0.4, 0.0, BODY, wide)
+    assert 'ahead' in hazard([(0.40, 0.11 + 0.06 + 0.15)], 0.4, 0.0, BODY, wide)
+    assert 'turning' in hazard([(0.0, 0.35)], 0.0, 1.0, BODY, wide)
