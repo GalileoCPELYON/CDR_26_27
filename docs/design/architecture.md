@@ -217,7 +217,9 @@ seul backend fonctionnel pendant la phase software-only.
 ### `galileo_navigation`
 
 Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state` et
-envoie une ligne droite vers la cible en un seul `GoToPose`, sans arrêt intermédiaire. Il ne
+envoie une ligne droite vers la cible en un seul `GoToPose`, sans arrêt intermédiaire,
+quand elle reste à l'écart des pierres initiales ; sinon il contourne les carrières par
+un graphe de visibilité, ou répond `NO_ROUTE` (ADR-041). Il ne
 connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
 `MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
 réconcilie le goal HAL avant de libérer la route. Si le transport manque, la

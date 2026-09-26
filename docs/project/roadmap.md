@@ -26,7 +26,8 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   conditionne toute chaîne de waypoints. Sémantique de contact figée en ADR-020,
   serveur simulation, test de contrat étendu.
 - `galileo_navigation` : pose cible → ligne droite continue en un `GoToPose`,
-  exécutée uniquement par les actions publiques du HAL (ADR-027).
+  exécutée uniquement par les actions publiques du HAL (ADR-027) ; détour
+  autour des pierres initiales quand la ligne droite les touche (ADR-041).
 - `galileo_localization` : créé pour la séquence de départ (ADR-025), qui
   séquence deux recalages et arbitre leur crédibilité. Le HAL garde la pose
   (ADR-012) ; en match, décider quand recaler appartient encore à l'appelant.
@@ -71,8 +72,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ### Phase 5 — Actionneurs & thème 2027
 - Cartes actionneurs (G0B1) + match I/O (G0B1) ; interface actionneurs générique.
 - **Carte initiale disponible** (ADR-039) : zones et pierres nominales dans
-  `galileo_config`, surimpression dans les interfaces. Reste à l'utiliser pour
-  les collisions Gazebo et la navigation, puis définir la prise, la dépose et la
+  `galileo_config`, surimpression dans les interfaces, pierres évitées par la
+  navigation et posées dans Gazebo (ADR-041). Reste le suivi des objets en
+  match (pierres prises, tours construites), puis définir la prise, la dépose et la
   libération du Graal ou des pierres. Adapter navigation et BT au terrain, au
   retour en salle du trône et, si retenue, à l'attaque entre 85 et 100 s.
   Voir les [exigences et critères de sortie](../reference/reglement-2027.md).

@@ -14,6 +14,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   découle encore ; détails dans la [référence de carte](../reference/field-map.md).
   Les lieux des thèmes qui servent un élément en portent le nom, vérifié au
   chargement (`at:`, ADR-040).
+- **Pierres initiales** (ADR-041) : obstacles de la navigation (rayon de
+  pivotement gardé, détour par graphe de visibilité), lieux trop proches ou
+  accostages à travers des pierres refusés au chargement et dans l'éditeur,
+  qui dessine et chronomètre les mêmes détours que la navigation ; 30 pierres dynamiques dans Gazebo, masse et
+  frottement supposés. Acceptation Gazebo : la routine de waypoints contourne la
+  carrière centrale nord, le thème `towers` joue son match parmi les pierres.
 - Modèle Gazebo provisoire généré depuis la configuration mécanique validée.
 - **HAL en deux couches** (ADR-034) : `galileo_hal_core` sert le contrat une
   seule fois (lease, permissions, admission, e-stop, supervision, pose REP-105,
@@ -42,7 +48,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   source et enveloppes d'erreur dans `localization/state`. Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
 - **Navigation** : ligne droite exécutée en un seul `GoToPose` sous une lease,
-  sans arrêt artificiel entre segments. Le HAL simulation borne les variations
+  sans arrêt artificiel entre segments, tant qu'elle reste à l'écart des
+  pierres initiales ; sinon détour autour des carrières, ou `NO_ROUTE` sans
+  bouger (ADR-041). Le HAL simulation borne les variations
   de vitesse et corrige le cap pendant la translation. Le HAL CAN devra reprendre
   cette sémantique avec des limites calibrées sur la mécanique. La lease couvre
   toute la route. Après contact contre un mur, recul droit calculé et borné
@@ -252,10 +260,10 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
-| Exploitation de la carte 2027 | Géométrie initiale et affichage disponibles ; navigation et collisions Gazebo ne la consomment pas encore | Phase 5, avant stratégie de jeu réelle |
+| Suivi des objets 2027 | Pierres initiales évitées et simulées ; une carrière vidée reste un obstacle, pierres posées et tours construites inconnues de la navigation | Phase 5, avec les mécanismes |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
-| Contournement d'obstacle | La route est une ligne droite ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
+| Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
 | Détection des PAMI adverses | Le LiDAR haut voit les mâts des robots principaux ; aucun moyen complémentaire validé pour les PAMI bas | Avant homologation |
 | Firmware et e-stop matériel | Non implémentés | Phase 4 |

@@ -23,7 +23,13 @@ import os
 from types import MappingProxyType
 from typing import Any, Dict, List, Mapping, Tuple
 
-from galileo_config.field_map import FieldMap, load_field_map, Rectangle
+from galileo_config.field_map import (
+    FieldMap,
+    load_field_map,
+    point_distance,
+    Rectangle,
+    segment_distance,
+)
 from galileo_config.geometry import is_pose_within_field, Pose, reflect_pose
 from galileo_config.walls import (
     ContactAxis,
@@ -187,6 +193,24 @@ class RobotConfig:
         ]
 
 
+def _docking_blocked(field: FieldConfig, robot: RobotConfig, pose: Pose, wall: Wall) -> bool:
+    """
+    Return whether docking ``wall`` from ``pose`` would drive into initial stones.
+
+    The robot turns on the spot to face the edge, then drives straight until
+    its bumper touches it: the band it sweeps is its width, up to the edge.
+    """
+    contact = field.wall_contact(wall, robot.bumper_offset)
+    reach = robot.bumper_offset * (
+        math.cos(contact.heading) if contact.axis is ContactAxis.X
+        else math.sin(contact.heading))
+    edge = (contact.coordinate + reach, pose.y) if contact.axis is ContactAxis.X else (
+        pose.x, contact.coordinate + reach)
+    half_width = robot.footprint['width_y'] / 2.0
+    return any(segment_distance(group, (pose.x, pose.y), edge) < half_width
+               for group in field.game_map.stone_groups)
+
+
 @dataclass(frozen=True)
 class ProjectConfig:
     """Validated aggregate of field and robot configuration."""
@@ -237,15 +261,32 @@ class ProjectConfig:
             values[f'{side}.stages.theta'] = [staging.theta for _, staging in stages]
         return values
 
-    def navigation_parameters(self) -> Dict[str, float]:
-        """Return the table bounds navigation needs, and nothing else."""
+    def navigation_parameters(self) -> Dict[str, Any]:
+        """Return the table bounds and initial stones navigation needs, and nothing else."""
         # Navigation validates targets against the same field the HAL does; it
         # has no business knowing the starting pose or the docking profile.
+        groups = self.field.game_map.stone_groups
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
             'robot.footprint_radius': self.robot.footprint_radius,
+            # Quarry footprints in table coordinates, both colours (ADR-041).
+            'obstacles.x': [group.center[0] for group in groups],
+            'obstacles.y': [group.center[1] for group in groups],
+            'obstacles.yaw': [group.yaw for group in groups],
+            'obstacles.length': [group.size[0] for group in groups],
+            'obstacles.width': [group.size[1] for group in groups],
         }
+
+    def stone_clearance(self, pose: Pose) -> float:
+        """
+        Return how far a pose stands from the initial stones.
+
+        Below the footprint radius, turning there would sweep them: navigation
+        refuses such a target (ADR-041), so themes may not name one.
+        """
+        return min((point_distance(group, (pose.x, pose.y))
+                    for group in self.field.game_map.stone_groups), default=math.inf)
 
     def strategy_parameters(self, points_path: str) -> Dict[str, Any]:
         """
@@ -282,6 +323,11 @@ class ProjectConfig:
                 pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
             ):
                 raise ValueError(f'{points_path}: point {name!r} leaves no room to turn')
+            clearance = self.stone_clearance(pose)
+            if clearance < self.robot.footprint_radius:
+                raise ValueError(
+                    f'{points_path}: point {name!r} turns into initial stones '
+                    f'({clearance:.3f} m from them, {self.robot.footprint_radius:.3f} m needed)')
         for name, wall in walls.items():
             lower, upper = self.field.docking[wall.name.lower()]
             contact = self.field.wall_contact(wall, self.robot.bumper_offset)
@@ -291,6 +337,9 @@ class ProjectConfig:
                 raise ValueError(
                     f'{points_path}: point {name!r} faces {wall.name} outside its docking span',
                 )
+            if _docking_blocked(self.field, self.robot, pose, wall):
+                raise ValueError(
+                    f'{points_path}: point {name!r} docks {wall.name} through initial stones')
         values: Dict[str, Any] = {'points.names': list(yellow)}
         for side in ('yellow', 'blue'):
             poses = [
@@ -633,6 +682,8 @@ def _validate_start_sequence(field: FieldConfig, robot: RobotConfig) -> None:
             tangent = staging.y if contact.axis is ContactAxis.X else staging.x
             if not lower <= tangent <= upper:
                 raise ValueError(f'{side} {wall.name} staging pose is outside its docking span')
+            if _docking_blocked(field, robot, staging, wall):
+                raise ValueError(f'{side} {wall.name} staging pose docks through initial stones')
     axes = {
         field.wall_contact(wall, robot.bumper_offset).axis
         for wall, _ in field.yellow_calibration

@@ -344,7 +344,7 @@ def test_a_place_is_named_after_the_map_element_it_serves(tmp_path: Path) -> Non
     values = config.strategy_parameters(_points(
         tmp_path,
         '  tower_south_front: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n'
-        '  quarry_center_south_west: {x: 1.29, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
+        '  quarry_center_south_west: {x: 1.26, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
     ))
     # The link names the element; it is no parameter of the running robot.
     assert values['points.names'] == ['start', 'tower_south_front', 'quarry_center_south_west']
@@ -362,6 +362,10 @@ def test_a_place_is_named_after_the_map_element_it_serves(tmp_path: Path) -> Non
     '  corner: {x: 0.05, y: 0.05, theta: 0.0}\n',
     '  Bad-Name: {x: 1.0, y: 1.0, theta: 0.0}\n',
     '  keep: {x: 1.1, y: 0.75, theta: 3.1416, at: keep}\n',
+    # Docking north here drives into the stones standing against that edge.
+    '  recal: {x: 0.75, y: 1.5, theta: 1.5708, wall: north}\n',
+    # So close to a quarry that turning would sweep its stones.
+    '  quarry: {x: 1.3, y: 0.5, theta: 0.0}\n',
     '  pillar: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n',
     '  tower_south_front_x: {x: 1.1, y: 0.75, theta: 3.1416, at: yellow_tower_south_front}\n',
 ])

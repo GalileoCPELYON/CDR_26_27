@@ -23,7 +23,9 @@ import time
 from typing import Any, Awaitable, Callable, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
+from galileo_config.field_map import Rectangle
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
+from galileo_config.routes import leg_keeps_clear, NoRoute, plan_route
 from galileo_interfaces.action import (
     GoToPose,
     NavigateRotate,
@@ -35,7 +37,6 @@ from galileo_interfaces.action import (
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_interfaces.srv import MotionLease
 from galileo_navigation.planner import (
-    plan_straight_route,
     plan_wall_departure,
     RouteConfig,
     validate_route_config,
@@ -46,6 +47,7 @@ from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalRespons
 from rclpy.clock import Clock, ClockType
 from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.task import Future
 from std_srvs.srv import Trigger
@@ -53,6 +55,8 @@ from std_srvs.srv import Trigger
 
 # Between two lease requests while motion authority is withheld.
 ADMISSION_RETRY = 0.05
+# Columns of the obstacle rectangles, as galileo_config lists them.
+OBSTACLE_FIELDS = ('x', 'y', 'yaw', 'length', 'width')
 
 
 class RouteStopped(Exception):
@@ -120,6 +124,9 @@ class Navigation(Node):
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
                      'lease_duration', 'admission_wait'):
             self.declare_parameter(name, 0.0, read_only)
+        # Initial stones to keep clear of, one rectangle per quarry (ADR-041).
+        for name in OBSTACLE_FIELDS:
+            self.declare_parameter(f'obstacles.{name}', Parameter.Type.DOUBLE_ARRAY, read_only)
 
     def _load_parameters(self) -> None:
         def value(name: str) -> float:
@@ -147,6 +154,17 @@ class Navigation(Node):
         if self._lease_duration > MotionLease.Request.MAX_DURATION:
             raise ValueError('lease_duration exceeds MotionLease.MAX_DURATION')
         validate_route_config(self._route_config)
+        columns = [list(self.get_parameter(f'obstacles.{name}').value or [])
+                   for name in OBSTACLE_FIELDS]
+        if len({len(column) for column in columns}) != 1:
+            raise ValueError('obstacles.* must all list the same number of rectangles')
+        self._obstacles = [
+            Rectangle((x, y), (length, width), yaw)
+            for x, y, yaw, length, width in zip(*columns)
+        ]
+        if not all(math.isfinite(value) for column in columns for value in column) or any(
+                min(obstacle.size) <= 0.0 for obstacle in self._obstacles):
+            raise ValueError('obstacles must be finite rectangles of positive size')
 
     @staticmethod
     def _seconds(message: LocalizationState) -> float:
@@ -245,6 +263,13 @@ class Navigation(Node):
         )
         if not is_pose_within_field(
             arrival, self._field_length, self._field_width, self._footprint_radius,
+        ):
+            return GoalResponse.REJECT
+        # Nor may it bring the robot closer to the initial stones than turning
+        # needs, unless it already stood closer and moves away.
+        if not leg_keeps_clear(
+            self._obstacles, (state.pose.x, state.pose.y), (arrival.x, arrival.y),
+            self._footprint_radius,
         ):
             return GoalResponse.REJECT
         return self._claim()
@@ -465,7 +490,13 @@ class Navigation(Node):
         if failure is not None:
             return failure
         target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
-        route = plan_straight_route(start, target)
+        try:
+            route = plan_route(
+                start, target, self._obstacles, self._footprint_radius,
+                self._field_length, self._field_width,
+            )
+        except NoRoute as error:
+            return MotionOutcome.NO_ROUTE, str(error)
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
             self._tick(tx, goal)

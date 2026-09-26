@@ -38,10 +38,12 @@ from simulation_probe import assert_gazebo_spawn, SimulationProbe, true_pose
 # the routine proves colour symmetry instead of restating it. It crosses the
 # whole table before reaching the corner it squares against: the last long leg
 # is driven on the most degraded estimate of the run, which is exactly the
-# situation a match puts the robot in.
+# situation a match puts the robot in. The first leg runs between the centre
+# quarries; the last would cross the north one, so navigation goes around its
+# stones (ADR-041).
 ROUTE = (
-    Pose(2.70, 0.40, 0.0),
-    Pose(2.70, 1.65, math.pi / 2.0),
+    Pose(2.70, 1.00, 0.0),
+    Pose(2.70, 1.60, math.pi / 2.0),
     Pose(0.45, 1.65, math.pi),
 )
 FINAL_TARGET = Pose(0.40, 1.60, -math.pi / 2.0)
@@ -49,10 +51,11 @@ FINAL_TARGET = Pose(0.40, 1.60, -math.pi / 2.0)
 # perpendicular contacts are needed: one wall pins one axis and the heading,
 # never the coordinate along itself. Each contact is approached from its own
 # staging pose rather than from the previous wall: a robot still pressed into a
-# corner cannot turn without scrubbing the edge it is leaning on.
+# corner cannot turn without scrubbing the edge it is leaning on. The north
+# contact stays west of the stones standing against that edge.
 RECALIBRATION_STAGES = (
     (Wall.WEST, Pose(0.45, 1.65, math.pi)),
-    (Wall.NORTH, Pose(0.70, 1.55, math.pi / 2.0)),
+    (Wall.NORTH, Pose(0.35, 1.55, math.pi / 2.0)),
 )
 
 # What the mission is allowed to be wrong by at the final waypoint, measured on

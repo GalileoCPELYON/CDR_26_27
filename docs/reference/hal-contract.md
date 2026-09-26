@@ -201,8 +201,10 @@ vérifiées par son appelant.
 
 ## Navigation transactionnelle
 
-`navigation/navigate_to` segmente une ligne droite et délègue les mouvements au
-HAL. Elle n'évite pas les obstacles. Le goal porte `expected_session_id`,
+`navigation/navigate_to` planifie une ligne droite, ou un détour autour des
+pierres initiales de la carte (ADR-041), et délègue les mouvements au HAL.
+Elle n'évite pas les adversaires : la perception arrête le robot (ADR-038).
+Une cible trop proche des pierres ou sans trajet termine en `NO_ROUTE`. Le goal porte `expected_session_id`,
 `min_correction_revision` et un `timeout` total monotone (0 utilise la valeur
 configurée). La navigation lit `localization/state`, acquiert une lease pour
 toute la route et ne possède jamais plus d'un renouvellement en attente.

@@ -679,6 +679,7 @@ TEST(Failures, EveryMotionOutcomeReadsAsAStrategyDecides)
     {MotionOutcome::PREEMPTED, Failure::kBlocked},
     {MotionOutcome::NO_CONTACT, Failure::kLost},
     {MotionOutcome::HAL_REJECTED, Failure::kRefused},
+    {MotionOutcome::NO_ROUTE, Failure::kRefused},
     {MotionOutcome::AUTHORITY_LOST, Failure::kStopped},
     {MotionOutcome::TRANSPORT_LOST, Failure::kFault},
     {MotionOutcome::CONTACT_UNCONFIRMED, Failure::kBlocked},

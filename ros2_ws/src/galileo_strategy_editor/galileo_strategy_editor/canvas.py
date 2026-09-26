@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from galileo_config import Pose, ProjectConfig
 from galileo_config.field_svg import initial_layout_svg
+from galileo_strategy_editor.motion import Roads
 from python_qt_binding.QtCore import QPointF, QRectF, Qt, Signal
 from python_qt_binding.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPolygonF
 from python_qt_binding.QtSvg import QSvgRenderer
@@ -79,6 +80,7 @@ class TableCanvas(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._config = config
+        self._roads = Roads.of(config)
         self.initial_layout_visible = True
         self._layout_renderer = QSvgRenderer(initial_layout_svg(
             config.field.game_map, config.field.length_x, config.field.width_y,
@@ -105,6 +107,14 @@ class TableCanvas(QWidget):
         self._points, self._route, self._invalid = dict(points), list(route), set(invalid)
         self._selected, self._mirror = selected, mirror
         self.update()
+
+    def route_path(self) -> List[Pose]:
+        """Return the poses the drawn route passes: around the stones when needed (ADR-041)."""
+        places = {'start': self._config.field.start_pose('yellow'), **self._points}
+        route = [places[name] for name in self._route if name in places]
+        return route[:1] + [
+            waypoint for here, there in zip(route, route[1:])
+            for waypoint in self._roads.waypoints(here, there)]
 
     def set_initial_layout_visible(self, visible: bool) -> None:
         """Show nominal starting geometry independently of strategy mirroring."""
@@ -243,10 +253,11 @@ class TableCanvas(QWidget):
                 self._draw_body(painter, field.mirror(pose), COLOURS['mirror'], 1.0)
         places = {'start': start, **self._points}
         route = [places[name] for name in self._route if name in places]
-        if len(route) > 1:
+        path = self.route_path()
+        if len(path) > 1:
             painter.setPen(QPen(COLOURS['route'], 3.5, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawPolyline(QPolygonF([self.to_widget(p.x, p.y) for p in route]))
+            painter.drawPolyline(QPolygonF([self.to_widget(p.x, p.y) for p in path]))
         self._draw_body(painter, start, COLOURS['start'], 1.5)
         self._label(painter, 'start', start)
         for name, pose in self._points.items():

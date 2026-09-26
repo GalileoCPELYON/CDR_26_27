@@ -31,6 +31,10 @@ uint8 CONTACT_INFERRED=15
 # déclarée ou le contact précédent au-delà des tolérances configurées. La pose
 # courante n'est pas digne de confiance ; reposer le robot puis relancer.
 uint8 CALIBRATION_INCONSISTENT=16
+# NavigateTo seulement : aucun trajet ne garde le robot à l'écart des pierres
+# initiales de la carte (ADR-041), ou la cible elle-même y est trop proche.
+# Rien n'a bougé ; la stratégie choisit un autre lieu.
+uint8 NO_ROUTE=17
 
 uint8 code
 string detail

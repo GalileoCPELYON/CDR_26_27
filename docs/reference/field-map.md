@@ -109,9 +109,18 @@ symétrie de toutes les zones et pierres, absence de duplication de `start_zone`
 coordonnées SVG, dessin Qt réel et activation des deux interfaces. La revue
 visuelle superpose aussi les contours au fond de la figure 8, sur les deux couleurs.
 
+## Navigation et simulation
+
+Les empreintes des carrières (`FieldMap.stone_groups`) sont les obstacles de la
+navigation : le robot en garde son rayon de pivotement, contourne par un détour
+si la ligne droite les touche (`galileo_config.routes`, que l'éditeur dessine et
+chronomètre aussi), et un lieu de thème trop proche est refusé au chargement. Gazebo pose les 30 pierres, dynamiques, à leur place initiale
+(`galileo_simulation/worlds/stone.sdf`). Détails et limites : ADR-041.
+
 ## Suite
 
-La génération des collisions Gazebo et l'utilisation de la carte par la
-navigation restent l'étape suivante. L'état des objets en cours de match devra
-être séparé de `initial_objects`, avec des informations effectivement disponibles
-au robot ; la vérité terrain Gazebo restera privée à la simulation.
+L'état des objets en cours de match devra être séparé de `initial_objects`,
+avec des informations effectivement disponibles au robot ; la vérité terrain
+Gazebo restera privée à la simulation. Tant qu'il manque, une carrière vidée
+reste un obstacle et une tour construite n'en est pas un. Un lieu de recalage
+qui accosterait à travers des pierres adossées au bord est refusé au chargement.

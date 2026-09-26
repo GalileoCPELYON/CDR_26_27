@@ -72,6 +72,7 @@
 | ADR-038 | `galileo_perception` : source de permission **`perception`** retirée quand le robot **roule vers** un obstacle plus proche que sa distance d'arrêt (jamais à l'arrêt) ; mouvement interrompu → `PREEMPTED` ; publie `perception/obstacles`. En sim, **scan calculé** sans rendu contre les adversaires de `galileo_sim_opponents` (`sim/opponents`). |
 | ADR-039 | Carte initiale dans `field.yaml` v3 : zones et pierres nominales, sources explicites, symétrie et SVG partagé par les interfaces ; aucun état observé ni collision implicite. |
 | ADR-040 | Un lieu de thème qui sert un élément de la carte le déclare (`at:` dans `points.yaml`) et **porte son nom** (côté jaune, bleu déduit) ; vérifié au chargement ; l'éditeur nomme ainsi un lieu posé sur un élément. |
+| ADR-041 | Pierres initiales = obstacles : la navigation garde le **rayon de pivotement** des empreintes de carrières (ligne droite si dégagée, sinon détour par graphe de visibilité, sinon `NO_ROUTE`) ; lieux trop proches refusés au chargement ; Gazebo pose les 30 pierres **dynamiques** depuis `game_map`. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

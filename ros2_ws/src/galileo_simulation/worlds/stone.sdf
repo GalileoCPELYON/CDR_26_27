@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!--
+  Une pierre du thème 2027 (règlement bêta 0.4, D.4 : boîte en carton de
+  320 x 110 x 110 mm), posée à sa place initiale nominale de field.yaml
+  (game_map). Le launch instancie ce modèle une fois par pierre.
+  Dynamique : le robot qui la heurte la pousse ou la renverse, comme sur la
+  vraie table ; elle n'est jamais un obstacle fixe.
+-->
+<sdf xmlns:xacro="http://ros.org/wiki/xacro" version="1.10">
+  <!-- Zero defaults are intentionally invalid: the launch injects field.yaml. -->
+  <xacro:arg name="name" default=""/>
+  <xacro:arg name="x" default="0.0"/>
+  <xacro:arg name="y" default="0.0"/>
+  <xacro:arg name="yaw" default="0.0"/>
+  <xacro:arg name="size_x" default="0.0"/>
+  <xacro:arg name="size_y" default="0.0"/>
+  <xacro:arg name="size_z" default="0.0"/>
+  <!-- HYPOTHÈSE, absente du règlement : une boîte vide d'environ 0,17 m² de
+       carton à ~0,6 kg/m². À remplacer par la pesée d'une vraie pierre. -->
+  <xacro:property name="mass" value="0.1"/>
+  <!-- HYPOTHÈSE : carton sur vinyle, non mesuré. -->
+  <xacro:property name="friction" value="0.5"/>
+  <!-- Les pierres d'une carrière se touchent dans la carte : 1 mm de moins par
+       face évite qu'elles s'interpénètrent et se repoussent au démarrage. -->
+  <xacro:property name="gap" value="0.001"/>
+  <xacro:property name="sx" value="${$(arg size_x) - gap}"/>
+  <xacro:property name="sy" value="${$(arg size_y) - gap}"/>
+  <xacro:property name="sz" value="$(arg size_z)"/>
+  <model name="$(arg name)">
+    <pose>$(arg x) $(arg y) ${sz / 2.0} 0 0 $(arg yaw)</pose>
+    <link name="link">
+      <inertial>
+        <mass>${mass}</mass>
+        <inertia>
+          <ixx>${mass * (sy * sy + sz * sz) / 12.0}</ixx>
+          <iyy>${mass * (sx * sx + sz * sz) / 12.0}</iyy>
+          <izz>${mass * (sx * sx + sy * sy) / 12.0}</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <collision name="collision">
+        <geometry><box><size>${sx} ${sy} ${sz}</size></box></geometry>
+        <surface><friction><ode><mu>${friction}</mu><mu2>${friction}</mu2></ode></friction></surface>
+      </collision>
+      <visual name="visual">
+        <geometry><box><size>${sx} ${sy} ${sz}</size></box></geometry>
+        <material><ambient>0.78 0.66 0.48 1</ambient><diffuse>0.78 0.66 0.48 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

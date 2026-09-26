@@ -12,15 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Pure route planning: a table pose becomes an ordered list of waypoints."""
+"""Pure wall-departure planning; routes around the stones live in galileo_config.routes."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import List
 
-from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
+from galileo_config.geometry import is_pose_within_field, Pose
 from galileo_config.walls import Wall
 
 
@@ -107,17 +106,3 @@ def plan_wall_departure(
     if not is_pose_within_field(end, field_length, field_width, clearance):
         return None
     return -required
-
-
-def plan_straight_route(
-    start: Pose,
-    target: Pose,
-) -> List[Pose]:
-    """Return one continuous straight leg to the target pose."""
-    # A split on the same line creates a full stop at every artificial point:
-    # each GoToPose action must finish before navigation can send the next one.
-    # The HAL corrects heading toward the target throughout translation, so
-    # intermediate points do not improve this straight route.
-    if not is_finite_pose(start) or not is_finite_pose(target):
-        raise ValueError('route endpoints must be finite')
-    return [target]

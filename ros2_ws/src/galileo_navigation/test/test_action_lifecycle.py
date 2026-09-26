@@ -23,6 +23,7 @@ from types import SimpleNamespace
 from typing import Any, Coroutine, Optional
 
 from action_msgs.msg import GoalStatus
+from galileo_config.field_map import Rectangle
 from galileo_config.geometry import Pose
 from galileo_config.walls import Wall
 from galileo_interfaces.action import NavigateRotate, NavigateTo, NavigateTranslate
@@ -47,7 +48,7 @@ async def _wait(future: Optional[Any], timeout: float) -> None:
 
 def _node(**members: Any) -> Any:
     """Build a partial node whose waits run on asyncio."""
-    node: Any = SimpleNamespace(_wait=_wait, **members)
+    node: Any = SimpleNamespace(_wait=_wait, **{'_obstacles': [], **members})
     node._await = lambda *args: Navigation._await(node, *args)
     return node
 
@@ -290,11 +291,15 @@ def test_duplicate_state_does_not_renew_freshness() -> None:
     assert node._pose_received == 0.0
 
 
+# One quarry's stones, standing across y = 0.9 m in front of x = 1.5 m.
+STONES = Rectangle((1.5, 0.9), (0.33, 0.11), math.pi / 2.0)
+
+
 def _admission_node(state: LocalizationState) -> Any:
     node: Any = SimpleNamespace(
         _snapshot=lambda: state, _field_length=3., _field_width=2.,
         _footprint_radius=0.1665, _route_lock=threading.Lock(),
-        _route_active=False, _faulted=False,
+        _route_active=False, _faulted=False, _obstacles=[STONES],
     )
     node._claim = lambda: Navigation._claim(node)
     return node
@@ -325,6 +330,56 @@ def test_a_translation_must_end_where_the_robot_can_still_turn() -> None:
     assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
     goal.distance = math.nan
     assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+
+
+def test_a_translation_never_brings_the_robot_closer_to_the_stones() -> None:
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.9, 0.0
+    goal = NavigateTranslate.Goal()
+    goal.distance = 0.3
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    goal.distance = 0.2
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
+    # Already too close, as after a wrong estimate: backing away stays allowed.
+    state.pose.x = 1.3
+    goal.distance = -0.1
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
+    goal.distance = 0.02
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+
+
+def test_a_route_without_a_clear_path_moves_nothing() -> None:
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.9, 0.0
+    sent: list[Pose] = []
+
+    async def drive(_goal: Any, waypoint: Pose, _tx: RouteTransaction) -> tuple[int, str]:
+        sent.append(waypoint)
+        return MotionOutcome.SUCCEEDED, 'ok'
+
+    node: Any = _node(
+        _tick=lambda *_: None, _snapshot=lambda: state,
+        _field_length=3.0, _field_width=2.0, _obstacles=[STONES],
+        _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
+        _clear_wall=lambda *_: _returns((Pose(1.0, 0.9, 0.0), None)),
+        _publish_feedback=lambda *_: None, _drive_waypoint=drive,
+        get_logger=lambda: SimpleNamespace(info=lambda _: None),
+    )
+    goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.4, 0.9, 0.0)))
+    code, detail = _run(Navigation._drive_route(
+        node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0)))
+    assert code == MotionOutcome.NO_ROUTE and 'initial stones' in detail
+    assert not sent
+    # Beyond the stones, the route goes around them instead of through.
+    goal.request.target = Pose(2.0, 0.9, 0.0)
+    code, _ = _run(Navigation._drive_route(
+        node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0)))
+    assert code == MotionOutcome.SUCCEEDED
+    assert len(sent) > 1 and sent[-1] == Pose(2.0, 0.9, 0.0)
+
+
+async def _returns(value: Any) -> Any:
+    return value
 
 
 def test_small_moves_wait_for_the_route_like_any_motion() -> None:

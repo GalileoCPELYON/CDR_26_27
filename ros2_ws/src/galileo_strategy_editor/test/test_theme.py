@@ -19,7 +19,9 @@ import math
 from pathlib import Path
 from typing import Optional
 
+from galileo_config import installed_config_paths, load_project_config
 from galileo_config.geometry import Pose
+from galileo_strategy_editor.motion import Roads
 from galileo_strategy_editor.sequences import parse_sequences
 from galileo_strategy_editor.theme import (
     dump_points,
@@ -244,3 +246,18 @@ def test_xml_formatting_and_attribute_order_do_not_make_a_plan_read_only() -> No
     text = text.replace('BTCPP_format="4" main_tree_to_execute="Main"',
                         'main_tree_to_execute="Main" BTCPP_format="4"')
     assert parse_tree(text.replace('  ', '    ')) is not None
+
+
+def test_a_leg_through_a_quarry_is_timed_around_it() -> None:
+    """The timeline follows the route navigation drives, not the straight line."""
+    roads = Roads.of(load_project_config(*installed_config_paths()))
+    start, beyond = Pose(0.25, 1.0, 0.0), Pose(2.70, 0.40, 0.0)
+    detour = roads.waypoints(start, beyond)
+    assert len(detour) > 1 and detour[-1] == beyond
+    straight = leg_duration(start, beyond, MOTION)
+    around = leg_duration(start, beyond, replace(MOTION, roads=roads))
+    assert around > straight
+    # A clear leg costs exactly what it did.
+    clear = Pose(2.70, 1.0, 0.0)
+    assert leg_duration(start, clear, replace(MOTION, roads=roads)) == pytest.approx(
+        leg_duration(start, clear, MOTION))

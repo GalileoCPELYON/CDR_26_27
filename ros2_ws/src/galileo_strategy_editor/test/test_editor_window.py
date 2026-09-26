@@ -45,7 +45,7 @@ from python_qt_binding.QtWidgets import QApplication
 
 # A fixed theme of its own: the real demo is edited by the team.
 PLACES = {
-    'tour_a': Pose(0.9, 1.4, 0.0), 'tour_b': Pose(1.3, 0.7, -1.5708),
+    'tour_a': Pose(0.9, 1.4, 0.0), 'tour_b': Pose(1.2, 0.7, -1.5708),
     'tour_c': Pose(0.8, 0.6, 3.1416),
 }
 MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
@@ -113,6 +113,25 @@ def test_a_place_on_a_map_element_serves_it_and_is_named_after_it(
     assert editor.errors() == []
     editor.undo()
     assert editor._anchors == {'pillar': name}
+
+
+def test_a_place_too_close_to_the_stones_is_shown_and_refused(
+    editor: EditorWindow,
+) -> None:
+    name = editor.add_place(1.3, 0.5)
+    assert name in editor._invalid_places()
+    assert any('initial stones' in error for error in editor.errors())
+
+
+def test_the_route_is_drawn_around_the_stones(editor: EditorWindow) -> None:
+    """The dashed route passes the detour corners navigation will drive."""
+    editor._points['beyond'] = Pose(2.70, 0.40, 0.0)
+    editor._plan = Plan([Step(target='beyond')])
+    editor.refresh()
+    path = editor.canvas.route_path()
+    assert path[0] == editor._config.field.start_pose('yellow')
+    # Out around the quarry, then back home around it again.
+    assert editor._points['beyond'] in path and len(path) > 4
 
 
 def test_a_place_against_a_wall_blocks_saving(editor: EditorWindow, tmp_path: Path) -> None:

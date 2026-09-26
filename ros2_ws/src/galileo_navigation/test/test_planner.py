@@ -12,14 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for the pure straight-line route planner."""
+"""Tests for the pure wall-departure planner."""
 
 import math
 
 from galileo_config.geometry import is_pose_within_field, Pose
 from galileo_config.walls import Wall
 from galileo_navigation import (
-    plan_straight_route,
     plan_wall_departure,
     RouteConfig,
     validate_route_config,
@@ -31,63 +30,6 @@ CONFIG = RouteConfig(
     departure_clearance=0.05,
     max_departure_length=0.25,
 )
-
-
-def test_a_short_leg_is_a_single_waypoint() -> None:
-    """The route contains the requested terminal pose."""
-    route = plan_straight_route(
-        Pose(0.25, 0.25, 0.0),
-        Pose(0.65, 0.25, 1.0),
-    )
-
-    assert route == [Pose(0.65, 0.25, 1.0)]
-
-
-def test_a_long_straight_leg_has_no_artificial_stop() -> None:
-    """One GoToPose reaches the target with continuous heading correction."""
-    route = plan_straight_route(
-        Pose(0.5, 1.0, 0.0),
-        Pose(2.3, 1.0, math.pi),
-    )
-
-    assert route == [Pose(2.3, 1.0, math.pi)]
-
-
-def test_a_diagonal_leg_preserves_the_requested_final_heading() -> None:
-    route = plan_straight_route(
-        Pose(0.2, 0.2, 0.0),
-        Pose(1.2, 1.2, -1.0),
-    )
-
-    assert route == [Pose(1.2, 1.2, -1.0)]
-
-
-def test_a_target_already_reached_becomes_a_final_heading() -> None:
-    """Standing on the target still owes the requested orientation."""
-    route = plan_straight_route(
-        Pose(1.0, 1.0, 0.0),
-        Pose(1.005, 1.0, 2.0),
-    )
-
-    assert route == [Pose(1.005, 1.0, 2.0)]
-
-
-def test_a_route_inside_the_table_never_leaves_it() -> None:
-    """The sole waypoint is the validated target inside the table."""
-    start = Pose(0.2, 0.2, 0.0)
-    target = Pose(2.8, 1.8, 0.0)
-    route = plan_straight_route(start, target)
-
-    for waypoint in route:
-        assert is_pose_within_field(waypoint, 3.0, 2.0, 0.166)
-
-
-def test_non_finite_endpoints_are_rejected() -> None:
-    with pytest.raises(ValueError, match='must be finite'):
-        plan_straight_route(
-            Pose(math.nan, 0.0, 0.0),
-            Pose(1.0, 1.0, 0.0),
-        )
 
 
 def test_an_unusable_route_configuration_is_rejected() -> None:

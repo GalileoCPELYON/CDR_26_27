@@ -1242,7 +1242,7 @@ de sortie `reason`, un mot parmi un vocabulaire court :
 | `none` | Réussi | `SUCCEEDED` confirmé par le statut ROS ; `REACHED`, `COMMANDED` |
 | `blocked` | Quelque chose barre le chemin : attendre, réessayer ou aller ailleurs | `BLOCKED`, `PREEMPTED`, `CONTACT_UNCONFIRMED`, `CALIBRATION_INCONSISTENT` ; actionneur `BLOCKED` |
 | `timeout` | Plus long que son budget | `TIMEOUT` |
-| `refused` | N'a pas pu partir : lieu inconnu, serveur absent, goal rejeté | `HAL_REJECTED`, goal non envoyé ou rejeté ; actionneur `REFUSED` |
+| `refused` | N'a pas pu partir : lieu inconnu, serveur absent, goal rejeté, aucun trajet | `HAL_REJECTED`, `NO_ROUTE` (ADR-041), goal non envoyé ou rejeté ; actionneur `REFUSED` |
 | `stopped` | Arrêté par le match, l'arrêt d'urgence ou un ordre plus récent | `CANCELED`, `ESTOPPED`, `AUTHORITY_LOST` ; actionneur `INTERRUPTED`, `PREEMPTED`, `CANCELED` |
 | `lost` | Le robot n'est pas où il croit : se recaler d'abord | `NO_CONTACT` |
 | `fault` | Quelque chose sous la stratégie a cassé | tout le reste, `UNKNOWN` d'abord, et un succès que le statut ROS contredit |
@@ -1490,3 +1490,63 @@ reste au schéma 2, le champ étant optionnel.
 comme les éléments sans lien vérifié reviendrait à une convention sans contrôle.
 Rattacher la pose à l'élément par un décalage calculé exigerait un mécanisme
 qui n'existe pas encore.
+
+## ADR-041 — Les pierres initiales sont des obstacles, pour la navigation et Gazebo
+
+**Décision.** Les empreintes des dix carrières de `game_map` (leurs trois
+pierres avant le match, les deux moitiés de table) sont les obstacles de la
+navigation. Le centre du robot en reste à au moins le rayon de pivotement de
+l'empreinte (`robot.footprint_radius`) : le robot peut tourner à chaque
+waypoint et translater entre eux, sans marge supplémentaire. La ligne droite
+reste la route tant qu'elle est dégagée, puisque chaque waypoint est un arrêt.
+Sinon, le plus court chemin passe par les sommets d'octogones tangents à cette
+distance autour de chaque empreinte (graphe de visibilité, Dijkstra) ; chaque
+coin regarde déjà le segment suivant. Une cible trop proche, ou sans chemin,
+termine en `NO_ROUTE` (nouveau code de `MotionOutcome`, lu `refused` par la
+stratégie) sans que rien ne bouge. Un robot déjà trop proche peut s'éloigner,
+jamais se rapprocher ; une translation relayée suit la même règle.
+
+**Même règle partout.** La géométrie et le planificateur vivent dans
+`galileo_config` (`field_map`, `routes`), comme la géométrie de contact mur :
+la navigation les exécute, l'éditeur de stratégie dessine et chronomètre
+exactement les mêmes trajets, détours compris. `navigation_parameters` transmet
+les rectangles. Le chargement d'un thème refuse un lieu où le robot ne pourrait
+pas tourner sans toucher ces pierres ; l'éditeur le montre en rouge et refuse
+de l'enregistrer, avant que la navigation ne le refuse en match.
+
+**Simulation.** Le launch pose les 30 pierres de `initial_objects` dans le monde,
+d'après le modèle `galileo_simulation/worlds/stone.sdf` : boîtes **dynamiques**
+(un robot qui les heurte les pousse ou les renverse), 1 mm plus étroites pour ne
+pas s'interpénétrer au départ. Masse (0,1 kg) et frottement (0,5) sont des
+hypothèses signalées dans ce modèle, à remplacer par des mesures. Le scan
+calculé (défaut) ne les contient pas. **Le LiDAR rendu voit leur sommet au
+loin** : le robot est bien à plat et le plan à 335 mm, mais les rayons du
+`gpu_lidar` de Gazebo (gz-rendering 10) pointent **vers le bas** de 0,29 à
+0,43°, soit un demi-pas horizontal (0,36° pour 500 points). Mesuré avec des
+boîtes de hauteur connue : posées au sol, une boîte de 330 mm est vue à 1 m
+mais pas à 0,5 m ; suspendues, aucune boîte au-dessus du plan n'est vue, ni
+une boîte qui le traverse de 330 à 530 mm à 1 m ; à 2 000 points, l'écart
+disparaît presque. Le champ vertical y vaut bien zéro : l'unique rangée lit
+l'image de profondeur rendue un demi-texel sous l'horizon. À 2 m, le rayon
+passe ~13 mm sous le plan, et les pierres (320 mm) n'en sont qu'à 15 mm.
+C'est un artefact du rendu, pas du modèle du robot ; `stones:=false` laisse la table nue au seul test qui
+vérifie la géométrie du capteur contre un mât. Sur la vraie table, la marge de
+15 mm reste mince face à la divergence du faisceau et aux tolérances de
+montage, et les constructions jusqu'à 430 mm seront vues : hauteur du LiDAR ou
+filtrage des objets connus à décider avec la mécanique.
+
+**Portée et limites.** L'empreinte d'une carrière reste un obstacle tout le
+match, même vidée : sans suivi des objets, rien n'indique qu'une pierre est
+partie, ni où une pierre posée ou une tour construite se trouve. Les
+constructions, la dépose et les pierres déplacées attendent ce suivi. Les
+remparts, douves et zones peintes ne sont pas des obstacles. L'accostage d'un
+bord n'est pas planifié, mais un lieu de recalage ou une étape de la séquence de
+départ dont l'accostage (largeur du robot, jusqu'au bord) traverserait des
+pierres est refusé au chargement ; les spans de `docking` restent larges.
+
+**Alternatives écartées.** Une grille d'occupation ou Nav2 (écarté, ADR-003)
+pour dix rectangles connus. Des obstacles statiques dans Gazebo : un robot mal
+placé y « bloquerait » au lieu de renverser les pierres comme sur la vraie
+table. Une marge de sécurité en plus du rayon de pivotement : les approches de
+carrière n'ont que quelques centimètres, et le disque circonscrit est déjà
+large de 5,6 cm par côté en translation.

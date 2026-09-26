@@ -75,7 +75,10 @@ Failure motion_failure_of(std::uint8_t outcome)
       return Failure::kBlocked;
     case MotionOutcome::TIMEOUT:
       return Failure::kTimeout;
+    // Refused before moving: by the HAL, or by navigation for want of a
+    // route clear of the initial stones.
     case MotionOutcome::HAL_REJECTED:
+    case MotionOutcome::NO_ROUTE:
       return Failure::kRefused;
     case MotionOutcome::CANCELED:
     case MotionOutcome::ESTOPPED:

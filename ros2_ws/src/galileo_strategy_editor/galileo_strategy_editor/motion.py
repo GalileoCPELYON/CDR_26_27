@@ -17,19 +17,57 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import math
+from typing import List, Optional, Tuple
 
+from galileo_config.configuration import ProjectConfig
+from galileo_config.field_map import Rectangle
 from galileo_config.geometry import normalize_angle, Pose
+from galileo_config.routes import NoRoute, plan_route
+
+
+@dataclass(frozen=True)
+class Roads:
+    """The initial stones navigation drives around, as it sees them (ADR-041)."""
+
+    obstacles: Tuple[Rectangle, ...]
+    clearance: float
+    length: float
+    width: float
+
+    @classmethod
+    def of(cls, config: ProjectConfig) -> 'Roads':
+        """Take the same stones, turning radius and table as navigation_parameters."""
+        return cls(config.field.game_map.stone_groups, config.robot.footprint_radius,
+                   config.field.length_x, config.field.width_y)
+
+    def waypoints(self, start: Pose, target: Pose) -> List[Pose]:
+        """Return the waypoints navigation would drive from ``start`` to ``target``."""
+        return list(_waypoints(self, start, target))
+
+
+# Every repaint and every timeline estimate asks again for the same legs.
+@lru_cache(maxsize=1024)
+def _waypoints(roads: Roads, start: Pose, target: Pose) -> Tuple[Pose, ...]:
+    try:
+        return tuple(plan_route(
+            start, target, roads.obstacles, roads.clearance, roads.length, roads.width))
+    except NoRoute:
+        # Navigation would refuse the leg; the editor already reports the
+        # place, so the straight line stands in for it.
+        return (target,)
 
 
 @dataclass(frozen=True)
 class Motion:
-    """Speed limits the timing estimate assumes."""
+    """Speed limits the timing estimate assumes, and the stones routes go around."""
 
     v_max: float
     w_max: float
     linear_accel: float
     angular_accel: float
+    roads: Optional[Roads] = None
 
 
 def ramp(distance: float, speed: float, accel: float) -> float:
@@ -42,6 +80,16 @@ def ramp(distance: float, speed: float, accel: float) -> float:
 
 
 def leg_duration(start: Pose, target: Pose, motion: Motion) -> float:
+    """Drive the route navigation plans: each waypoint is one GoToPose."""
+    if motion.roads is None:
+        return _go_to_pose(start, target, motion)
+    total, here = 0.0, start
+    for waypoint in motion.roads.waypoints(start, target):
+        total, here = total + _go_to_pose(here, waypoint, motion), waypoint
+    return total
+
+
+def _go_to_pose(start: Pose, target: Pose, motion: Motion) -> float:
     """Turn to face, drive straight, turn to the final heading (ADR-004)."""
     distance = math.hypot(target.x - start.x, target.y - start.y)
     if distance < 1e-6:

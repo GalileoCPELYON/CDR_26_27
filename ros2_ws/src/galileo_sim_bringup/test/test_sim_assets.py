@@ -95,6 +95,25 @@ def test_authoritative_config_generates_valid_models() -> None:
         )[0].firstChild.nodeValue)
         assert control[f'{axis}_accel_max'] <= gazebo_cap
 
+    launch = _launch_module()
+    launch._add_initial_stones(world, config, simulation_share)
+    stones = {
+        model.getAttribute('name'): model for model in world.getElementsByTagName('model')
+        if '_stone_' in model.getAttribute('name')
+    }
+    # Every initial stone of the map, at its place, standing on the table.
+    assert set(stones) == {stone.name for stone in config.field.game_map.initial_objects}
+    for stone in config.field.game_map.initial_objects:
+        model = stones[stone.name]
+        assert model.getElementsByTagName('static') == []
+        x, y, z, _, _, yaw = (
+            float(v) for v in model.getElementsByTagName('pose')[0].firstChild.nodeValue.split())
+        assert (x, y, yaw) == (stone.pose.x, stone.pose.y, stone.pose.theta)
+        assert math.isclose(z, stone.size[2] / 2.0)
+        size = [float(v) for v in model.getElementsByTagName('size')[0].firstChild.nodeValue
+                .split()]
+        assert size[2] == stone.size[2] and all(
+            0.0 < stone.size[i] - size[i] <= 0.002 for i in (0, 1))
     with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
         world_path = Path(temp, 'table.sdf')
         robot_path = Path(temp, 'galileo.urdf')

@@ -29,6 +29,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from galileo_config import Pose, ProjectConfig
 from galileo_config.geometry import is_pose_within_field, normalize_angle
 from galileo_strategy_editor.canvas import HEADING_STEP, Mode, TableCanvas
+from galileo_strategy_editor.motion import Roads
 from galileo_strategy_editor.sequences import (
     Action,
     bind,
@@ -129,7 +130,9 @@ class EditorWindow(QWidget):
     ) -> None:
         super().__init__()
         self.resize(1480, 860)
-        self._config, self._motion, self._themes_dir = config, motion, themes_dir
+        self._config, self._themes_dir = config, themes_dir
+        # Timed along the routes navigation drives, around the stones (ADR-041).
+        self._motion = replace(motion, roads=Roads.of(config))
         self._points: Dict[str, Pose] = {}
         # Edges some places recalibrate against (ADR-032): kept, not edited here.
         self._walls: Dict[str, str] = {}
@@ -1284,6 +1287,7 @@ class EditorWindow(QWidget):
         return {
             name for name, pose in self._points.items()
             if not is_pose_within_field(pose, field.length_x, field.width_y, radius)
+            or self._config.stone_clearance(pose) < radius
         }
 
     def _route(self) -> List[str]:

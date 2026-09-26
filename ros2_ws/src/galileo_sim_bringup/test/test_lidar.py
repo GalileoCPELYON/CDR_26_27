@@ -92,12 +92,19 @@ def _median_ranges(scans: List[LaserScan]) -> List[float]:
 
 
 def generate_test_description() -> LaunchDescription:
-    """Start the supported bringup, headless and with the LiDAR, at the start pose."""
+    """
+    Start the supported bringup, headless and with the LiDAR, at the start pose.
+
+    The table is bare: Gazebo's rendered rays point down by half a horizontal
+    step (~0.36 deg), which grazes the 320 mm stones' tops 15 mm under the
+    plane at range (ADR-041). This test checks the sensor's geometry against a
+    known mast, nothing else.
+    """
     bringup = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(
             get_package_share_directory('galileo_sim_bringup'), 'launch', 'robot.launch.py',
         )),
-        launch_arguments={'gui': 'false', 'lidar': 'rendered'}.items(),
+        launch_arguments={'gui': 'false', 'lidar': 'rendered', 'stones': 'false'}.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 
@@ -128,10 +135,10 @@ class TestLidar(unittest.TestCase):
                 mean_period, 1.0 / lidar['scan_rate'], delta=0.25 / lidar['scan_rate'],
             )
 
-            # ADR-007 made observable: on an empty table every beam passes
+            # ADR-007 made observable: on a bare table every beam passes
             # over the borders and over the robot's own chassis.
             seen = [r for r in _median_ranges(scans) if math.isfinite(r) and r <= first.range_max]
-            self.assertEqual(seen, [], 'the LiDAR sees something on an empty table')
+            self.assertEqual(seen, [], 'the LiDAR sees something on a bare table')
 
             robot = gazebo_model_pose()
             cosine, sine = math.cos(robot.theta), math.sin(robot.theta)

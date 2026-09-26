@@ -12,6 +12,7 @@ Forthcoming
 * Replace the reserved, never served SetActuator service with the MoveActuator
   action: actuators and positions named in robot.yaml, closed or open loop.
 * Add ActuatorStates, published by the HAL on actuators/state.
+* Add MotionOutcome.NO_ROUTE: navigation finds no route clear of the initial stones.
 
 0.2.0 (2026-09-11)
 ------------------

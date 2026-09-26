@@ -140,6 +140,17 @@ class FieldMap:
         mirrored = name + MIRROR_SUFFIX
         return zones[mirrored] if side == 'blue' and mirrored in zones else zones[name]
 
+    @property
+    def stone_groups(self) -> Tuple[Rectangle, ...]:
+        """
+        Return each quarry's footprint: its stones before play, both halves.
+
+        Moving robots must keep off them; whether a stone has since been taken
+        is not known here, so the footprint stays for the whole match.
+        """
+        return tuple(zone.shape for zone in self.zones
+                     if zone.role == 'quarry' and isinstance(zone.shape, Rectangle))
+
     def element_at(self, point: Point) -> Optional[str]:
         """Return the yellow-side name of the smallest element under a point."""
         found = [(area(zone.shape), name) for name in self.element_names
@@ -157,6 +168,40 @@ def area(shape: Shape) -> float:
     points = shape.vertices
     return abs(sum(a[0] * b[1] - b[0] * a[1]
                    for a, b in zip(points, points[1:] + points[:1]))) / 2
+
+
+def _local(rectangle: Rectangle, point: Point) -> Point:
+    """Express a table point in the rectangle's own frame."""
+    c, s = math.cos(rectangle.yaw), math.sin(rectangle.yaw)
+    dx, dy = point[0] - rectangle.center[0], point[1] - rectangle.center[1]
+    return (c * dx + s * dy, -s * dx + c * dy)
+
+
+def point_distance(rectangle: Rectangle, point: Point) -> float:
+    """Return how far a point lies from a rectangle, zero inside it."""
+    x, y = _local(rectangle, point)
+    return math.hypot(max(abs(x) - rectangle.size[0] / 2, 0.0),
+                      max(abs(y) - rectangle.size[1] / 2, 0.0))
+
+
+def segment_distance(rectangle: Rectangle, start: Point, end: Point) -> float:
+    """Return the shortest distance between a segment and a rectangle, zero if they meet."""
+    corners = rectangle.outline()
+    edges = list(zip(corners, corners[1:] + corners[:1]))
+    if (contains(rectangle, start)
+            or any(_intersect(start, end, a, b) for a, b in edges)):
+        return 0.0
+    return min(
+        point_distance(rectangle, start), point_distance(rectangle, end),
+        *(_point_segment(corner, start, end) for corner in corners))
+
+
+def _point_segment(point: Point, start: Point, end: Point) -> float:
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = dx * dx + dy * dy
+    t = 0.0 if length <= 0.0 else max(0.0, min(1.0, (
+        (point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / length))
+    return math.hypot(point[0] - start[0] - t * dx, point[1] - start[1] - t * dy)
 
 
 def contains(shape: Shape, point: Point) -> bool:

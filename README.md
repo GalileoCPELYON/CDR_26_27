@@ -274,8 +274,11 @@ ros2 action send_goal --feedback /navigation/navigate_to \
 La navigation prend et rend elle-même sa lease HAL ; il n'y a rien à acquérir.
 Les champs non renseignés prennent leur défaut : session courante acceptée,
 aucune barrière de révision, budget de route par défaut.
-Sur cette ligne droite, le feedback annonce un seul waypoint, la cible finale :
-le robot la rejoint sans freiner à un point intermédiaire.
+Tant que la ligne droite garde le robot à l'écart des pierres initiales, le
+feedback annonce un seul waypoint, la cible finale : le robot la rejoint sans
+freiner à un point intermédiaire. Sinon, la navigation contourne les carrières
+par quelques coins ; une cible trop proche des pierres, ou inatteignable, finit
+en `NO_ROUTE` (17) sans bouger (ADR-041).
 
 ### Recaler contre un mur
 

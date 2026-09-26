@@ -119,6 +119,19 @@ def _remove_temporary_world(
     return []
 
 
+def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> None:
+    """Stand every stone of game_map at its initial place in the world document."""
+    template = os.path.join(simulation_share, 'worlds', 'stone.sdf')
+    (table,) = world.getElementsByTagName('world')
+    for stone in config.field.game_map.initial_objects:
+        model = xacro.process_file(template, mappings={
+            'name': stone.name, 'x': str(stone.pose.x), 'y': str(stone.pose.y),
+            'yaw': str(stone.pose.theta), 'size_x': str(stone.size[0]),
+            'size_y': str(stone.size[1]), 'size_z': str(stone.size[2]),
+        }).getElementsByTagName('model')[0]
+        table.appendChild(world.importNode(model, True))
+
+
 def _placement_envelope() -> tuple[float, float]:
     """Read the hand-placement envelope the start sequence declares to the HAL."""
     config_path = os.path.join(
@@ -187,6 +200,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         raise RuntimeError("hmi must be exactly 'true' or 'false'")
     if placement not in ('start', 'corner'):
         raise RuntimeError("placement must be exactly 'start' or 'corner'")
+    stones_value = LaunchConfiguration('stones').perform(context).lower()
+    if stones_value not in ('true', 'false'):
+        raise RuntimeError("stones must be exactly 'true' or 'false'")
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
@@ -219,6 +235,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         os.path.join(simulation_share, 'worlds', 'table.sdf'),
         mappings=config.world_xacro_mappings(headless=gui_value == 'false', lidar=lidar),
     )
+    if stones_value == 'true':
+        _add_initial_stones(world_document, config, simulation_share)
     robot_document = xacro.process_file(
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings={
@@ -742,6 +760,12 @@ def generate_launch_description() -> LaunchDescription:
                 description='computed: the scan sees the simulated opponents only, '
                 'without rendering; rendered: Gazebo renders it, seeing every model '
                 'but pausing physics at times, see docs/project/status.md',
+            ),
+            DeclareLaunchArgument(
+                'stones',
+                default_value='true',
+                description='stand the initial stones of game_map on the table; '
+                'false leaves it bare, for sensor checks against a known object',
             ),
             DeclareLaunchArgument(
                 'placement_seed',
