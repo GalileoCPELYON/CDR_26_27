@@ -85,8 +85,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   **Raison d'un échec** (ADR-035) : chaque mouvement et chaque actionneur
   écrit `none`, `blocked`, `timeout`, `refused`, `stopped`, `lost` ou `fault`
   dans `{@failure}` ; la condition `FailedBecause` permet à l'arbre de
-  réessayer un lieu bloqué et d'abandonner un lieu refusé. L'éditeur ne
-  l'écrit pas encore.
+  réessayer un lieu bloqué et d'abandonner un lieu refusé.
+  **Décisions et mémoire du match** (ADR-036) : dans l'éditeur, une étape peut
+  ne se jouer que s'il reste assez de temps ou si des drapeaux sont levés ou
+  baissés, réessayer quand elle est bloquée, être remplacée par une autre, et
+  lever ou baisser des drapeaux en cas de réussite ; une séquence lève ou
+  baisse un drapeau (`SetFlag`). Un drapeau lu que rien n'écrit arrête le
+  démarrage. Le thème `demo` en utilise quelques-unes.
   Thème `demo` : un tour de trois lieux puis retour dans la salle du trône.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
@@ -118,7 +123,10 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   écrites comme des listes d'actions, certaines faites en même temps, avec
   paramètres et description ; appelées depuis le plan avec leurs lieux ;
   vérifiées comme au démarrage du moteur ; comptées dans la barre de temps.
-  Celles écrites à la main restent appelables et ne sont pas réécrites. Les
+  Celles écrites à la main restent appelables et ne sont pas réécrites.
+  **Décisions** par étape (bouton Décisions…) et action **Drapeau** dans les
+  séquences (ADR-036), relues à l'identique ; la barre de temps grise les
+  étapes que le temps ou les drapeaux écarteraient. Les
   séquences du thème démo sont des sorties de l'éditeur, relues à
   l'identique. Testé hors écran, gestes compris.
 - **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du

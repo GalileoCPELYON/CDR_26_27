@@ -46,8 +46,9 @@ class Playbook
 {
 public:
   // Throws on a malformed file, a sequence defined twice, a parameter left
-  // out, any place the tree or a sequence names that `points` lacks, or any
-  // actuator move the robot's actuators do not offer.
+  // out, any place the tree or a sequence names that `points` lacks, any
+  // actuator move the robot's actuators do not offer, or a flag read that
+  // nothing sets.
   Playbook(
     Robot * robot, const std::string & tree_file,
     const std::vector<std::string> & sequence_files, PointTable points);
@@ -62,7 +63,8 @@ public:
 
   const PointTable & points() const {return points_;}
   const std::vector<SequenceModel> & sequences() const {return sequences_;}
-  // Places the match tree visits, in order, sequences included.
+  // Places the match tree visits, in order, sequences included; a place
+  // repeated right after itself (a retry) shows once.
   const std::vector<std::string> & route() const {return route_;}
 
 private:

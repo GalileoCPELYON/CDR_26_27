@@ -14,8 +14,10 @@
 
 """The editor reads, writes and times themes exactly as the engine expects."""
 
+from dataclasses import replace
 import math
 from pathlib import Path
+from typing import Optional
 
 from galileo_config.geometry import Pose
 from galileo_strategy_editor.theme import (
@@ -24,6 +26,8 @@ from galileo_strategy_editor.theme import (
     leg_duration,
     load_points,
     load_walls,
+    map_steps,
+    MAX_RETRIES,
     Motion,
     parse_tree,
     Plan,
@@ -99,3 +103,119 @@ def test_the_timeline_cuts_the_tour_when_the_margin_is_reached() -> None:
 def test_unknown_places_and_negative_values_are_reported() -> None:
     plan = Plan([Step(target='nowhere'), Step(seconds=-1.0)], home='lost', home_margin=-2.0)
     assert len(problems(plan, {})) == 4
+
+
+# A step with every decision, the shape of a tour that chooses (ADR-036).
+DECIDED = Step(
+    target='a', time_above=30.0, when=(('holding', False), ('seen', True)),
+    retries=2, retry_wait=1.5, otherwise=Step(target='b'), then=(('holding', True),),
+)
+
+
+@pytest.mark.parametrize('step', [
+    DECIDED,
+    Step(target='a', time_above=40.0),
+    Step(target='a', when=(('holding', True),)),
+    Step(target='a', retries=1),
+    Step(target='a', otherwise=Step(sequence='Pick', places=(('place', 'b'),))),
+    Step(sequence='Pick', places=(('place', 'a'),), then=(('holding', False),)),
+    Step(seconds=2.0, time_above=10.0, then=(('seen', True),)),
+])
+def test_every_decision_survives_a_round_trip(step: Step) -> None:
+    plan = Plan([Step(target='a'), step, Step(seconds=1.0)], 'a', 20.0)
+    assert parse_tree(render_tree(plan)) == plan
+
+
+def test_a_decided_step_is_written_as_the_engine_plays_it() -> None:
+    text = render_tree(Plan([DECIDED]))
+    lines = [line.strip() for line in text.splitlines()]
+    start = lines.index('<ForceSuccess>')
+    assert lines[start:start + 21] == [
+        '<ForceSuccess>',
+        '<Sequence>',
+        '<TimeRemainingAbove seconds="30"/>',
+        '<FlagIs flag="holding" value="false"/>',
+        '<FlagIs flag="seen"/>',
+        '<Fallback>',
+        '<NavigateTo target="a"/>',
+        '<Sequence>',
+        '<FailedBecause reason="blocked"/>',
+        '<Wait seconds="1.5"/>',
+        '<NavigateTo target="a"/>',
+        '</Sequence>',
+        '<Sequence>',
+        '<FailedBecause reason="blocked"/>',
+        '<Wait seconds="1.5"/>',
+        '<NavigateTo target="a"/>',
+        '</Sequence>',
+        '<NavigateTo target="b"/>',
+        '</Fallback>',
+        '<SetFlag flag="holding"/>',
+        '</Sequence>',
+    ]
+
+
+def test_a_decision_the_editor_did_not_write_leaves_the_tree_alone() -> None:
+    text = render_tree(Plan([DECIDED]))
+    for broken in (
+        text.replace('reason="blocked"', 'reason="timeout"', 1),
+        text.replace('<Wait seconds="1.5"/>', '<Wait seconds="3"/>', 1),
+        text.replace('<FlagIs flag="seen"/>', '<FlagIs flag="seen" value="maybe"/>'),
+    ):
+        assert parse_tree(broken) is None
+
+
+def test_the_timeline_skips_what_time_or_flags_forbid() -> None:
+    points = {'a': Pose(1.0, 1.0, 0.0), 'b': Pose(1.5, 1.0, 0.0)}
+    plan = Plan([
+        Step(target='a', then=(('holding', True),)),
+        Step(target='b', when=(('holding', False),)),
+        # Near 58 s gone: less than 45 s remain.
+        Step(seconds=55.0),
+        Step(target='b', time_above=45.0),
+        Step(target='b', when=(('holding', True),)),
+    ], 'start', 5.0)
+    timing = estimate(plan, points, START, MOTION, duration=100.0)
+    assert timing.skipped == (1, 3)
+    assert timing.step_ends[1] == timing.step_ends[0], 'a skipped step takes no time'
+    assert timing.cut_at is None
+
+
+def test_decisions_that_cannot_work_are_reported() -> None:
+    points = {'a': Pose(1.0, 1.0, 0.0)}
+    plan = Plan([
+        Step(target='a', when=(('holdin', True),), then=(('holding', True),)),
+        Step(target='a', then=(('Bad', True),)),
+        Step(seconds=1.0, retries=1),
+        Step(target='a', retries=MAX_RETRIES + 1, retry_wait=-1.0, time_above=-2.0),
+        Step(target='a', otherwise=Step(target='nowhere')),
+        Step(target='a', otherwise=Step(target='a', retries=1)),
+    ])
+    found = problems(plan, points)
+    assert found == [
+        'étape 1 : rien ne lève ni ne baisse le drapeau « holdin »',
+        'étape 2 : drapeau « Bad » mal nommé',
+        'étape 3 : une attente n’est jamais bloquée',
+        'étape 4 : temps restant négatif',
+        f'étape 4 : entre 0 et {MAX_RETRIES} nouveaux essais',
+        'étape 4 : attente avant un nouvel essai négative',
+        'étape 5, sinon : lieu inconnu « nowhere »',
+        'étape 6 : l’étape de remplacement ne décide rien',
+    ]
+
+
+def test_a_place_leaving_keeps_the_step_it_only_replaced() -> None:
+    def without_b(plain: Step) -> Optional[Step]:
+        return None if plain.target == 'b' else plain
+
+    assert map_steps(DECIDED, without_b) == replace(DECIDED, otherwise=None)
+    assert map_steps(Step(target='b', otherwise=Step(target='a')), without_b) is None
+    renamed = map_steps(DECIDED, lambda plain: replace(plain, target=plain.target.upper()))
+    assert renamed is not None and (renamed.target, renamed.otherwise) == ('A', Step(target='B'))
+    assert renamed.then == DECIDED.then
+
+
+def test_a_step_says_its_decisions() -> None:
+    assert DECIDED.label() == (
+        'Aller à a · s’il reste plus de 30 s · si pas holding · si seen · '
+        'réessaie 2× si bloqué · sinon Aller à b · lève holding')

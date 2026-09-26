@@ -14,6 +14,7 @@
 
 """Offscreen check of the editor: edit a theme, save it, read it back."""
 
+from dataclasses import replace
 import math
 import os
 from pathlib import Path
@@ -23,7 +24,8 @@ from galileo_config import installed_config_paths, load_project_config
 from galileo_config.geometry import Pose
 from galileo_strategy_editor.canvas import Mode, snap, snap_heading
 from galileo_strategy_editor.editor_window import EditorWindow
-from galileo_strategy_editor.sequences import Kind, parse_sequences
+from galileo_strategy_editor.sequences import Kind, parse_sequences, Sequence
+from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
     dump_points,
     load_points,
@@ -353,3 +355,69 @@ def test_a_hand_written_sequence_is_callable_but_left_as_written(
     assert 'durée inconnue' in window.timeline.text()
     assert window.save()
     assert (folder / 'sequences' / 'loop.xml').read_text(encoding='utf-8') == hand
+
+
+def test_a_step_decides_and_its_decisions_are_saved(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    decided = replace(
+        _steps(editor)[1], time_above=30.0, retries=1,
+        otherwise=Step(target='tour_c'), then=(('b_done', True),))
+    editor.ask_options = lambda step: decided
+    editor.steps.setCurrentRow(1)
+    editor.options_button.click()
+    assert _steps(editor)[1] == decided
+    assert 'réessaie 1× si bloqué' in editor.steps.item(1).text()
+    assert editor.errors() == []
+    assert editor.save()
+    plan = parse_tree((tmp_path / 'demo' / 'tree.xml').read_text(encoding='utf-8'))
+    assert plan is not None and plan.steps[1] == decided
+    editor.undo()
+    assert not _steps(editor)[1].decides
+
+
+def test_a_place_that_only_replaced_a_step_leaves_it_in_the_plan(editor: EditorWindow) -> None:
+    editor.ask_options = lambda step: replace(step, otherwise=Step(target='tour_c'))
+    editor.edit_step_options(0)
+    editor.delete_place('tour_c')
+    assert _steps(editor)[0] == Step(target='tour_a'), 'the alternative went, not the step'
+    assert editor.rename_place('tour_b', 'depot') is None
+    editor.ask_options = lambda step: replace(step, otherwise=Step(target='depot'))
+    editor.edit_step_options(0)
+    assert editor.rename_place('depot', 'stock') is None
+    assert _steps(editor)[0].otherwise == Step(target='stock')
+
+
+def test_a_flag_nothing_raises_blocks_saving(editor: EditorWindow) -> None:
+    editor.ask_options = lambda step: replace(step, when=(('holding', True),))
+    editor.edit_step_options(0)
+    assert not editor.save()
+    assert 'holding' in editor.messages.text()
+    editor.new_sequence('Grab')
+    editor.ask_text = lambda label, current: 'holding'
+    _answers(editor, ['Lever'], [])
+    editor.add_action(Kind.FLAG)
+    assert editor.actions.item(0).text().endswith('Lever le drapeau holding')
+    assert editor.errors() == []
+
+
+def test_the_decisions_dialog_gives_back_what_it_shows(application: QApplication) -> None:
+    pick = Sequence('Pick', ['place'], [])
+    step = Step(sequence='Pick', places=(('place', 'tour_a'),))
+    dialog = StepOptionsDialog(
+        step, ['start', 'tour_a', 'tour_b'], {'Pick': pick, 'Park': Sequence('Park')},
+        ['holding'], 100.0)
+    assert dialog.step() == step, 'unchanged, it decides nothing'
+    labels = [dialog.otherwise.itemText(i) for i in range(dialog.otherwise.count())]
+    assert 'Pick à tour_b' in labels and 'Jouer Park' in labels and 'Aller à start' in labels
+    dialog.time_above.setValue(20.0)
+    dialog.when_lowered.setText('holding')
+    dialog.retries.setValue(2)
+    dialog.otherwise.setCurrentIndex(labels.index('Pick à tour_b'))
+    dialog.then_raised.setText('holding, tour_a_done')
+    assert dialog.step() == replace(
+        step, time_above=20.0, when=(('holding', False),), retries=2,
+        otherwise=Step(sequence='Pick', places=(('place', 'tour_b'),)),
+        then=(('holding', True), ('tour_a_done', True)))
+    wait = StepOptionsDialog(Step(seconds=1.0), ['start'], {}, [], 100.0)
+    assert not wait.retries.isEnabled(), 'a wait is never blocked'

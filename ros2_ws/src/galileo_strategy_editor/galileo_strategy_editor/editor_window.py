@@ -34,6 +34,7 @@ from galileo_strategy_editor.sequences import (
     bind,
     describe,
     file_name,
+    FLAG_NAME,
     groups,
     Kind,
     PARAMETER_NAME,
@@ -45,12 +46,15 @@ from galileo_strategy_editor.sequences import (
     SEQUENCE_NAME,
     sequence_problems,
 )
+from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
     dump_points,
     estimate,
+    flags_raised,
     HOME_DEFAULT,
     load_points,
     load_walls,
+    map_steps,
     Motion,
     parse_tree,
     Plan,
@@ -67,6 +71,7 @@ from python_qt_binding.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
+    QDialog,
     QDoubleSpinBox,
     QGroupBox,
     QHBoxLayout,
@@ -108,7 +113,7 @@ Snapshot = Tuple[Dict[str, Pose], Optional[Plan], str, Dict[str, Sequence], Set[
 ACTION_BUTTONS = (
     (Kind.GO, '+ Aller'), (Kind.WAIT, '+ Attendre'), (Kind.TRANSLATE, '+ Avancer / reculer'),
     (Kind.ROTATE, '+ Tourner'), (Kind.RECALIBRATE, '+ Se recaler'),
-    (Kind.ACTUATOR, '+ Actionneur'),
+    (Kind.ACTUATOR, '+ Actionneur'), (Kind.FLAG, '+ Drapeau'),
 )
 
 
@@ -142,6 +147,9 @@ class EditorWindow(QWidget):
         self.ask_number: Callable[[str, float, float, float], Optional[float]] = (
             self._ask_number
         )
+        self.ask_text: Callable[[str, str], Optional[str]] = self._ask_text
+        # The decisions of a plan step (ADR-036); replaced in tests.
+        self.ask_options: Callable[[Step], Optional[Step]] = self._ask_options
 
         self.canvas = TableCanvas(config, table_image)
         self._build_widgets()
@@ -189,6 +197,9 @@ class EditorWindow(QWidget):
         self.up_button = QPushButton('Monter')
         self.down_button = QPushButton('Descendre')
         self.remove_step_button = QPushButton('Retirer')
+        self.options_button = QPushButton('Décisions…')
+        self.options_button.setToolTip(
+            'Quand jouer l’étape, que faire si elle échoue, que retenir si elle réussit')
         self.home_box = QComboBox()
         self.margin_spin = QDoubleSpinBox()
         self.margin_spin.setRange(0.0, self._config.field.match_duration)
@@ -255,7 +266,8 @@ class EditorWindow(QWidget):
         adding.addWidget(self.wait_button)
         plan_layout.addLayout(adding)
         ordering = QHBoxLayout()
-        for button in (self.up_button, self.down_button, self.remove_step_button):
+        for button in (self.up_button, self.down_button, self.remove_step_button,
+                       self.options_button):
             ordering.addWidget(button)
         plan_layout.addLayout(ordering)
         calling = QHBoxLayout()
@@ -300,7 +312,7 @@ class EditorWindow(QWidget):
         parameters.addWidget(self.parameters_label, 1)
         parameters.addWidget(self.add_parameter_button)
         parameters.addWidget(self.remove_parameter_button)
-        # Two rows of three: every kind of action one click away.
+        # Two rows: every kind of action one click away.
         moving, other = QHBoxLayout(), QHBoxLayout()
         for index, (kind, _) in enumerate(ACTION_BUTTONS):
             (moving if index < 3 else other).addWidget(self.action_buttons[kind])
@@ -355,6 +367,8 @@ class EditorWindow(QWidget):
         self.up_button.clicked.connect(lambda: self._move_step(-1))
         self.down_button.clicked.connect(lambda: self._move_step(1))
         self.remove_step_button.clicked.connect(self._remove_step)
+        self.options_button.clicked.connect(
+            lambda: self.edit_step_options(self.steps.currentRow()))
         self.home_box.activated.connect(lambda _: self._set_home(self.home_box.currentText()))
         self.margin_spin.valueChanged.connect(self._set_margin)
         self.call_button.clicked.connect(
@@ -706,10 +720,9 @@ class EditorWindow(QWidget):
         self._checkpoint()
         del self._points[name]
         if self._plan is not None:
-            self._plan.steps = [
-                step for step in self._plan.steps
-                if step.target != name and name not in step.given.values()
-            ]
+            self._map_steps(
+                lambda plain: None if plain.target == name or name in plain.given.values()
+                else plain)
             if self._plan.home == name:
                 self._plan.home = HOME_DEFAULT
         self._changed(select='')
@@ -725,7 +738,7 @@ class EditorWindow(QWidget):
         if old in self._walls:
             self._walls[new] = self._walls.pop(old)
         if self._plan is not None:
-            self._plan.steps = [_renamed(step, old, new) for step in self._plan.steps]
+            self._map_steps(lambda plain: _renamed(plain, old, new))
             if self._plan.home == old:
                 self._plan.home = new
         for sequence in self._sequences.values():
@@ -851,7 +864,7 @@ class EditorWindow(QWidget):
             self, 'Attente', 'Durée (s) :', step.seconds, 0.1, 100.0, 1)
         if accepted:
             self._checkpoint()
-            self._plan.steps[row] = Step(seconds=float(seconds))
+            self._plan.steps[row] = replace(step, seconds=float(seconds))
             self._changed(step_row=row)
 
     def _ask_call_places(self, row: int, step: Step) -> None:
@@ -873,6 +886,25 @@ class EditorWindow(QWidget):
             self._checkpoint()
             del self._plan.steps[row]
             self._changed(step_row=min(row, len(self._plan.steps) - 1))
+
+    def edit_step_options(self, row: int) -> None:
+        """Ask the decisions of a plan step (ADR-036)."""
+        if self._plan is None or not 0 <= row < len(self._plan.steps):
+            return
+        step = self._plan.steps[row]
+        changed = self.ask_options(step)
+        if changed is not None and changed != step:
+            self._checkpoint()
+            self._plan.steps[row] = changed
+            self._changed(step_row=row)
+
+    def _ask_options(self, step: Step) -> Optional[Step]:
+        dialog = StepOptionsDialog(
+            step, [HOME_DEFAULT, *self._points], self._sequences,
+            flags_raised(self._plan or Plan(), self._sequences),
+            self._config.field.match_duration, self)
+        run = getattr(dialog, 'exec', None) or getattr(dialog, 'exec_')
+        return dialog.step() if run() == QDialog.DialogCode.Accepted else None
 
     def _set_home(self, name: str) -> None:
         if self._plan is not None and name and name != self._plan.home:
@@ -928,11 +960,8 @@ class EditorWindow(QWidget):
         self._sequences = {
             new if name == old else name: value for name, value in self._sequences.items()
         }
-        if self._plan is not None:
-            self._plan.steps = [
-                replace(step, sequence=new) if step.sequence == old else step
-                for step in self._plan.steps
-            ]
+        self._map_steps(
+            lambda plain: replace(plain, sequence=new) if plain.sequence == old else plain)
         self._sequence = new
         self._changed()
         return None
@@ -946,8 +975,7 @@ class EditorWindow(QWidget):
         if sequence.file:
             self._removed_files.add(sequence.file)
         del self._sequences[name]
-        if self._plan is not None:
-            self._plan.steps = [step for step in self._plan.steps if step.sequence != name]
+        self._map_steps(lambda plain: None if plain.sequence == name else plain)
         self._sequence = next(iter(self._sequences), '')
         self._changed()
 
@@ -982,17 +1010,22 @@ class EditorWindow(QWidget):
 
     def _update_calls(self, sequence: Sequence) -> None:
         """Give every call of ``sequence`` exactly its parameters."""
+        def update(plain: Step) -> Step:
+            if plain.sequence != sequence.name:
+                return plain
+            given = plain.given
+            return replace(plain, places=tuple(
+                (parameter, given.get(parameter, HOME_DEFAULT))
+                for parameter in sequence.parameters))
+
+        self._map_steps(update)
+
+    def _map_steps(self, change: Callable[[Step], Optional[Step]]) -> None:
+        """Change every step's action and alternative; None drops it."""
         if self._plan is None:
             return
-        steps = []
-        for step in self._plan.steps:
-            if step.sequence == sequence.name:
-                given = step.given
-                step = replace(step, places=tuple(
-                    (parameter, given.get(parameter, HOME_DEFAULT))
-                    for parameter in sequence.parameters))
-            steps.append(step)
-        self._plan.steps = steps
+        kept = [map_steps(step, change) for step in self._plan.steps]
+        self._plan.steps = [step for step in kept if step is not None]
 
     def add_action(self, kind: Kind) -> None:
         """Ask what the action needs and insert it after the current one."""
@@ -1095,6 +1128,19 @@ class EditorWindow(QWidget):
                 current.position if current and current.actuator == actuator else positions[0])
             return None if position is None else Action(
                 kind, actuator=actuator, position=position, with_previous=together)
+        if kind is Kind.FLAG:
+            flag = self.ask_text(
+                'Drapeau (minuscules, ex. holding) :', current.flag if current else '')
+            if flag is None:
+                return None
+            if not FLAG_NAME.match(flag):
+                self._say(f'drapeau refusé : « {flag} »')
+                return None
+            state = self.ask_item(
+                f'{flag} :', ['Lever', 'Baisser'],
+                'Baisser' if current is not None and not current.raised else 'Lever')
+            return None if state is None else Action(
+                kind, flag=flag, raised=state == 'Lever', with_previous=together)
         value = current.value if current is not None else 0.0
         if kind is Kind.WAIT:
             asked = self.ask_number('Attendre (s) :', value or 1.0, 0.1, 100.0)
@@ -1115,6 +1161,10 @@ class EditorWindow(QWidget):
         index = options.index(current) if current in options else 0
         text, accepted = QInputDialog.getItem(self, 'Séquence', label, options, index, False)
         return str(text) if accepted else None
+
+    def _ask_text(self, label: str, current: str) -> Optional[str]:
+        text, accepted = QInputDialog.getText(self, 'Séquence', label, text=current)
+        return str(text).strip() if accepted else None
 
     def _ask_number(self, label: str, value: float, low: float, high: float) -> Optional[float]:
         number, accepted = QInputDialog.getDouble(self, 'Séquence', label, value, low, high, 2)
@@ -1227,7 +1277,7 @@ class EditorWindow(QWidget):
         self.custom_label.setVisible(not editable)
         for widget in (self.steps, self.wait_button, self.wait_seconds,
                        self.up_button, self.down_button, self.remove_step_button,
-                       self.home_box, self.margin_spin):
+                       self.options_button, self.home_box, self.margin_spin):
             widget.setEnabled(editable)
         self.go_button.setEnabled(editable and self._selected in self._points)
         names = list(self._sequences)
@@ -1307,7 +1357,10 @@ class EditorWindow(QWidget):
         segments, start = [], 0.0
         for index, end in enumerate(timing.step_ends):
             step = plan.steps[index]
-            segments.append((f'{index + 1}. {step.label()}', start, end, step.is_wait))
+            label = f'{index + 1}. {step.label()}'
+            if index in timing.skipped:
+                label += ' — ne se joue pas'
+            segments.append((label, start, end, step.is_wait))
             start = end
         left = duration - timing.home_arrival
         verdict = 'ok' if left >= TIGHT_MARGIN else 'tight' if left >= 0 else 'late'
@@ -1318,6 +1371,9 @@ class EditorWindow(QWidget):
         colour = {'ok': '#2e7d32', 'tight': '#ef6c00', 'late': '#c62828'}[verdict]
         skipped = (len(plan.steps) - timing.cut_at - 1) if timing.cut_at is not None else 0
         cut = (f' — {skipped} étape(s) sautée(s) par la marge' if skipped > 0 else '')
+        if timing.skipped:
+            numbers = ', '.join(str(index + 1) for index in timing.skipped)
+            cut += f' — étape(s) {numbers} non jouée(s) par leurs conditions'
         if timing.untimed:
             numbers = ', '.join(str(index + 1) for index in timing.untimed)
             cut += f' — durée inconnue, étape(s) {numbers} (séquence écrite à la main)'
@@ -1329,9 +1385,9 @@ class EditorWindow(QWidget):
 
 
 def _renamed(step: Step, old: str, new: str) -> Step:
-    """Return ``step`` with the place ``old`` called ``new``."""
+    """Return the plain ``step`` with the place ``old`` called ``new``."""
     if step.is_call:
         return replace(step, places=tuple(
             (parameter, new if place == old else place) for parameter, place in step.places
         ))
-    return Step(target=new) if step.target == old else step
+    return replace(step, target=new) if step.target == old else step

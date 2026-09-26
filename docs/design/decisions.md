@@ -1274,3 +1274,54 @@ attendre, réessayer ou abandonner.
 **Limite.** Tant que `galileo_perception` n'existe pas, `blocked` ne vient que
 d'un blocage mécanique détecté par le HAL : la navigation ne voit pas encore
 un adversaire avant de le toucher.
+
+---
+
+## ADR-036 — Des étapes qui décident, et une mémoire du match
+
+**Décision.** Une étape du plan écrit par l'éditeur porte des **décisions**
+facultatives, chacune rendue en BehaviorTree.CPP standard :
+
+| Décision | XML écrit |
+|---|---|
+| ne commencer que s'il reste plus de X s | `TimeRemainingAbove` en tête d'une `Sequence` |
+| ne jouer que si des drapeaux sont levés / baissés | `FlagIs flag="…" [value="false"]` en tête |
+| bloquée : réessayer N fois (N ≤ 3) après W s | `Fallback` : l'action, puis N fois `Sequence(FailedBecause blocked, Wait W, action)` |
+| sinon, jouer une autre étape | dernier enfant du `Fallback` |
+| en cas de réussite, lever / baisser des drapeaux | `SetFlag flag="…" [value="false"]` en fin de `Sequence` |
+
+L'étape reste sous son `ForceSuccess` : ne pas jouer ou échouer quand même la
+fait sauter, sans arrêter le tour (ADR-030). Une étape de remplacement ne
+décide rien elle-même.
+
+La **mémoire du match** est un jeu de drapeaux booléens nommés, sur le
+blackboard **racine** (`flag_<nom>`) : `SetFlag` les écrit, `FlagIs` les lit,
+un drapeau jamais levé vaut baissé. Une séquence lève un drapeau pour dire à
+l'arbre ce qu'elle a accompli (`holding` après une prise). Au démarrage, lire
+un drapeau que rien n'écrit (arbre ou séquence) arrête le bringup, comme un
+lieu inconnu. L'éditeur relit exactement ce qu'il écrit ; toute autre forme
+reste un arbre écrit à la main, retouché dans Groot2.
+
+**Raisons.**
+- **La stratégie doit choisir sans que l'équipe quitte l'éditeur** : sauter un
+  stock déjà pris, changer d'ordre selon le temps restant, ne déposer que si
+  l'on tient quelque chose, attendre qu'un adversaire passe. Chacun de ces
+  choix est une décision par étape ; aucun ne demande un éditeur d'arbre
+  général.
+- **Des nœuds nommés plutôt que des scripts** : `FlagIs`, `SetFlag`,
+  `FailedBecause` sont vérifiés au chargement ; une expression de script BT
+  mal orthographiée échouerait en silence ou en plein match.
+- **Des booléens suffisent** : ce qui est fait, ce que le robot tient. Un
+  compteur (points, niveau) viendra s'il manque au thème 2027.
+
+**Alternatives rejetées.** *Un `plan.yaml` source que l'éditeur compile en
+XML* : deux sources de vérité pour un même arbre. *Des scripts BT
+(`_skipIf`, `Script`)* : puissants mais invérifiables au démarrage, et
+illisibles pour l'écran de l'éditeur. *Un nœud « réessayer si bloqué »* :
+figerait une politique que `Fallback` + `FailedBecause` exprime déjà.
+
+**Limites.** Les paramètres d'une séquence restent des lieux ; une valeur
+numérique (niveau, nombre) passe aujourd'hui par une position nommée
+d'actionneur ou une séquence dédiée. La barre de temps suppose que tout
+réussit au premier essai. La route de l'écran opérateur montre une seule fois
+un lieu réessayé.

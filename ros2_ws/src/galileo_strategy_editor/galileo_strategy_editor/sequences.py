@@ -33,10 +33,13 @@ from galileo_strategy_editor.motion import leg_duration, Motion, ramp
 GENERATED_MARK = 'galileo_strategy_editor'
 SEQUENCE_NAME = re.compile(r'^[A-Z][A-Za-z0-9]*$')
 PARAMETER_NAME = re.compile(r'^[a-z][a-z0-9_]*$')
+# A flag of the match memory (ADR-036), as galileo_strategy checks it.
+FLAG_NAME = re.compile(r'^[a-z][a-z0-9_]*$')
 # A tree node of that name already exists: a sequence cannot take it.
 RESERVED = frozenset({
     'Main', 'NavigateTo', 'Translate', 'Rotate', 'Recalibrate', 'MoveActuator', 'Wait',
-    'TimeRemainingAbove', 'IsSide', 'FailedBecause', 'Sequence', 'Parallel', 'Fallback',
+    'TimeRemainingAbove', 'IsSide', 'FailedBecause', 'SetFlag', 'FlagIs', 'Sequence',
+    'Parallel', 'Fallback',
     'ReactiveSequence', 'ForceSuccess',
     'RetryUntilSuccessful', 'SubTree', 'AlwaysSuccess', 'AlwaysFailure',
 })
@@ -54,6 +57,7 @@ class Kind(Enum):
     ROTATE = 'Rotate'
     RECALIBRATE = 'Recalibrate'
     ACTUATOR = 'MoveActuator'
+    FLAG = 'SetFlag'
 
 
 MOTIONS = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.RECALIBRATE})
@@ -70,6 +74,9 @@ class Action:
     value: float = 0.0
     actuator: str = ''
     position: str = ''
+    # FLAG: the flag of the match memory, raised or lowered.
+    flag: str = ''
+    raised: bool = True
     # Done at the same time as the action before it (a BT Parallel).
     with_previous: bool = False
 
@@ -133,6 +140,11 @@ def _action(node: ElementTree.Element) -> Optional[Action]:
             return Action(kind, value=float(str(get('distance'))))
         if kind is Kind.ROTATE:
             return Action(kind, value=float(str(get('angle'))))
+        if kind is Kind.FLAG:
+            value = get('value', 'true')
+            if value not in ('true', 'false'):
+                return None
+            return Action(kind, flag=str(get('flag', '')), raised=value == 'true')
         return Action(kind, actuator=str(get('actuator', '')), position=str(get('position', '')))
     except ValueError:
         return None
@@ -216,6 +228,9 @@ def _leaf(action: Action) -> str:
         attributes = f'distance="{action.value:g}"'
     elif kind is Kind.ROTATE:
         attributes = f'angle="{round(action.value, 4):g}"'
+    elif kind is Kind.FLAG:
+        attributes = f'flag="{html.escape(action.flag)}"' + (
+            '' if action.raised else ' value="false"')
     else:
         attributes = (f'actuator="{html.escape(action.actuator)}" '
                       f'position="{html.escape(action.position)}"')
@@ -285,6 +300,8 @@ def sequence_problems(
                 found.append(f'{step} : « {action.target} » ne nomme aucun mur')
         elif action.kind is Kind.WAIT and action.value < 0.0:
             found.append(f'{step} : attente négative')
+        elif action.kind is Kind.FLAG and not FLAG_NAME.match(action.flag):
+            found.append(f'{step} : drapeau « {action.flag} » mal nommé')
         elif action.kind is Kind.ACTUATOR:
             config = actuators.get(action.actuator)
             if config is None:
@@ -340,6 +357,8 @@ class Robot:
 
     pose: Pose
     actuators: Dict[str, float]
+    # The match memory as the plan would leave it (ADR-036).
+    flags: Dict[str, bool] = field(default_factory=dict)
 
 
 def _perform(
@@ -350,6 +369,9 @@ def _perform(
     here = robot.pose
     if action.kind is Kind.WAIT:
         return max(0.0, action.value)
+    if action.kind is Kind.FLAG:
+        robot.flags[action.flag] = action.raised
+        return 0.0
     if action.kind in (Kind.GO, Kind.RECALIBRATE):
         target = places.get(action.target)
         if target is None:
@@ -411,4 +433,11 @@ def describe(action: Action) -> str:
         return f'Tourner de {math.degrees(action.value):+.0f}°'
     if kind is Kind.RECALIBRATE:
         return f'Se recaler depuis {action.target}'
+    if kind is Kind.FLAG:
+        return f'{"Lever" if action.raised else "Baisser"} le drapeau {action.flag}'
     return f'{action.actuator} → {action.position}'
+
+
+def flags_set(actions: List[Action]) -> List[str]:
+    """Return the flags the actions raise or lower, in order."""
+    return [action.flag for action in actions if action.kind is Kind.FLAG]

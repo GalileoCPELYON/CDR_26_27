@@ -611,11 +611,30 @@ copie installée des thèmes : l'éditeur y recopie aussi chaque enregistrement
 quand l'espace de travail est construit, si bien que relancer le bringup
 suffit ; sinon, reconstruire `galileo_strategy`.
 
+**Décisions** (ADR-036). Le bouton **Décisions…** d'une étape du plan
+règle, sans Groot2 :
+
+| Réglage | Effet |
+|---|---|
+| « s'il reste plus de X s » | l'étape ne commence que s'il reste assez de match |
+| « si ces drapeaux sont levés / baissés » | l'étape ne se joue que si la mémoire du match le permet |
+| « bloquée : réessayer N fois après X s » | un adversaire sur le chemin : attendre, puis retenter (au plus 3 fois) |
+| « sinon » | aller ailleurs, ou jouer la même séquence à un autre lieu, si l'étape échoue quand même |
+| « si elle réussit : lever / baisser » | retenir ce qui est fait, ce que le robot tient |
+
+Un **drapeau** est un nom en minuscules (`holding`, `stock_a_pris`) ; jamais
+levé, il est baissé. Une séquence en lève ou en baisse avec **+ Drapeau** :
+c'est ainsi qu'elle dit à l'arbre ce qu'elle a accompli. Lire un drapeau que
+rien ne lève est refusé à l'enregistrement et au démarrage (faute de frappe).
+Une étape qui ne se joue pas, ou échoue malgré tout, est sautée. La barre de
+temps suppose que tout réussit au premier essai et grise les étapes que le
+temps ou les drapeaux écarteraient.
+
 L'onglet **Séquences** écrit les séquences sans Groot2 :
 - **Nouvelle…** crée une séquence ; elle prend d'emblée un paramètre, `place`.
 - Les boutons **+ Aller**, **+ Attendre**, **+ Avancer / reculer**, **+ Tourner**,
-  **+ Se recaler** et **+ Actionneur** ajoutent une action après celle
-  sélectionnée. Un double-clic modifie une action.
+  **+ Se recaler**, **+ Actionneur** et **+ Drapeau** ajoutent une action après
+  celle sélectionnée. Un double-clic modifie une action.
 - **En même temps que la précédente** lance une action avec celle d'avant,
   par exemple lever le bras pendant le trajet ; elle s'affiche avec `∥`.
 - Les paramètres sont les lieux que l'appel donnera ; dans une action, un

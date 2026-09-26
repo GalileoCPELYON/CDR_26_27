@@ -11,16 +11,41 @@
         <ReactiveSequence>
           <TimeRemainingAbove seconds="25"/>
           <Sequence name="tour">
-            <ForceSuccess><NavigateTo target="tour_a"/></ForceSuccess>
+            <ForceSuccess>
+              <Fallback>
+                <NavigateTo target="tour_a"/>
+                <Sequence>
+                  <FailedBecause reason="blocked"/>
+                  <Wait seconds="2"/>
+                  <NavigateTo target="tour_a"/>
+                </Sequence>
+                <NavigateTo target="tour_b"/>
+              </Fallback>
+            </ForceSuccess>
             <ForceSuccess><NavigateTo target="tour_b"/></ForceSuccess>
-            <ForceSuccess><NavigateTo target="tour_c"/></ForceSuccess>
-            <ForceSuccess><NavigateTo target="place_1"/></ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <NavigateTo target="tour_c"/>
+                <SetFlag flag="north_done"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="north_done"/>
+                <NavigateTo target="place_1"/>
+              </Sequence>
+            </ForceSuccess>
             <ForceSuccess><NavigateTo target="place_2"/></ForceSuccess>
             <ForceSuccess><NavigateTo target="place_3"/></ForceSuccess>
             <ForceSuccess><NavigateTo target="place_4"/></ForceSuccess>
             <ForceSuccess><NavigateTo target="place_5"/></ForceSuccess>
             <ForceSuccess><NavigateTo target="place_6"/></ForceSuccess>
-            <ForceSuccess><NavigateTo target="place_7"/></ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="40"/>
+                <NavigateTo target="place_7"/>
+              </Sequence>
+            </ForceSuccess>
           </Sequence>
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>

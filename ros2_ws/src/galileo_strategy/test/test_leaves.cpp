@@ -481,6 +481,21 @@ TEST(Playbook, TheMatchTreeCallsSequencesAndShowsTheirPlacesOnTheRoute)
   EXPECT_DOUBLE_EQ(robot.sent[0].x, 0.9);
 }
 
+TEST(Playbook, APlaceTriedAgainIsOneVisitOnTheRoute)
+{
+  Files files;
+  FakeRobot robot;
+  Playbook playbook(
+    &robot, files.write(
+      "tree.xml", main_tree(
+        "<Sequence><Fallback><NavigateTo target=\"tour_a\"/>"
+        "<Sequence><FailedBecause reason=\"blocked\"/><NavigateTo target=\"tour_a\"/>"
+        "</Sequence><NavigateTo target=\"recal\"/></Fallback>"
+        "<NavigateTo target=\"recal\"/><NavigateTo target=\"start\"/></Sequence>")),
+    {}, demo_points());
+  EXPECT_EQ(playbook.route(), (std::vector<std::string>{"tour_a", "recal", "start"}));
+}
+
 TEST(Playbook, AParameterIsCheckedForAWallWhereItIsGiven)
 {
   Files files;
@@ -837,6 +852,72 @@ TEST(FailedBecause, AFailureInsideASequenceReachesItsCaller)
   robot.status = MotionStatus::kFailed;
   robot.failure = Failure::kTimeout;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+}
+
+TEST(Flags, ARaisedFlagIsSeenLoweredOrNeverSetIsNot)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence>"
+    "  <Inverter><FlagIs flag=\"holding\"/></Inverter>"
+    "  <FlagIs flag=\"holding\" value=\"false\"/>"
+    "  <SetFlag flag=\"holding\"/>"
+    "  <FlagIs flag=\"holding\"/>"
+    "  <SetFlag flag=\"holding\" value=\"false\"/>"
+    "  <FlagIs flag=\"holding\" value=\"false\"/>"
+    "</Sequence>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  EXPECT_FALSE(tree.rootBlackboard()->get<bool>("flag_holding"));
+}
+
+TEST(Flags, AFlagRaisedInsideASequenceIsSeenByItsCaller)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  register_leaves(factory, &robot);
+  auto tree = factory.createTreeFromText(
+    "<root BTCPP_format=\"4\" main_tree_to_execute=\"Main\">"
+    "<BehaviorTree ID=\"Main\"><Sequence>"
+    "  <SubTree ID=\"Grab\"/><FlagIs flag=\"holding\"/>"
+    "</Sequence></BehaviorTree>"
+    "<BehaviorTree ID=\"Grab\"><SetFlag flag=\"holding\"/></BehaviorTree>"
+    "</root>");
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(flags_written(tree), std::vector<std::string>{"holding"});
+  EXPECT_EQ(flags_read(tree), std::vector<std::string>{"holding"});
+}
+
+TEST(Flags, ABadNameOrValueStopsTheTreeFromLoading)
+{
+  for (const std::string body : {
+        "<SetFlag flag=\"Holding\"/>", "<SetFlag/>", "<FlagIs flag=\"{place}\"/>",
+        "<SetFlag flag=\"holding\" value=\"yes\"/>"})
+  {
+    FakeRobot robot;
+    BT::BehaviorTreeFactory factory;
+    EXPECT_ANY_THROW(tree_from(body, robot, factory)) << body;
+  }
+}
+
+TEST(Playbook, AFlagReadThatNothingSetsStopsTheStartup)
+{
+  FakeRobot robot;
+  Files files;
+  const auto grab = files.write(
+    "grab.xml", "<BehaviorTree ID=\"Grab\"><SetFlag flag=\"holding\"/></BehaviorTree>");
+  EXPECT_NO_THROW(
+    Playbook(
+      &robot, files.write(
+        "good.xml", main_tree(
+          "<Sequence><SubTree ID=\"Grab\"/><FlagIs flag=\"holding\"/></Sequence>")),
+      {grab}, demo_points()));
+  EXPECT_ANY_THROW(
+    Playbook(
+      &robot, files.write(
+        "typo.xml", main_tree("<Sequence><SubTree ID=\"Grab\"/><FlagIs flag=\"holdin\"/>"
+        "</Sequence>")),
+      {grab}, demo_points()));
 }
 
 }  // namespace

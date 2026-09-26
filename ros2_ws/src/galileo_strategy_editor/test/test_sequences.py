@@ -24,6 +24,7 @@ from galileo_strategy_editor.motion import Motion
 from galileo_strategy_editor.sequences import (
     Action,
     call_problems,
+    describe,
     file_name,
     Kind,
     parse_sequences,
@@ -163,3 +164,32 @@ def test_a_call_lasts_as_long_as_its_actions() -> None:
         {'Loop': Sequence('Loop', ['where'], None)}, ACTUATORS,
     )
     assert unknown.untimed == (0,)
+
+
+def test_a_flag_action_is_read_written_described_and_checked() -> None:
+    raise_it = Action(Kind.FLAG, flag='holding')
+    lower_it = Action(Kind.FLAG, flag='holding', raised=False)
+    sequence = Sequence('Grab', ['place'], [Action(Kind.GO, target='{place}'), raise_it, lower_it])
+    text = render_sequence(sequence)
+    assert '<SetFlag flag="holding"/>' in text
+    assert '<SetFlag flag="holding" value="false"/>' in text
+    (read,) = parse_sequences(text)
+    assert read.actions == sequence.actions
+    assert describe(raise_it) == 'Lever le drapeau holding'
+    assert describe(lower_it) == 'Baisser le drapeau holding'
+    bad = Sequence('Grab', [], [Action(Kind.FLAG, flag='Holding')])
+    assert sequence_problems(bad, PLACES, WALLS, ACTUATORS) == [
+        'séquence Grab, action 1 : drapeau « Holding » mal nommé']
+
+
+def test_a_flag_a_sequence_raises_opens_a_later_step() -> None:
+    grab = Sequence('Grab', ['place'], [
+        Action(Kind.GO, target='{place}'), Action(Kind.FLAG, flag='holding')])
+    plan = Plan([
+        Step(sequence='Grab', places=(('place', 'tour_a'),)),
+        Step(target='recal', when=(('holding', True),)),
+        Step(target='tour_a', when=(('holding', False),)),
+    ])
+    assert problems(plan, PLACES, {'Grab': grab}, WALLS) == []
+    timing = estimate(plan, PLACES, START, MOTION, 100.0, {'Grab': grab})
+    assert timing.skipped == (2,)

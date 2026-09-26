@@ -64,3 +64,13 @@ def test_every_actuator_move_is_one_robot_yaml_describes(theme: str) -> None:
         if actuator not in actuators or position not in actuators[actuator].positions
     }
     assert not unknown, f'{theme} moves {unknown}, which robot.yaml does not describe'
+
+
+@pytest.mark.parametrize('theme', sorted(path.name for path in THEMES.iterdir()))
+def test_every_flag_read_is_one_something_sets(theme: str) -> None:
+    # The engine refuses the theme otherwise (ADR-036); say so before a build.
+    files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]
+    nodes = [node for file in files for node in ElementTree.parse(file).iter()]
+    written = {node.get('flag') for node in nodes if node.tag == 'SetFlag'}
+    read = {node.get('flag') for node in nodes if node.tag == 'FlagIs'}
+    assert read <= written, f'{theme} reads flags nothing sets: {read - written}'

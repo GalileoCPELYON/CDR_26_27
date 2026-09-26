@@ -164,6 +164,16 @@ Playbook::Playbook(
   // a literal place it names, or a parameter it reads without declaring it,
   // shows up here as an unknown place. Whether a parameter's place names a
   // wall is up to whoever gives it: the match tree below, or the operator.
+  std::set<std::string> written;
+  std::map<std::string, std::string> read;
+  auto remember_flags = [&](BT::Tree & tree, const std::string & what) {
+      for (const auto & flag : flags_written(tree)) {
+        written.insert(flag);
+      }
+      for (const auto & flag : flags_read(tree)) {
+        read.emplace(flag, what);
+      }
+    };
   for (const auto & sequence : sequences_) {
     std::map<std::string, std::string> places;
     for (const auto & parameter : sequence.parameters) {
@@ -172,11 +182,22 @@ Playbook::Playbook(
     auto tree = build_sequence(sequence.name, places);
     require_known_places(tree, points_, "sequence " + sequence.name, false);
     require_known_actuators(tree, robot->actuators(), "sequence " + sequence.name);
+    remember_flags(tree, "sequence " + sequence.name);
   }
   auto tree = match_tree();
   require_known_places(tree, points_, tree_file);
   require_known_actuators(tree, robot->actuators(), tree_file);
+  remember_flags(tree, tree_file);
+  // A flag nothing ever raises would always read lowered: a misspelling.
+  for (const auto & [flag, what] : read) {
+    if (written.count(flag) == 0) {
+      throw std::invalid_argument(what + " reads flag " + flag + ", which nothing sets");
+    }
+  }
   route_ = navigation_targets(tree);
+  // A step tried again after a blockage, or replaced by the next step's own
+  // place, is one visit on the map, not two.
+  route_.erase(std::unique(route_.begin(), route_.end()), route_.end());
 }
 
 BT::Tree Playbook::match_tree()

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,33 @@ BT::NodeStatus report(BT::TreeNode & node, Failure failure)
     throw BT::RuntimeError(node.name(), ": cannot write [reason]: ", written.error());
   }
   return failure == Failure::kNone ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
+const std::regex kFlagName("[a-z][a-z0-9_]*");
+
+// What a flag leaf was written with; flags are always literal.
+std::string written_port(const BT::NodeConfig & config, const std::string & port)
+{
+  const auto found = config.input_ports.find(port);
+  return found == config.input_ports.end() ? std::string() : found->second;
+}
+
+void require_flag_ports(const std::string & name, const BT::NodeConfig & config)
+{
+  const auto flag = written_port(config, "flag");
+  if (!std::regex_match(flag, kFlagName)) {
+    throw BT::RuntimeError(
+      name, ": flag must be lowercase letters, digits and _, not [", flag, "]");
+  }
+  const auto value = written_port(config, "value");
+  if (!value.empty() && value != "true" && value != "false") {
+    throw BT::RuntimeError(name, ": value must be true or false, not [", value, "]");
+  }
+}
+
+std::string flag_entry(const BT::TreeNode & node)
+{
+  return "flag_" + required_input<std::string>(node, "flag");
 }
 
 // A failed status whose cause went missing is still a failure, never "none".
@@ -208,6 +236,49 @@ BT::NodeStatus FailedBecause::tick()
          BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
 }
 
+SetFlag::SetFlag(const std::string & name, const BT::NodeConfig & config)
+: BT::SyncActionNode(name, config)
+{
+  require_flag_ports(name, config);
+}
+
+BT::PortsList SetFlag::providedPorts()
+{
+  return {
+    BT::InputPort<std::string>("flag", "name of the flag"),
+    BT::InputPort<bool>("value", true, "true raises it, false lowers it"),
+  };
+}
+
+BT::NodeStatus SetFlag::tick()
+{
+  const auto raised = required_input<bool>(*this, "value");
+  config().blackboard->rootBlackboard()->set(flag_entry(*this), raised);
+  return BT::NodeStatus::SUCCESS;
+}
+
+FlagIs::FlagIs(const std::string & name, const BT::NodeConfig & config)
+: BT::ConditionNode(name, config)
+{
+  require_flag_ports(name, config);
+}
+
+BT::PortsList FlagIs::providedPorts()
+{
+  return {
+    BT::InputPort<std::string>("flag", "name of the flag"),
+    BT::InputPort<bool>("value", true, "true: raised; false: lowered or never set"),
+  };
+}
+
+BT::NodeStatus FlagIs::tick()
+{
+  const auto entry = config().blackboard->rootBlackboard()->getAnyLocked(flag_entry(*this));
+  const bool raised = entry && !entry->empty() && entry->cast<bool>();
+  return raised == required_input<bool>(*this, "value") ?
+         BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+}
+
 Wait::Wait(const std::string & name, const BT::NodeConfig & config, Robot * robot)
 : BT::StatefulActionNode(name, config), robot_(robot) {}
 
@@ -271,6 +342,8 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot)
   factory.registerNodeType<TimeRemainingAbove>("TimeRemainingAbove", robot);
   factory.registerNodeType<IsSide>("IsSide", robot);
   factory.registerNodeType<FailedBecause>("FailedBecause");
+  factory.registerNodeType<SetFlag>("SetFlag");
+  factory.registerNodeType<FlagIs>("FlagIs");
 }
 
 namespace
@@ -328,6 +401,28 @@ std::vector<std::string> unknown_targets(BT::Tree & tree, const PointTable & poi
   }
   return unknown;
 }
+
+namespace
+{
+
+template<typename Leaf>
+std::vector<std::string> flags_of(BT::Tree & tree)
+{
+  std::vector<std::string> flags;
+  tree.applyVisitor(
+    [&](BT::TreeNode * node) {
+      if (dynamic_cast<Leaf *>(node) != nullptr) {
+        flags.push_back(written_port(static_cast<const BT::TreeNode *>(node)->config(), "flag"));
+      }
+    });
+  return flags;
+}
+
+}  // namespace
+
+std::vector<std::string> flags_written(BT::Tree & tree) {return flags_of<SetFlag>(tree);}
+
+std::vector<std::string> flags_read(BT::Tree & tree) {return flags_of<FlagIs>(tree);}
 
 std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorTable & actuators)
 {

@@ -16,9 +16,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Set, Tuple
 import xml.etree.ElementTree as ElementTree
 
 from galileo_config.configuration import ActuatorConfig
@@ -27,6 +27,8 @@ from galileo_strategy_editor.motion import leg_duration, Motion
 from galileo_strategy_editor.sequences import (
     bind,
     call_problems,
+    FLAG_NAME,
+    flags_set,
     initial_actuators,
     perform,
     Robot,
@@ -47,15 +49,42 @@ EMPTY_TOUR = 'nothing_to_do'
 CALL_ATTRIBUTES = frozenset({'ID', 'name', '_autoremap'})
 
 
+# A step retries at most this often: beyond, the match clock is better spent
+# elsewhere.
+MAX_RETRIES = 3
+RETRY_WAIT = 2.0
+
+# (flag, raised): a flag of the match memory standing raised or lowered.
+FlagState = Tuple[str, bool]
+
+
 @dataclass(frozen=True)
 class Step:
-    """One step of the tour: go to a named place, wait, or play a sequence."""
+    """
+    One step of the tour: go to a named place, wait, or play a sequence.
+
+    Its decisions (ADR-036) are all optional: play it only while time remains
+    and flags stand as given, try it again while it fails blocked, play
+    another step instead if it still fails, and raise or lower flags once it
+    succeeded. A step that does not play, or fails anyway, is skipped.
+    """
 
     target: str = ''
     seconds: float = 0.0
     # A sequence of the theme (ADR-031), with the place given to each parameter.
     sequence: str = ''
     places: Tuple[Tuple[str, str], ...] = ()
+    # Played only while more than this remains of the match; 0: always.
+    time_above: float = 0.0
+    # Played only when each flag stands as given.
+    when: Tuple[FlagState, ...] = ()
+    # Tried again this often while it fails blocked, after waiting.
+    retries: int = 0
+    retry_wait: float = RETRY_WAIT
+    # Played instead when it still failed; a step without decisions.
+    otherwise: Optional['Step'] = None
+    # Flags set once it, or what it was replaced by, succeeded.
+    then: Tuple[FlagState, ...] = ()
 
     @property
     def is_wait(self) -> bool:
@@ -69,12 +98,51 @@ class Step:
     def given(self) -> Dict[str, str]:
         return dict(self.places)
 
-    def label(self) -> str:
-        """Say the step in the operator's words."""
+    @property
+    def plain(self) -> 'Step':
+        """Return what the step does, without its decisions."""
+        return Step(self.target, self.seconds, self.sequence, self.places)
+
+    @property
+    def decides(self) -> bool:
+        return self != self.plain
+
+    def action_label(self) -> str:
+        """Say what the step does."""
         if self.is_call:
             places = ', '.join(place for _, place in self.places)
             return f'{self.sequence} ({places})' if places else self.sequence
         return f'Attendre {self.seconds:g} s' if self.is_wait else f'Aller à {self.target}'
+
+    def label(self) -> str:
+        """Say the step and its decisions in the operator's words."""
+        parts = [self.action_label()]
+        if self.time_above > 0.0:
+            parts.append(f's’il reste plus de {self.time_above:g} s')
+        parts.extend(f'si {flag}' if raised else f'si pas {flag}' for flag, raised in self.when)
+        if self.retries:
+            parts.append(f'réessaie {self.retries}× si bloqué')
+        if self.otherwise is not None:
+            parts.append(f'sinon {self.otherwise.action_label()}')
+        parts.extend(
+            f'{"lève" if raised else "baisse"} {flag}' for flag, raised in self.then)
+        return ' · '.join(parts)
+
+
+def map_steps(step: Step, change: Callable[[Step], Optional[Step]]) -> Optional[Step]:
+    """
+    Apply ``change`` to the action of a step and to its alternative.
+
+    ``change`` returns the plain step to keep, or None to drop it: a step whose
+    own action is dropped goes, one whose alternative is dropped loses it.
+    """
+    kept = change(step.plain)
+    if kept is None:
+        return None
+    otherwise = change(step.otherwise) if step.otherwise is not None else None
+    return replace(
+        step, target=kept.target, seconds=kept.seconds, sequence=kept.sequence,
+        places=kept.places, otherwise=otherwise)
 
 
 @dataclass
@@ -128,6 +196,95 @@ def dump_points(points: Dict[str, Pose], walls: Optional[Dict[str, str]] = None)
     return '\n'.join(lines) + '\n'
 
 
+def _plain(node: ElementTree.Element) -> Optional[Step]:
+    """Read a step without decisions, or None."""
+    if node.tag == 'NavigateTo' and node.get('target') and not len(node):
+        return Step(target=str(node.get('target')))
+    if node.tag == 'Wait' and node.get('seconds') and not len(node):
+        try:
+            return Step(seconds=float(str(node.get('seconds'))))
+        except ValueError:
+            return None
+    if node.tag == 'SubTree' and node.get('ID') and not len(node):
+        return Step(sequence=str(node.get('ID')), places=tuple(
+            (key, value) for key, value in node.attrib.items() if key not in CALL_ATTRIBUTES
+        ))
+    return None
+
+
+def _flag(node: ElementTree.Element) -> Optional[FlagState]:
+    value = node.get('value', 'true')
+    if not node.get('flag') or value not in ('true', 'false') or len(node):
+        return None
+    return str(node.get('flag')), value == 'true'
+
+
+def _attempts(node: ElementTree.Element) -> Optional[Step]:
+    """Read the retries and alternative of a Fallback, around its action."""
+    if not len(node):
+        return None
+    action = _plain(node[0])
+    if action is None:
+        return None
+    retries, wait, otherwise = 0, RETRY_WAIT, None
+    for index, child in enumerate(node[1:], start=1):
+        if child.tag == 'Sequence' and otherwise is None:
+            if (len(child) != 3 or child[0].tag != 'FailedBecause'
+                    or child[0].get('reason') != 'blocked' or child[1].tag != 'Wait'
+                    or _plain(child[2]) != action):
+                return None
+            again = _plain(child[1])
+            if again is None or (retries and again.seconds != wait):
+                return None
+            retries, wait = retries + 1, again.seconds
+        elif index == len(node) - 1:
+            otherwise = _plain(child)
+            if otherwise is None:
+                return None
+        else:
+            return None
+    return replace(action, retries=retries, retry_wait=wait, otherwise=otherwise)
+
+
+def _step(wrapper: ElementTree.Element) -> Optional[Step]:
+    """Read one step of the tour, decisions included, or None."""
+    # Each step skips its own failure; trees written before did not.
+    node = wrapper[0] if wrapper.tag == 'ForceSuccess' and len(wrapper) == 1 else wrapper
+    if node.tag == 'Fallback':
+        return _attempts(node)
+    if node.tag != 'Sequence':
+        return _plain(node)
+    children = list(node)
+    time_above = 0.0
+    when: List[FlagState] = []
+    then: List[FlagState] = []
+    while children and children[0].tag in ('TimeRemainingAbove', 'FlagIs'):
+        guard = children.pop(0)
+        if guard.tag == 'FlagIs':
+            state = _flag(guard)
+            if state is None:
+                return None
+            when.append(state)
+        elif time_above == 0.0 and not when:
+            try:
+                time_above = float(str(guard.get('seconds')))
+            except ValueError:
+                return None
+        else:
+            return None
+    while children and children[-1].tag == 'SetFlag':
+        state = _flag(children.pop())
+        if state is None:
+            return None
+        then.insert(0, state)
+    if len(children) != 1:
+        return None
+    core = _attempts(children[0]) if children[0].tag == 'Fallback' else _plain(children[0])
+    if core is None:
+        return None
+    return replace(core, time_above=time_above, when=tuple(when), then=tuple(then))
+
+
 def parse_tree(text: str) -> Optional[Plan]:
     """Return the plan of a tree this editor can edit, or None."""
     try:
@@ -141,21 +298,12 @@ def parse_tree(text: str) -> Optional[Plan]:
         return None
     steps = []
     for wrapper in tour:
-        # Each step skips its own failure; trees written before did not.
-        node = wrapper[0] if wrapper.tag == 'ForceSuccess' and len(wrapper) == 1 else wrapper
-        if node.tag == 'NavigateTo' and node.get('target'):
-            steps.append(Step(target=str(node.get('target'))))
-        elif node.tag == 'Wait' and node.get('seconds'):
-            steps.append(Step(seconds=float(str(node.get('seconds')))))
-        elif node.tag == 'SubTree' and node.get('ID') and not len(node):
-            steps.append(Step(sequence=str(node.get('ID')), places=tuple(
-                (key, value) for key, value in node.attrib.items()
-                if key not in CALL_ATTRIBUTES
-            )))
-        elif node.tag == 'AlwaysSuccess' and node.get('name') == EMPTY_TOUR:
+        if wrapper.tag == 'AlwaysSuccess' and wrapper.get('name') == EMPTY_TOUR:
             continue
-        else:
+        step = _step(wrapper)
+        if step is None:
             return None
+        steps.append(step)
     try:
         home_margin = float(str(margin.get('seconds')))
     except ValueError:
@@ -172,10 +320,43 @@ def _node(step: Step) -> str:
     return f'<NavigateTo target="{step.target}"/>'
 
 
+def _flag_node(tag: str, state: FlagState) -> str:
+    flag, raised = state
+    return f'<{tag} flag="{flag}"' + ('' if raised else ' value="false"') + '/>'
+
+
+def _step_lines(step: Step) -> List[str]:
+    """Write one step, its decisions around its action, from the inside out."""
+    core = [_node(step.plain)]
+    if step.retries or step.otherwise is not None:
+        core = ['<Fallback>', f'  {_node(step.plain)}']
+        for _ in range(step.retries):
+            core += [
+                '  <Sequence>',
+                '    <FailedBecause reason="blocked"/>',
+                f'    <Wait seconds="{step.retry_wait:g}"/>',
+                f'    {_node(step.plain)}',
+                '  </Sequence>',
+            ]
+        if step.otherwise is not None:
+            core.append(f'  {_node(step.otherwise)}')
+        core.append('</Fallback>')
+    guards = (
+        [f'<TimeRemainingAbove seconds="{step.time_above:g}"/>'] if step.time_above > 0.0
+        else []) + [_flag_node('FlagIs', state) for state in step.when]
+    effects = [_flag_node('SetFlag', state) for state in step.then]
+    if guards or effects:
+        core = ['<Sequence>', *(f'  {line}' for line in [*guards, *core, *effects]),
+                '</Sequence>']
+    if len(core) == 1:
+        return [f'<ForceSuccess>{core[0]}</ForceSuccess>']
+    return ['<ForceSuccess>', *(f'  {line}' for line in core), '</ForceSuccess>']
+
+
 def render_tree(plan: Plan) -> str:
     """Write the BehaviorTree.CPP v4 tree of a plan."""
     steps = '\n'.join(
-        f'            <ForceSuccess>{_node(step)}</ForceSuccess>' for step in plan.steps
+        f'            {line}' for step in plan.steps for line in _step_lines(step)
     ) or f'            <AlwaysSuccess name="{EMPTY_TOUR}"/>'
     return f"""<?xml version="1.0"?>
 <!--
@@ -214,6 +395,14 @@ class Timing:
     cut_at: Optional[int]
     # Steps whose duration is not counted: sequences written by hand.
     untimed: Tuple[int, ...] = ()
+    # Steps that would not play: too little time left, or a flag against them.
+    skipped: Tuple[int, ...] = ()
+
+
+def _plays(step: Step, remaining: float, flags: Mapping[str, bool]) -> bool:
+    """Return whether the step's conditions hold; a flag never set is lowered."""
+    return remaining > step.time_above and all(
+        flags.get(flag, False) == raised for flag, raised in step.when)
 
 
 def estimate(
@@ -221,14 +410,21 @@ def estimate(
     sequences: Optional[Mapping[str, Sequence]] = None,
     actuators: Optional[Mapping[str, ActuatorConfig]] = None,
 ) -> Timing:
-    """Optimistic timeline: limits only, no slowdown near targets, no obstacle."""
+    """
+    Optimistic timeline: limits only, no slowdown near targets, no obstacle.
+
+    Every step that plays succeeds at its first try; conditions are judged on
+    the time and flags this success leaves.
+    """
     sequences, actuators = sequences or {}, actuators or {}
     places = {HOME_DEFAULT: start, **points}
     robot = Robot(start, initial_actuators(actuators))
-    clock, ends, untimed = 0.0, [], []
+    clock, ends, untimed, skipped = 0.0, [], [], []
     cut_at: Optional[int] = None
     for index, step in enumerate(plan.steps):
-        if step.is_call:
+        if not _plays(step, duration - clock, robot.flags):
+            skipped.append(index)
+        elif step.is_call:
             sequence = sequences.get(step.sequence)
             if sequence is None or sequence.actions is None:
                 untimed.append(index)
@@ -243,13 +439,16 @@ def estimate(
                 break
             clock += leg_duration(robot.pose, target, motion)
             robot.pose = target
+        if index not in skipped:
+            robot.flags.update(step.then)
         ends.append(clock)
         if cut_at is None and clock > duration - plan.home_margin:
             cut_at = index
             break
     home = places.get(plan.home, start)
     return Timing(
-        tuple(ends), clock + leg_duration(robot.pose, home, motion), cut_at, tuple(untimed))
+        tuple(ends), clock + leg_duration(robot.pose, home, motion), cut_at, tuple(untimed),
+        tuple(skipped))
 
 
 def plan_route(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -> List[str]:
@@ -266,6 +465,31 @@ def plan_route(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -
     return targets + [plan.home]
 
 
+def flags_raised(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -> List[str]:
+    """Return every flag the plan or a sequence sets, each once, in order."""
+    found: List[str] = []
+    for step in plan.steps:
+        found.extend(flag for flag, _ in step.then)
+    for sequence in (sequences or {}).values():
+        found.extend(flags_set(sequence.actions or []))
+    return list(dict.fromkeys(found))
+
+
+def _step_problems(
+    step: Step, known: Set[str], places: Mapping[str, Pose],
+    sequences: Mapping[str, Sequence], walls: Mapping[str, str],
+) -> List[str]:
+    """Return what is wrong with what one step does, decisions aside."""
+    if step.is_call:
+        return call_problems(
+            sequences.get(step.sequence), step.sequence, step.given, places, walls)
+    if step.is_wait and step.seconds < 0.0:
+        return ['attente négative']
+    if not step.is_wait and step.target not in known:
+        return [f'lieu inconnu « {step.target} »']
+    return []
+
+
 def problems(
     plan: Plan, points: Dict[str, Pose],
     sequences: Optional[Mapping[str, Sequence]] = None,
@@ -275,16 +499,33 @@ def problems(
     sequences, walls = sequences or {}, walls or {}
     known = {HOME_DEFAULT, *points}
     places = {name: Pose(0.0, 0.0, 0.0) for name in known}
+    raised = set(flags_raised(plan, sequences))
     found: List[str] = []
     for index, step in enumerate(plan.steps, start=1):
-        if step.is_call:
+        where = f'étape {index}'
+        found.extend(
+            f'{where} : {problem}'
+            for problem in _step_problems(step, known, places, sequences, walls))
+        if step.otherwise is not None:
             found.extend(
-                f'étape {index} : {problem}' for problem in call_problems(
-                    sequences.get(step.sequence), step.sequence, step.given, places, walls))
-        elif step.is_wait and step.seconds < 0.0:
-            found.append(f'étape {index} : attente négative')
-        elif not step.is_wait and step.target not in known:
-            found.append(f'étape {index} : lieu inconnu « {step.target} »')
+                f'{where}, sinon : {problem}' for problem in _step_problems(
+                    step.otherwise, known, places, sequences, walls))
+            if step.otherwise.decides:
+                found.append(f'{where} : l’étape de remplacement ne décide rien')
+        if not math.isfinite(step.time_above) or step.time_above < 0.0:
+            found.append(f'{where} : temps restant négatif')
+        if not 0 <= step.retries <= MAX_RETRIES:
+            found.append(f'{where} : entre 0 et {MAX_RETRIES} nouveaux essais')
+        if step.retries and step.is_wait:
+            found.append(f'{where} : une attente n’est jamais bloquée')
+        if not math.isfinite(step.retry_wait) or step.retry_wait < 0.0:
+            found.append(f'{where} : attente avant un nouvel essai négative')
+        for flag, _ in (*step.when, *step.then):
+            if not FLAG_NAME.match(flag):
+                found.append(f'{where} : drapeau « {flag} » mal nommé')
+        for flag, _ in step.when:
+            if FLAG_NAME.match(flag) and flag not in raised:
+                found.append(f'{where} : rien ne lève ni ne baisse le drapeau « {flag} »')
     if plan.home not in known:
         found.append(f'retour : lieu inconnu « {plan.home} »')
     if not math.isfinite(plan.home_margin) or plan.home_margin < 0.0:

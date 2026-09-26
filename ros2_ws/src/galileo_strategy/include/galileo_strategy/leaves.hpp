@@ -123,6 +123,26 @@ public:
   BT::NodeStatus tick() override;
 };
 
+// Match memory (ADR-036): a named flag on the match tree's blackboard, so a
+// sequence can tell its caller what it achieved, e.g. "holding". A flag never
+// set reads as lowered.
+class SetFlag : public BT::SyncActionNode
+{
+public:
+  SetFlag(const std::string & name, const BT::NodeConfig & config);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
+// Succeeds when the flag is raised (value="true") or lowered (value="false").
+class FlagIs : public BT::ConditionNode
+{
+public:
+  FlagIs(const std::string & name, const BT::NodeConfig & config);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus tick() override;
+};
+
 class Wait : public BT::StatefulActionNode
 {
 public:
@@ -181,6 +201,10 @@ std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorT
 // sequences included, in the order the tree visits them: what the operator
 // screen draws as the route.
 std::vector<std::string> navigation_targets(BT::Tree & tree);
+
+// Flags the tree's SetFlag leaves write, and those its FlagIs leaves read.
+std::vector<std::string> flags_written(BT::Tree & tree);
+std::vector<std::string> flags_read(BT::Tree & tree);
 
 }  // namespace galileo_strategy
 
