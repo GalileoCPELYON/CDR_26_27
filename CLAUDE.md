@@ -67,6 +67,7 @@
 | ADR-034 | Contrat HAL servi **une fois** par `galileo_hal_core` ; un backend n'est que les cartes (`MotionBackend` : estimation, mouvement pas à pas, droit de rouler expirant, déclaration ; `Mechanisms` : cible, mesure). |
 | ADR-035 | Chaque mouvement/actionneur écrit sa raison d'échec (`none`, `blocked`, `timeout`, `refused`, `stopped`, `lost`, `fault`) dans `{@failure}` du blackboard racine ; condition `FailedBecause reason=…`, vérifiée au chargement. |
 | ADR-036 | Étapes du plan à **décisions** (temps restant, drapeaux, réessai si bloqué, « sinon », drapeaux levés si réussite) rendues en BT standard ; **mémoire du match** = drapeaux booléens `SetFlag`/`FlagIs` sur le blackboard racine, lecture sans écriture refusée au démarrage. |
+| ADR-037 | Chaque feuille possède son opération ; conflits de ressources parallèles refusés, attentes monotones bornées, arrêt des enfants confirmé avant fin de séquence. XML réécrit seulement si entièrement représentable et validé par le moteur avant sauvegarde. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

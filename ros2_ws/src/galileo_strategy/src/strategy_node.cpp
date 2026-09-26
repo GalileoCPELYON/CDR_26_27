@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -40,6 +41,7 @@
 #include "galileo_interfaces/msg/strategy_state.hpp"
 #include "galileo_interfaces/srv/select_strategy.hpp"
 #include "galileo_strategy/failures.hpp"
+#include "galileo_strategy/operations.hpp"
 #include "galileo_strategy/playbook.hpp"
 #include "galileo_strategy/robot.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -142,15 +144,24 @@ double seconds(const builtin_interfaces::msg::Time & stamp)
 class Strategy : public rclcpp::Node, public Robot
 {
 public:
-  Strategy()
-  : rclcpp::Node("strategy"),
+  explicit Strategy(bool validate_only = false)
+  : rclcpp::Node(
+      "strategy", rclcpp::NodeOptions().start_parameter_services(!validate_only)
+      .start_parameter_event_publisher(!validate_only).enable_rosout(!validate_only)),
     // Before the themes: each one checks its actuator moves against them.
     actuators_(load_actuators(*this)),
     themes_(load_themes(*this, this)),
-    theme_(declare_parameter<std::string>("theme", themes_.begin()->first))
+    theme_(declare_parameter<std::string>("theme", themes_.begin()->first)),
+    operations_(steady_seconds, {
+      declare_parameter<double>("action.acceptance_timeout", 2.0),
+      declare_parameter<double>("action.result_timeout", 95.0),
+      declare_parameter<double>("action.cancel_timeout", 5.0)})
   {
     if (themes_.count(theme_) == 0) {
       throw std::invalid_argument("theme " + theme_ + " is not offered");
+    }
+    if (validate_only) {
+      return;
     }
     const auto tick_period = declare_parameter<double>("tick_period", 0.1);
     if (!std::isfinite(tick_period) || tick_period <= 0.0) {
@@ -208,205 +219,112 @@ public:
 
   const PointTable & points() const override {return themes_.at(theme_)->points();}
 
-  bool start_navigation(const Pose & target) override
+  OperationPtr start_navigation(const Pose & target) override
   {
     NavigateAction::Goal goal;
     goal.target.x = target.x;
     goal.target.y = target.y;
     goal.target.theta = target.theta;
-    return send<NavigateAction>(navigate_, goal, "navigation");
+    return send_motion<NavigateAction>(navigate_, goal);
   }
 
-  bool start_translation(double distance) override
+  OperationPtr start_translation(double distance) override
   {
     TranslateAction::Goal goal;
     goal.distance = static_cast<float>(distance);
-    return send<TranslateAction>(translate_, goal, "navigation translation");
+    return send_motion<TranslateAction>(translate_, goal);
   }
 
-  bool start_rotation(double angle) override
+  OperationPtr start_rotation(double angle) override
   {
     RotateAction::Goal goal;
     goal.angle = static_cast<float>(angle);
-    return send<RotateAction>(rotate_, goal, "navigation rotation");
+    return send_motion<RotateAction>(rotate_, goal);
   }
 
-  bool start_recalibration(const Pose & approach, int wall) override
+  OperationPtr start_recalibration(const Pose & approach, int wall) override
   {
     RecalibrateAction::Goal goal;
     goal.approach.x = approach.x;
     goal.approach.y = approach.y;
     goal.approach.theta = approach.theta;
     goal.wall = static_cast<std::uint8_t>(wall);
-    return send<RecalibrateAction>(recalibrate_, goal, "recalibration");
-  }
-
-  MotionStatus motion_status() const override {return status_;}
-
-  Failure motion_failure() const override {return failure_;}
-
-  void cancel_motion() override
-  {
-    ++generation_;
-    status_ = MotionStatus::kIdle;
-    failure_ = Failure::kNone;
-    if (cancel_) {
-      cancel_();
-      cancel_ = nullptr;
-    }
+    return send_motion<RecalibrateAction>(recalibrate_, goal);
   }
 
   const ActuatorTable & actuators() const override {return actuators_;}
 
-  bool start_actuator(const std::string & actuator, const std::string & position) override
+  OperationPtr start_actuator(
+    const std::string & actuator, const std::string & position) override
   {
-    using GoalHandle = rclcpp_action::ClientGoalHandle<MoveActuator>;
-    if (!move_actuator_->action_server_is_ready()) {
-      RCLCPP_WARN(get_logger(), "actuators are not available");
-      return false;
-    }
-    auto & move = moves_[actuator];
-    // The HAL preempts the previous move on this actuator: nothing to cancel.
-    const auto generation = ++move.generation;
-    move.status = MotionStatus::kRunning;
-    move.failure = Failure::kNone;
-    move.cancel = nullptr;
     MoveActuator::Goal goal;
     goal.actuator = actuator;
     goal.position = position;
-    rclcpp_action::Client<MoveActuator>::SendGoalOptions options;
-    options.goal_response_callback =
-      [this, actuator, generation](const GoalHandle::SharedPtr & handle) {
-        auto & move = moves_[actuator];
-        if (generation != move.generation) {
-          if (handle) {
-            move_actuator_->async_cancel_goal(handle);
-          }
-          return;
-        }
-        if (!handle) {
-          move.status = MotionStatus::kFailed;
-          move.failure = Failure::kRefused;
-          return;
-        }
-        move.cancel = [this, handle]() {move_actuator_->async_cancel_goal(handle);};
-      };
-    options.result_callback =
-      [this, actuator, generation](const GoalHandle::WrappedResult & result) {
-        auto & move = moves_[actuator];
-        if (generation != move.generation) {
-          return;
-        }
-        // Reached, or commanded in open loop, and both authorities agree (ADR-023).
-        move.failure = result.result ?
-          agreed(result.code, actuator_failure_of(result.result->code)) : Failure::kFault;
-        if (move.failure != Failure::kNone) {
-          RCLCPP_WARN(
-            get_logger(), "%s failed (%s): %s", actuator.c_str(),
-            failure_name(move.failure).c_str(),
-            result.result ? result.result->detail.c_str() : "no result");
-        }
-        move.status = move.failure == Failure::kNone ?
-          MotionStatus::kSucceeded : MotionStatus::kFailed;
-        move.cancel = nullptr;
-      };
-    move_actuator_->async_send_goal(goal, options);
-    return true;
-  }
-
-  MotionStatus actuator_status(const std::string & actuator) const override
-  {
-    const auto found = moves_.find(actuator);
-    return found == moves_.end() ? MotionStatus::kIdle : found->second.status;
-  }
-
-  Failure actuator_failure(const std::string & actuator) const override
-  {
-    const auto found = moves_.find(actuator);
-    return found == moves_.end() ? Failure::kNone : found->second.failure;
-  }
-
-  void cancel_actuator(const std::string & actuator) override
-  {
-    auto & move = moves_[actuator];
-    ++move.generation;
-    move.status = MotionStatus::kIdle;
-    move.failure = Failure::kNone;
-    if (move.cancel) {
-      move.cancel();
-      move.cancel = nullptr;
-    }
+    return send<MoveActuator>(
+      move_actuator_, goal, "actuator/" + actuator,
+      [](const MoveActuator::Result & result) {return actuator_failure_of(result.code);});
   }
 
 private:
-  // One actuator's move, followed like a motion: a newer move or a cancel
-  // makes every later reply about it stale.
-  struct ActuatorMove
+  static double steady_seconds()
   {
-    MotionStatus status = MotionStatus::kIdle;
-    Failure failure = Failure::kNone;
-    unsigned generation = 0;
-    std::function<void()> cancel;
-  };
-
-  // A success the ROS status contradicts is no success (ADR-023).
-  static Failure agreed(rclcpp_action::ResultCode status, Failure failure)
-  {
-    const bool succeeded = status == rclcpp_action::ResultCode::SUCCEEDED;
-    return failure == Failure::kNone && !succeeded ? Failure::kFault : failure;
+    return std::chrono::duration<double>(
+      std::chrono::steady_clock::now().time_since_epoch()).count();
   }
 
-  // Sends one motion and follows it; a newer motion or a cancel makes every
-  // later reply about it stale.
   template<typename ActionT>
-  bool send(
+  OperationPtr send_motion(
     const typename rclcpp_action::Client<ActionT>::SharedPtr & client,
-    const typename ActionT::Goal & goal, const char * what)
+    const typename ActionT::Goal & goal)
+  {
+    return send<ActionT>(
+      client, goal, "motion",
+      [](const typename ActionT::Result & result) {
+        return motion_failure_of(result.outcome.code);
+      });
+  }
+
+  template<typename ActionT, typename Verdict>
+  OperationPtr send(
+    const typename rclcpp_action::Client<ActionT>::SharedPtr & client,
+    const typename ActionT::Goal & goal, const std::string & resource, Verdict verdict)
   {
     using GoalHandle = rclcpp_action::ClientGoalHandle<ActionT>;
     if (!client->action_server_is_ready()) {
-      RCLCPP_WARN(get_logger(), "%s is not available", what);
-      return false;
+      RCLCPP_WARN(get_logger(), "%s is not available", resource.c_str());
+      return nullptr;
     }
-    const auto generation = ++generation_;
-    status_ = MotionStatus::kRunning;
-    failure_ = Failure::kNone;
-    cancel_ = nullptr;
-    typename rclcpp_action::Client<ActionT>::SendGoalOptions options;
-    options.goal_response_callback =
-      [this, generation, client](const typename GoalHandle::SharedPtr & handle) {
-        if (generation != generation_) {
-          // Halted before the server answered: stop what it just accepted.
-          if (handle) {
-            client->async_cancel_goal(handle);
+    const auto logger = get_logger();
+    return operations_.start(
+      resource, [client, goal, verdict, logger, resource](const auto & operation) {
+        // A queued successor may start several ticks after its leaf did.
+        if (!client->action_server_is_ready()) {
+          operation->complete(Failure::kRefused);
+          return;
+        }
+        typename rclcpp_action::Client<ActionT>::SendGoalOptions options;
+        options.goal_response_callback =
+        [operation, client](const typename GoalHandle::SharedPtr & handle) {
+          if (!handle) {
+            operation->complete(Failure::kRefused);
+            return;
           }
-          return;
-        }
-        if (!handle) {
-          status_ = MotionStatus::kFailed;
-          failure_ = Failure::kRefused;
-          return;
-        }
-        cancel_ = [client, handle]() {client->async_cancel_goal(handle);};
-      };
-    options.result_callback =
-      [this, generation, what](const typename GoalHandle::WrappedResult & result) {
-        if (generation != generation_) {
-          return;
-        }
-        // Success only when both authorities agree (ADR-023).
-        failure_ = result.result ?
-          agreed(result.code, motion_failure_of(result.result->outcome.code)) : Failure::kFault;
-        if (failure_ != Failure::kNone) {
-          RCLCPP_WARN(
-            get_logger(), "%s failed (%s): %s", what, failure_name(failure_).c_str(),
-            result.result ? result.result->outcome.detail.c_str() : "no result");
-        }
-        status_ = failure_ == Failure::kNone ? MotionStatus::kSucceeded : MotionStatus::kFailed;
-        cancel_ = nullptr;
-      };
-    client->async_send_goal(goal, options);
-    return true;
+          // Also cancels an acceptance arriving after the local deadline.
+          operation->accepted([client, handle]() {client->async_cancel_goal(handle);});
+        };
+        options.result_callback =
+        [operation, verdict, logger, resource](const typename GoalHandle::WrappedResult & result) {
+          auto failure = result.result ? verdict(*result.result) : Failure::kFault;
+          if (failure == Failure::kNone && result.code != rclcpp_action::ResultCode::SUCCEEDED) {
+            failure = Failure::kFault;
+          }
+          if (failure != Failure::kNone) {
+            RCLCPP_WARN(logger, "%s failed (%s)", resource.c_str(), failure_name(failure).c_str());
+          }
+          operation->complete(failure);
+        };
+        client->async_send_goal(goal, options);
+      });
   }
 
   void select(const SelectStrategy::Request & request, SelectStrategy::Response & response)
@@ -474,8 +392,8 @@ private:
       refuse("sequences only play while preparing the match");
       return;
     }
-    if (sequence_) {
-      refuse("another sequence is playing");
+    if (sequence_ || !operations_.settled()) {
+      refuse("another operation is playing or its stop is unconfirmed");
       return;
     }
     if (request.parameters.size() != request.places.size()) {
@@ -498,6 +416,7 @@ private:
     }
     side_ = match_->side == CalibrateStart::Goal::SIDE_BLUE ? Side::kBlue : Side::kYellow;
     sequence_ = goal;
+    sequence_ending_.reset();
     RCLCPP_INFO(get_logger(), "Playing sequence %s", request.sequence.c_str());
   }
 
@@ -518,28 +437,46 @@ private:
     sequence_.reset();
   }
 
+  void stop_sequence(std::uint8_t code, const std::string & detail)
+  {
+    sequence_tree_->haltTree();
+    operations_.cancel_all();
+    sequence_ending_ = std::make_pair(code, detail);
+  }
+
   void tick_sequence()
   {
+    if (sequence_ending_) {
+      if (operations_.finished()) {
+        const auto [code, detail] = *sequence_ending_;
+        sequence_ending_.reset();
+        if (operations_.settled()) {
+          end_sequence(code, detail);
+        } else {
+          end_sequence(RunSequence::Result::FAILED, detail + "; delegated stop unconfirmed");
+        }
+      }
+      return;
+    }
     if (!match_ || match_->state != MatchState::PREPARING) {
-      sequence_tree_->haltTree();
-      end_sequence(RunSequence::Result::INTERRUPTED, "the match left preparation");
+      stop_sequence(RunSequence::Result::INTERRUPTED, "the match left preparation");
       return;
     }
     if (sequence_->is_canceling()) {
-      sequence_tree_->haltTree();
-      end_sequence(RunSequence::Result::CANCELED, "canceled");
+      stop_sequence(RunSequence::Result::CANCELED, "canceled");
       return;
     }
     const auto status = sequence_tree_->tickOnce();
     if (status == BT::NodeStatus::SUCCESS) {
-      end_sequence(RunSequence::Result::SUCCEEDED, "done");
+      stop_sequence(RunSequence::Result::SUCCEEDED, "done");
     } else if (status != BT::NodeStatus::RUNNING) {
-      end_sequence(RunSequence::Result::FAILED, "the sequence failed");
+      stop_sequence(RunSequence::Result::FAILED, "the sequence failed");
     }
   }
 
   void tick()
   {
+    operations_.poll();
     if (sequence_) {
       tick_sequence();
       return;
@@ -549,6 +486,7 @@ private:
       if (tree_) {
         // The match froze the robot already; stop asking it to move.
         tree_->haltTree();
+        operations_.cancel_all();
         tree_.reset();
         RCLCPP_INFO(get_logger(), "Match over: tree halted");
       }
@@ -588,12 +526,8 @@ private:
   rclcpp_action::Client<RotateAction>::SharedPtr rotate_;
   rclcpp_action::Client<RecalibrateAction>::SharedPtr recalibrate_;
   rclcpp_action::Client<MoveActuator>::SharedPtr move_actuator_;
-  std::map<std::string, ActuatorMove> moves_;
-  // Cancels the motion the server accepted, once it has.
-  std::function<void()> cancel_;
-  MotionStatus status_ = MotionStatus::kIdle;
-  Failure failure_ = Failure::kNone;
-  unsigned generation_ = 0;
+  Operations operations_;
+  std::optional<std::pair<std::uint8_t, std::string>> sequence_ending_;
   rclcpp::Subscription<MatchState>::SharedPtr match_sub_;
   rclcpp::Publisher<StrategyState>::SharedPtr state_pub_;
   rclcpp::Service<SelectStrategy>::SharedPtr select_srv_;
@@ -605,7 +539,19 @@ private:
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<galileo_strategy::Strategy>());
+  try {
+    const bool validate_only = std::any_of(argv + 1, argv + argc, [](const char * argument) {
+          return std::string(argument) == "--validate-only";
+      });
+    auto node = std::make_shared<galileo_strategy::Strategy>(validate_only);
+    if (!validate_only) {
+      rclcpp::spin(node);
+    }
+  } catch (const std::exception & error) {
+    std::cerr << error.what() << std::endl;
+    rclcpp::shutdown();
+    return 1;
+  }
   rclcpp::shutdown();
   return 0;
 }

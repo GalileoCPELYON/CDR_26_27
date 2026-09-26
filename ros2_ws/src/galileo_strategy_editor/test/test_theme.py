@@ -72,10 +72,10 @@ def test_a_failed_step_is_skipped_and_the_tour_goes_on() -> None:
     assert '<ForceSuccess><Wait seconds="1"/></ForceSuccess>' in text
 
 
-def test_a_tree_written_before_skipping_still_opens() -> None:
+def test_a_tree_with_different_failure_semantics_is_read_only() -> None:
     text = render_tree(Plan([Step(target='a')])).replace(
         '<ForceSuccess><NavigateTo target="a"/></ForceSuccess>', '<NavigateTo target="a"/>')
-    assert parse_tree(text) == Plan([Step(target='a')])
+    assert parse_tree(text) is None
 
 
 def test_a_hand_written_tree_is_left_alone() -> None:
@@ -219,3 +219,23 @@ def test_a_step_says_its_decisions() -> None:
     assert DECIDED.label() == (
         'Aller à a · s’il reste plus de 30 s · si pas holding · si seen · '
         'réessaie 2× si bloqué · sinon Aller à b · lève holding')
+
+
+@pytest.mark.parametrize('before, after', [
+    ('<Sequence>\n      <Fallback', '<Sequence>\n      <Wait seconds="17"/>\n      <Fallback'),
+    ('target="a"/>', 'target="a" _skipIf="true"/>'),
+    ('num_attempts="3"', 'num_attempts="7"'),
+    ('</root>', '<BehaviorTree ID="Extra"><AlwaysSuccess/></BehaviorTree></root>'),
+    ('<Sequence name="tour">', '<Sequence name="tour"><!-- keep this note -->'),
+])
+def test_partially_understood_xml_is_never_rewritten(before: str, after: str) -> None:
+    text = render_tree(Plan([Step(target='a')]))
+    assert before in text
+    assert parse_tree(text.replace(before, after, 1)) is None
+
+
+def test_xml_formatting_and_attribute_order_do_not_make_a_plan_read_only() -> None:
+    text = render_tree(Plan([Step(target='a')]))
+    text = text.replace('BTCPP_format="4" main_tree_to_execute="Main"',
+                        'main_tree_to_execute="Main" BTCPP_format="4"')
+    assert parse_tree(text.replace('  ', '    ')) is not None

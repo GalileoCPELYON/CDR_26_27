@@ -28,6 +28,7 @@ import xml.etree.ElementTree as ElementTree
 from galileo_config.configuration import ActuatorConfig
 from galileo_config.geometry import normalize_angle, Pose
 from galileo_strategy_editor.motion import leg_duration, Motion, ramp
+from galileo_strategy_editor.xml_shape import same_structure
 
 # Written into every sequence file the editor writes.
 GENERATED_MARK = 'galileo_strategy_editor'
@@ -204,7 +205,7 @@ def parse_sequences(text: str, file: str = '') -> List[Sequence]:
     }
     trees = root.findall('BehaviorTree')
     single = len(trees) == 1
-    return [
+    sequences = [
         Sequence(
             name=str(tree.get('ID')),
             parameters=parameters.get(str(tree.get('ID')), []),
@@ -214,6 +215,10 @@ def parse_sequences(text: str, file: str = '') -> List[Sequence]:
         )
         for tree in trees if tree.get('ID')
     ]
+    for sequence in sequences:
+        if sequence.editable and not same_structure(text, render_sequence(sequence)):
+            sequence.actions = None
+    return sequences
 
 
 # -- writing -------------------------------------------------------------------
@@ -312,6 +317,9 @@ def sequence_problems(
     for group in groups(sequence.actions):
         if sum(action.kind in MOTIONS for action in group) > 1:
             found.append(f'{where} : deux déplacements en même temps')
+        names = [action.actuator for action in group if action.kind is Kind.ACTUATOR]
+        if len(set(names)) != len(names):
+            found.append(f'{where} : deux commandes du même actionneur en même temps')
     return found
 
 

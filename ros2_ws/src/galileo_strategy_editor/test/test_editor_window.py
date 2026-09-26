@@ -421,3 +421,33 @@ def test_the_decisions_dialog_gives_back_what_it_shows(application: QApplication
         then=(('holding', True), ('tour_a_done', True)))
     wait = StepOptionsDialog(Step(seconds=1.0), ['start'], {}, [], 100.0)
     assert not wait.retries.isEnabled(), 'a wait is never blocked'
+
+
+def test_saving_places_preserves_a_partially_understood_tree_byte_for_byte(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    path = tmp_path / 'demo' / 'tree.xml'
+    text = path.read_text(encoding='utf-8').replace(
+        '<Sequence>\n      <Fallback',
+        '<Sequence>\n      <Wait seconds="17"/>\n      <Fallback', 1)
+    path.write_text(text, encoding='utf-8')
+    editor.load_theme('demo')
+    editor.add_place(1.2, 1.5)
+    assert editor.save()
+    assert path.read_text(encoding='utf-8') == text
+
+
+def test_engine_validation_refuses_invalid_opaque_xml_before_any_write(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    folder = tmp_path / 'demo'
+    text = ('<root BTCPP_format="4"><BehaviorTree ID="Main">'
+            '<UnknownRobotAction/></BehaviorTree></root>')
+    (folder / 'tree.xml').write_text(text, encoding='utf-8')
+    before = (folder / 'points.yaml').read_bytes()
+    editor.load_theme('demo')
+    editor.add_place(1.2, 1.5)
+    assert not editor.save()
+    assert 'Moteur de stratégie' in editor.messages.text()
+    assert (folder / 'points.yaml').read_bytes() == before
+    assert (folder / 'tree.xml').read_text(encoding='utf-8') == text

@@ -76,6 +76,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   direct, positions nommées, ajustement pas à pas dans les bornes, valeurs à
   recopier dans `robot.yaml`). Nœud de l'écran vérifié contre le bringup
   Gazebo ; logique d'affichage et boutons testés hors écran.
+- **Commandes de stratégie** (ADR-037) : suivi individuel des résultats et des
+  annulations ; conflits de ressources parallèles refusés au chargement et à
+  l'exécution. Attentes bornées sur horloge monotone ; une fin de séquence
+  attend l'arrêt confirmé de ses enfants, sinon elle échoue et conserve la
+  ressource indisponible jusqu'à réconciliation. Tests de transport contre un
+  serveur ROS lent, en plus des tests sans ROS du cycle de vie.
 - **Stratégie** `galileo_strategy` (ADR-006, ADR-030), premier paquet C++ :
   moteur BehaviorTree.CPP v4 qui joue l'arbre d'un thème pendant le match
   seulement, avec la couleur du match. Thème = `tree.xml` et `points.yaml`
@@ -118,8 +124,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   grille 1 cm / 5 cm / libre, raccourcis clavier, annuler/rétablir, menu au
   tap à deux doigts, étapes réordonnées par glisser-déposer, miroir bleu en
   transparence, barre de temps sur les 100 s, garde avant de perdre des
-  modifications. L'enregistrement applique la validation du bringup ; un
-  arbre écrit à la main garde son XML. **Séquences** (amendement ADR-031) :
+  modifications. L'enregistrement valide une copie temporaire du thème avec
+  le moteur C++ ;
+  un XML que le modèle de l'éditeur ne représente pas entièrement garde son
+  contenu original, même si quelques fragments sont reconnus.
+  **Séquences** (amendement ADR-031) :
   écrites comme des listes d'actions, certaines faites en même temps, avec
   paramètres et description ; appelées depuis le plan avec leurs lieux ;
   vérifiées comme au démarrage du moteur ; comptées dans la barre de temps.

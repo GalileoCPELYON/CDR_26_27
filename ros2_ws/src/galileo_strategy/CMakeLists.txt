@@ -15,7 +15,7 @@ find_package(tinyxml2 REQUIRED)
 # Leaves, point table and playbook: no ROS, so the tests drive them with a
 # fake robot.
 add_library(${PROJECT_NAME}_leaves STATIC
-  src/actuators.cpp src/failures.cpp src/leaves.cpp src/playbook.cpp src/points.cpp)
+  src/actuators.cpp src/failures.cpp src/leaves.cpp src/operations.cpp src/playbook.cpp src/points.cpp)
 target_compile_features(${PROJECT_NAME}_leaves PUBLIC cxx_std_17)
 target_include_directories(${PROJECT_NAME}_leaves PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
@@ -38,10 +38,13 @@ if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
+  ament_add_gtest(test_operations test/test_operations.cpp)
+  target_link_libraries(test_operations ${PROJECT_NAME}_leaves)
   ament_add_gtest(test_leaves test/test_leaves.cpp)
   target_link_libraries(test_leaves ${PROJECT_NAME}_leaves ${galileo_interfaces_TARGETS})
   target_compile_definitions(test_leaves PRIVATE
     GALILEO_STRATEGY_THEMES="${CMAKE_CURRENT_SOURCE_DIR}/themes")
+  ament_add_pytest_test(test_action_transport test/test_action_transport.py TIMEOUT 60)
   ament_add_pytest_test(test_themes test/test_themes.py TIMEOUT 30)
 endif()
 

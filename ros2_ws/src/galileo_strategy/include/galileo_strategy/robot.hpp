@@ -16,6 +16,7 @@
 #define GALILEO_STRATEGY__ROBOT_HPP_
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -95,6 +96,18 @@ enum class Failure
   kFault,  // something below the strategy broke
 };
 
+// A leaf owns its command, including its terminal result and cancellation.
+// Another command on the same resource can never overwrite this verdict.
+class Operation
+{
+public:
+  virtual ~Operation() = default;
+  virtual MotionStatus status() const = 0;
+  virtual Failure failure() const = 0;
+  virtual void cancel() = 0;
+};
+using OperationPtr = std::shared_ptr<Operation>;
+
 // Everything the leaves may ask of the robot. The ROS node implements it; the
 // tests use a fake, so no leaf ever depends on a transport.
 class Robot
@@ -106,26 +119,20 @@ public:
   virtual double remaining() const = 0;
   virtual Side side() const = 0;
   virtual const PointTable & points() const = 0;
-  // One motion at a time, whichever kind: each start returns false when it
-  // could not even be sent, and a new start replaces the one before.
-  virtual bool start_navigation(const Pose & target) = 0;
+  // One motion at a time. A null operation means admission was refused.
+  // A successor may wait for a canceled predecessor to confirm its stop.
+  virtual OperationPtr start_navigation(const Pose & target) = 0;
   // Straight, heading kept: + forward, - backward (ADR-032).
-  virtual bool start_translation(double distance) = 0;
+  virtual OperationPtr start_translation(double distance) = 0;
   // On the spot, relative to the current heading, counterclockwise positive.
-  virtual bool start_rotation(double angle) = 0;
+  virtual OperationPtr start_rotation(double angle) = 0;
   // Reach `approach`, dock `wall`, and keep the contact only if believable.
-  virtual bool start_recalibration(const Pose & approach, int wall) = 0;
-  virtual MotionStatus motion_status() const = 0;
-  // Why the last motion failed; kNone unless motion_status() is kFailed.
-  virtual Failure motion_failure() const = 0;
-  virtual void cancel_motion() = 0;
-  // Actuators move alongside motion, each on its own: a new start on one
-  // replaces its previous move and leaves the others alone (ADR-033).
+  virtual OperationPtr start_recalibration(const Pose & approach, int wall) = 0;
+  // Actuators may run alongside motion; a conflicting command is refused.
   virtual const ActuatorTable & actuators() const = 0;
-  virtual bool start_actuator(const std::string & actuator, const std::string & position) = 0;
-  virtual MotionStatus actuator_status(const std::string & actuator) const = 0;
-  virtual Failure actuator_failure(const std::string & actuator) const = 0;
-  virtual void cancel_actuator(const std::string & actuator) = 0;
+  virtual OperationPtr start_actuator(
+    const std::string & actuator,
+    const std::string & position) = 0;
 };
 
 }  // namespace galileo_strategy

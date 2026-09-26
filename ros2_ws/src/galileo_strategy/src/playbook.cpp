@@ -115,6 +115,10 @@ void require_known_places(
 void require_known_actuators(
   BT::Tree & tree, const ActuatorTable & actuators, const std::string & what)
 {
+  const auto conflicts = conflicting_resources(tree);
+  if (!conflicts.empty()) {
+    throw std::invalid_argument(what + " commands resources in parallel: " + joined(conflicts));
+  }
   const auto unknown = unknown_actuator_moves(tree, actuators);
   if (!unknown.empty()) {
     throw std::invalid_argument(

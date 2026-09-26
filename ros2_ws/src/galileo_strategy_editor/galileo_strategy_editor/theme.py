@@ -35,6 +35,7 @@ from galileo_strategy_editor.sequences import (
     route,
     Sequence,
 )
+from galileo_strategy_editor.xml_shape import same_structure
 import yaml  # type: ignore[import-untyped]
 
 
@@ -308,7 +309,10 @@ def parse_tree(text: str) -> Optional[Plan]:
         home_margin = float(str(margin.get('seconds')))
     except ValueError:
         return None
-    return Plan(steps=steps, home=str(home.get('target')), home_margin=home_margin)
+    plan = Plan(steps=steps, home=str(home.get('target')), home_margin=home_margin)
+    # Recognizing a few descendants is insufficient: anything omitted by the
+    # model must make the whole tree read-only, including legacy semantics.
+    return plan if same_structure(text, render_tree(plan)) else None
 
 
 def _node(step: Step) -> str:

@@ -42,11 +42,12 @@ public:
   void onHalted() override;
 
 protected:
-  // Sends the motion; false when it cannot even start.
-  virtual bool begin() = 0;
+  // Owns the motion; null when admission was refused.
+  virtual OperationPtr begin() = 0;
   // Every motion leaf reports why it failed on its `reason` output.
   static BT::PortsList with_reason(BT::PortsList ports);
   Robot * robot_;
+  OperationPtr operation_;
 };
 
 // Drive to a named place of the theme, on the robot's side.
@@ -57,7 +58,7 @@ public:
   static BT::PortsList providedPorts();
 
 protected:
-  bool begin() override;
+  OperationPtr begin() override;
 };
 
 // Move straight by a signed distance, heading kept (ADR-032).
@@ -68,7 +69,7 @@ public:
   static BT::PortsList providedPorts();
 
 protected:
-  bool begin() override;
+  OperationPtr begin() override;
 };
 
 // Turn on the spot by an angle written for yellow: blue, its mirror image,
@@ -80,7 +81,7 @@ public:
   static BT::PortsList providedPorts();
 
 protected:
-  bool begin() override;
+  OperationPtr begin() override;
 };
 
 // Recalibrate from a named place that names its edge (ADR-032). Fails on a
@@ -92,7 +93,7 @@ public:
   static BT::PortsList providedPorts();
 
 protected:
-  bool begin() override;
+  OperationPtr begin() override;
 };
 
 // Move an actuator of robot.yaml to one of its named positions (ADR-033):
@@ -109,7 +110,7 @@ public:
 
 private:
   Robot * robot_;
-  std::string actuator_;
+  OperationPtr operation_;
 };
 
 // Wait a number of seconds of match time.
@@ -201,6 +202,9 @@ std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorT
 // sequences included, in the order the tree visits them: what the operator
 // screen draws as the route.
 std::vector<std::string> navigation_targets(BT::Tree & tree);
+
+// Resources two parallel branches may command at the same time.
+std::vector<std::string> conflicting_resources(BT::Tree & tree);
 
 // Flags the tree's SetFlag leaves write, and those its FlagIs leaves read.
 std::vector<std::string> flags_written(BT::Tree & tree);

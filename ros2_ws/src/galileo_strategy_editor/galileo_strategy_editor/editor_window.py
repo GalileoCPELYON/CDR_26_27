@@ -64,6 +64,7 @@ from galileo_strategy_editor.theme import (
     Step,
 )
 from galileo_strategy_editor.timeline import TimelineBar
+from galileo_strategy_editor.validation import validate_theme
 from python_qt_binding.QtCore import QPointF, Qt
 from python_qt_binding.QtGui import QKeySequence
 from python_qt_binding.QtWidgets import (
@@ -510,7 +511,7 @@ class EditorWindow(QWidget):
         event.accept()  # type: ignore[attr-defined]
 
     def errors(self) -> List[str]:
-        """Everything that would make the engine or the bringup refuse the theme."""
+        """Fast editor diagnostics; saving also runs the authoritative engine check."""
         found = problems(
             self._plan, self._points, self._sequences, self._walls,
         ) if self._plan is not None else []
@@ -538,6 +539,14 @@ class EditorWindow(QWidget):
             self._say('Non enregistré : ' + '; '.join(found or ['aucun thème']))
             return False
         folder = self._themes_dir / self._theme
+        problem = validate_theme(
+            self._config, folder, dump_points(self._points, self._walls),
+            render_tree(self._plan) if self._plan is not None else None,
+            self._sequences, self._removed_files,
+        )
+        if problem:
+            self._say('Non enregistré : ' + problem)
+            return False
         folder.mkdir(parents=True, exist_ok=True)
         (folder / 'points.yaml').write_text(
             dump_points(self._points, self._walls), encoding='utf-8',

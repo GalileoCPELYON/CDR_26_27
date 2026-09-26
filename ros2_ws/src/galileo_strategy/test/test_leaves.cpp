@@ -16,6 +16,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -45,6 +46,22 @@ PointTable demo_points()
     {{Side::kYellow, {kNoWall, kNoWall, 3}}, {Side::kBlue, {kNoWall, kNoWall, 2}}});
 }
 
+class FakeOperation : public Operation
+{
+public:
+  MotionStatus status() const override {return state;}
+  Failure failure() const override {return reason;}
+  void cancel() override
+  {
+    state = MotionStatus::kFailed;
+    reason = Failure::kStopped;
+    on_cancel();
+  }
+  MotionStatus state = MotionStatus::kRunning;
+  Failure reason = Failure::kNone;
+  std::function<void()> on_cancel = []() {};
+};
+
 class FakeRobot : public Robot
 {
 public:
@@ -52,78 +69,63 @@ public:
   double remaining() const override {return 100.0 - clock;}
   Side side() const override {return playing;}
   const PointTable & points() const override {return table;}
-  bool start_navigation(const Pose & target) override
+  OperationPtr start_navigation(const Pose & target) override
   {
     sent.push_back(target);
     return started();
   }
-  bool start_translation(double distance) override
+  OperationPtr start_translation(double distance) override
   {
     moves.push_back({"translate", distance});
     return started();
   }
-  bool start_rotation(double angle) override
+  OperationPtr start_rotation(double angle) override
   {
     moves.push_back({"rotate", angle});
     return started();
   }
-  bool start_recalibration(const Pose & approach, int wall) override
+  OperationPtr start_recalibration(const Pose & approach, int wall) override
   {
     sent.push_back(approach);
     walls.push_back(wall);
     return started();
   }
-  MotionStatus motion_status() const override {return status;}
-  Failure motion_failure() const override {return failure;}
-  void cancel_motion() override
-  {
-    ++cancels;
-    status = MotionStatus::kIdle;
-  }
   const ActuatorTable & actuators() const override {return actuator_table;}
-  bool start_actuator(const std::string & actuator, const std::string & position) override
+  OperationPtr start_actuator(const std::string & actuator, const std::string & position) override
   {
     actuator_moves.push_back({actuator, position});
-    actuator_statuses[actuator] = accept ? MotionStatus::kRunning : MotionStatus::kIdle;
-    return accept;
-  }
-  MotionStatus actuator_status(const std::string & actuator) const override
-  {
-    const auto found = actuator_statuses.find(actuator);
-    return found == actuator_statuses.end() ? MotionStatus::kIdle : found->second;
-  }
-  Failure actuator_failure(const std::string & actuator) const override
-  {
-    const auto found = actuator_failures.find(actuator);
-    return found == actuator_failures.end() ? Failure::kNone : found->second;
-  }
-  void cancel_actuator(const std::string & actuator) override
-  {
-    actuator_cancels.push_back(actuator);
-    actuator_statuses[actuator] = MotionStatus::kIdle;
+    if (!accept) {
+      return nullptr;
+    }
+    auto operation = std::make_shared<FakeOperation>();
+    operation->on_cancel = [this, actuator]() {actuator_cancels.push_back(actuator);};
+    actuator_operations[actuator] = operation;
+    return operation;
   }
 
   double clock = 0.0;
   Side playing = Side::kYellow;
   PointTable table = demo_points();
   bool accept = true;
-  MotionStatus status = MotionStatus::kIdle;
-  Failure failure = Failure::kNone;
+  std::shared_ptr<FakeOperation> motion;
   std::vector<Pose> sent;
   std::vector<std::pair<std::string, double>> moves;
   std::vector<int> walls;
   int cancels = 0;
   ActuatorTable actuator_table{{{"arm", {"up", "down"}}, {"vacuum", {"idle", "suction"}}}};
   std::vector<std::pair<std::string, std::string>> actuator_moves;
-  std::map<std::string, MotionStatus> actuator_statuses;
-  std::map<std::string, Failure> actuator_failures;
+  std::map<std::string, std::shared_ptr<FakeOperation>> actuator_operations;
   std::vector<std::string> actuator_cancels;
 
 private:
-  bool started()
+  OperationPtr started()
   {
-    status = accept ? MotionStatus::kRunning : MotionStatus::kIdle;
-    return accept;
+    if (!accept) {
+      return nullptr;
+    }
+    motion = std::make_shared<FakeOperation>();
+    motion->on_cancel = [this]() {++cancels;};
+    return motion;
   }
 };
 
@@ -155,7 +157,7 @@ TEST(NavigateTo, SendsThePoseOfItsSideAndFollowsTheRoute)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.sent.size(), 1u);
   EXPECT_DOUBLE_EQ(robot.sent[0].x, 2.1);
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
 }
 
@@ -166,7 +168,7 @@ TEST(NavigateTo, FailsOnAnyRouteThatDidNotArrive)
     BT::BehaviorTreeFactory factory;
     auto tree = tree_from("<NavigateTo target=\"tour_a\"/>", robot, factory);
     tree.tickOnce();
-    robot.status = outcome;
+    robot.motion->state = outcome;
     EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   }
   FakeRobot refused;
@@ -289,11 +291,11 @@ TEST(ReturnHome, AFailedStepIsSkippedAndTheTourGoesOn)
     "  <NavigateTo target=\"start\"/>"
     "</Sequence>", robot, factory);
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.status = MotionStatus::kFailed;
+  robot.motion->state = MotionStatus::kFailed;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.sent.size(), 2u) << "the next place, not home";
   EXPECT_DOUBLE_EQ(robot.sent[1].x, 0.4);
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.sent.size(), 3u);
   EXPECT_DOUBLE_EQ(robot.sent[2].x, 0.25) << "then home";
@@ -321,7 +323,7 @@ TEST(Translate, SendsItsDistanceOnEitherSide)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.moves.size(), 1u);
   EXPECT_DOUBLE_EQ(robot.moves[0].second, -0.1);
-  robot.status = MotionStatus::kFailed;
+  robot.motion->state = MotionStatus::kFailed;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
 }
 
@@ -335,7 +337,7 @@ TEST(Rotate, BlueTurnsTheOtherWay)
     tree.tickOnce();
     ASSERT_EQ(robot.moves.size(), 1u);
     EXPECT_DOUBLE_EQ(robot.moves[0].second, side == Side::kBlue ? -1.5 : 1.5);
-    robot.status = MotionStatus::kSucceeded;
+    robot.motion->state = MotionStatus::kSucceeded;
     EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
   }
 }
@@ -438,9 +440,9 @@ TEST(Playbook, PlaysASequenceAloneAtTheGivenPlaceOfItsSide)
   ASSERT_EQ(playbook.sequences().size(), 1u);
   auto tree = playbook.sequence_tree("GoAndBack", {{"place", "tour_a"}});
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
   ASSERT_EQ(robot.sent.size(), 2u);
   EXPECT_DOUBLE_EQ(robot.sent[0].x, 2.1);
@@ -569,7 +571,7 @@ TEST(MoveActuator, MovesTheActuatorAndFollowsItsVerdict)
   ASSERT_EQ(robot.actuator_moves.size(), 1u);
   EXPECT_EQ(robot.actuator_moves[0], (std::pair<std::string, std::string>{"arm", "down"}));
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.actuator_statuses["arm"] = MotionStatus::kSucceeded;
+  robot.actuator_operations["arm"]->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(robot.cancels, 0) << "an actuator never touches the motion";
 }
@@ -583,7 +585,7 @@ TEST(MoveActuator, FailsWhenRefusedOrNotReached)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   robot.accept = true;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
-  robot.actuator_statuses["arm"] = MotionStatus::kFailed;
+  robot.actuator_operations["arm"]->state = MotionStatus::kFailed;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
 }
 
@@ -721,18 +723,18 @@ TEST(MotionLeaf, ReportsWhyItEndedOnTheMatchBlackboard)
   BT::BehaviorTreeFactory factory;
   auto tree = tree_from("<NavigateTo target=\"tour_a\"/>", robot, factory);
   tree.tickOnce();
-  robot.status = MotionStatus::kFailed;
-  robot.failure = Failure::kBlocked;
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kBlocked;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   EXPECT_EQ(last_failure(tree), "blocked");
   tree.tickOnce();
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
   EXPECT_EQ(last_failure(tree), "none");
   // A failure whose cause went missing is never read as none.
   tree.tickOnce();
-  robot.status = MotionStatus::kFailed;
-  robot.failure = Failure::kNone;
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kNone;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   EXPECT_EQ(last_failure(tree), "fault");
 }
@@ -754,8 +756,8 @@ TEST(MoveActuator, ReportsWhyItEnded)
   BT::BehaviorTreeFactory factory;
   auto tree = tree_from("<MoveActuator actuator=\"arm\" position=\"down\"/>", robot, factory);
   tree.tickOnce();
-  robot.actuator_statuses["arm"] = MotionStatus::kFailed;
-  robot.actuator_failures["arm"] = Failure::kBlocked;
+  robot.actuator_operations["arm"]->state = MotionStatus::kFailed;
+  robot.actuator_operations["arm"]->reason = Failure::kBlocked;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   EXPECT_EQ(last_failure(tree), "blocked");
 }
@@ -768,15 +770,15 @@ TEST(FailedBecause, MatchesOnlyTheReasonOfTheLastFailure)
     "<Sequence><ForceSuccess><NavigateTo target=\"tour_a\"/></ForceSuccess>"
     "<FailedBecause reason=\"blocked\"/></Sequence>", robot, factory);
   tree.tickOnce();
-  robot.status = MotionStatus::kFailed;
-  robot.failure = Failure::kTimeout;
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kTimeout;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   tree.tickOnce();
-  robot.status = MotionStatus::kFailed;
-  robot.failure = Failure::kBlocked;
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kBlocked;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
   tree.tickOnce();
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE) << "a success clears the failure";
 }
 
@@ -818,13 +820,13 @@ TEST(FailedBecause, ABlockedPlaceIsTriedAgainARefusedOneIsNot)
   BT::BehaviorTreeFactory factory;
   auto tree = tree_from(retry, robot, factory);
   tree.tickOnce();
-  robot.status = MotionStatus::kFailed;
-  robot.failure = Failure::kBlocked;
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kBlocked;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING) << "waiting for the way to clear";
   robot.clock = 1.0;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   EXPECT_EQ(robot.sent.size(), 2u);
-  robot.status = MotionStatus::kSucceeded;
+  robot.motion->state = MotionStatus::kSucceeded;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
 
   FakeRobot refused;
@@ -849,8 +851,8 @@ TEST(FailedBecause, AFailureInsideASequenceReachesItsCaller)
     "<BehaviorTree ID=\"Go\"><NavigateTo target=\"{place}\"/></BehaviorTree>"
     "</root>");
   tree.tickOnce();
-  robot.status = MotionStatus::kFailed;
-  robot.failure = Failure::kTimeout;
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kTimeout;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
 }
 
@@ -918,6 +920,46 @@ TEST(Playbook, AFlagReadThatNothingSetsStopsTheStartup)
         "typo.xml", main_tree("<Sequence><SubTree ID=\"Grab\"/><FlagIs flag=\"holdin\"/>"
         "</Sequence>")),
       {grab}, demo_points()));
+}
+
+TEST(MoveActuator, EachLeafKeepsItsOwnResultAndCancellation)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto first = tree_from("<MoveActuator actuator=\"arm\" position=\"up\"/>", robot, factory);
+  auto second = factory.createTreeFromText(
+    "<root BTCPP_format=\"4\">" + main_tree(
+      "<MoveActuator actuator=\"arm\" position=\"down\"/>") + "</root>");
+  EXPECT_EQ(first.tickOnce(), BT::NodeStatus::RUNNING);
+  const auto original = robot.actuator_operations.at("arm");
+  EXPECT_EQ(second.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.actuator_operations.at("arm")->state = MotionStatus::kSucceeded;
+  EXPECT_EQ(first.tickOnce(), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(second.tickOnce(), BT::NodeStatus::SUCCESS);
+  first.haltTree();
+  EXPECT_EQ(original->reason, Failure::kStopped);
+  EXPECT_EQ(robot.actuator_operations.at("arm")->state, MotionStatus::kSucceeded);
+}
+
+TEST(Playbook, RejectsConflictingParallelResourcesIncludingNestedBranches)
+{
+  Files files;
+  FakeRobot robot;
+  const auto build = [&](const std::string & body) {
+      Playbook(&robot, files.write("tree.xml", main_tree(body)), {}, demo_points());
+    };
+  EXPECT_ANY_THROW(build(
+      "<Parallel success_count=\"2\" failure_count=\"1\">"
+      "<MoveActuator actuator=\"arm\" position=\"up\"/>"
+      "<Sequence><Wait seconds=\"1\"/><MoveActuator actuator=\"arm\" position=\"down\"/>"
+      "</Sequence></Parallel>"));
+  EXPECT_ANY_THROW(build(
+      "<Parallel success_count=\"2\" failure_count=\"1\">"
+      "<NavigateTo target=\"tour_a\"/><Translate distance=\"0.1\"/></Parallel>"));
+  EXPECT_NO_THROW(build(
+      "<Parallel success_count=\"2\" failure_count=\"1\">"
+      "<NavigateTo target=\"tour_a\"/><MoveActuator actuator=\"arm\" position=\"up\"/>"
+      "</Parallel>"));
 }
 
 }  // namespace

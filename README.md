@@ -603,11 +603,13 @@ réordonne les étapes en les glissant (double-clic sur une attente pour en
 changer la durée), le lieu et la marge de retour, et une barre de temps sur
 les 100 s : étapes, retour (vert, orange si c'est juste, rouge si c'est trop
 tard) et instant où l'arbre abandonne le tour faute de temps. Une étape ratée
-(un adversaire sur le chemin) est sautée : le tour continue avec la suivante. **Enregistrer** refuse tout ce
-que le bringup refuserait ; quitter ou changer de thème demande avant de
-perdre des modifications. Un arbre écrit à la main n'est pas réécrit : seuls
-ses lieux se modifient, l'arbre se retouche dans Groot2. Le bringup lit la
-copie installée des thèmes : l'éditeur y recopie aussi chaque enregistrement
+(un adversaire sur le chemin) est sautée : le tour continue avec la suivante.
+**Enregistrer** fait valider une copie temporaire du thème par le moteur C++
+avant de modifier les sources ; quitter ou changer de thème demande avant de
+perdre des modifications. Un arbre dont la structure complète n'est pas
+représentable dans l'éditeur n'est pas réécrit : seuls ses lieux se modifient, l'arbre se retouche dans Groot2.
+Cela inclut les attributs supplémentaires et les anciennes variantes qui
+traitaient autrement les échecs. Le bringup lit la copie installée des thèmes : l'éditeur y recopie aussi chaque enregistrement
 quand l'espace de travail est construit, si bien que relancer le bringup
 suffit ; sinon, reconstruire `galileo_strategy`.
 
@@ -636,7 +638,8 @@ L'onglet **Séquences** écrit les séquences sans Groot2 :
   **+ Se recaler**, **+ Actionneur** et **+ Drapeau** ajoutent une action après
   celle sélectionnée. Un double-clic modifie une action.
 - **En même temps que la précédente** lance une action avec celle d'avant,
-  par exemple lever le bras pendant le trajet ; elle s'affiche avec `∥`.
+  par exemple lever le bras pendant le trajet ; elle s'affiche avec `∥`. Deux
+  déplacements ou deux commandes du même actionneur en parallèle sont refusés.
 - Les paramètres sont les lieux que l'appel donnera ; dans une action, un
   paramètre s'écrit `{place}`.
 

@@ -1325,3 +1325,49 @@ numérique (niveau, nombre) passe aujourd'hui par une position nommée
 d'actionneur ou une séquence dédiée. La barre de temps suppose que tout
 réussit au premier essai. La route de l'écran opérateur montre une seule fois
 un lieu réessayé.
+
+
+---
+
+## ADR-037 — Commandes de stratégie identifiées et arrêt confirmé
+
+**Décision.** Chaque feuille de mouvement ou d'actionneur possède une opération
+qui conserve son propre résultat et sa propre annulation. Le client C++ partage
+un seul cycle de vie pour toutes les actions : envoi, acceptation, résultat,
+annulation et confirmation terminale. Les budgets d'acceptation, de résultat et
+d'arrêt utilisent l'horloge monotone et sont configurés dans `strategy.yaml`.
+
+Une ressource est soit le déplacement du robot, soit un actionneur nommé. Deux
+branches parallèles susceptibles de commander la même ressource sont refusées
+au chargement du thème, y compris à travers les sous-arbres. Le client refuse
+également une commande concurrente à l'exécution. Une commande suivant une
+annulation peut attendre la confirmation terminale de sa devancière ; elle
+n'est pas envoyée avant cette confirmation.
+
+`RunSequence` attend la terminaison de ses enfants avant d'annoncer une
+annulation ou une fin. Si le budget d'arrêt expire, il répond `FAILED` avec un
+arrêt non confirmé ; la ressource reste indisponible. Une réponse tardive peut
+réconcilier cet arrêt, mais ne réécrit jamais le verdict déjà communiqué. Une
+acceptation tardive déclenche encore l'annulation du goal accepté. Sans réponse
+terminale, il faut rétablir le transport et confirmer l'arrêt ou redémarrer la
+pile ; relancer simplement une séquence ne libère pas la ressource.
+
+**Raisons.** Un état global par actionneur confondait le résultat de deux
+commandes. Une demande d'annulation acquittée ne prouve pas que le robot a fini
+de s'arrêter. Les mêmes garanties doivent s'appliquer aux déplacements et aux
+actionneurs, sans dépendre de l'ordre des callbacks ni d'une horloge simulée.
+
+**Alternatives rejetées.** Remplacer silencieusement la commande précédente ;
+libérer une ressource après un délai sans résultat terminal ; suivre chaque
+transport avec une copie différente de la logique d'annulation.
+
+**Éditeur et validation.** Le XML reste la source du comportement. L'éditeur
+ne réécrit un arbre ou une séquence que si le document complet correspond à ce
+que son modèle peut générer : éléments, attributs, ordre et commentaires
+internes. Toute extension non représentée reste en lecture seule. Les anciens
+arbres dont les échecs n'étaient pas ignorés ne sont pas migrés silencieusement.
+Avant d'enregistrer, une copie temporaire du thème complet passe par le même
+`Playbook` C++ que le robot (`strategy --validate-only`). Les vérifications Python
+servent aux diagnostics immédiats ; le moteur décide de la validité finale,
+y compris pour les XML conservés tels quels. Un refus ou une validation
+indisponible laisse les fichiers sources inchangés.

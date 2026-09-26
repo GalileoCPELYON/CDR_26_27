@@ -14,8 +14,12 @@
 
 #include <regex>
 #include <string>
+#include <functional>
+#include <set>
 #include <vector>
 
+#include "behaviortree_cpp/control_node.h"
+#include "behaviortree_cpp/decorator_node.h"
 #include "galileo_strategy/failures.hpp"
 #include "galileo_strategy/leaves.hpp"
 
@@ -91,12 +95,13 @@ BT::PortsList MotionLeaf::with_reason(BT::PortsList ports)
 
 BT::NodeStatus MotionLeaf::onStart()
 {
-  return begin() ? BT::NodeStatus::RUNNING : report(*this, Failure::kRefused);
+  operation_ = begin();
+  return operation_ ? BT::NodeStatus::RUNNING : report(*this, Failure::kRefused);
 }
 
 BT::NodeStatus MotionLeaf::onRunning()
 {
-  switch (robot_->motion_status()) {
+  switch (operation_->status()) {
     case MotionStatus::kRunning:
       return BT::NodeStatus::RUNNING;
     case MotionStatus::kSucceeded:
@@ -104,13 +109,15 @@ BT::NodeStatus MotionLeaf::onRunning()
     default:
       // A blank, refused, blocked or preempted motion is a failure the tree
       // handles, never an arrival (ADR-023).
-      return report(*this, known(robot_->motion_failure()));
+      return report(*this, known(operation_->failure()));
   }
 }
 
 void MotionLeaf::onHalted()
 {
-  robot_->cancel_motion();
+  if (operation_) {
+    operation_->cancel();
+  }
 }
 
 BT::PortsList NavigateTo::providedPorts()
@@ -118,11 +125,11 @@ BT::PortsList NavigateTo::providedPorts()
   return with_reason({BT::InputPort<std::string>("target", "named place of the theme")});
 }
 
-bool NavigateTo::begin()
+OperationPtr NavigateTo::begin()
 {
   const auto target = required_input<std::string>(*this, "target");
   const auto pose = robot_->points().find(robot_->side(), target);
-  return pose && robot_->start_navigation(*pose);
+  return pose ? robot_->start_navigation(*pose) : nullptr;
 }
 
 BT::PortsList Translate::providedPorts()
@@ -130,7 +137,7 @@ BT::PortsList Translate::providedPorts()
   return with_reason({BT::InputPort<double>("distance", "m, + forward, - backward")});
 }
 
-bool Translate::begin()
+OperationPtr Translate::begin()
 {
   return robot_->start_translation(required_input<double>(*this, "distance"));
 }
@@ -140,7 +147,7 @@ BT::PortsList Rotate::providedPorts()
   return with_reason({BT::InputPort<double>("angle", "rad, counterclockwise for yellow")});
 }
 
-bool Rotate::begin()
+OperationPtr Rotate::begin()
 {
   const auto angle = required_input<double>(*this, "angle");
   // Blue plays the mirror image of yellow across the table's middle: a
@@ -155,13 +162,13 @@ BT::PortsList Recalibrate::providedPorts()
     {BT::InputPort<std::string>("target", "named place that names its edge")});
 }
 
-bool Recalibrate::begin()
+OperationPtr Recalibrate::begin()
 {
   const auto target = required_input<std::string>(*this, "target");
   const auto side = robot_->side();
   const auto pose = robot_->points().find(side, target);
   const auto wall = robot_->points().wall(side, target);
-  return pose && wall && robot_->start_recalibration(*pose, *wall);
+  return pose && wall ? robot_->start_recalibration(*pose, *wall) : nullptr;
 }
 
 MoveActuator::MoveActuator(
@@ -179,28 +186,31 @@ BT::PortsList MoveActuator::providedPorts()
 
 BT::NodeStatus MoveActuator::onStart()
 {
-  actuator_ = required_input<std::string>(*this, "actuator");
+  const auto actuator = required_input<std::string>(*this, "actuator");
   const auto position = required_input<std::string>(*this, "position");
-  return robot_->start_actuator(actuator_, position) ?
+  operation_ = robot_->start_actuator(actuator, position);
+  return operation_ ?
          BT::NodeStatus::RUNNING : report(*this, Failure::kRefused);
 }
 
 BT::NodeStatus MoveActuator::onRunning()
 {
-  switch (robot_->actuator_status(actuator_)) {
+  switch (operation_->status()) {
     case MotionStatus::kRunning:
       return BT::NodeStatus::RUNNING;
     case MotionStatus::kSucceeded:
       return report(*this, Failure::kNone);
     default:
       // Refused, blocked, interrupted or replaced: never a success (ADR-023).
-      return report(*this, known(robot_->actuator_failure(actuator_)));
+      return report(*this, known(operation_->failure()));
   }
 }
 
 void MoveActuator::onHalted()
 {
-  robot_->cancel_actuator(actuator_);
+  if (operation_) {
+    operation_->cancel();
+  }
 }
 
 FailedBecause::FailedBecause(const std::string & name, const BT::NodeConfig & config)
@@ -462,6 +472,39 @@ std::vector<std::string> targets_without_wall(
     }
   }
   return found;
+}
+
+std::vector<std::string> conflicting_resources(BT::Tree & tree)
+{
+  std::set<std::string> conflicts;
+  std::function<std::set<std::string>(BT::TreeNode *)> visit =
+    [&](BT::TreeNode * node) -> std::set<std::string> {
+      if (dynamic_cast<MotionLeaf *>(node)) {
+        return {"motion"};
+      }
+      if (dynamic_cast<MoveActuator *>(node)) {
+        return {"actuator/" + required_input<std::string>(*node, "actuator")};
+      }
+      if (auto * control = dynamic_cast<BT::ControlNode *>(node)) {
+        std::set<std::string> resources;
+        const bool parallel = node->registrationName() == "Parallel" ||
+          node->registrationName() == "ParallelAll";
+        for (auto * child : control->children()) {
+          for (const auto & resource : visit(child)) {
+            if (!resources.insert(resource).second && parallel) {
+              conflicts.insert(resource);
+            }
+          }
+        }
+        return resources;
+      }
+      if (auto * decorator = dynamic_cast<BT::DecoratorNode *>(node)) {
+        return visit(decorator->child());
+      }
+      return {};
+    };
+  visit(tree.rootNode());
+  return {conflicts.begin(), conflicts.end()};
 }
 
 }  // namespace galileo_strategy

@@ -193,3 +193,30 @@ def test_a_flag_a_sequence_raises_opens_a_later_step() -> None:
     assert problems(plan, PLACES, {'Grab': grab}, WALLS) == []
     timing = estimate(plan, PLACES, START, MOTION, 100.0, {'Grab': grab})
     assert timing.skipped == (2,)
+
+
+@pytest.mark.parametrize('before, after', [
+    ('actuator="arm" position="down"', 'actuator="arm" position="down" _skipIf="true"'),
+    ('<Sequence>', '<Sequence name="keep_this_name">'),
+    ('<Sequence>', '<Sequence><!-- keep this note -->'),
+    ('<input_port name="place"/>', '<input_port name="place" default="start"/>'),
+    ('</root>', '<include path="extra.xml"/></root>'),
+])
+def test_partially_understood_sequences_stay_callable_but_read_only(
+    before: str, after: str,
+) -> None:
+    text = render_sequence(PICK)
+    assert before in text
+    (read,) = parse_sequences(text.replace(before, after, 1))
+    assert read.name == PICK.name
+    assert read.parameters == PICK.parameters
+    assert not read.editable
+
+
+def test_parallel_commands_on_the_same_actuator_are_refused() -> None:
+    sequence = Sequence('Conflict', actions=[
+        Action(Kind.ACTUATOR, actuator='arm', position='up'),
+        Action(Kind.ACTUATOR, actuator='arm', position='down', with_previous=True),
+    ])
+    assert any('même actionneur' in error for error in sequence_problems(
+        sequence, PLACES, WALLS, ACTUATORS))
