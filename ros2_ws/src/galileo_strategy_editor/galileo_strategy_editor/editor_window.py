@@ -52,6 +52,7 @@ from galileo_strategy_editor.theme import (
     estimate,
     flags_raised,
     HOME_DEFAULT,
+    load_anchors,
     load_points,
     load_walls,
     map_steps,
@@ -109,7 +110,9 @@ HINTS = {
 }
 UNDO_DEPTH = 100
 
-Snapshot = Tuple[Dict[str, Pose], Optional[Plan], str, Dict[str, Sequence], Set[str]]
+Snapshot = Tuple[
+    Dict[str, Pose], Dict[str, str], Dict[str, str], Optional[Plan], str,
+    Dict[str, Sequence], Set[str]]
 # Where each kind of action is added from, in the sequences tab.
 ACTION_BUTTONS = (
     (Kind.GO, '+ Aller'), (Kind.WAIT, '+ Attendre'), (Kind.TRANSLATE, '+ Avancer / reculer'),
@@ -130,6 +133,8 @@ class EditorWindow(QWidget):
         self._points: Dict[str, Pose] = {}
         # Edges some places recalibrate against (ADR-032): kept, not edited here.
         self._walls: Dict[str, str] = {}
+        # Map element each place serves (game_map, field.yaml), by its yellow name.
+        self._anchors: Dict[str, str] = {}
         self._plan: Optional[Plan] = Plan()
         # Sequences of the theme by name, and editor-made files to delete on save.
         self._sequences: Dict[str, Sequence] = {}
@@ -175,6 +180,13 @@ class EditorWindow(QWidget):
         self.grid_box = QComboBox()
         self.grid_box.addItems([label for label, _ in GRIDS])
         self.mirror_box = QCheckBox('Montrer le côté bleu')
+        self.layout_box = QCheckBox(
+            'Plan initial · zones et pierres nominales — '
+            + self._config.field.game_map.rules_version)
+        self.layout_box.setChecked(True)
+        self.layout_box.setToolTip(
+            'Contours issus du règlement. Les pierres en pointillés sont des positions '
+            'initiales supposées, pas des obstacles détectés.')
         self.undo_button = QPushButton('Annuler')
         self.redo_button = QPushButton('Rétablir')
         self.duplicate_button = QPushButton('Dupliquer')
@@ -182,8 +194,12 @@ class EditorWindow(QWidget):
         self.turn_right_button = QPushButton('↻ 15°')
         self.delete_place_button = QPushButton('Supprimer')
         self.status = QLabel()
-        self.places = QTableWidget(0, 4)
-        self.places.setHorizontalHeaderLabels(['Lieu', 'x (m)', 'y (m)', 'cap (°)'])
+        self.places = QTableWidget(0, 5)
+        self.places.setHorizontalHeaderLabels(
+            ['Lieu', 'x (m)', 'y (m)', 'cap (°)', 'Élément de la carte'])
+        self.places.horizontalHeaderItem(4).setToolTip(
+            'Élément du plan réglementaire que sert le lieu (game_map de field.yaml), '
+            'désigné par son nom côté jaune ; vide pour un simple point de passage.')
         self.places.horizontalHeader().setStretchLastSection(True)
         self.places.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.steps = QListWidget()
@@ -250,6 +266,7 @@ class EditorWindow(QWidget):
         left = QVBoxLayout()
         left.addLayout(tools)
         left.addWidget(self.canvas, 1)
+        left.addWidget(self.layout_box)
         left.addWidget(self.status)
         top = QHBoxLayout()
         top.addWidget(self.theme_box, 1)
@@ -344,6 +361,7 @@ class EditorWindow(QWidget):
         self.add_button.clicked.connect(lambda: self.set_mode(Mode.ADD))
         self.grid_box.currentIndexChanged.connect(self._set_grid)
         self.mirror_box.toggled.connect(lambda _: self.refresh())
+        self.layout_box.toggled.connect(self.canvas.set_initial_layout_visible)
         self.undo_button.clicked.connect(self.undo)
         self.redo_button.clicked.connect(self.redo)
         self.duplicate_button.clicked.connect(self.duplicate_selected)
@@ -455,6 +473,7 @@ class EditorWindow(QWidget):
         folder = self._themes_dir / name
         text = (folder / 'points.yaml').read_text(encoding='utf-8')
         self._points, self._walls = load_points(text), load_walls(text)
+        self._anchors = load_anchors(text)
         tree = folder / 'tree.xml'
         self._plan = parse_tree(tree.read_text(encoding='utf-8')) if tree.is_file() else Plan()
         self._sequences, self._removed_files = {}, set()
@@ -476,7 +495,7 @@ class EditorWindow(QWidget):
         if (self._themes_dir / name).exists() or self.theme_box.findText(name) >= 0:
             return f'le thème « {name} » existe déjà'
         self._theme, self._points, self._plan = name, {}, Plan()
-        self._walls = {}
+        self._walls, self._anchors = {}, {}
         self._sequences, self._removed_files, self._sequence = {}, set(), ''
         self._selected, self._dirty = '', True
         self._undo.clear()
@@ -524,7 +543,8 @@ class EditorWindow(QWidget):
             return found
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'points.yaml'
-            path.write_text(dump_points(self._points, self._walls), encoding='utf-8')
+            path.write_text(
+                dump_points(self._points, self._walls, self._anchors), encoding='utf-8')
             try:
                 # The same check the bringup runs: schema, names, turning room.
                 self._config.strategy_parameters(str(path))
@@ -540,7 +560,7 @@ class EditorWindow(QWidget):
             return False
         folder = self._themes_dir / self._theme
         problem = validate_theme(
-            self._config, folder, dump_points(self._points, self._walls),
+            self._config, folder, dump_points(self._points, self._walls, self._anchors),
             render_tree(self._plan) if self._plan is not None else None,
             self._sequences, self._removed_files,
         )
@@ -549,7 +569,7 @@ class EditorWindow(QWidget):
             return False
         folder.mkdir(parents=True, exist_ok=True)
         (folder / 'points.yaml').write_text(
-            dump_points(self._points, self._walls), encoding='utf-8',
+            dump_points(self._points, self._walls, self._anchors), encoding='utf-8',
         )
         if self._plan is not None:
             (folder / 'tree.xml').write_text(render_tree(self._plan), encoding='utf-8')
@@ -619,7 +639,8 @@ class EditorWindow(QWidget):
 
     def _snapshot(self) -> Snapshot:
         return (
-            dict(self._points), copy.deepcopy(self._plan), self._selected,
+            dict(self._points), dict(self._walls), dict(self._anchors),
+            copy.deepcopy(self._plan), self._selected,
             copy.deepcopy(self._sequences), set(self._removed_files),
         )
 
@@ -630,8 +651,9 @@ class EditorWindow(QWidget):
         self._redo.clear()
 
     def _restore(self, snapshot: Snapshot) -> None:
-        points, plan, self._selected, sequences, removed = snapshot
+        points, walls, anchors, plan, self._selected, sequences, removed = snapshot
         self._points, self._plan = dict(points), copy.deepcopy(plan)
+        self._walls, self._anchors = dict(walls), dict(anchors)
         self._sequences, self._removed_files = copy.deepcopy(sequences), set(removed)
         if self._sequence not in self._sequences:
             self._sequence = next(iter(self._sequences), '')
@@ -674,9 +696,19 @@ class EditorWindow(QWidget):
         return f'{stem}_{index}'
 
     def add_place(self, x: float, y: float) -> str:
-        """Add a place at a table point, facing +x, and select it."""
+        """
+        Add a place at a table point, facing +x, and select it.
+
+        On an element of the rules' map, the place serves it and takes its
+        name: the map stays the one source of element names.
+        """
         self._checkpoint()
-        name = self._free_name('place')
+        element = self._config.field.game_map.element_at((x, y))
+        if element is None:
+            name = self._free_name('place')
+        else:
+            name = element if element not in self._points else self._free_name(element)
+            self._anchors[name] = element
         self._points[name] = Pose(x, y, 0.0)
         self._changed(select=name)
         return name
@@ -689,6 +721,8 @@ class EditorWindow(QWidget):
         pose = self._points[self._selected]
         name = self._free_name(re.sub(r'_\d+$', '', self._selected))
         self._points[name] = Pose(pose.x + 0.1, pose.y, pose.theta)
+        if self._selected in self._anchors:
+            self._anchors[name] = self._anchors[self._selected]
         self._changed(select=name)
         return name
 
@@ -728,6 +762,8 @@ class EditorWindow(QWidget):
             return
         self._checkpoint()
         del self._points[name]
+        self._walls.pop(name, None)
+        self._anchors.pop(name, None)
         if self._plan is not None:
             self._map_steps(
                 lambda plain: None if plain.target == name or name in plain.given.values()
@@ -746,6 +782,8 @@ class EditorWindow(QWidget):
         self._points = {new if key == old else key: pose for key, pose in self._points.items()}
         if old in self._walls:
             self._walls[new] = self._walls.pop(old)
+        if old in self._anchors:
+            self._anchors[new] = self._anchors.pop(old)
         if self._plan is not None:
             self._map_steps(lambda plain: _renamed(plain, old, new))
             if self._plan.home == old:
@@ -758,6 +796,18 @@ class EditorWindow(QWidget):
                 ]
         self._changed(select=new)
         return None
+
+    def set_anchor(self, name: str, element: str) -> None:
+        """Link a place to a map element, or unlink it with an empty name."""
+        if name not in self._points or element == self._anchors.get(name, ''):
+            return
+        self._checkpoint()
+        if element:
+            # The loader refuses an unknown element or a name not after it.
+            self._anchors[name] = element
+        else:
+            self._anchors.pop(name, None)
+        self._changed(select=name)
 
     def _select(self, name: str) -> None:
         self._selected = name
@@ -797,6 +847,9 @@ class EditorWindow(QWidget):
             if problem:
                 self._say(problem)
                 self.refresh()
+            return
+        if item.column() == 4:
+            self.set_anchor(name, text)
             return
         try:
             value = float(text.replace(',', '.'))
@@ -1181,7 +1234,7 @@ class EditorWindow(QWidget):
 
     def _ask_new_sequence(self) -> None:
         name, accepted = QInputDialog.getText(
-            self, 'Nouvelle séquence', 'Nom (ex. PickUp) :')
+            self, 'Nouvelle séquence', 'Nom (ex. TakeStone) :')
         if accepted:
             self._say(self.new_sequence(str(name).strip()) or '')
 
@@ -1275,7 +1328,8 @@ class EditorWindow(QWidget):
     def _fill_places(self) -> None:
         self.places.setRowCount(len(self._points))
         for row, (name, pose) in enumerate(self._points.items()):
-            values = [name, f'{pose.x:.3f}', f'{pose.y:.3f}', f'{math.degrees(pose.theta):.1f}']
+            values = [name, f'{pose.x:.3f}', f'{pose.y:.3f}', f'{math.degrees(pose.theta):.1f}',
+                      self._anchors.get(name, '')]
             for column, text in enumerate(values):
                 self.places.setItem(row, column, QTableWidgetItem(text))
             if name == self._selected:

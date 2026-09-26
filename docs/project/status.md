@@ -7,6 +7,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 
 - Contrats ROS 2 v0.2 pour les quatre actions de mouvement, la navigation,
   l’e-stop logiciel, les résultats communs et l’état du HAL.
+- **Carte initiale du jeu** (ADR-039) : zones nommées et 30 pierres nominales
+  dans `field.yaml` v3, provenance explicite, validation géométrique et symétrie.
+  Surimpression commune dans l'éditeur et dans Outils → Carte de l'écran,
+  activable indépendamment des trajets. Aucun état observé ni collision n'en
+  découle encore ; détails dans la [référence de carte](../reference/field-map.md).
+  Les lieux des thèmes qui servent un élément en portent le nom, vérifié au
+  chargement (`at:`, ADR-040).
 - Modèle Gazebo provisoire généré depuis la configuration mécanique validée.
 - **HAL en deux couches** (ADR-034) : `galileo_hal_core` sert le contrat une
   seule fois (lease, permissions, admission, e-stop, supervision, pose REP-105,
@@ -81,7 +88,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   **provisoires** (`arm`, `vacuum`) en attendant des mécanismes adaptés au thème
   2027. Acceptation
   Gazebo : atteint, commandé, état publié sur `actuators/state`, refus,
-  préemption, arrêt d'urgence en route, refus armé, séquence `PickUp`.
+  préemption, arrêt d'urgence en route, refus armé, séquence `TakeStone`.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en
@@ -109,16 +116,24 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   baissés, réessayer quand elle est bloquée, être remplacée par une autre, et
   lever ou baisser des drapeaux en cas de réussite ; une séquence lève ou
   baisse un drapeau (`SetFlag`). Un drapeau lu que rien n'écrit arrête le
-  démarrage. Le thème `demo` en utilise quelques-unes.
-  Thème `demo` : un tour de trois lieux puis retour dans la salle du trône.
+  démarrage. Le thème `towers` en utilise quelques-unes.
+  Thème `towers` : scénario plausible de construction de Camelot (thème E.1),
+  sur actionneurs encore provisoires : prendre une pierre dans une carrière
+  (`TakeStone`), la dresser sur une tour du château (`BuildTower`), quatre fois,
+  carrière centrale réessayée si bloquée puis remplacée par une autre ;
+  drapeau `stone_held` pour ne prendre une pierre que les mains vides et
+  reposer celle qui n'a pas pu l'être ; retour par la porte avant la salle du
+  trône, marge de 20 s. Estimation optimiste : retour vers 59 s. Aucun point
+  n'est compté ni supposé.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
   (`strategy/select`), jamais une fois armé.
   **Séquences** (ADR-031) : sous-arbres paramétrés par des lieux, rangés dans
   `themes/<thème>/sequences/`, appelables depuis `tree.xml` et validés au
   démarrage ; `strategy/run_sequence` en joue une seule pendant la
-  préparation. Thème `demo` : séquences `GoAndBack(place)`, `PickUp(place)` et `WallRecalibration(place)`. Acceptation
-  Gazebo : lieu inconnu refusé, `GoAndBack` jouée jusqu'à `tour_a` et
+  préparation. Thème `towers` : séquences `BuildTower(place)`, `GoAndBack(place)`,
+  `TakeStone(place)` et `WallRecalibration(place)`. Acceptation
+  Gazebo : lieu inconnu refusé, `GoAndBack` jouée jusqu'à `quarry_center_south` et
   retour, séquence refusée une fois armé.
   **Petits mouvements et recalage en match** (ADR-032) : feuilles `Translate`
   et `Rotate` relayées par la navigation sous sa lease, `Recalibrate` depuis
@@ -237,7 +252,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
-| Géométrie du jeu 2027 | Texture visuelle présente, mais pas de carrières, pierres ou zones réglementaires dans la carte utilisée par la navigation ou les collisions Gazebo | Phase 5, avant stratégie de jeu réelle |
+| Exploitation de la carte 2027 | Géométrie initiale et affichage disponibles ; navigation et collisions Gazebo ne la consomment pas encore | Phase 5, avant stratégie de jeu réelle |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'obstacle | La route est une ligne droite ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
@@ -302,9 +317,9 @@ Gazebo.
 
 Les dimensions de table, la pose de départ, la salle du trône et les
 accostages de la séquence de départ vivent dans `field.yaml`, relevés sur le plan
-du règlement bêta 0.4. La géométrie des carrières, remparts, douves et pierres
-n'y est pas encore représentée : la simulation et la navigation ne jouent pas
-encore le thème. Voir la [revue du règlement](../reference/reglement-2027.md). La
+du règlement bêta 0.4. La section `game_map` décrit aussi les marquages et
+les pierres initiales avec leurs sources et hypothèses. La simulation physique
+et la navigation ne les exploitent pas encore. Voir la [revue du règlement](../reference/reglement-2027.md). La
 géométrie du châssis, des roues motrices, des roues d’odométrie et des capteurs
 vit dans `robot.yaml` ; la distance de contact du recalage y est explicite
 (`footprint.front_contact_offset`) et n’est répétée nulle part. Les cotes tirées

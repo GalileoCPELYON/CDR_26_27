@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<!--
+  Written by galileo_strategy_editor: the tour plays while more than
+  20 s remain, a step that fails being skipped; then back to
+  "start" (2027 rules, E.3: the robot ends stopped inside the throne room).
+-->
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Fallback name="tour_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="20"/>
+          <Sequence name="tour">
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stone_held" value="false"/>
+                <SubTree ID="TakeStone" place="quarry_south_outer"/>
+                <SetFlag flag="stone_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stone_held"/>
+                <SubTree ID="BuildTower" place="tower_south"/>
+                <SetFlag flag="stone_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stone_held" value="false"/>
+                <Fallback>
+                  <SubTree ID="TakeStone" place="quarry_center_south"/>
+                  <Sequence>
+                    <FailedBecause reason="blocked"/>
+                    <Wait seconds="2"/>
+                    <SubTree ID="TakeStone" place="quarry_center_south"/>
+                  </Sequence>
+                  <SubTree ID="TakeStone" place="quarry_south_inner"/>
+                </Fallback>
+                <SetFlag flag="stone_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stone_held"/>
+                <SubTree ID="BuildTower" place="tower_south_front"/>
+                <SetFlag flag="stone_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="40"/>
+                <FlagIs flag="stone_held" value="false"/>
+                <SubTree ID="TakeStone" place="quarry_north_inner"/>
+                <SetFlag flag="stone_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stone_held"/>
+                <SubTree ID="BuildTower" place="tower_north"/>
+                <SetFlag flag="stone_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="40"/>
+                <FlagIs flag="stone_held" value="false"/>
+                <Fallback>
+                  <SubTree ID="TakeStone" place="quarry_center_north"/>
+                  <Sequence>
+                    <FailedBecause reason="blocked"/>
+                    <Wait seconds="2"/>
+                    <SubTree ID="TakeStone" place="quarry_center_north"/>
+                  </Sequence>
+                  <SubTree ID="TakeStone" place="quarry_north_inner"/>
+                </Fallback>
+                <SetFlag flag="stone_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stone_held"/>
+                <SubTree ID="BuildTower" place="tower_north_front"/>
+                <SetFlag flag="stone_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess><NavigateTo target="wall_front_gate"/></ForceSuccess>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_tour"/>
+      </Fallback>
+      <RetryUntilSuccessful num_attempts="3">
+        <NavigateTo target="start"/>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

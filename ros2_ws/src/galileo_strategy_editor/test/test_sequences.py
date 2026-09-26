@@ -43,7 +43,7 @@ from galileo_strategy_editor.theme import (
 )
 import pytest
 
-DEMO = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'demo'
+TOWERS = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'towers'
 MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
 START = Pose(0.25, 1.0, 0.0)
 PLACES = {'start': START, 'tour_a': Pose(1.0, 1.4, 0.0), 'recal': Pose(0.4, 1.0, math.pi)}
@@ -58,16 +58,16 @@ PICK = Sequence('Pick', ['place'], [
     Action(Kind.ACTUATOR, actuator='arm', position='down', with_previous=True),
     Action(Kind.WAIT, value=0.5),
     Action(Kind.TRANSLATE, value=-0.15),
-    # Written to 1e-4 rad in the file, as the demo writes pi.
+    # Written to 1e-4 rad in the file, as the towers writes pi.
     Action(Kind.ROTATE, value=1.5708),
     Action(Kind.RECALIBRATE, target='recal'),
 ], 'Pick an item up somewhere, then dock the west wall.')
 
 
-def test_every_demo_sequence_is_editable_and_rewritten_unchanged() -> None:
-    # The demo sequences are the editor's own output: the engine loads them in
+def test_every_towers_sequence_is_editable_and_rewritten_unchanged() -> None:
+    # The towers sequences are the editor's own output: the engine loads them in
     # its tests, so a file the editor writes is one the engine plays.
-    files = sorted((DEMO / 'sequences').glob('*.xml'))
+    files = sorted((TOWERS / 'sequences').glob('*.xml'))
     assert files
     for path in files:
         text = path.read_text(encoding='utf-8')

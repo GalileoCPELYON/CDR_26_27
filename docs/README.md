@@ -25,6 +25,7 @@ les commandes de lancement.
 
 - [Contrat HAL](reference/hal-contract.md) — comportements publics, autorité,
   sûreté et résultats.
+- [Carte géométrique](reference/field-map.md) — implantation initiale, sources, symétrie et surimpression.
 - [Frames](reference/frames.md) — repères, propriété de pose et namespaces.
 - [Matériel](reference/hardware.md) — calcul, base, capteurs, cartes et bus.
 - [Catalogue CAN](reference/can-catalog.md) — exigences du futur protocole filaire.

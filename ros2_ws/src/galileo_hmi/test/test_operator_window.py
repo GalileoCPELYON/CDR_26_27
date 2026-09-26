@@ -431,3 +431,31 @@ def test_actuators_go_to_named_positions_and_jog_within_bounds(
     window.position_buttons['up'].click()
     window.jog_up.click()
     assert len(moves) == count, 'frozen, nothing is sent'
+
+
+def test_initial_layout_is_optional_and_never_shown_as_live_match_state(
+    application: QApplication,
+) -> None:
+    """A diagnostic initial plan disappears on leaving the map page."""
+    config = load_project_config(*installed_config_paths())
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None,
+        lambda _: None, config=config,
+    )
+    window.resize(800, 480)
+    window.go_to(Page.MAP)
+    window.show()
+    application.processEvents()
+    assert window.table is not None
+    assert not window.table.initial_layout_visible
+    point = window.table.to_widget(0.75, 0.055).toPoint()
+    without = window.table.grab().toImage().pixelColor(point)
+    window.initial_layout.setChecked(True)
+    application.processEvents()
+    assert window.table.initial_layout_visible
+    assert window.table.grab().toImage().pixelColor(point) != without
+    window.go_to(Page.MATCH)
+    assert not window.table.initial_layout_visible
+    window.go_to(Page.MAP)
+    assert window.table.initial_layout_visible
+    window.close()

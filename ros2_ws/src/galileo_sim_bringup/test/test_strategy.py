@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Gazebo acceptance of the demo strategy: a sequence alone, then a whole match."""
+"""Gazebo acceptance of the towers strategy: a sequence alone, then a whole match."""
 
 import math
 import os
@@ -47,17 +47,17 @@ sys.path.insert(0, str(Path(__file__).parent))
 from simulation_probe import SimulationProbe, true_pose  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
 
-# The demo tour reaches well past this from the start pose.
+# The towers tour reaches well past this from the start pose.
 MIN_EXCURSION = 0.5
 
 
 def generate_test_description() -> LaunchDescription:
-    """Launch the supported entry point with the demo theme, robot at its start."""
+    """Launch the supported entry point with the towers theme, robot at its start."""
     share = get_package_share_directory('galileo_sim_bringup')
     bringup = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'robot.launch.py')),
         launch_arguments={
-            'gui': 'false', 'start_side': 'yellow', 'strategy_theme': 'demo',
+            'gui': 'false', 'start_side': 'yellow', 'strategy_theme': 'towers',
         }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
@@ -72,7 +72,7 @@ def _play(
     probe: SimulationProbe, client: ActionClient, place: str,
     watch: Callable[[], None] = lambda: None, sequence: str = 'GoAndBack',
 ) -> Any:
-    """Play one of the demo's sequences from ``place`` and return its result."""
+    """Play one of the towers theme's sequences from ``place`` and return its result."""
     goal = RunSequence.Goal()
     goal.sequence = sequence
     goal.parameters = ['place']
@@ -118,11 +118,12 @@ def run_strategy() -> None:
                        durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
         probe.wait_for(
-            lambda: strategy[0] is not None and 'demo' in strategy[0].themes, 5.0,
+            lambda: strategy[0] is not None and 'towers' in strategy[0].themes, 5.0,
             'the offered strategies',
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
-            ('GoAndBack', ['place']), ('PickUp', ['place']), ('WallRecalibration', ['place']),
+            ('BuildTower', ['place']), ('GoAndBack', ['place']), ('TakeStone', ['place']),
+            ('WallRecalibration', ['place']),
         ]
         # ADR-031: a sequence plays alone while preparing, with the match colour.
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
@@ -141,12 +142,13 @@ def run_strategy() -> None:
             here = true_pose(probe)
             excursion = max(excursion, math.hypot(here.x - start.x, here.y - start.y))
 
-        played = _play(probe, sequences, 'tour_a', watch)
+        played = _play(probe, sequences, 'quarry_center_south', watch)
         assert played.code == RunSequence.Result.SUCCEEDED, played.detail
         assert excursion >= MIN_EXCURSION, f'the sequence only went {excursion:.2f} m away'
         # ADR-032: dock the west edge mid-game, judged consistent, then back
         # away, turn around and drive home with the small moves.
-        recalibrated = _play(probe, sequences, 'recal_west', sequence='WallRecalibration')
+        recalibrated = _play(
+            probe, sequences, 'courtyard_recalibration', sequence='WallRecalibration')
         assert recalibrated.code == RunSequence.Result.SUCCEEDED, recalibrated.detail
         # Moving widened the envelope, and a contact mid-game never narrows it
         # (ADR-028): as on the real table, the start sequence runs again from
@@ -165,12 +167,12 @@ def run_strategy() -> None:
         )
         select = probe.create_client(SelectStrategy, 'strategy/select')
         choice = SelectStrategy.Request()
-        choice.theme = 'demo'
+        choice.theme = 'towers'
         assert _call(probe, select, choice).accepted, 'chosen while preparing'
         assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
         probe.wait_for(lambda: state() == MatchState.ARMED, 2.0, 'armed')
         assert not _call(probe, select, choice).accepted, 'frozen once armed'
-        assert _play(probe, sequences, 'tour_a').code == RunSequence.Result.REFUSED
+        assert _play(probe, sequences, 'quarry_center_south').code == RunSequence.Result.REFUSED
         pull = SimSetStartCord.Request()
         pull.inserted = False
         assert _call(probe, probe.create_client(SimSetStartCord, 'sim/start_cord'), pull).accepted
@@ -201,7 +203,7 @@ def run_strategy() -> None:
 
 
 class TestStrategy(unittest.TestCase):
-    """Play the demo tree through a whole match."""
+    """Play the towers tree through a whole match."""
 
-    def test_demo_strategy(self) -> None:
+    def test_towers_strategy(self) -> None:
         run_strategy()

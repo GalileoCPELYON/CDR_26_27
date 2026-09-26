@@ -149,7 +149,7 @@ def map_steps(step: Step, change: Callable[[Step], Optional[Step]]) -> Optional[
 @dataclass
 class Plan:
     """
-    The tree shape the editor writes (the demo theme's shape).
+    The tree shape the editor writes (the towers theme's shape).
 
     The tour runs while more than ``home_margin`` seconds remain, a step that
     fails being skipped (an opponent in the way must not end the tour); then
@@ -179,20 +179,34 @@ def load_walls(text: str) -> Dict[str, str]:
     }
 
 
-def dump_points(points: Dict[str, Pose], walls: Optional[Dict[str, str]] = None) -> str:
-    """Write a points.yaml document, yellow side only, keeping each place's edge."""
-    walls = walls or {}
+def load_anchors(text: str) -> Dict[str, str]:
+    """Read the map element each place serves, where it names one."""
+    document = yaml.safe_load(text) or {}
+    return {
+        str(name): str(value['at'])
+        for name, value in (document.get('points') or {}).items() if 'at' in value
+    }
+
+
+def dump_points(
+    points: Dict[str, Pose], walls: Optional[Dict[str, str]] = None,
+    anchors: Optional[Dict[str, str]] = None,
+) -> str:
+    """Write a points.yaml document, yellow side only, keeping each place's edge and element."""
+    walls, anchors = walls or {}, anchors or {}
     lines = [
         '# Named places of the theme, yellow side only: galileo_config generates',
-        '# blue, and `start` (the start pose of field.yaml) always exists.',
+        '# blue, and `start` (the start pose of field.yaml) always exists. A place',
+        '# `at` an element of game_map (field.yaml) is named after it.',
         f'# Written by {GENERATED_MARK}.',
         'schema_version: 2',
         'points:',
     ]
     for name, pose in points.items():
         wall = f', wall: {walls[name]}' if name in walls else ''
+        at = f', at: {anchors[name]}' if name in anchors else ''
         lines.append(
-            f'  {name}: {{x: {pose.x:.3f}, y: {pose.y:.3f}, theta: {pose.theta:.4f}{wall}}}',
+            f'  {name}: {{x: {pose.x:.3f}, y: {pose.y:.3f}, theta: {pose.theta:.4f}{wall}{at}}}',
         )
     return '\n'.join(lines) + '\n'
 

@@ -727,7 +727,7 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 'strategy_theme',
-                default_value='demo',
+                default_value='towers',
                 description='galileo_strategy theme played until the operator picks another',
             ),
             DeclareLaunchArgument(

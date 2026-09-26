@@ -22,7 +22,8 @@
         "x": {"type": "number"},
         "y": {"type": "number"},
         "theta": {"type": "number"},
-        "wall": {"enum": ["north", "south", "east", "west"]}
+        "wall": {"enum": ["north", "south", "east", "west"]},
+        "at": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
       }
     }
   }

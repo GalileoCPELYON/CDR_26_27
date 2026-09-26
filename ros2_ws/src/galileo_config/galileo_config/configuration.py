@@ -23,7 +23,8 @@ import os
 from types import MappingProxyType
 from typing import Any, Dict, List, Mapping, Tuple
 
-from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
+from galileo_config.field_map import FieldMap, load_field_map, Rectangle
+from galileo_config.geometry import is_pose_within_field, Pose, reflect_pose
 from galileo_config.walls import (
     ContactAxis,
     Wall,
@@ -34,7 +35,6 @@ from jsonschema import Draft7Validator
 import yaml  # type: ignore[import-untyped]
 
 
-EXPECTED_SCHEMA_VERSION = 2
 # In points.<side>.wall, a place that names no edge to recalibrate against;
 # galileo_strategy reads the same value (ADR-032).
 NO_WALL = -1
@@ -70,6 +70,7 @@ class FieldConfig:
     docking: Mapping[str, Tuple[float, float]]
     # Seconds the robot plays after the start cord is pulled.
     match_duration: float
+    game_map: FieldMap
 
     @property
     def symmetry_axis_x(self) -> float:
@@ -111,13 +112,7 @@ class FieldConfig:
 
     def mirror(self, pose: Pose) -> Pose:
         """Reflect a table pose about the field symmetry axis."""
-        # Colour symmetry is one rule; every mirrored waypoint, target and
-        # start pose in the repository goes through this implementation.
-        return Pose(
-            x=2.0 * self.symmetry_axis_x - pose.x,
-            y=pose.y,
-            theta=normalize_angle(math.pi - pose.theta),
-        )
+        return reflect_pose(pose, 2.0 * self.symmetry_axis_x)
 
     def wall_contact(self, wall: Wall, bumper_offset: float) -> WallContact:
         """Return the pose constraint a flush contact on ``wall`` produces."""
@@ -258,7 +253,8 @@ class ProjectConfig:
 
         Trees name places, points files place them on the yellow side only:
         blue goes through the one mirror of the repository. ``start`` is the
-        configured start pose and cannot be redefined by a theme.
+        configured start pose and cannot be redefined by a theme. A place
+        ``at`` a map element must exist in ``game_map`` and carry its name.
         """
         document = _load_and_validate(points_path, 'points.schema.json')
         yellow = {'start': self.field.start_pose('yellow')}
@@ -270,6 +266,17 @@ class ProjectConfig:
             yellow[name] = _pose(entry, f'points.{name}')
             if 'wall' in entry:
                 walls[name] = Wall[entry['wall'].upper()]
+            # A place serving a map element is named after it: the map of the
+            # rules stays the one source of element names (field-map.md).
+            element = entry.get('at')
+            if element is not None:
+                if self.field.game_map.element(element, 'yellow') is None:
+                    raise ValueError(
+                        f'{points_path}: point {name!r} is at {element!r}, '
+                        'which game_map does not name')
+                if name != element and not name.startswith(element + '_'):
+                    raise ValueError(
+                        f'{points_path}: point {name!r} must be named after {element!r}')
         for name, pose in yellow.items():
             if not is_pose_within_field(
                 pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
@@ -442,10 +449,6 @@ def _load_and_validate(path: str, schema_name: str) -> Dict[str, Any]:
             for error in errors
         )
         raise ValueError(f'invalid {path}: {details}')
-    if document['schema_version'] != EXPECTED_SCHEMA_VERSION:
-        raise ValueError(
-            f"unsupported schema_version {document['schema_version']} in {path}"
-        )
     return document
 
 
@@ -457,6 +460,18 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
     start_values = field_doc['start_pose']['yellow']
     zone_values = field_doc['start_zone']['yellow']
     calibration = field_doc['start_calibration']
+    start_zone = Zone(*(
+        _finite_float(value, f'start_zone.yellow.{axis}')
+        for axis in ('x', 'y') for value in zone_values[axis]
+    ))
+    game_map = load_field_map(
+        field_doc['game_map'],
+        _finite_float(field_values['length_x'], 'field.length_x'),
+        _finite_float(field_values['width_y'], 'field.width_y'),
+        Rectangle(((start_zone.x_min + start_zone.x_max) / 2,
+                   (start_zone.y_min + start_zone.y_max) / 2),
+                  (start_zone.x_max - start_zone.x_min, start_zone.y_max - start_zone.y_min)),
+    )
     field = FieldConfig(
         docking=MappingProxyType({
             name: (float(span[0]), float(span[1]))
@@ -473,11 +488,8 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             y=_finite_float(start_values['y'], 'start_pose.yellow.y'),
             theta=_finite_float(start_values['theta'], 'start_pose.yellow.theta'),
         ),
-        yellow_start_zone=Zone(*(
-            _finite_float(value, f'start_zone.yellow.{axis}')
-            for axis in ('x', 'y')
-            for value in zone_values[axis]
-        )),
+        yellow_start_zone=start_zone,
+        game_map=game_map,
         yellow_placement=_pose(calibration['placement'], 'start_calibration.placement'),
         yellow_calibration=tuple(
             (

@@ -17,6 +17,13 @@ les diagrammes de la transition simulation → réel, voir
 [`docs/design/architecture.md`](docs/design/architecture.md). L’index complet
 et la responsabilité de chaque document sont dans [`docs/README.md`](docs/README.md).
 
+La [carte géométrique initiale](docs/reference/field-map.md) se superpose au fond
+avec « Plan initial » dans l'éditeur et dans Outils → Carte de l'écran opérateur.
+Elle montre les zones et les pierres nominales de la bêta, avec les hypothèses
+tracées dans `field.yaml` (schéma 3). Un lieu de stratégie posé sur un
+élément de la carte en prend le nom (`tower_south`, `quarry_center_south`…),
+vérifié au chargement : la carte reste la seule source des noms.
+
 ## Environnement de développement
 
 La voie supportée est le Dev Container macOS/Linux, disponible en `amd64` et
@@ -186,7 +193,7 @@ Arguments du bringup simulation :
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
-| `strategy_theme` | nom de dossier | `demo` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
+| `strategy_theme` | nom de dossier | `towers` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
 | `field_config`, `robot_config` | chemins | fichiers installés de `galileo_config` | Autres `field.yaml` / `robot.yaml`, validés au chargement. |
@@ -511,9 +518,11 @@ cette mise à jour du `Dockerfile`.
 
 Pendant le match, `galileo_strategy` joue l'arbre du thème choisi sur l'écran
 opérateur (liste « Stratégie », en préparation seulement ; `strategy_theme`
-fixe le thème de départ, ADR-030). Le thème `demo` fait un tour de trois lieux puis
-rentre dans la salle du trône ; armer puis tirer la tirette depuis l'écran
-suffit pour le voir.
+fixe le thème de départ, ADR-030). Le thème `towers` prend quatre pierres dans les
+carrières, les dresse sur les quatre tours du château (thème E.1), puis rentre
+par la porte dans la salle du trône ; armer puis tirer la tirette depuis
+l'écran suffit pour le voir. Ses actionneurs restent provisoires : aucune
+pierre n'est simulée.
 
 Écrire un thème, c'est créer `ros2_ws/src/galileo_strategy/themes/<thème>/`
 avec deux fichiers, et des séquences si besoin :
@@ -540,7 +549,7 @@ avec deux fichiers, et des séquences si besoin :
 - `sequences/*.xml` (ADR-031) : des sous-arbres réutilisables — prendre des
   blocs, les déposer — écrits et mis au point une fois. Chaque paramètre est un
   lieu, déclaré dans le `<TreeNodesModel>` et lu en `{place}` ;
-  `tree.xml` les appelle par `<SubTree ID="GoAndBack" place="tour_a"/>`. Une
+  `tree.xml` les appelle par `<SubTree ID="TakeStone" place="quarry_center_south"/>`. Une
   séquence ne reprend pas ses échecs : c'est `tree.xml` qui décide.
 
 ```xml
@@ -569,7 +578,7 @@ conteneur qui fait tourner le bringup) :
 
 ```bash
 ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequence \
-  "{sequence: GoAndBack, parameters: [place], places: [tour_a]}"
+  "{sequence: GoAndBack, parameters: [place], places: [quarry_center_south]}"
 ```
 
 **Actionneurs** (ADR-033). Ils se déclarent dans `robot.yaml`, section

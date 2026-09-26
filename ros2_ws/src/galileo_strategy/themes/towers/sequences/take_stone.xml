@@ -1,13 +1,14 @@
 <?xml version="1.0"?>
 <!--
-  Pick an item up at a place and bring it back to the start: exercises the
-  actuators (ADR-033). The arm rises on the way, in parallel, then lowers,
-  the vacuum sucks, the arm rises again; at the start, the vacuum lets go.
-  Parameter: `place`, a named place of the theme (ADR-031).
+  Take one upright stone out of a quarry, facing it from its approach: the
+  arm lowers, the vacuum grips, the arm rises with the stone still upright
+  (rules D.4, E.1). The pump has no sensor: the short wait lets it seal,
+  nothing proves the stone is held. Parameter: `place`, the approach of a
+  quarry of game_map.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
-  <BehaviorTree ID="PickUp">
+  <BehaviorTree ID="TakeStone">
     <Sequence>
       <Parallel success_count="2" failure_count="1">
         <NavigateTo target="{place}"/>
@@ -15,13 +16,12 @@
       </Parallel>
       <MoveActuator actuator="arm" position="down"/>
       <MoveActuator actuator="vacuum" position="suction"/>
+      <Wait seconds="0.3"/>
       <MoveActuator actuator="arm" position="up"/>
-      <NavigateTo target="start"/>
-      <MoveActuator actuator="vacuum" position="idle"/>
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
-    <SubTree ID="PickUp">
+    <SubTree ID="TakeStone">
       <input_port name="place"/>
     </SubTree>
   </TreeNodesModel>

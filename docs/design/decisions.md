@@ -1099,7 +1099,7 @@ dernière position de contact oubliée par la redéclaration : la route suivante
 pivote sans recul préalable. Un recalage en match ne resserre jamais
 l'enveloppe (ADR-028) : avant d'armer, seule la séquence de départ le fait.
 
-**Acceptation Gazebo.** La séquence `WallRecalibration` du thème demo accoste le bord
+**Acceptation Gazebo.** La séquence `WallRecalibration` du thème towers accoste le bord
 ouest, recule, fait demi-tour et rentre ; un mât posé à 2 cm du mur arrête un
 accostage 10 cm trop tôt, le contact est jugé incohérent et l'estimation
 restaurée reste à moins de 5 cm de la vérité.
@@ -1172,8 +1172,9 @@ CAN. `SetLeds` reste réservé (ADR-013).
 commandée (`COMMANDED`) ; valeur hors bornes, position ou actionneur inconnus
 refusés ; un second goal préempte le premier ; arrêt d'urgence en route :
 `INTERRUPTED`, puis refus ; armé : refus, désarmé : de nouveau permis ; la
-séquence `PickUp` du thème demo roule vers un lieu en levant le bras,
-descend, aspire, remonte et rentre.
+séquence `TakeStone` du thème towers roule vers une carrière en levant le bras,
+descend, aspire et remonte (d'abord `PickUp`, remplacée par le scénario de
+l'ADR-040).
 
 ---
 
@@ -1437,3 +1438,55 @@ une ligne droite. Le scan calculé ne voit que les adversaires simulés, pas les
 pilote et freinage réels restent à mesurer sur le robot. Le bringup robot
 devra lancer le pilote LiDAR et la perception.
 
+
+## ADR-039 — Carte initiale du jeu dans la configuration, rendu partagé
+
+**Décision.** La section `game_map` de `field.yaml` v3 décrit des zones peintes
+(rectangles orientés, cercles, polygones) et l'implantation nominale des pierres.
+Le modèle immuable de `galileo_config` développe la symétrie et valide formes,
+sources, identifiants et absence de chevauchement physique initial. La salle du
+trône réutilise `start_zone`. Les dimensions écrites priment sur le dessin de la
+bêta ; tout relevé de grille ou hypothèse de placement est identifié comme tel.
+
+**Affichage.** Un SVG métrique transparent produit sans ROS ni Qt par la
+bibliothèque est rendu dans l'éditeur et l'écran opérateur. Les deux interfaces
+partagent ainsi le tracé, sans importer l'autre paquet métier ni introduire un
+nouveau nœud. Le plan initial de l'écran est optionnel et limité à la page Carte.
+
+**Portée.** Un rôle de zone n'implique ni collision ni interdiction. Les pierres
+sont des positions initiales, jamais des observations en match. Navigation,
+collisions Gazebo et suivi des objets seront intégrés séparément sur cette base.
+
+**Alternatives écartées.** Extraire les obstacles du JPEG confond marquages et
+volumes physiques. Recopier des coordonnées dans chaque vue crée plusieurs
+sources de vérité. Donner directement les poses réelles de Gazebo à la stratégie
+rendrait la simulation plus informée que le robot. Créer un service ROS pour une
+configuration immuable ajoute une dépendance d'exécution sans besoin actuel.
+
+**Vérification et limites.** Voir la [référence de carte](../reference/field-map.md),
+notamment les écarts texte/plan et les placements de pierres encore nominaux.
+
+## ADR-040 — Les lieux d'un thème portent le nom des éléments de la carte
+
+**Décision.** Un lieu de `points.yaml` qui sert un élément de `game_map` le
+déclare par `at:` (nom côté jaune : `tower_south`, `quarry_center_south`…) et
+porte son nom, seul ou suivi d'un suffixe (`wall_front_gate`). Le même nom
+désigne l'élément miroité pour le bleu. `galileo_config` refuse au chargement
+un élément inconnu de la carte ou un lieu qui n'en porte pas le nom : renommer
+un élément de la carte casse visiblement les thèmes qui le servent au lieu de
+les laisser dériver. Un simple point de passage reste libre et sans `at`.
+
+**Éditeur.** Un lieu posé sur un élément en prend le nom et le lien (le plus
+petit élément sous le point : la salle du trône plutôt que la cour). La colonne
+« Élément de la carte » montre, change ou retire le lien, avec annulation.
+
+**Portée.** Le lien nomme, il ne contraint pas la pose : l'approche dépend du
+mécanisme, pas encore défini, et aucune portée n'est inventée. Il ne devient
+pas un paramètre ROS : le moteur joue des lieux, comme avant. `points.yaml`
+reste au schéma 2, le champ étant optionnel.
+
+**Alternatives écartées.** Déduire l'élément du seul nom est ambigu
+(`tower_south_front` serait aussi `tower_south` + suffixe). Nommer les lieux
+comme les éléments sans lien vérifié reviendrait à une convention sans contrôle.
+Rattacher la pose à l'élément par un décalage calculé exigerait un mécanisme
+qui n'existe pas encore.

@@ -186,7 +186,10 @@ vivent dans `field.yaml`, avec la salle du trône et les accostages de la
 séquence de départ ; la géométrie mécanique vit dans `robot.yaml`. La pose
 bleue, la zone, les waypoints et les murs visés sont générés par symétrie depuis
 le côté jaune, dont la pose nominale de coin de la séquence. La géométrie
-de contact mur est partagée par tous les backends.
+de contact mur est partagée par tous les backends. Le terrain porte aussi la
+[carte initiale](../reference/field-map.md) : zones typées et pierres nominales,
+avec sources et symétrie, affichées en SVG par les deux interfaces (ADR-039).
+Cette carte ne fournit encore aucun état de jeu, collision ou droit de passage.
 
 ### `galileo_description` et `galileo_simulation`
 

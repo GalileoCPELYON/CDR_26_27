@@ -20,6 +20,7 @@ import math
 from typing import List, Optional, Tuple
 
 from galileo_config import Pose, ProjectConfig
+from galileo_config.field_svg import initial_layout_svg
 from galileo_hmi.screen_model import Place, ScanSnapshot
 from python_qt_binding.QtCore import QPointF, QRectF, Qt
 from python_qt_binding.QtGui import (
@@ -31,6 +32,7 @@ from python_qt_binding.QtGui import (
     QPixmap,
     QPolygonF,
 )
+from python_qt_binding.QtSvg import QSvgRenderer
 from python_qt_binding.QtWidgets import QWidget
 
 
@@ -93,6 +95,10 @@ class TableView(QWidget):
         super().__init__()
         self.setMinimumSize(240, 160)
         self._config = config
+        self.initial_layout_visible = False
+        self._layout_renderer = QSvgRenderer(initial_layout_svg(
+            config.field.game_map, config.field.length_x, config.field.width_y,
+        ))
         image = QImage(table_image) if table_image else QImage()
         self._image: Optional[QImage] = None if image.isNull() else image
         # The table only changes on resize; each pose then costs one blit.
@@ -132,6 +138,13 @@ class TableView(QWidget):
         """Show or hide the strategy; the operator's choice, not a state."""
         if visible != self._overlay:
             self._overlay = visible
+            self.update()
+
+    def set_initial_layout_visible(self, visible: bool) -> None:
+        """Show the initial plan, never substitute it for live observations."""
+        if visible != self.initial_layout_visible:
+            self.initial_layout_visible = visible
+            self._background = None
             self.update()
 
     def show_strategy(self, places: Tuple[Place, ...], route: Tuple[Place, ...]) -> None:
@@ -191,6 +204,8 @@ class TableView(QWidget):
                            self.to_widget(zone.x_max, zone.y_min)),
                     colour,
                 )
+        if self.initial_layout_visible:
+            self._layout_renderer.render(painter, table)
         painter.setPen(QPen(QColor(BORDER_COLOUR), 3.0))
         painter.drawRect(table)
         painter.end()

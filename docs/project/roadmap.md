@@ -52,7 +52,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   il passera sur `galileo_match` pour la couleur et l'armement, et en lecture
   seule une fois le robot armé.
 - **`galileo_strategy` — implémenté** (ADR-030) : moteur BT, primitives
-  agnostiques, thème `demo` (tour puis retour dans la salle du trône).
+  agnostiques, thème `towers` (quatre tours, puis retour dans la salle du trône).
 - **`galileo_strategy_editor` — implémenté** : éditeur graphique des thèmes
   (lieux, plan, durée estimée), qui remplace le `route_editor` de l'ancien
   dépôt.
@@ -70,8 +70,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 
 ### Phase 5 — Actionneurs & thème 2027
 - Cartes actionneurs (G0B1) + match I/O (G0B1) ; interface actionneurs générique.
-- **Règlement 2027 bêta 0.4 disponible** : modéliser les zones, carrières et pierres
-  dans `galileo_config` et Gazebo, puis définir la prise, la dépose et la
+- **Carte initiale disponible** (ADR-039) : zones et pierres nominales dans
+  `galileo_config`, surimpression dans les interfaces. Reste à l'utiliser pour
+  les collisions Gazebo et la navigation, puis définir la prise, la dépose et la
   libération du Graal ou des pierres. Adapter navigation et BT au terrain, au
   retour en salle du trône et, si retenue, à l'attaque entre 85 et 100 s.
   Voir les [exigences et critères de sortie](../reference/reglement-2027.md).

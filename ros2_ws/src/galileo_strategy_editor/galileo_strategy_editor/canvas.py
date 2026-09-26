@@ -21,8 +21,10 @@ import math
 from typing import Dict, List, Optional, Set, Tuple
 
 from galileo_config import Pose, ProjectConfig
+from galileo_config.field_svg import initial_layout_svg
 from python_qt_binding.QtCore import QPointF, QRectF, Qt, Signal
 from python_qt_binding.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPolygonF
+from python_qt_binding.QtSvg import QSvgRenderer
 from python_qt_binding.QtWidgets import QWidget
 
 
@@ -77,6 +79,10 @@ class TableCanvas(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._config = config
+        self.initial_layout_visible = True
+        self._layout_renderer = QSvgRenderer(initial_layout_svg(
+            config.field.game_map, config.field.length_x, config.field.width_y,
+        ))
         image = QImage(table_image) if table_image else QImage()
         self._image: Optional[QImage] = None if image.isNull() else image
         self._points: Dict[str, Pose] = {}
@@ -98,6 +104,11 @@ class TableCanvas(QWidget):
         """Display the theme as the editor currently holds it."""
         self._points, self._route, self._invalid = dict(points), list(route), set(invalid)
         self._selected, self._mirror = selected, mirror
+        self.update()
+
+    def set_initial_layout_visible(self, visible: bool) -> None:
+        """Show nominal starting geometry independently of strategy mirroring."""
+        self.initial_layout_visible = visible
         self.update()
 
     # -- geometry -------------------------------------------------------------
@@ -222,6 +233,8 @@ class TableCanvas(QWidget):
             painter.drawImage(table, self._image)
         else:
             painter.fillRect(table, COLOURS['table'])
+        if self.initial_layout_visible:
+            self._layout_renderer.render(painter, table)
         painter.setPen(QPen(COLOURS['border'], 3.0))
         painter.drawRect(table)
         start = field.start_pose('yellow')

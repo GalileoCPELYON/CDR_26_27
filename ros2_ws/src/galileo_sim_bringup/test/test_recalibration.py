@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from simulation_probe import believed_pose, SimulationProbe, true_pose  # noqa: E402
 
 
-# Approach of the demo theme's west recalibration place, facing the wall.
+# The towers theme's courtyard_recalibration place, facing the west wall.
 APPROACH = (0.40, 1.40, 3.141592653589793)
 # A post standing in for a PAMI 2 cm off the west wall: the robot stops about
 # 10 cm early, which the HAL still takes for the wall (its window is 0.18 m)

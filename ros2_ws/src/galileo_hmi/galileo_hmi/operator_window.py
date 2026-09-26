@@ -385,9 +385,18 @@ class OperatorWindow(QWidget):
         self.overlay.toggled.connect(self._show_overlay)
         self.overlay.setVisible(self.table is not None)
         self._show_overlay(False)
+        self.initial_layout = _button('Plan initial', 'toggle')
+        self.initial_layout.setCheckable(True)
+        self.initial_layout.setVisible(self.table is not None)
+        self.initial_layout.setToolTip(
+            'Zones et pierres initiales nominales du règlement, '
+            'pas des obstacles détectés pendant le match.')
+        if self.table is not None:
+            self.initial_layout.toggled.connect(self.table.set_initial_layout_visible)
         controls = QHBoxLayout()
         controls.setSpacing(12)
         controls.addWidget(self.overlay)
+        controls.addWidget(self.initial_layout)
         controls.addWidget(self.map_pose, 1)
         body = QVBoxLayout(page)
         body.setContentsMargins(0, 0, 0, 0)
@@ -558,6 +567,8 @@ class OperatorWindow(QWidget):
             slot, stretch = self._table_slots[page if shown else Page.MAP]
             slot.addWidget(self.table, stretch)
             self.table.set_overlay_visible(page is Page.STRATEGY or self.overlay.isChecked())
+            self.table.set_initial_layout_visible(
+                page is Page.MAP and self.initial_layout.isChecked())
         self.pages.setCurrentWidget(self._page_widgets[page])
         self.back.setVisible(section(page) is Page.TOOLS and page is not Page.TOOLS)
         self.title.setText(page.value)

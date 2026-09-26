@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 from galileo_config.geometry import Pose
+from galileo_strategy_editor.sequences import parse_sequences
 from galileo_strategy_editor.theme import (
     dump_points,
     estimate,
@@ -37,18 +38,22 @@ from galileo_strategy_editor.theme import (
 )
 import pytest
 
-DEMO = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'demo'
+TOWERS = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'towers'
 MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
 START = Pose(0.25, 1.0, 0.0)
 
 
-def test_the_demo_theme_is_editable() -> None:
-    # The team edits the demo: only its shape is pinned, not its places.
-    plan = parse_tree((DEMO / 'tree.xml').read_text(encoding='utf-8'))
+def test_the_towers_theme_is_editable() -> None:
+    # The team edits the towers theme: only its shape is pinned, not its places.
+    plan = parse_tree((TOWERS / 'tree.xml').read_text(encoding='utf-8'))
     assert plan is not None
-    points = load_points((DEMO / 'points.yaml').read_text(encoding='utf-8'))
+    points = load_points((TOWERS / 'points.yaml').read_text(encoding='utf-8'))
     assert points
-    assert problems(plan, points) == []
+    sequences = {
+        sequence.name: sequence for path in sorted((TOWERS / 'sequences').glob('*.xml'))
+        for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name)
+    }
+    assert problems(plan, points, sequences) == []
 
 
 def test_render_then_parse_gives_the_same_plan() -> None:

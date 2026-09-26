@@ -1,6 +1,6 @@
 # Authoritative competition-field configuration. Dimensions from the 2027 beta
 # 0.4 rules remain provisional until the official version. SI units only.
-schema_version: 2
+schema_version: 3
 
 field:
   length_x: 3.0
@@ -56,3 +56,128 @@ docking:
   south: [0.20, 2.80]
   east: [0.20, 1.80]
   west: [0.20, 1.80]
+
+# Initial game layout only. Painted zones carry no implied access restriction.
+# Positions read from the beta grid are provisional, not surveyed coordinates.
+game_map:
+  rules_version: Eurobot 2027 beta 0.4
+  sources:
+    throne:
+      reference: "D.3 p.7; G.1 figure 8 p.16"
+      basis: written_size_plan_position
+      note: "500 mm square; bounds are the existing start_zone, not duplicated here."
+    construction:
+      reference: "D.4 p.8; G.1 figure 8 p.16"
+      basis: written_size_plan_position
+      note: "Written wall size 400 x 150 mm and tower diameter 200 mm take precedence; some drawn wall outlines are larger. Centres are read from the grid."
+    painted:
+      reference: "D.4 p.8; G.1 figure 8 p.16"
+      basis: plan
+      note: "Nominal outlines read from the beta grid, including line boundaries; no manufacturing tolerance or access permission is inferred."
+    stone_size:
+      reference: "D.4 p.8; G.2 p.17"
+      basis: written
+      note: "320 x 110 x 110 mm boxes, upright initially."
+    quarry_layout:
+      reference: "D.4 p.8; G.1 figure 8 p.16"
+      basis: assumption
+      note: "Ten quarry centres read from the grid. Three upright stones per quarry is written; touching, centred alignment and orientation are nominal assumptions, not dimensioned placements. Quarry rectangles below are the derived group footprint."
+  start_source: throne
+  team_zones:
+    courtyard:
+      role: courtyard
+      source: painted
+      shape:
+        type: polygon
+        vertices: [[0.0, 0.5], [0.45, 0.5], [0.75, 0.8], [0.75, 1.2], [0.45, 1.5], [0.0, 1.5]]
+    stable_south:
+      role: stable
+      source: painted
+      shape: {type: rectangle, center: [0.1, 0.15], size: [0.2, 0.3], yaw: 0.0}
+    stable_north:
+      role: stable
+      source: painted
+      shape: {type: rectangle, center: [0.1, 1.85], size: [0.2, 0.3], yaw: 0.0}
+    wall_south:
+      role: wall
+      source: construction
+      shape: {type: rectangle, center: [0.225, 0.4], size: [0.4, 0.15], yaw: 0.0}
+    wall_south_diagonal:
+      role: wall
+      source: construction
+      shape: {type: rectangle, center: [0.675, 0.575], size: [0.4, 0.15], yaw: 0.7853981633974483}
+    wall_front:
+      role: wall
+      source: construction
+      shape: {type: rectangle, center: [0.85, 1.0], size: [0.4, 0.15], yaw: 1.5707963267948966}
+    wall_north_diagonal:
+      role: wall
+      source: construction
+      shape: {type: rectangle, center: [0.675, 1.425], size: [0.4, 0.15], yaw: -0.7853981633974483}
+    wall_north:
+      role: wall
+      source: construction
+      shape: {type: rectangle, center: [0.225, 1.6], size: [0.4, 0.15], yaw: 0.0}
+    tower_south:
+      role: tower
+      source: construction
+      shape: {type: circle, center: [0.5, 0.4], radius: 0.1}
+    tower_south_front:
+      role: tower
+      source: construction
+      shape: {type: circle, center: [0.85, 0.75], radius: 0.1}
+    tower_north_front:
+      role: tower
+      source: construction
+      shape: {type: circle, center: [0.85, 1.25], radius: 0.1}
+    tower_north:
+      role: tower
+      source: construction
+      shape: {type: circle, center: [0.5, 1.6], radius: 0.1}
+    moat_south:
+      role: moat
+      source: painted
+      shape: {type: rectangle, center: [0.825, 0.425], size: [0.4, 0.2], yaw: 0.7853981633974483}
+    moat_front:
+      role: moat
+      source: painted
+      shape: {type: rectangle, center: [1.05, 1.0], size: [0.4, 0.2], yaw: 1.5707963267948966}
+    moat_north:
+      role: moat
+      source: painted
+      shape: {type: rectangle, center: [0.825, 1.575], size: [0.4, 0.2], yaw: -0.7853981633974483}
+  stone:
+    upright_size: [0.11, 0.11, 0.32]
+    source: stone_size
+  stones_per_quarry: 3
+  quarries:
+    quarry_south_outer:
+      center: [0.75, 0.055]
+      yaw: 0.0
+      mirror_x: true
+      source: quarry_layout
+    quarry_south_inner:
+      center: [1.25, 0.055]
+      yaw: 0.0
+      mirror_x: true
+      source: quarry_layout
+    quarry_north_outer:
+      center: [0.75, 1.945]
+      yaw: 0.0
+      mirror_x: true
+      source: quarry_layout
+    quarry_north_inner:
+      center: [1.25, 1.945]
+      yaw: 0.0
+      mirror_x: true
+      source: quarry_layout
+    quarry_center_south:
+      center: [1.5, 0.5]
+      yaw: 1.5707963267948966
+      mirror_x: false
+      source: quarry_layout
+    quarry_center_north:
+      center: [1.5, 1.5]
+      yaw: 1.5707963267948966
+      mirror_x: false
+      source: quarry_layout

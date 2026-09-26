@@ -339,12 +339,31 @@ def test_a_place_carries_its_edge_mirrored_for_blue(tmp_path: Path) -> None:
     assert values['points.blue.wall'] == [-1, int(Wall.EAST), -1]
 
 
+def test_a_place_is_named_after_the_map_element_it_serves(tmp_path: Path) -> None:
+    config = load_project_config(*installed_config_paths())
+    values = config.strategy_parameters(_points(
+        tmp_path,
+        '  tower_south_front: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n'
+        '  quarry_center_south_west: {x: 1.29, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
+    ))
+    # The link names the element; it is no parameter of the running robot.
+    assert values['points.names'] == ['start', 'tower_south_front', 'quarry_center_south_west']
+    game_map = config.field.game_map
+    assert game_map.element('tower_south_front', 'blue').name == 'blue_tower_south_front'
+    assert game_map.element('quarry_south_outer', 'blue').name == 'quarry_south_outer_mirror'
+    assert game_map.element('quarry_center_south', 'blue').name == 'quarry_center_south'
+    assert game_map.element('quarry_south_outer_mirror', 'yellow') is None
+
+
 @pytest.mark.parametrize('body', [
     '  start: {x: 1.0, y: 1.0, theta: 0.0}\n',
     '  recal: {x: 0.4, y: 1.9, theta: 3.1416, wall: west}\n',
     '  recal: {x: 0.4, y: 1.0, theta: 3.1416, wall: up}\n',
     '  corner: {x: 0.05, y: 0.05, theta: 0.0}\n',
     '  Bad-Name: {x: 1.0, y: 1.0, theta: 0.0}\n',
+    '  keep: {x: 1.1, y: 0.75, theta: 3.1416, at: keep}\n',
+    '  pillar: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n',
+    '  tower_south_front_x: {x: 1.1, y: 0.75, theta: 3.1416, at: yellow_tower_south_front}\n',
 ])
 def test_invalid_strategy_points_are_rejected(tmp_path: Path, body: str) -> None:
     config = load_project_config(*installed_config_paths())

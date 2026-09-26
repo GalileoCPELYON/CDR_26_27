@@ -28,6 +28,7 @@ from galileo_strategy_editor.sequences import Kind, parse_sequences, Sequence
 from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
     dump_points,
+    load_anchors,
     load_points,
     load_walls,
     Motion,
@@ -89,6 +90,29 @@ def test_a_new_place_joins_the_plan_and_is_saved(editor: EditorWindow, tmp_path:
     assert points['pile_1'].x == pytest.approx(1.2)
     plan = parse_tree((tmp_path / 'demo' / 'tree.xml').read_text(encoding='utf-8'))
     assert plan is not None and Step(target='pile_1') in plan.steps
+
+
+def test_a_place_on_a_map_element_serves_it_and_is_named_after_it(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    # The rules' map names elements; the editor never invents another name.
+    name = editor.add_place(0.85, 0.75)
+    assert name == 'tower_south_front'
+    assert editor.places.item(editor.places.rowCount() - 1, 4).text() == name
+    editor._points[name] = Pose(1.1, 0.75, 3.1416)
+    assert editor.save()
+    text = (tmp_path / 'demo' / 'points.yaml').read_text(encoding='utf-8')
+    assert load_anchors(text) == {name: name}
+    assert editor.add_place(0.86, 0.76) == 'tower_south_front_1'
+    editor.undo()
+    # A place renamed away from its element blocks saving until unlinked.
+    assert editor.rename_place(name, 'pillar') is None
+    assert not editor.save()
+    assert 'named after' in editor.messages.text()
+    editor.set_anchor('pillar', '')
+    assert editor.errors() == []
+    editor.undo()
+    assert editor._anchors == {'pillar': name}
 
 
 def test_a_place_against_a_wall_blocks_saving(editor: EditorWindow, tmp_path: Path) -> None:
@@ -201,7 +225,8 @@ def test_saving_also_updates_the_installed_copy(
     (installed / 'themes' / 'demo').mkdir(parents=True)
     (installed / 'themes' / 'demo' / 'points.yaml').write_text('stale', encoding='utf-8')
     editor = EditorWindow(load_project_config(*installed_config_paths()), MOTION, themes)
-    editor.add_place(1.5, 1.5)
+    # Off every element of the rules' map: a plain waypoint keeps a free name.
+    editor.add_place(1.2, 1.5)
     assert editor.save()
     copied = load_points(
         (installed / 'themes' / 'demo' / 'points.yaml').read_text(encoding='utf-8'))
@@ -451,3 +476,19 @@ def test_engine_validation_refuses_invalid_opaque_xml_before_any_write(
     assert 'Moteur de stratégie' in editor.messages.text()
     assert (folder / 'points.yaml').read_bytes() == before
     assert (folder / 'tree.xml').read_text(encoding='utf-8') == text
+
+
+def test_initial_plan_can_be_compared_with_the_background(editor: EditorWindow) -> None:
+    """The optional map is visible for both colours independently of waypoints."""
+    assert editor.canvas.initial_layout_visible
+    QApplication.processEvents()
+    point = editor.canvas.to_widget(0.75, 0.055).toPoint()
+    visible = editor.canvas.grab().toImage().pixelColor(point)
+    editor.layout_box.setChecked(False)
+    QApplication.processEvents()
+    assert not editor.canvas.initial_layout_visible
+    assert editor.canvas.grab().toImage().pixelColor(point) != visible
+    editor.mirror_box.setChecked(True)
+    assert not editor.canvas.initial_layout_visible
+    editor.layout_box.setChecked(True)
+    assert editor.canvas.initial_layout_visible

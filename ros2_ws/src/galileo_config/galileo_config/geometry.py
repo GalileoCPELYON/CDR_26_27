@@ -35,6 +35,11 @@ def normalize_angle(angle: float) -> float:
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
+def reflect_pose(pose: Pose, length: float) -> Pose:
+    """Reflect a pose about the middle of the table's x axis."""
+    return Pose(length - pose.x, pose.y, normalize_angle(math.pi - pose.theta))
+
+
 def yaw_from_quaternion(quaternion: Any) -> float:
     """Return the planar heading carried by any ROS quaternion message."""
     sine = 2.0 * (
