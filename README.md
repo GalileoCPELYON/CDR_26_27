@@ -8,6 +8,9 @@ L’état exécutable courant est dans
 [`docs/project/status.md`](docs/project/status.md), les décisions dans
 [`docs/design/decisions.md`](docs/design/decisions.md), et le contrat public
 dans [`docs/reference/hal-contract.md`](docs/reference/hal-contract.md).
+Les deux PDF du règlement sont dans [`docs/reglement/`](docs/reglement/) ; leur
+impact sur le robot principal est suivi dans
+[`docs/reference/reglement-2027.md`](docs/reference/reglement-2027.md).
 
 Pour une visite guidée destinée aux développeurs, avec les flux d’exécution et
 les diagrammes de la transition simulation → réel, voir

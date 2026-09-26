@@ -49,8 +49,8 @@ robot:
       # Datasheet accuracy is +/-30 mm, modelled as a 15 mm standard deviation.
       range_noise_stddev: 0.015
   # Actuators (ADR-033), each in its own unit: rad for a servo, 0/1 for a pump.
-  # PROVISIONAL: the 2027 theme is unknown. These two let sequences be written
-  # and tested in simulation until the real mechanisms replace them.
+  # PROVISIONAL: the 2027 beta theme requires handling stones and the Grail.
+  # These two only exercise sequences until real mechanisms replace them.
   actuators:
     arm:
       # Servo with position feedback: the board measures where it is.

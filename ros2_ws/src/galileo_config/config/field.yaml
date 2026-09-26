@@ -1,5 +1,5 @@
-# Authoritative competition-field configuration. Values remain provisional until
-# the 2027 rules are released. SI units only: metres and radians.
+# Authoritative competition-field configuration. Dimensions from the 2027 beta
+# 0.4 rules remain provisional until the official version. SI units only.
 schema_version: 2
 
 field:

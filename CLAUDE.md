@@ -8,8 +8,8 @@
 
 ## 1. Contexte en une page
 
-- **Compétition** : robots **autonomes** sur une table **3000 × 2000 mm**, deux robots adverses **simultanément** sur la table (détection/évitement obligatoires). Match court (~90–100 s). Homologation stricte, arrêt d'urgence, départ par **tirette** (jack), adaptation **couleur/côté** (jaune/bleu) par symétrie.
-- **Thème 2027 : NON connu** au moment de la conception (publication ~sept./oct. 2026). Conséquence directe : **la couche stratégie doit être remplaçable sans toucher au reste.**
+- **Compétition** : robots **autonomes** sur une table **3000 × 2000 mm**, deux robots adverses **simultanément** sur la table (détection/évitement obligatoires). Match de **100 s**. Homologation stricte, arrêt d'urgence, départ par **tirette** (jack), adaptation **couleur/côté** (jaune/bleu) par symétrie.
+- **Thème 2027 : règlement bêta 0.4 disponible** dans `docs/reglement/`. Les conséquences pour le robot principal sont relevées dans `docs/reference/reglement-2027.md`. La couche stratégie reste remplaçable sans toucher au HAL ni aux couches basses.
 - **Objectif logiciel** : commencer le soft **avant que la mécanique soit prête**, grâce à une **simulation Gazebo** (URDF temporaire), puis brancher le **vrai matériel** via une seule frontière d'abstraction (HAL), sans rien changer au-dessus.
 
 ## 2. État actuel du projet
@@ -45,7 +45,7 @@
 | ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`, `Recalibrate`). **Pas** de flux `cmd_vel` public. |
 | ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
 | ADR-006 | Stratégie = **Behavior Tree** (BehaviorTree.CPP). Primitives agnostiques + arbres XML par thème. |
-| ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les murs de 5 cm). |
+| ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les bordures de 70 mm). |
 | ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL. |
 | ADR-009 | **Monorepo**, contracts-first, préfixe `galileo_`, dépendances qui pointent vers le bas, **pas de paquet-dieu**. |
 | ADR-012 | Pose conforme **REP-105** : `map→odom→base_footprint→base_link`; le HAL adapte, le STM32 conserve état continu + correction. |
@@ -118,7 +118,8 @@ L’index canonique et la responsabilité de chaque page sont dans
 intégrer les conclusions durables à la référence concernée et laisser
 l’historique détaillé à Git.
 
-> **Avertissement de fraîcheur** : les hypothèses de règlement ont été figées en
-> **juin 2026** ; le statut logiciel courant vit dans `docs/project/status.md`. Le
-> **règlement 2027 n'était pas publié**. Vérifier les règles officielles dès leur
-> sortie et mettre à jour `docs/design/decisions.md` + la couche stratégie.
+> **Avertissement de fraîcheur** : les hypothèses initiales datent de juin 2026 ;
+> le thème 2027 est disponible en **bêta 0.4**, sans barème chiffré. Le statut
+> logiciel courant vit dans `docs/project/status.md` et les exigences du thème
+> dans `docs/reference/reglement-2027.md`. Revalider à la version officielle et
+> à chaque clarification de la FAQ avant de figer les mécanismes et la stratégie.

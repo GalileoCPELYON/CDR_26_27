@@ -39,12 +39,13 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   du RPLIDAR C1 (`robot.yaml`), calculé sans rendu contre les adversaires
   simulés par défaut, ou rendu par un `gpu_lidar` Gazebo (`lidar:=rendered`),
   qui suspend la physique par moments (voir l'état).
-- **`galileo_perception` — implémenté** (ADR-038) : obstacles sur la table et
+- **`galileo_perception` — implémenté pour le scan des mâts adverses** (ADR-038) : obstacles sur la table et
   permission `perception` du HAL, retirée quand le robot roule vers un
   obstacle ; mouvement interrompu `PREEMPTED`. Filtre arène **fail-safe** :
   pose incertaine, scan ou odométrie périmés ne laissent jamais passer un
   robot aveugle. Adversaires simulés par `galileo_sim_opponents`. Reste :
-  contournement, si le thème 2027 le justifie.
+  contournement autour des éléments du thème et détection des PAMI bas à définir
+  séparément, selon la [référence du règlement](../reference/reglement-2027.md).
 - **`galileo_match` — implémenté** (ADR-029) : tirette simulée publiée par le
   HAL, couleur, chrono en temps simulé, arrêt par la permission `match`.
 - `galileo_hmi` : l'écran opérateur v1 (ADR-026) sert déjà la séquence de départ ;
@@ -69,7 +70,11 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 
 ### Phase 5 — Actionneurs & thème 2027
 - Cartes actionneurs (G0B1) + match I/O (G0B1) ; interface actionneurs générique.
-- **À la sortie du règlement 2027** : écrire les primitives BT nouvelles + l'arbre XML du thème ; câbler les actionneurs réels.
+- **Règlement 2027 bêta 0.4 disponible** : modéliser les zones, carrières et pierres
+  dans `galileo_config` et Gazebo, puis définir la prise, la dépose et la
+  libération du Graal ou des pierres. Adapter navigation et BT au terrain, au
+  retour en salle du trône et, si retenue, à l'attaque entre 85 et 100 s.
+  Voir les [exigences et critères de sortie](../reference/reglement-2027.md).
 - *Jalon* : le robot marque des points selon le thème.
 
 ## À récupérer de l'ancien repo

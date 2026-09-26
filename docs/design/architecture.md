@@ -5,6 +5,8 @@ pas encore le projet. Il complète le [journal des décisions](decisions.md), le
 [contrat HAL](../reference/hal-contract.md) et
 [l’état courant](../project/status.md), seule source de vérité sur les capacités
 réellement implémentées.
+Les exigences propres au thème 2027 et les écarts restant à traiter sont dans la
+[référence du règlement](../reference/reglement-2027.md).
 
 Les blocs en pointillés dans les diagrammes représentent la cible future. Ils ne
 doivent pas être interprétés comme des composants déjà disponibles.

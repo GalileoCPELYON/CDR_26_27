@@ -78,7 +78,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
   par `sim_actuators`, en état seulement, sur la permission de mouvement du
   HAL ; feuille `MoveActuator` vérifiée au démarrage. Deux actionneurs
-  **provisoires** (`arm`, `vacuum`) en attendant le thème 2027. Acceptation
+  **provisoires** (`arm`, `vacuum`) en attendant des mécanismes adaptés au thème
+  2027. Acceptation
   Gazebo : atteint, commandé, état publié sur `actuators/state`, refus,
   préemption, arrêt d'urgence en route, refus armé, séquence `PickUp`.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
@@ -236,10 +237,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
+| Géométrie du jeu 2027 | Texture visuelle présente, mais pas de carrières, pierres ou zones réglementaires dans la carte utilisée par la navigation ou les collisions Gazebo | Phase 5, avant stratégie de jeu réelle |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'obstacle | La route est une ligne droite ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
+| Détection des PAMI adverses | Le LiDAR haut voit les mâts des robots principaux ; aucun moyen complémentaire validé pour les PAMI bas | Avant homologation |
 | Firmware et e-stop matériel | Non implémentés | Phase 4 |
 
 Les anciens scaffolds générés et vides ont été retirés : ils ne gonflent pas
@@ -299,11 +302,14 @@ Gazebo.
 
 Les dimensions de table, la pose de départ, la salle du trône et les
 accostages de la séquence de départ vivent dans `field.yaml`, relevés sur le plan
-du règlement bêta 0.4. La
+du règlement bêta 0.4. La géométrie des carrières, remparts, douves et pierres
+n'y est pas encore représentée : la simulation et la navigation ne jouent pas
+encore le thème. Voir la [revue du règlement](../reference/reglement-2027.md). La
 géométrie du châssis, des roues motrices, des roues d’odométrie et des capteurs
 vit dans `robot.yaml` ; la distance de contact du recalage y est explicite
-(`footprint.front_contact_offset`) et n’est répétée nulle part. Elles restent provisoires jusqu’au règlement 2027 et à la
-validation mécanique, mais constituent déjà l’unique entrée runtime des launches
+(`footprint.front_contact_offset`) et n’est répétée nulle part. Les cotes tirées
+de la bêta restent à confirmer par la version officielle et les cotes mécaniques
+par la validation du châssis. Elles constituent déjà l’unique entrée runtime des launches
 et des modèles générés.
 
 

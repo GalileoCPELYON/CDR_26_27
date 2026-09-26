@@ -8,7 +8,9 @@
 - DDS isolé en loopback recommandé pendant le match (déterminisme réseau ; le WiFi de salle ne perturbe pas le temps-réel). À reprendre de l'ancien déploiement (bonne idée).
 - Le **Pi est un nœud du bus CAN** : HAT CAN (ex. MCP2515 SPI, ou MCP2518FD si FD) ou adaptateur USB-CAN, exposé via **SocketCAN**.
 - Interface distante = **dashboard HTTP** via AP WiFi, à réécrire proprement
-  selon les [conventions](../project/conventions.md).
+  selon les [conventions](../project/conventions.md), pour la préparation et les
+  essais. La communication avec un client hors table est interdite pendant un
+  match (règlement général F.6) : le bringup réel devra couper ou isoler ce lien.
 - **Écran tactile ~6 pouces** relié au Pi (DSI, ou HDMI + USB tactile) :
   interface opérateur locale `galileo_hmi` (ADR-026), prévue pour 800 × 480 au
   minimum. Modèle non choisi.
@@ -22,7 +24,7 @@
 
 - **Encodeurs** : 8000 tics/tour (roues folles). Mesure de **distance** primaire.
 - **IMU / gyro** : mesure de **cap θ** primaire (cf. ADR-005). Le différentiel des 2 roues fournit un cap redondant croisé dans l'EKF.
-- **LiDAR** : **Slamtec RPLIDAR C1**, **monté haut**, vise les **mâts adverses** → **perception/évitement uniquement**, jamais localisation (les murs ~5 cm passent sous le faisceau). Connexion directe au Pi (USB/série), **pas** sur le CAN. Portée, rayons par tour, cadence et bruit sont dans `robot.yaml` (`sensors.lidar`) et alimentent la simulation.
+- **LiDAR** : **Slamtec RPLIDAR C1**, **monté haut**, vise les **mâts adverses** → **perception/évitement uniquement**, jamais localisation (les bordures de 70 mm passent sous le faisceau). Il n'est pas destiné à voir les pierres ni les PAMI bas ; la [revue du règlement](reglement-2027.md) distingue la carte des éléments fixes et le moyen complémentaire à choisir pour les PAMI. Connexion directe au Pi (USB/série), **pas** sur le CAN. Portée, rayons par tour, cadence et bruit sont dans `robot.yaml` (`sensors.lidar`) et alimentent la simulation.
   - Sur le robot, le scan viendra du pilote Slamtec `sllidar_ros2` (profil C1), publié sous le **même nom** `scan` et le **même frame** `laser` que la simulation : rien au-dessus ne change.
   - **À vérifier en Phase 4** : le pilote oriente le 0 rad du scan selon sa propre convention, pas selon le boîtier. Mesurer sur le robot le lacet réel (un obstacle posé devant doit sortir à 0 rad) et le reporter dans `sensors.lidar.yaw`, pas dans le code. Vérifier aussi les valeurs de la fiche technique reprises dans `robot.yaml`.
 
