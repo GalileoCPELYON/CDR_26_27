@@ -39,21 +39,30 @@ constexpr int kNoWall = -1;
 
 // Named places of a theme, for both colours. Mirroring happens once, in
 // galileo_config, before the values reach this table (ADR-006). A place may
-// also name the edge to recalibrate against from it (ADR-032), mirrored too.
+// also name the edge to recalibrate against from it (ADR-032), mirrored too,
+// and the element of the map it serves (ADR-040): its name on each colour's
+// table, and its role there (quarry, tower, wall...).
 class PointTable
 {
 public:
   // Build from the parallel arrays galileo_config generates; throws
   // std::invalid_argument on any length mismatch, duplicate name or unknown
-  // edge. Without walls, no place names an edge.
+  // edge. Without walls, no place names an edge; without elements, none
+  // serves one ("" in the arrays for a place that does not).
   PointTable(
     const std::vector<std::string> & names,
     const std::map<Side, std::vector<Pose>> & poses,
-    const std::map<Side, std::vector<int>> & walls = {});
+    const std::map<Side, std::vector<int>> & walls = {},
+    const std::map<Side, std::vector<std::string>> & elements = {},
+    const std::vector<std::string> & roles = {});
 
   std::optional<Pose> find(Side side, const std::string & name) const;
   // Recalibrate wall constant of the place's edge, if it names one.
   std::optional<int> wall(Side side, const std::string & name) const;
+  // Map element the place serves on that colour's table, if any.
+  std::optional<std::string> element(Side side, const std::string & name) const;
+  // Role of that element, "" when the place serves none.
+  std::string role(const std::string & name) const;
   bool contains(const std::string & name) const;
   // Names in the order the theme lists them.
   const std::vector<std::string> & names() const {return names_;}
@@ -62,7 +71,12 @@ private:
   std::vector<std::string> names_;
   std::map<Side, std::map<std::string, Pose>> poses_;
   std::map<Side, std::map<std::string, int>> walls_;
+  std::map<Side, std::map<std::string, std::string>> elements_;
+  std::map<std::string, std::string> roles_;
 };
+
+// What the robot declares it did with stones (ADR-042).
+enum class StoneMove { kTake, kPut };
 
 // Actuators of robot.yaml and their named positions (ADR-033): what a tree
 // may name, checked at startup like its places.
@@ -133,6 +147,10 @@ public:
   virtual OperationPtr start_actuator(
     const std::string & actuator,
     const std::string & position) = 0;
+  // Tell galileo_game that stones were taken from, or put on, a map element
+  // of this colour's table; refused if the believed table forbids it.
+  virtual OperationPtr start_stone_move(
+    StoneMove move, const std::string & element, int count) = 0;
 };
 
 }  // namespace galileo_strategy

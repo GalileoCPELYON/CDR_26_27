@@ -96,7 +96,7 @@ def generate_test_description() -> LaunchDescription:
     Start the supported bringup, headless and with the LiDAR, at the start pose.
 
     The table is bare: Gazebo's rendered rays point down by half a horizontal
-    step (~0.36 deg), which grazes the 320 mm stones' tops 15 mm under the
+    step (~0.36 deg), which grazes the 330 mm quarry stacks 5 mm under the
     plane at range (ADR-041). This test checks the sensor's geometry against a
     known mast, nothing else.
     """

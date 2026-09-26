@@ -128,6 +128,7 @@ def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> None:
             'name': stone.name, 'x': str(stone.pose.x), 'y': str(stone.pose.y),
             'yaw': str(stone.pose.theta), 'size_x': str(stone.size[0]),
             'size_y': str(stone.size[1]), 'size_z': str(stone.size[2]),
+            'level': str(stone.level),
         }).getElementsByTagName('model')[0]
         table.appendChild(world.importNode(model, True))
 
@@ -476,6 +477,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             use_sim_time,
         ],
     )
+    # The table the robot believes, from its own actions (ADR-042): what
+    # navigation drives around and the strategy records its stones on.
+    game = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='galileo_game',
+        executable='game',
+        name='game',
+        output='screen',
+        parameters=[config.game_parameters(), use_sim_time],
+    )
     perception = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_perception',
@@ -625,6 +636,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         hal,
         # Started with the HAL: their grants must arrive before the READY probe.
         match,
+        game,
         perception,
         start_cord,
         actuators,

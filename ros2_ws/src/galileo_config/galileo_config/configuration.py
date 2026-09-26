@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 import json
 import math
@@ -24,6 +25,7 @@ from types import MappingProxyType
 from typing import Any, Dict, List, Mapping, Tuple
 
 from galileo_config.field_map import (
+    Circle,
     FieldMap,
     load_field_map,
     point_distance,
@@ -44,6 +46,16 @@ import yaml  # type: ignore[import-untyped]
 # In points.<side>.wall, a place that names no edge to recalibrate against;
 # galileo_strategy reads the same value (ADR-032).
 NO_WALL = -1
+# Map roles whose elements hold stones during play (ADR-042).
+STONE_HOLDERS = ('quarry', 'tower', 'wall')
+
+
+def _shape_value(shape: Any, key: str) -> float:
+    """Flatten a zone shape into the columns of game_parameters, 0 where unused."""
+    if isinstance(shape, Circle):
+        return {'x': shape.center[0], 'y': shape.center[1], 'radius': shape.radius}.get(key, 0.0)
+    return {'x': shape.center[0], 'y': shape.center[1], 'yaw': shape.yaw,
+            'length': shape.size[0], 'width': shape.size[1]}.get(key, 0.0)
 
 
 @dataclass(frozen=True)
@@ -261,22 +273,38 @@ class ProjectConfig:
             values[f'{side}.stages.theta'] = [staging.theta for _, staging in stages]
         return values
 
-    def navigation_parameters(self) -> Dict[str, Any]:
-        """Return the table bounds and initial stones navigation needs, and nothing else."""
+    def navigation_parameters(self) -> Dict[str, float]:
+        """Return the table bounds and robot extents navigation needs, and nothing else."""
         # Navigation validates targets against the same field the HAL does; it
         # has no business knowing the starting pose or the docking profile.
-        groups = self.field.game_map.stone_groups
+        # The stones to drive around come from game/state (ADR-042).
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
             'robot.footprint_radius': self.robot.footprint_radius,
-            # Quarry footprints in table coordinates, both colours (ADR-041).
-            'obstacles.x': [group.center[0] for group in groups],
-            'obstacles.y': [group.center[1] for group in groups],
-            'obstacles.yaw': [group.yaw for group in groups],
-            'obstacles.length': [group.size[0] for group in groups],
-            'obstacles.width': [group.size[1] for group in groups],
+            'robot.half_width': self.robot.footprint['width_y'] / 2.0,
         }
+
+    def game_parameters(self) -> Dict[str, Any]:
+        """
+        Return every element of the map that can hold stones, as play starts.
+
+        Quarries hold their initial stack, towers and walls nothing yet; both
+        colours, absolute names and table shapes (ADR-042). galileo_game owns
+        what becomes of them.
+        """
+        stacks = Counter(stone.group for stone in self.field.game_map.initial_objects)
+        zones = [zone for zone in self.field.game_map.zones if zone.role in STONE_HOLDERS]
+        values: Dict[str, Any] = {
+            'elements.names': [zone.name for zone in zones],
+            'elements.roles': [zone.role for zone in zones],
+            'elements.stones': [stacks.get(zone.name, 0) for zone in zones],
+            'elements.shapes': [
+                'circle' if isinstance(zone.shape, Circle) else 'rectangle' for zone in zones],
+        }
+        for key in ('x', 'y', 'yaw', 'length', 'width', 'radius'):
+            values[f'elements.{key}'] = [_shape_value(zone.shape, key) for zone in zones]
+        return values
 
     def stone_clearance(self, pose: Pose) -> float:
         """
@@ -301,6 +329,7 @@ class ProjectConfig:
         yellow = {'start': self.field.start_pose('yellow')}
         # A place may name the edge to recalibrate against from it (ADR-032).
         walls: Dict[str, Wall] = {}
+        anchors: Dict[str, str] = {}
         for name, entry in document['points'].items():
             if name in yellow:
                 raise ValueError(f'{points_path}: point {name!r} is reserved')
@@ -318,6 +347,7 @@ class ProjectConfig:
                 if name != element and not name.startswith(element + '_'):
                     raise ValueError(
                         f'{points_path}: point {name!r} must be named after {element!r}')
+                anchors[name] = element
         for name, pose in yellow.items():
             if not is_pose_within_field(
                 pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
@@ -355,7 +385,25 @@ class ProjectConfig:
                 else int(walls[name] if side == 'yellow' else walls[name].mirrored())
                 for name in yellow
             ]
+            # The element each place serves, by its name on that colour's table
+            # (ADR-040), where game/move_stones takes or puts stones (ADR-042).
+            values[f'points.{side}.at'] = [
+                self._element_name(anchors[name], side) if name in anchors else ''
+                for name in yellow
+            ]
+        values['points.at_role'] = [
+            self._element_role(anchors[name]) if name in anchors else '' for name in yellow]
         return values
+
+    def _element_name(self, element: str, side: str) -> str:
+        zone = self.field.game_map.element(element, side)
+        assert zone is not None, element
+        return zone.name
+
+    def _element_role(self, element: str) -> str:
+        zone = self.field.game_map.element(element, 'yellow')
+        assert zone is not None, element
+        return zone.role
 
     def actuator_parameters(self) -> Dict[str, Any]:
         """

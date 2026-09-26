@@ -46,6 +46,7 @@ from galileo_strategy_editor.sequences import (
     Sequence,
     SEQUENCE_NAME,
     sequence_problems,
+    STONE_ROLES,
 )
 from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
@@ -119,6 +120,7 @@ ACTION_BUTTONS = (
     (Kind.GO, '+ Aller'), (Kind.WAIT, '+ Attendre'), (Kind.TRANSLATE, '+ Avancer / reculer'),
     (Kind.ROTATE, '+ Tourner'), (Kind.RECALIBRATE, '+ Se recaler'),
     (Kind.ACTUATOR, '+ Actionneur'), (Kind.FLAG, '+ Drapeau'),
+    (Kind.TAKE, '+ Noter une prise'), (Kind.PUT, '+ Noter une pose'),
 )
 
 
@@ -534,13 +536,14 @@ class EditorWindow(QWidget):
 
     def errors(self) -> List[str]:
         """Fast editor diagnostics; saving also runs the authoritative engine check."""
+        roles = self._roles()
         found = problems(
-            self._plan, self._points, self._sequences, self._walls,
+            self._plan, self._points, self._sequences, self._walls, roles,
         ) if self._plan is not None else []
         places = {HOME_DEFAULT: self._config.field.start_pose('yellow'), **self._points}
         for sequence in self._sequences.values():
             found.extend(sequence_problems(
-                sequence, places, self._walls, self._config.robot.actuators))
+                sequence, places, self._walls, self._config.robot.actuators, roles))
         if not self._points:
             found.append('ajoutez au moins un lieu')
             return found
@@ -799,6 +802,15 @@ class EditorWindow(QWidget):
                 ]
         self._changed(select=new)
         return None
+
+    def _roles(self) -> Dict[str, str]:
+        """Return the role of the map element each place serves (ADR-040)."""
+        found = {}
+        for name, element in self._anchors.items():
+            zone = self._config.field.game_map.element(element, 'yellow')
+            if zone is not None:
+                found[name] = zone.role
+        return found
 
     def set_anchor(self, name: str, element: str) -> None:
         """Link a place to a map element, or unlink it with an empty name."""
@@ -1177,6 +1189,23 @@ class EditorWindow(QWidget):
                 return None
             target = self.ask_item(label, options, current.target if current else options[0])
             return None if target is None else Action(kind, target=target, with_previous=together)
+        if kind in STONE_ROLES:
+            roles = self._roles()
+            fitting = [name for name in self._points if roles.get(name) in STONE_ROLES[kind]]
+            options = parameters + fitting
+            if not options:
+                self._say('Aucun lieu ne sert ' + (
+                    'une carrière.' if kind is Kind.TAKE else 'une tour ni un mur.'))
+                return None
+            label = ('Pierres prises à (carrière) :' if kind is Kind.TAKE
+                     else 'Pierres posées sur (tour ou mur) :')
+            target = self.ask_item(label, options, current.target if current else options[0])
+            if target is None:
+                return None
+            count = self.ask_number(
+                'Combien de pierres :', current.value if current else 1.0, 1.0, 3.0)
+            return None if count is None else Action(
+                kind, target=target, value=float(round(count)), with_previous=together)
         if kind is Kind.ACTUATOR:
             actuators = self._config.robot.actuators
             if not actuators:

@@ -26,9 +26,19 @@ namespace galileo_strategy
 PointTable::PointTable(
   const std::vector<std::string> & names,
   const std::map<Side, std::vector<Pose>> & poses,
-  const std::map<Side, std::vector<int>> & walls)
+  const std::map<Side, std::vector<int>> & walls,
+  const std::map<Side, std::vector<std::string>> & elements,
+  const std::vector<std::string> & roles)
 : names_(names)
 {
+  if (!roles.empty() && roles.size() != names.size()) {
+    throw std::invalid_argument("every point needs a role entry, empty for none");
+  }
+  for (std::size_t index = 0; index < roles.size(); ++index) {
+    if (!roles[index].empty()) {
+      roles_[names[index]] = roles[index];
+    }
+  }
   for (const auto side : {Side::kYellow, Side::kBlue}) {
     const auto found = poses.find(side);
     if (found == poses.end() || found->second.size() != names.size()) {
@@ -38,6 +48,20 @@ PointTable::PointTable(
     for (std::size_t index = 0; index < names.size(); ++index) {
       if (!table.emplace(names[index], found->second[index]).second) {
         throw std::invalid_argument("duplicate point name: " + names[index]);
+      }
+    }
+    const auto served = elements.find(side);
+    if (served != elements.end()) {
+      if (served->second.size() != names.size()) {
+        throw std::invalid_argument("every point needs an element entry, empty for none");
+      }
+      for (std::size_t index = 0; index < names.size(); ++index) {
+        if (served->second[index].empty() != (roles_.count(names[index]) == 0)) {
+          throw std::invalid_argument("point " + names[index] + " has an element or a role only");
+        }
+        if (!served->second[index].empty()) {
+          elements_[side][names[index]] = served->second[index];
+        }
       }
     }
     const auto edges = walls.find(side);
@@ -71,6 +95,25 @@ std::optional<int> PointTable::wall(Side side, const std::string & name) const
     return std::nullopt;
   }
   return found->second;
+}
+
+std::optional<std::string> PointTable::element(Side side, const std::string & name) const
+{
+  const auto table = elements_.find(side);
+  if (table == elements_.end()) {
+    return std::nullopt;
+  }
+  const auto found = table->second.find(name);
+  if (found == table->second.end()) {
+    return std::nullopt;
+  }
+  return found->second;
+}
+
+std::string PointTable::role(const std::string & name) const
+{
+  const auto found = roles_.find(name);
+  return found == roles_.end() ? std::string() : found->second;
 }
 
 std::optional<Pose> PointTable::find(Side side, const std::string & name) const

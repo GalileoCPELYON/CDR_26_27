@@ -20,7 +20,8 @@
   **`docs/project/status.md`**, source unique de l'état réellement disponible.
 - `galileo_match` sert le cycle de match (ADR-029) ; `galileo_strategy` joue un
   arbre BehaviorTree.CPP par thème pendant le match (ADR-030) ;
-  `galileo_perception` arrête le robot devant un adversaire (ADR-038). Le
+  `galileo_perception` arrête le robot devant un adversaire (ADR-038) ;
+  `galileo_game` tient la table crue par le robot (ADR-042). Le
   paquet CAN n'est pas encore créé.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
@@ -73,6 +74,7 @@
 | ADR-039 | Carte initiale dans `field.yaml` v3 : zones et pierres nominales, sources explicites, symétrie et SVG partagé par les interfaces ; aucun état observé ni collision implicite. |
 | ADR-040 | Un lieu de thème qui sert un élément de la carte le déclare (`at:` dans `points.yaml`) et **porte son nom** (côté jaune, bleu déduit) ; vérifié au chargement ; l'éditeur nomme ainsi un lieu posé sur un élément. |
 | ADR-041 | Pierres initiales = obstacles : la navigation garde le **rayon de pivotement** des empreintes de carrières (ligne droite si dégagée, sinon détour par graphe de visibilité, sinon `NO_ROUTE`) ; lieux trop proches refusés au chargement ; Gazebo pose les 30 pierres **dynamiques** depuis `game_map`. |
+| ADR-042 | `galileo_game` : **table crue** (`game/state`), déduite uniquement des actions réussies déclarées par la stratégie (`game/move_stones`, feuilles `TakeStones`/`PutStones` sur des lieux `at:`), remise à zéro à l'armement ; la navigation contourne ce qu'elle porte (carrières non vides, tours et murs construits). Jamais la vérité Gazebo. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -102,6 +104,7 @@
 │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
 │   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
 │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
+│   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
 │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
 │   ├── galileo_simulation/     # assets Gazebo privés
 │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)

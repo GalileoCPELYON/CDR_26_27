@@ -32,7 +32,13 @@ from galileo_interfaces.action import (
     RecalibrateAt,
     RunSequence,
 )
-from galileo_interfaces.msg import MatchState, MotionOutcome, StrategyState
+from galileo_interfaces.msg import (
+    GameElement,
+    GameState,
+    MatchState,
+    MotionOutcome,
+    StrategyState,
+)
 from galileo_interfaces.srv import SelectStrategy, SimSetStartCord
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
@@ -105,6 +111,13 @@ def run_strategy() -> None:
     def state() -> int:
         return match[0].state if match[0] is not None else MatchState.UNKNOWN
 
+    game: list[Optional[GameState]] = [None]
+    probe.create_subscription(
+        GameState, 'game/state', lambda message: game.__setitem__(0, message),
+        QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                   durability=DurabilityPolicy.TRANSIENT_LOCAL),
+    )
+
     try:
         probe.wait_for(
             lambda: state() == MatchState.PREPARING and not match[0].arm_blockers
@@ -171,6 +184,13 @@ def run_strategy() -> None:
         assert _call(probe, select, choice).accepted, 'chosen while preparing'
         assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
         probe.wait_for(lambda: state() == MatchState.ARMED, 2.0, 'armed')
+        # Armed, the table is as play starts: what sequences recorded while
+        # preparing is forgotten (ADR-042).
+        probe.wait_for(
+            lambda: game[0] is not None and game[0].held == 0 and all(
+                element.stones == (3 if element.role == GameElement.QUARRY else 0)
+                for element in game[0].elements),
+            2.0, 'the believed table reset when armed')
         assert not _call(probe, select, choice).accepted, 'frozen once armed'
         assert _play(probe, sequences, 'quarry_center_south').code == RunSequence.Result.REFUSED
         pull = SimSetStartCord.Request()
@@ -196,6 +216,16 @@ def run_strategy() -> None:
             if not zone.contains(*corner)
         ]
         assert not outside, f'footprint leaves the throne room at {outside} ({reached})'
+        # The robot believes every stone it took is on a tower of its colour,
+        # or still in its hands: the table records only its own actions.
+        believed = game[0]
+        assert believed is not None
+        taken = sum(3 - element.stones for element in believed.elements
+                    if element.role == GameElement.QUARRY)
+        towers = {element.name: element.stones for element in believed.elements
+                  if element.role == GameElement.TOWER and element.stones}
+        assert taken >= 2 and taken == sum(towers.values()) + believed.held, (taken, towers)
+        assert all(name.startswith('yellow_') for name in towers), towers
     finally:
         probe.destroy_node()
         if rclpy.ok():

@@ -23,7 +23,7 @@ import time
 from typing import Any, Awaitable, Callable, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
-from galileo_config.field_map import Rectangle
+from galileo_config.field_map import Circle, Obstacle, Rectangle
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
 from galileo_config.routes import leg_keeps_clear, NoRoute, plan_route
 from galileo_interfaces.action import (
@@ -34,7 +34,7 @@ from galileo_interfaces.action import (
     Rotate,
     Translate,
 )
-from galileo_interfaces.msg import LocalizationState, MotionOutcome
+from galileo_interfaces.msg import GameElement, GameState, LocalizationState, MotionOutcome
 from galileo_interfaces.srv import MotionLease
 from galileo_navigation.planner import (
     plan_wall_departure,
@@ -47,7 +47,6 @@ from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalRespons
 from rclpy.clock import Clock, ClockType
 from rclpy.experimental import EventsExecutor
 from rclpy.node import Node
-from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.task import Future
 from std_srvs.srv import Trigger
@@ -55,8 +54,20 @@ from std_srvs.srv import Trigger
 
 # Between two lease requests while motion authority is withheld.
 ADMISSION_RETRY = 0.05
-# Columns of the obstacle rectangles, as galileo_config lists them.
-OBSTACLE_FIELDS = ('x', 'y', 'yaw', 'length', 'width')
+
+
+def obstacles_of(message: GameState) -> List[Obstacle]:
+    """Return the shapes of the elements believed to hold stones (ADR-042)."""
+    obstacles: List[Obstacle] = []
+    for element in message.elements:
+        if element.stones == 0:
+            continue
+        if element.shape == GameElement.CIRCLE:
+            obstacles.append(Circle((element.x, element.y), element.radius))
+        else:
+            obstacles.append(
+                Rectangle((element.x, element.y), (element.length, element.width), element.yaw))
+    return obstacles
 
 
 class RouteStopped(Exception):
@@ -97,17 +108,20 @@ class Navigation(Node):
         self._faulted = False
         self._localization: Optional[LocalizationState] = None
         self._pose_received = 0.0
+        # Stones believed on the table: None until galileo_game has spoken.
+        self._obstacles: Optional[List[Obstacle]] = None
         self._servers: List[ActionServer] = []
         self._goto = ActionClient(self, GoToPose, 'motion/go_to_pose')
         self._translate = ActionClient(self, Translate, 'motion/translate')
         self._rotate = ActionClient(self, Rotate, 'motion/rotate')
         self._lease_client = self.create_client(MotionLease, 'motion/lease')
         self.create_service(Trigger, 'navigation/recover', self._recover)
+        latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                             durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(
-            LocalizationState, 'localization/state', self._on_localization,
-            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
-                       durability=DurabilityPolicy.TRANSIENT_LOCAL),
+            LocalizationState, 'localization/state', self._on_localization, latched,
         )
+        self.create_subscription(GameState, 'game/state', self._on_game, latched)
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self._readiness_timer = self.create_timer(
             0.2, self._advertise_when_ready, clock=self._steady_clock,
@@ -119,14 +133,12 @@ class Navigation(Node):
             description='Loaded at startup; restart the node to apply a new value.',
         )
         for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
+                     'robot.half_width', 'route.passing_margin',
                      'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
                      'lease_duration', 'admission_wait'):
             self.declare_parameter(name, 0.0, read_only)
-        # Initial stones to keep clear of, one rectangle per quarry (ADR-041).
-        for name in OBSTACLE_FIELDS:
-            self.declare_parameter(f'obstacles.{name}', Parameter.Type.DOUBLE_ARRAY, read_only)
 
     def _load_parameters(self) -> None:
         def value(name: str) -> float:
@@ -154,17 +166,15 @@ class Navigation(Node):
         if self._lease_duration > MotionLease.Request.MAX_DURATION:
             raise ValueError('lease_duration exceeds MotionLease.MAX_DURATION')
         validate_route_config(self._route_config)
-        columns = [list(self.get_parameter(f'obstacles.{name}').value or [])
-                   for name in OBSTACLE_FIELDS]
-        if len({len(column) for column in columns}) != 1:
-            raise ValueError('obstacles.* must all list the same number of rectangles')
-        self._obstacles = [
-            Rectangle((x, y), (length, width), yaw)
-            for x, y, yaw, length, width in zip(*columns)
-        ]
-        if not all(math.isfinite(value) for column in columns for value in column) or any(
-                min(obstacle.size) <= 0.0 for obstacle in self._obstacles):
-            raise ValueError('obstacles must be finite rectangles of positive size')
+        # Translating sweeps the robot's width, plus a margin for heading
+        # error; turning sweeps its whole footprint (ADR-042).
+        self._passing = value('robot.half_width') + value('route.passing_margin')
+        if not 0.0 < self._passing <= self._footprint_radius:
+            raise ValueError('robot.half_width + route.passing_margin must be positive '
+                             'and at most robot.footprint_radius')
+
+    def _on_game(self, message: GameState) -> None:
+        self._obstacles = obstacles_of(message)
 
     @staticmethod
     def _seconds(message: LocalizationState) -> float:
@@ -212,7 +222,8 @@ class Navigation(Node):
         return message, ''
 
     def _advertise_when_ready(self) -> None:
-        if self._servers or self._snapshot() is None:
+        # Without the believed table, no route could avoid its stones.
+        if self._servers or self._snapshot() is None or self._obstacles is None:
             return
         if (not self._goto.server_is_ready()
                 or not self._translate.server_is_ready()
@@ -268,8 +279,8 @@ class Navigation(Node):
         # Nor may it bring the robot closer to the initial stones than turning
         # needs, unless it already stood closer and moves away.
         if not leg_keeps_clear(
-            self._obstacles, (state.pose.x, state.pose.y), (arrival.x, arrival.y),
-            self._footprint_radius,
+            self._obstacles or [], (state.pose.x, state.pose.y), (arrival.x, arrival.y),
+            self._passing,
         ):
             return GoalResponse.REJECT
         return self._claim()
@@ -492,8 +503,8 @@ class Navigation(Node):
         target = Pose(goal.request.target.x, goal.request.target.y, goal.request.target.theta)
         try:
             route = plan_route(
-                start, target, self._obstacles, self._footprint_radius,
-                self._field_length, self._field_width,
+                start, target, self._obstacles or [], self._footprint_radius,
+                self._passing, self._field_length, self._field_width,
             )
         except NoRoute as error:
             return MotionOutcome.NO_ROUTE, str(error)

@@ -23,6 +23,8 @@ set(msg_files
   "msg/ActuatorStates.msg"
   "msg/Obstacle.msg"
   "msg/Obstacles.msg"
+  "msg/GameElement.msg"
+  "msg/GameState.msg"
 )
 set(srv_files
   "srv/SetLeds.srv"
@@ -34,6 +36,7 @@ set(srv_files
   "srv/SetMatchSide.srv"
   "srv/SimSetStartCord.srv"
   "srv/SelectStrategy.srv"
+  "srv/MoveStones.srv"
 )
 set(action_files
   "action/GoToPose.action"

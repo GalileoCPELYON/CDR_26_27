@@ -13,11 +13,12 @@
 # limitations under the License.
 
 """
-Routes clear of the initial stones, shared by navigation and the strategy editor.
+Routes clear of the stones, shared by navigation and the strategy editor.
 
 A route is the list of GoToPose waypoints navigation sends: the straight leg
-when it keeps the robot's turning radius from every stone group, otherwise the
-shortest way around them (ADR-041). The editor draws and times the same one.
+when it stays clear of every stone the robot believes on the table, otherwise
+the shortest way around them (ADR-041, ADR-042). The editor draws and times
+the same one, around the initial stones.
 """
 
 from __future__ import annotations
@@ -27,10 +28,11 @@ import math
 from typing import List, Sequence
 
 from galileo_config.field_map import (
+    Circle,
     EPSILON,
+    Obstacle,
     Point,
     point_distance,
-    Rectangle,
     segment_distance,
 )
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
@@ -40,31 +42,35 @@ class NoRoute(Exception):
     """No route keeps the robot clear of the obstacles; nothing should move."""
 
 
-def _clearance(obstacles: Sequence[Rectangle], point: Point) -> float:
+def _clearance(obstacles: Sequence[Obstacle], point: Point) -> float:
     return min((point_distance(obstacle, point) for obstacle in obstacles), default=math.inf)
 
 
 def _leg_is_clear(
-    obstacles: Sequence[Rectangle], start: Point, end: Point, required: Sequence[float],
+    obstacles: Sequence[Obstacle], start: Point, end: Point, required: Sequence[float],
 ) -> bool:
     return all(segment_distance(obstacle, start, end) >= needed - EPSILON
                for obstacle, needed in zip(obstacles, required))
 
 
-def _leaving(obstacles: Sequence[Rectangle], start: Point, clearance: float) -> List[float]:
+def _leaving(obstacles: Sequence[Obstacle], start: Point, clearance: float) -> List[float]:
     """Return what each obstacle requires of a leg from ``start``: never closer."""
     return [min(clearance, point_distance(obstacle, start)) for obstacle in obstacles]
 
 
 def leg_keeps_clear(
-    obstacles: Sequence[Rectangle], start: Point, end: Point, clearance: float,
+    obstacles: Sequence[Obstacle], start: Point, end: Point, clearance: float,
 ) -> bool:
     """Return whether a straight leg keeps ``clearance``, or at least gets no closer."""
     return _leg_is_clear(obstacles, start, end, _leaving(obstacles, start, clearance))
 
 
-def _corners(obstacle: Rectangle, distance: float) -> List[Point]:
+def _corners(obstacle: Obstacle, distance: float) -> List[Point]:
     """Return the octagon around ``obstacle`` whose sides lie ``distance`` away."""
+    if isinstance(obstacle, Circle):
+        reach = (obstacle.radius + distance) / math.cos(math.pi / 8.0)
+        return [(obstacle.center[0] + reach * math.cos(k * math.pi / 4.0),
+                 obstacle.center[1] + reach * math.sin(k * math.pi / 4.0)) for k in range(8)]
     a, b = obstacle.size[0] / 2.0, obstacle.size[1] / 2.0
     chamfer = distance * math.tan(math.pi / 8.0)
     local = [(a + distance, b + chamfer), (a + chamfer, b + distance),
@@ -79,38 +85,44 @@ def _corners(obstacle: Rectangle, distance: float) -> List[Point]:
 def plan_route(
     start: Pose,
     target: Pose,
-    obstacles: Sequence[Rectangle],
-    clearance: float,
+    obstacles: Sequence[Obstacle],
+    turning: float,
+    passing: float,
     field_length: float,
     field_width: float,
 ) -> List[Pose]:
     """
-    Return the waypoints of a route that keeps ``clearance`` from every obstacle.
+    Return the waypoints of a route clear of every obstacle.
 
-    ``clearance`` is the radius the robot sweeps turning in place: the robot
-    may then turn at any waypoint and translate between them. The straight
-    leg is kept whenever it is clear, since every waypoint is a full stop.
-    Otherwise the shortest route around the obstacles' octagons is taken.
-    A robot already closer than ``clearance`` may leave, never get closer.
+    The robot turns on the spot at each waypoint, sweeping a circle of radius
+    ``turning``, and translates between them, sweeping a band of half-width
+    ``passing`` (its half-width and a margin; its ends are the turning
+    circles). The straight leg is kept whenever it is clear, since every
+    waypoint is a full stop; otherwise the shortest route around the
+    obstacles' octagons is taken. A robot already too close may leave, never
+    get closer.
     """
     if not is_finite_pose(start) or not is_finite_pose(target):
         raise ValueError('route endpoints must be finite')
+    if not 0.0 < passing <= turning:
+        raise ValueError('passing clearance must be positive and at most the turning one')
     origin, goal = (start.x, start.y), (target.x, target.y)
-    if _clearance(obstacles, goal) < clearance - EPSILON:
+    if _clearance(obstacles, goal) < turning - EPSILON:
         raise NoRoute(
-            f'target lies {_clearance(obstacles, goal):.3f} m from initial stones, '
-            f'{clearance:.3f} m needed to turn there')
-    everywhere = [clearance] * len(obstacles)
-    leaving = _leaving(obstacles, origin, clearance)
+            f'target lies {_clearance(obstacles, goal):.3f} m from stones, '
+            f'{turning:.3f} m needed to turn there')
+    everywhere = [passing] * len(obstacles)
+    leaving = _leaving(obstacles, origin, passing)
     if _leg_is_clear(obstacles, origin, goal, leaving):
         return [target]
-    # Octagon sides are tangent to the clearance around each rectangle, pushed
-    # out a hair so that sliding along one never counts as touching.
-    margin = clearance * (1.0 + 1e-3) + 1e-4
+    # Corners must leave room to turn. Octagon sides are tangent to that
+    # distance around each obstacle, pushed out a hair so that sliding along
+    # one never counts as touching.
+    margin = turning * (1.0 + 1e-3) + 1e-4
     nodes = [
         corner for obstacle in obstacles for corner in _corners(obstacle, margin)
-        if is_pose_within_field(Pose(*corner, 0.0), field_length, field_width, clearance)
-        and _clearance(obstacles, corner) >= clearance
+        if is_pose_within_field(Pose(*corner, 0.0), field_length, field_width, turning)
+        and _clearance(obstacles, corner) >= turning
     ]
     points = [origin, *nodes, goal]
     best = [math.inf] * len(points)
@@ -132,7 +144,7 @@ def plan_route(
             best[other], previous[other] = cost + step, index
             heapq.heappush(queue, (cost + step, other))
     if math.isinf(best[-1]):
-        raise NoRoute('no route stays clear of the initial stones')
+        raise NoRoute('no route stays clear of the stones')
     path = [len(points) - 1]
     while path[-1] != 0:
         path.append(previous[path[-1]])

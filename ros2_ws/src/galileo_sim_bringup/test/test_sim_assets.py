@@ -109,11 +109,12 @@ def test_authoritative_config_generates_valid_models() -> None:
         x, y, z, _, _, yaw = (
             float(v) for v in model.getElementsByTagName('pose')[0].firstChild.nodeValue.split())
         assert (x, y, yaw) == (stone.pose.x, stone.pose.y, stone.pose.theta)
-        assert math.isclose(z, stone.size[2] / 2.0)
+        # Stacked with a millimetre of play under each level.
+        assert stone.base + stone.size[2] / 2.0 <= z <= (
+            stone.base + stone.size[2] / 2.0 + 0.001 * stone.level + 1e-9)
         size = [float(v) for v in model.getElementsByTagName('size')[0].firstChild.nodeValue
                 .split()]
-        assert size[2] == stone.size[2] and all(
-            0.0 < stone.size[i] - size[i] <= 0.002 for i in (0, 1))
+        assert size == list(stone.size)
     with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
         world_path = Path(temp, 'table.sdf')
         robot_path = Path(temp, 'galileo.urdf')

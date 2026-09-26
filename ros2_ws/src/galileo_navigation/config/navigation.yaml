@@ -6,6 +6,10 @@
       # absorbe la tolérance d'arrêt de 0,015 m du contrôleur en simulation.
       departure_clearance: 0.05
       max_departure_length: 0.25
+      # Ajoutée à la demi-largeur du robot le long d'un segment : écart de cap
+      # toléré en translation près d'une pierre ou d'une tour (ADR-042). Pour
+      # tourner, le robot garde tout son rayon d'encombrement.
+      passing_margin: 0.02
       timeout: 90.0
     # Supérieure au timeout.go_to_pose du HAL : détecte un backend muet après
     # la fin de sa propre limite de mouvement.

@@ -213,6 +213,47 @@ void MoveActuator::onHalted()
   }
 }
 
+StoneLeaf::StoneLeaf(
+  const std::string & name, const BT::NodeConfig & config, Robot * robot, StoneMove move)
+: BT::StatefulActionNode(name, config), robot_(robot), move_(move) {}
+
+BT::PortsList StoneLeaf::providedPorts()
+{
+  return {
+    BT::InputPort<std::string>("place", "named place that serves a map element"),
+    BT::InputPort<int>("count", 1, "stones taken or put"),
+    BT::OutputPort<std::string>("reason", kFailureEntry, "none, or why it was refused"),
+  };
+}
+
+BT::NodeStatus StoneLeaf::onStart()
+{
+  const auto place = required_input<std::string>(*this, "place");
+  const auto element = robot_->points().element(robot_->side(), place);
+  operation_ = element ?
+    robot_->start_stone_move(move_, *element, required_input<int>(*this, "count")) : nullptr;
+  return operation_ ? BT::NodeStatus::RUNNING : report(*this, Failure::kRefused);
+}
+
+BT::NodeStatus StoneLeaf::onRunning()
+{
+  switch (operation_->status()) {
+    case MotionStatus::kRunning:
+      return BT::NodeStatus::RUNNING;
+    case MotionStatus::kSucceeded:
+      return report(*this, Failure::kNone);
+    default:
+      return report(*this, known(operation_->failure()));
+  }
+}
+
+void StoneLeaf::onHalted()
+{
+  if (operation_) {
+    operation_->cancel();
+  }
+}
+
 FailedBecause::FailedBecause(const std::string & name, const BT::NodeConfig & config)
 : BT::ConditionNode(name, config)
 {
@@ -348,6 +389,8 @@ void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot)
   factory.registerNodeType<Rotate>("Rotate", robot);
   factory.registerNodeType<Recalibrate>("Recalibrate", robot);
   factory.registerNodeType<MoveActuator>("MoveActuator", robot);
+  factory.registerNodeType<StoneLeaf>("TakeStones", robot, StoneMove::kTake);
+  factory.registerNodeType<StoneLeaf>("PutStones", robot, StoneMove::kPut);
   factory.registerNodeType<Wait>("Wait", robot);
   factory.registerNodeType<TimeRemainingAbove>("TimeRemainingAbove", robot);
   factory.registerNodeType<IsSide>("IsSide", robot);
@@ -457,6 +500,37 @@ std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorT
       }
     });
   return unknown;
+}
+
+std::vector<std::string> misplaced_stone_moves(
+  BT::Tree & tree, const PointTable & points, bool parameters)
+{
+  std::vector<std::string> found;
+  tree.applyVisitor(
+    [&](BT::TreeNode * node) {
+      const auto * leaf = dynamic_cast<StoneLeaf *>(node);
+      if (leaf == nullptr) {
+        return;
+      }
+      const auto & ports = static_cast<const BT::TreeNode *>(node)->config().input_ports;
+      const auto port = ports.find("place");
+      const auto written = port == ports.end() ? std::string() : port->second;
+      if (!parameters && BT::TreeNode::isBlackboardPointer(written)) {
+        return;
+      }
+      const auto resolved = node->getInput<std::string>("place");
+      const auto place = resolved ? resolved.value() : written;
+      const auto role = points.role(place);
+      const bool take = leaf->move() == StoneMove::kTake;
+      if (!points.contains(place)) {
+        found.push_back((place.empty() ? "<missing place>" : place) + " (unknown place)");
+      } else if (take ? role != "quarry" : role != "tower" && role != "wall") {
+        found.push_back(
+          place + " (" + (role.empty() ? "serves no element" : "a " + role) +
+          (take ? ", not a quarry" : ", not a tower or a wall") + ")");
+      }
+    });
+  return found;
 }
 
 std::vector<std::string> targets_without_wall(

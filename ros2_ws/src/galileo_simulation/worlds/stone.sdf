@@ -1,8 +1,9 @@
 <?xml version="1.0"?>
 <!--
   Une pierre du thème 2027 (règlement bêta 0.4, D.4 : boîte en carton de
-  320 x 110 x 110 mm), posée à sa place initiale nominale de field.yaml
-  (game_map). Le launch instancie ce modèle une fois par pierre.
+  320 x 110 x 110 mm), couchée à sa place initiale nominale de field.yaml
+  (game_map), à son étage de la pile de sa carrière. Le launch instancie ce
+  modèle une fois par pierre.
   Dynamique : le robot qui la heurte la pousse ou la renverse, comme sur la
   vraie table ; elle n'est jamais un obstacle fixe.
 -->
@@ -12,6 +13,7 @@
   <xacro:arg name="x" default="0.0"/>
   <xacro:arg name="y" default="0.0"/>
   <xacro:arg name="yaw" default="0.0"/>
+  <xacro:arg name="level" default="0"/>
   <xacro:arg name="size_x" default="0.0"/>
   <xacro:arg name="size_y" default="0.0"/>
   <xacro:arg name="size_z" default="0.0"/>
@@ -20,14 +22,15 @@
   <xacro:property name="mass" value="0.1"/>
   <!-- HYPOTHÈSE : carton sur vinyle, non mesuré. -->
   <xacro:property name="friction" value="0.5"/>
-  <!-- Les pierres d'une carrière se touchent dans la carte : 1 mm de moins par
-       face évite qu'elles s'interpénètrent et se repoussent au démarrage. -->
+  <!-- Les pierres d'une pile se touchent dans la carte : 1 mm de jeu sous
+       chaque étage évite qu'elles s'interpénètrent et se repoussent au
+       démarrage ; chacune tombe d'un millimètre sur la précédente. -->
   <xacro:property name="gap" value="0.001"/>
-  <xacro:property name="sx" value="${$(arg size_x) - gap}"/>
-  <xacro:property name="sy" value="${$(arg size_y) - gap}"/>
+  <xacro:property name="sx" value="$(arg size_x)"/>
+  <xacro:property name="sy" value="$(arg size_y)"/>
   <xacro:property name="sz" value="$(arg size_z)"/>
   <model name="$(arg name)">
-    <pose>$(arg x) $(arg y) ${sz / 2.0} 0 0 $(arg yaw)</pose>
+    <pose>$(arg x) $(arg y) ${$(arg level) * (sz + gap) + sz / 2.0} 0 0 $(arg yaw)</pose>
     <link name="link">
       <inertial>
         <mass>${mass}</mass>

@@ -20,6 +20,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -116,6 +117,18 @@ public:
   std::vector<std::pair<std::string, std::string>> actuator_moves;
   std::map<std::string, std::shared_ptr<FakeOperation>> actuator_operations;
   std::vector<std::string> actuator_cancels;
+  std::vector<std::tuple<StoneMove, std::string, int>> stone_moves;
+  std::shared_ptr<FakeOperation> stone_operation;
+
+  OperationPtr start_stone_move(StoneMove move, const std::string & element, int count) override
+  {
+    stone_moves.emplace_back(move, element, count);
+    if (!accept) {
+      return nullptr;
+    }
+    stone_operation = std::make_shared<FakeOperation>();
+    return stone_operation;
+  }
 
 private:
   OperationPtr started()
@@ -603,6 +616,82 @@ TEST(MoveActuator, RunsAlongsideAMotionAndHaltingCancelsOnlyItself)
   tree.haltTree();
   EXPECT_EQ(robot.actuator_cancels, std::vector<std::string>{"arm"});
   EXPECT_EQ(robot.cancels, 1);
+}
+
+// A quarry and a tower, served by places named after them (ADR-040).
+PointTable stone_points()
+{
+  return PointTable(
+    {"start", "quarry_center_south", "tower_south"},
+    {{Side::kYellow, {{0.25, 1.0, 0.0}, {1.26, 0.5, 0.0}, {0.75, 0.4, 3.14}}},
+      {Side::kBlue, {{2.75, 1.0, 3.14}, {1.74, 0.5, 3.14}, {2.25, 0.4, 0.0}}}},
+    {},
+    {{Side::kYellow, {"", "quarry_center_south", "yellow_tower_south"}},
+      {Side::kBlue, {"", "quarry_center_south", "blue_tower_south"}}},
+    {"", "quarry", "tower"});
+}
+
+TEST(PointTable, KnowsTheElementEachPlaceServesOnEachSide)
+{
+  const auto table = stone_points();
+  EXPECT_EQ(table.element(Side::kBlue, "tower_south"), "blue_tower_south");
+  EXPECT_EQ(table.role("tower_south"), "tower");
+  EXPECT_FALSE(table.element(Side::kYellow, "start"));
+  EXPECT_EQ(table.role("start"), "");
+  // An element on one side only, or a role without an element, is refused.
+  EXPECT_THROW(
+    PointTable(
+      {"a"}, {{Side::kYellow, {{1, 1, 0}}}, {Side::kBlue, {{2, 1, 0}}}}, {},
+      {{Side::kYellow, {"x"}}, {Side::kBlue, {""}}}, {"quarry"}),
+    std::invalid_argument);
+}
+
+TEST(StoneLeaf, RecordsOnTheElementOfItsSideAndFollowsTheVerdict)
+{
+  FakeRobot robot;
+  robot.table = stone_points();
+  robot.playing = Side::kBlue;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><TakeStones place=\"quarry_center_south\" count=\"3\"/>"
+    "<PutStones place=\"tower_south\"/></Sequence>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.stone_operation->state = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.stone_moves.size(), 2u);
+  EXPECT_EQ(robot.stone_moves[0], std::make_tuple(StoneMove::kTake, "quarry_center_south", 3));
+  EXPECT_EQ(robot.stone_moves[1], std::make_tuple(StoneMove::kPut, "blue_tower_south", 1));
+  // The believed table refuses: the tree reads it as any refusal.
+  robot.stone_operation->state = MotionStatus::kFailed;
+  robot.stone_operation->reason = Failure::kRefused;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_EQ(tree.rootBlackboard()->get<std::string>("failure"), "refused");
+}
+
+TEST(StoneLeaf, APlaceServingNoElementIsRefusedWithoutAsking)
+{
+  FakeRobot robot;
+  robot.table = stone_points();
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<TakeStones place=\"start\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+  EXPECT_TRUE(robot.stone_moves.empty());
+}
+
+TEST(Playbook, StonesMoveOnlyFromQuarriesAndOntoTowersOrWalls)
+{
+  Files files;
+  FakeRobot robot;
+  const auto build = [&](const std::string & body) {
+      Playbook(&robot, files.write("tree.xml", main_tree(body)), {}, stone_points());
+    };
+  EXPECT_NO_THROW(build(
+      "<Sequence><TakeStones place=\"quarry_center_south\"/>"
+      "<PutStones place=\"tower_south\"/></Sequence>"));
+  EXPECT_THROW(build("<TakeStones place=\"tower_south\"/>"), std::invalid_argument);
+  EXPECT_THROW(build("<PutStones place=\"quarry_center_south\"/>"), std::invalid_argument);
+  EXPECT_THROW(build("<PutStones place=\"start\"/>"), std::invalid_argument);
+  EXPECT_THROW(build("<PutStones place=\"nowhere\"/>"), std::invalid_argument);
 }
 
 TEST(Playbook, AnActuatorMoveRobotYamlDoesNotDescribeStopsTheStartup)

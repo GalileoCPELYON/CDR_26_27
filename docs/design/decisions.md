@@ -1516,8 +1516,8 @@ de l'enregistrer, avant que la navigation ne le refuse en match.
 
 **Simulation.** Le launch pose les 30 pierres de `initial_objects` dans le monde,
 d'après le modèle `galileo_simulation/worlds/stone.sdf` : boîtes **dynamiques**
-(un robot qui les heurte les pousse ou les renverse), 1 mm plus étroites pour ne
-pas s'interpénétrer au départ. Masse (0,1 kg) et frottement (0,5) sont des
+(un robot qui les heurte les pousse ou les renverse), empilées par trois avec
+1 mm de jeu sous chaque étage pour ne pas s'interpénétrer au départ. Masse (0,1 kg) et frottement (0,5) sont des
 hypothèses signalées dans ce modèle, à remplacer par des mesures. Le scan
 calculé (défaut) ne les contient pas. **Le LiDAR rendu voit leur sommet au
 loin** : le robot est bien à plat et le plan à 335 mm, mais les rayons du
@@ -1528,11 +1528,11 @@ mais pas à 0,5 m ; suspendues, aucune boîte au-dessus du plan n'est vue, ni
 une boîte qui le traverse de 330 à 530 mm à 1 m ; à 2 000 points, l'écart
 disparaît presque. Le champ vertical y vaut bien zéro : l'unique rangée lit
 l'image de profondeur rendue un demi-texel sous l'horizon. À 2 m, le rayon
-passe ~13 mm sous le plan, et les pierres (320 mm) n'en sont qu'à 15 mm.
-C'est un artefact du rendu, pas du modèle du robot ; `stones:=false` laisse la table nue au seul test qui
-vérifie la géométrie du capteur contre un mât. Sur la vraie table, la marge de
-15 mm reste mince face à la divergence du faisceau et aux tolérances de
-montage, et les constructions jusqu'à 430 mm seront vues : hauteur du LiDAR ou
+passe ~13 mm sous le plan, et une pile de carrière (330 mm) n'en est qu'à 5 mm.
+C'est un artefact du rendu, pas du modèle du robot ; `stones:=false` laisse la
+table nue au seul test qui vérifie la géométrie du capteur contre un mât. Sur la
+vraie table, 5 mm de marge au-dessus des piles ne résistent ni à la divergence
+du faisceau ni aux tolérances de montage : le LiDAR verra les carrières, et les constructions jusqu'à 430 mm seront vues : hauteur du LiDAR ou
 filtrage des objets connus à décider avec la mécanique.
 
 **Portée et limites.** L'empreinte d'une carrière reste un obstacle tout le
@@ -1550,3 +1550,50 @@ placé y « bloquerait » au lieu de renverser les pierres comme sur la vraie
 table. Une marge de sécurité en plus du rayon de pivotement : les approches de
 carrière n'ont que quelques centimètres, et le disque circonscrit est déjà
 large de 5,6 cm par côté en translation.
+
+## ADR-042 — La table crue par le robot, déduite de ses propres actions
+
+**Contexte.** Une carrière vidée ne doit plus bloquer la navigation, une tour
+construite doit la bloquer, et la stratégie doit savoir ce qu'elle a déjà fait.
+Le robot n'a aucun capteur qui voie les pierres ; la simulation, elle, connaît
+leur vraie position, qu'aucune couche au-dessus du HAL ne doit lire (ADR-019).
+
+**Décision.** Un nouveau paquet `galileo_game` est la seule autorité de ce que
+le robot **croit** : pierres sur chaque carrière, tour et mur de `game_map`, et
+pierres en main. Il publie `game/state` (latched, `GameState`, formes de la
+carte comprises) et sert `game/move_stones` (`MoveStones`). Le compte ne change
+que lorsque la stratégie déclare une action réussie : feuilles `TakeStones` et
+`PutStones`, placées dans les séquences après la prise ou la libération, sur un
+lieu qui sert l'élément (`at:`, ADR-040) et dont `galileo_config` transmet le
+nom développé de chaque couleur. Prendre ne se fait que sur une carrière,
+poser que sur une tour ou un mur ; un compte négatif est refusé, et la feuille
+échoue alors en `refused`. Le moteur refuse au chargement une feuille dont le
+lieu ne sert pas un élément du bon rôle ; l'éditeur le signale aussi.
+
+**Remise à zéro.** À l'armement, personne ne touche plus la table : elle
+redevient l'implantation initiale, et ce que les séquences jouées en
+préparation ont noté est oublié. Après la fin du match, plus rien n'est noté.
+
+**Navigation.** Ses obstacles sont les éléments crus non vides, avec leurs
+formes (rectangle d'une pile, cercle d'une tour) : une carrière vidée cesse
+d'en être un, une tour construite le devient. Tant que `game/state` n'est pas
+reçu, elle n'annonce pas ses actions. La règle de dégagement devient double :
+rayon d'encombrement pour pivoter à un waypoint, demi-largeur plus une marge
+(`route.passing_margin`, 2 cm) en translation. Sans cela, le robot ne rentrerait
+plus par la porte du château, 300 mm entre deux tours construites.
+
+**Carrières.** Les trois pierres d'une carrière sont une pile de pierres
+couchées, 330 mm de haut, dont l'empreinte est celle d'une pierre (D.4 lu
+avec le plan) ; la carte et Gazebo le représentent ainsi.
+
+**Portée et limites.** Aucune mesure : une pierre prise par l'adversaire,
+tombée ou mal saisie reste crue en place ; un robot bloqué par une pile
+fantôme finira en `blocked`. Le suivi n'a pas de capacité par zone ni de règle
+de construction : ce n'est pas un arbitre. L'éditeur chronomètre les trajets
+autour des pierres initiales, sans simuler les constructions du plan.
+
+**Alternatives écartées.** Lire les poses Gazebo : la simulation en saurait
+plus que le robot réel. Garder cet état dans les drapeaux de la stratégie : la
+navigation ne les voit pas. Le confier à `galileo_match` : il en deviendrait
+un paquet-dieu, pour une remise à zéro qu'un abonnement suffit à suivre.
+

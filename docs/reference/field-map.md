@@ -28,11 +28,13 @@ au relevé de grille. La surimpression rend cet écart visible ; elle ne doit pa
 être élargie pour masquer le problème. Les tours utilisent le diamètre écrit
 de 200 mm. Aucune précision de mesure ni tolérance de fabrication n'est inventée.
 
-Les dix carrières contiennent chacune trois pierres verticales d'après D.4.
-Leurs centres sont relevés sur la grille. Leur disposition en rangées centrées,
-sans espace entre pierres, est une **hypothèse d'implantation** explicite ; les
-rectangles `quarry` sont les empreintes déduites de ces groupes, pas des contours
-réglementaires cotés. Les dimensions de chaque pierre sont données par le texte.
+Les dix carrières contiennent chacune trois pierres d'après D.4 (« disposées
+verticalement ») : une **pile** de trois pierres couchées dans leur longueur,
+l'une sur l'autre, haute de 330 mm, dont l'empreinte de 320 × 110 mm est celle
+dessinée sur le plan. Centres et orientations sont relevés sur la grille ; le
+centrage exact est une **hypothèse d'implantation** explicite. Le rectangle
+`quarry` est l'empreinte de la pile. Les dimensions de chaque pierre sont
+données par le texte ; `InitialObject.level` donne son étage (0 sur la table).
 Les Graals et PAMI, placés librement par les équipes dans leurs zones, n'ont pas
 de pose initiale inventée dans cette carte.
 
@@ -117,10 +119,11 @@ si la ligne droite les touche (`galileo_config.routes`, que l'éditeur dessine e
 chronomètre aussi), et un lieu de thème trop proche est refusé au chargement. Gazebo pose les 30 pierres, dynamiques, à leur place initiale
 (`galileo_simulation/worlds/stone.sdf`). Détails et limites : ADR-041.
 
-## Suite
+## Pendant le match
 
-L'état des objets en cours de match devra être séparé de `initial_objects`,
-avec des informations effectivement disponibles au robot ; la vérité terrain
-Gazebo restera privée à la simulation. Tant qu'il manque, une carrière vidée
-reste un obstacle et une tour construite n'en est pas un. Un lieu de recalage
-qui accosterait à travers des pierres adossées au bord est refusé au chargement.
+`initial_objects` reste l'implantation de départ. Ce que le robot croit de la
+table ensuite vit dans `galileo_game` (`game/state`, ADR-042), déduit de ses
+propres actions : la navigation contourne les carrières non vides et les tours
+et murs construits. La vérité terrain Gazebo reste privée à la simulation. Un
+lieu de recalage qui accosterait à travers des pierres adossées au bord est
+refusé au chargement.

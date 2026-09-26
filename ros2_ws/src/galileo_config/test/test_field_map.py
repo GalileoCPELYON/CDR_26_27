@@ -46,7 +46,9 @@ def test_written_counts_and_dimensions_with_explicit_placement_assumptions() -> 
     layout = config().field.game_map
     assert len(layout.initial_objects) == 30
     assert len({obj.group for obj in layout.initial_objects}) == 10
-    assert all(obj.size == (0.11, 0.11, 0.32) for obj in layout.initial_objects)
+    assert all(obj.size == (0.32, 0.11, 0.11) for obj in layout.initial_objects)
+    # Three stones lying on one another: 330 mm, just under the LiDAR plane.
+    assert max(obj.base + obj.size[2] for obj in layout.initial_objects) == pytest.approx(0.33)
     assert all(layout.sources[obj.source].basis == 'assumption' for obj in layout.initial_objects)
     assert layout.sources[layout.object_dimensions_source].basis == 'written'
     for role, count in [('start', 2), ('courtyard', 2), ('stable', 4),

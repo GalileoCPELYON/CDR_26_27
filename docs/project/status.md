@@ -14,6 +14,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   découle encore ; détails dans la [référence de carte](../reference/field-map.md).
   Les lieux des thèmes qui servent un élément en portent le nom, vérifié au
   chargement (`at:`, ADR-040).
+- **Table crue** (ADR-042) : `galileo_game` publie `game/state` (pierres par
+  carrière, tour et mur, et en main) et sert `game/move_stones` ; feuilles
+  `TakeStones`/`PutStones` dans les séquences, vérifiées au chargement ; remise
+  à zéro à l'armement ; la navigation contourne les carrières non vides et les
+  constructions crues. Acceptation Gazebo : après un match `towers`, chaque
+  pierre prise est crue sur une tour jaune ou en main.
 - **Pierres initiales** (ADR-041) : obstacles de la navigation (rayon de
   pivotement gardé, détour par graphe de visibilité), lieux trop proches ou
   accostages à travers des pierres refusés au chargement et dans l'éditeur,
@@ -260,7 +266,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
-| Suivi des objets 2027 | Pierres initiales évitées et simulées ; une carrière vidée reste un obstacle, pierres posées et tours construites inconnues de la navigation | Phase 5, avec les mécanismes |
+| Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues ; mécanismes provisoires, pierres non manipulées en simulation | Phase 5, avec les mécanismes et un capteur de prise |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |

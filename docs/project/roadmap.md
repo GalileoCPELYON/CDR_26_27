@@ -73,8 +73,8 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - Cartes actionneurs (G0B1) + match I/O (G0B1) ; interface actionneurs générique.
 - **Carte initiale disponible** (ADR-039) : zones et pierres nominales dans
   `galileo_config`, surimpression dans les interfaces, pierres évitées par la
-  navigation et posées dans Gazebo (ADR-041). Reste le suivi des objets en
-  match (pierres prises, tours construites), puis définir la prise, la dépose et la
+  navigation et posées dans Gazebo (ADR-041), table crue par le robot en match
+  (ADR-042). Reste à définir la prise, la dépose et la
   libération du Graal ou des pierres. Adapter navigation et BT au terrain, au
   retour en salle du trône et, si retenue, à l'attaque entre 85 et 100 s.
   Voir les [exigences et critères de sortie](../reference/reglement-2027.md).

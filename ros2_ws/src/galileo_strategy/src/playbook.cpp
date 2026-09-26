@@ -110,6 +110,10 @@ void require_known_places(
     throw std::invalid_argument(
             what + " recalibrates from places that name no wall: " + joined(wall_less));
   }
+  const auto misplaced = misplaced_stone_moves(tree, points, parameters);
+  if (!misplaced.empty()) {
+    throw std::invalid_argument(what + " moves stones at wrong places: " + joined(misplaced));
+  }
 }
 
 void require_known_actuators(
@@ -217,6 +221,10 @@ BT::Tree Playbook::sequence_tree(
   if (!wall_less.empty()) {
     throw std::invalid_argument(
             name + " recalibrates from places that name no wall: " + joined(wall_less));
+  }
+  const auto misplaced = misplaced_stone_moves(tree, points_);
+  if (!misplaced.empty()) {
+    throw std::invalid_argument(name + " moves stones at wrong places: " + joined(misplaced));
   }
   return tree;
 }

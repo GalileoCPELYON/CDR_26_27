@@ -77,11 +77,11 @@ game_map:
     stone_size:
       reference: "D.4 p.8; G.2 p.17"
       basis: written
-      note: "320 x 110 x 110 mm boxes, upright initially."
+      note: "320 x 110 x 110 mm boxes: length, width, height as they lie in a quarry."
     quarry_layout:
       reference: "D.4 p.8; G.1 figure 8 p.16"
       basis: assumption
-      note: "Ten quarry centres read from the grid. Three upright stones per quarry is written; touching, centred alignment and orientation are nominal assumptions, not dimensioned placements. Quarry rectangles below are the derived group footprint."
+      note: "Ten quarry centres and their 320 x 110 mm outlines read from the grid. Three stones per quarry is written ('disposées verticalement'): read as a stack, each lying lengthwise along the outline, 330 mm tall. Exact centring and yaw are nominal. Quarry rectangles below are the stack's footprint."
   start_source: throne
   team_zones:
     courtyard:
@@ -147,7 +147,8 @@ game_map:
       source: painted
       shape: {type: rectangle, center: [0.825, 1.575], size: [0.4, 0.2], yaw: -0.7853981633974483}
   stone:
-    upright_size: [0.11, 0.11, 0.32]
+    # Lying lengthwise: along the quarry yaw, across it, then up.
+    size: [0.32, 0.11, 0.11]
     source: stone_size
   stones_per_quarry: 3
   quarries:

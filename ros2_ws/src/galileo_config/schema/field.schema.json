@@ -343,11 +343,11 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "upright_size",
+            "size",
             "source"
           ],
           "properties": {
-            "upright_size": {
+            "size": {
               "type": "array",
               "minItems": 3,
               "maxItems": 3,

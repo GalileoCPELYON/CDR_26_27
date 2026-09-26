@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from types import MappingProxyType
-from typing import Any, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, List, Mapping, Optional, Sequence, Tuple, Union
 
 from galileo_config.geometry import Pose, reflect_pose
 
@@ -89,13 +89,21 @@ class MapZone:
 
 @dataclass(frozen=True)
 class InitialObject:
-    """One nominal upright stone before play, never a live world-state fact."""
+    """One nominal stone before play, never a live world-state fact."""
 
     name: str
     group: str
     pose: Pose
+    # Along its yaw, across it, and up: as it lies.
     size: Tuple[float, float, float]
     source: str
+    # Place in its quarry's stack, 0 on the table.
+    level: int = 0
+
+    @property
+    def base(self) -> float:
+        """Return the height of its lower face above the table."""
+        return self.level * self.size[2]
 
     @property
     def footprint(self) -> Rectangle:
@@ -177,15 +185,24 @@ def _local(rectangle: Rectangle, point: Point) -> Point:
     return (c * dx + s * dy, -s * dx + c * dy)
 
 
-def point_distance(rectangle: Rectangle, point: Point) -> float:
-    """Return how far a point lies from a rectangle, zero inside it."""
-    x, y = _local(rectangle, point)
-    return math.hypot(max(abs(x) - rectangle.size[0] / 2, 0.0),
-                      max(abs(y) - rectangle.size[1] / 2, 0.0))
+# What a robot must drive around: a stone group, or a tower's circle.
+Obstacle = Union[Rectangle, Circle]
 
 
-def segment_distance(rectangle: Rectangle, start: Point, end: Point) -> float:
-    """Return the shortest distance between a segment and a rectangle, zero if they meet."""
+def point_distance(obstacle: Obstacle, point: Point) -> float:
+    """Return how far a point lies from an obstacle, zero inside it."""
+    if isinstance(obstacle, Circle):
+        return max(0.0, math.dist(point, obstacle.center) - obstacle.radius)
+    x, y = _local(obstacle, point)
+    return math.hypot(max(abs(x) - obstacle.size[0] / 2, 0.0),
+                      max(abs(y) - obstacle.size[1] / 2, 0.0))
+
+
+def segment_distance(obstacle: Obstacle, start: Point, end: Point) -> float:
+    """Return the shortest distance between a segment and an obstacle, zero if they meet."""
+    if isinstance(obstacle, Circle):
+        return max(0.0, _point_segment(obstacle.center, start, end) - obstacle.radius)
+    rectangle = obstacle
     corners = rectangle.outline()
     edges = list(zip(corners, corners[1:] + corners[:1]))
     if (contains(rectangle, start)
@@ -333,30 +350,30 @@ def load_field_map(
                                  seed.shape if side == 'yellow' else reflect(seed.shape, length),
                                  seed.source))
     stone = values['stone']
-    size = tuple(_number(v) for v in stone['upright_size'])
+    size = tuple(_number(v) for v in stone['size'])
     stone_size = (size[0], size[1], size[2])
     if min(stone_size) <= 0:
         raise ValueError('stone dimensions must be positive')
     count = values['stones_per_quarry']
-    objects = []
+    objects: List[InitialObject] = []
     for name, quarry in values['quarries'].items():
         center = _point(quarry['center'])
         yaw = _number(quarry['yaw'])
-        seed_shape = Rectangle(center, (count * size[0], size[1]), yaw)
+        # The stones lie stacked: the quarry's footprint is one stone's.
+        seed_shape = Rectangle(center, (size[0], size[1]), yaw)
         for mirrored in ((False, True) if quarry['mirror_x'] else (False,)):
             if mirrored and abs(center[0] - length / 2) <= EPSILON:
                 raise ValueError(f'{name}: a central quarry cannot mirror onto itself')
             ident = name + (MIRROR_SUFFIX if mirrored else '')
             shape = reflect(seed_shape, length) if mirrored else seed_shape
             zones.append(MapZone(ident, 'quarry', 'neutral', shape, quarry['source']))
-            for i in range(count):
-                offset = (i - (count - 1) / 2) * size[0]
-                x, y = center[0] + offset * math.cos(yaw), center[1] + offset * math.sin(yaw)
-                pose = Pose(x, y, yaw)
-                if mirrored:
-                    pose = reflect_pose(pose, length)
-                objects.append(InitialObject(f'{ident}_stone_{i + 1}', ident, pose,
-                                             stone_size, quarry['source']))
+            pose = Pose(center[0], center[1], yaw)
+            if mirrored:
+                pose = reflect_pose(pose, length)
+            objects.extend(
+                InitialObject(f'{ident}_stone_{level + 1}', ident, pose, stone_size,
+                              quarry['source'], level)
+                for level in range(count))
     identifiers = [zone.name for zone in zones] + [obj.name for obj in objects]
     if len(set(identifiers)) != len(identifiers):
         raise ValueError('game_map IDs must remain unique after symmetry expansion')
@@ -368,7 +385,8 @@ def load_field_map(
         _validate_shape(shape, length, width, element.name)
     for i, first in enumerate(objects):
         for second in objects[i + 1:]:
-            if _overlap(first.footprint, second.footprint):
+            # A quarry's stones stand on one another, never on another quarry's.
+            if first.group != second.group and _overlap(first.footprint, second.footprint):
                 raise ValueError(f'initial stones overlap: {first.name}, {second.name}')
     if stone['source'] not in sources:
         raise ValueError('unknown stone dimensions source')

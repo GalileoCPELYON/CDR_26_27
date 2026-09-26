@@ -19,27 +19,40 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 import math
+from pathlib import Path
 from typing import List, Optional, Tuple
 
+from ament_index_python.packages import get_package_share_directory
 from galileo_config.configuration import ProjectConfig
 from galileo_config.field_map import Rectangle
 from galileo_config.geometry import normalize_angle, Pose
 from galileo_config.routes import NoRoute, plan_route
+import yaml  # type: ignore[import-untyped]
+
+
+def passing_margin() -> float:
+    """Read the margin navigation adds to the robot's half-width along a leg."""
+    path = Path(get_package_share_directory('galileo_navigation'), 'config', 'navigation.yaml')
+    with open(path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    return float(document['/**/navigation']['ros__parameters']['route']['passing_margin'])
 
 
 @dataclass(frozen=True)
 class Roads:
-    """The initial stones navigation drives around, as it sees them (ADR-041)."""
+    """The stones navigation drives around, as they stand before play (ADR-041)."""
 
     obstacles: Tuple[Rectangle, ...]
-    clearance: float
+    turning: float
+    passing: float
     length: float
     width: float
 
     @classmethod
     def of(cls, config: ProjectConfig) -> 'Roads':
-        """Take the same stones, turning radius and table as navigation_parameters."""
+        """Take the stones, clearances and table navigation starts a match with."""
         return cls(config.field.game_map.stone_groups, config.robot.footprint_radius,
+                   config.robot.footprint['width_y'] / 2.0 + passing_margin(),
                    config.field.length_x, config.field.width_y)
 
     def waypoints(self, start: Pose, target: Pose) -> List[Pose]:
@@ -52,7 +65,8 @@ class Roads:
 def _waypoints(roads: Roads, start: Pose, target: Pose) -> Tuple[Pose, ...]:
     try:
         return tuple(plan_route(
-            start, target, roads.obstacles, roads.clearance, roads.length, roads.width))
+            start, target, roads.obstacles, roads.turning, roads.passing, roads.length,
+            roads.width))
     except NoRoute:
         # Navigation would refuse the leg; the editor already reports the
         # place, so the straight line stands in for it.

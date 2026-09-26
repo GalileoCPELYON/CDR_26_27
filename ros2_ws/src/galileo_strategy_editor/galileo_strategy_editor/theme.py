@@ -495,12 +495,12 @@ def flags_raised(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None)
 
 def _step_problems(
     step: Step, known: Set[str], places: Mapping[str, Pose],
-    sequences: Mapping[str, Sequence], walls: Mapping[str, str],
+    sequences: Mapping[str, Sequence], walls: Mapping[str, str], roles: Mapping[str, str],
 ) -> List[str]:
     """Return what is wrong with what one step does, decisions aside."""
     if step.is_call:
         return call_problems(
-            sequences.get(step.sequence), step.sequence, step.given, places, walls)
+            sequences.get(step.sequence), step.sequence, step.given, places, walls, roles)
     if step.is_wait and step.seconds < 0.0:
         return ['attente négative']
     if not step.is_wait and step.target not in known:
@@ -512,9 +512,10 @@ def problems(
     plan: Plan, points: Dict[str, Pose],
     sequences: Optional[Mapping[str, Sequence]] = None,
     walls: Optional[Mapping[str, str]] = None,
+    roles: Optional[Mapping[str, str]] = None,
 ) -> List[str]:
     """Plan inconsistencies the engine would reject at startup."""
-    sequences, walls = sequences or {}, walls or {}
+    sequences, walls, roles = sequences or {}, walls or {}, roles or {}
     known = {HOME_DEFAULT, *points}
     places = {name: Pose(0.0, 0.0, 0.0) for name in known}
     raised = set(flags_raised(plan, sequences))
@@ -523,11 +524,11 @@ def problems(
         where = f'étape {index}'
         found.extend(
             f'{where} : {problem}'
-            for problem in _step_problems(step, known, places, sequences, walls))
+            for problem in _step_problems(step, known, places, sequences, walls, roles))
         if step.otherwise is not None:
             found.extend(
                 f'{where}, sinon : {problem}' for problem in _step_problems(
-                    step.otherwise, known, places, sequences, walls))
+                    step.otherwise, known, places, sequences, walls, roles))
             if step.otherwise.decides:
                 found.append(f'{where} : l’étape de remplacement ne décide rien')
         if not math.isfinite(step.time_above) or step.time_above < 0.0:

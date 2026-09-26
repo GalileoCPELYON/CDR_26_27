@@ -29,6 +29,7 @@ from galileo_strategy_editor.sequences import (
     Kind,
     parse_sequences,
     render_sequence,
+    route,
     Sequence,
     sequence_problems,
 )
@@ -220,3 +221,28 @@ def test_parallel_commands_on_the_same_actuator_are_refused() -> None:
     ])
     assert any('même actionneur' in error for error in sequence_problems(
         sequence, PLACES, WALLS, ACTUATORS))
+
+
+def test_stone_records_are_read_written_and_checked_against_the_map() -> None:
+    record = Sequence('Stack', ['place'], [
+        Action(Kind.GO, target='{place}'),
+        Action(Kind.TAKE, target='{place}', value=3),
+        Action(Kind.PUT, target='tower', value=1),
+    ])
+    text = render_sequence(record)
+    assert '<TakeStones place="{place}" count="3"/>' in text
+    assert '<PutStones place="tower"/>' in text
+    (read,) = parse_sequences(text, 'stack.xml')
+    assert read.actions == record.actions
+    places = {'start': START, 'quarry': Pose(1.26, 0.5, 0.0), 'tower': Pose(0.75, 0.4, 3.14)}
+    roles = {'quarry': 'quarry', 'tower': 'tower'}
+    assert sequence_problems(record, places, {}, ACTUATORS, roles) == []
+    assert call_problems(record, 'Stack', {'place': 'quarry'}, places, {}, roles) == []
+    assert any('carrière' in problem for problem in call_problems(
+        record, 'Stack', {'place': 'tower'}, places, {}, roles))
+    wrong = Sequence('Wrong', [], [Action(Kind.PUT, target='quarry', value=0.5)])
+    found = sequence_problems(wrong, places, {}, ACTUATORS, roles)
+    assert any('tour ou un mur' in problem for problem in found)
+    assert any('nombre entier' in problem for problem in found)
+    # A record takes no time and drives nowhere.
+    assert route(list(record.actions or [])) == ['{place}']

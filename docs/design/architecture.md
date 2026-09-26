@@ -218,12 +218,21 @@ seul backend fonctionnel pendant la phase software-only.
 
 Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state` et
 envoie une ligne droite vers la cible en un seul `GoToPose`, sans arrêt intermédiaire,
-quand elle reste à l'écart des pierres initiales ; sinon il contourne les carrières par
-un graphe de visibilité, ou répond `NO_ROUTE` (ADR-041). Il ne
+quand elle reste à l'écart des pierres crues sur la table (`game/state`) ; sinon il les
+contourne par un graphe de visibilité, ou répond `NO_ROUTE` (ADR-041, ADR-042). Il ne
 connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
 `MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
 réconcilie le goal HAL avant de libérer la route. Si le transport manque, la
 lease expire indépendamment et la navigation exige une récupération explicite.
+
+### `galileo_game`
+
+Seule autorité de la **table crue par le robot** (ADR-042) : pierres par
+carrière, tour et mur de `game_map`, et pierres en main. Publie `game/state`
+(latched) et sert `game/move_stones`, que la stratégie appelle quand une prise
+ou une pose a réussi. Remet la table à son état initial quand le match est
+armé. Elle ne mesure rien et ne lit jamais la simulation : une pierre prise par
+l'adversaire reste crue en place. La navigation en tire ses obstacles.
 
 ### `galileo_localization`
 

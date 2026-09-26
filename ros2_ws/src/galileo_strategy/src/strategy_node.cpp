@@ -39,6 +39,7 @@
 #include "galileo_interfaces/msg/pose2_d.hpp"
 #include "galileo_interfaces/msg/sequence_info.hpp"
 #include "galileo_interfaces/msg/strategy_state.hpp"
+#include "galileo_interfaces/srv/move_stones.hpp"
 #include "galileo_interfaces/srv/select_strategy.hpp"
 #include "galileo_strategy/failures.hpp"
 #include "galileo_strategy/operations.hpp"
@@ -59,6 +60,7 @@ using RecalibrateAction = galileo_interfaces::action::RecalibrateAt;
 using galileo_interfaces::action::RunSequence;
 using galileo_interfaces::msg::MatchState;
 using galileo_interfaces::msg::StrategyState;
+using galileo_interfaces::srv::MoveStones;
 using galileo_interfaces::srv::SelectStrategy;
 using SequenceGoal = rclcpp_action::ServerGoalHandle<RunSequence>;
 
@@ -71,6 +73,7 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
     root + "names", std::vector<std::string>{});
   std::map<Side, std::vector<Pose>> poses;
   std::map<Side, std::vector<int>> walls;
+  std::map<Side, std::vector<std::string>> elements;
   for (const auto & [side, key] : {std::pair{Side::kYellow, "yellow"},
       std::pair{Side::kBlue, "blue"}})
   {
@@ -93,8 +96,14 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
     const auto edges = node.declare_parameter<std::vector<int64_t>>(
       prefix + "wall", std::vector<int64_t>(names.size(), kNoWall));
     walls[side].assign(edges.begin(), edges.end());
+    // The map element each place serves, on this colour's table (ADR-040).
+    elements[side] = node.declare_parameter<std::vector<std::string>>(
+      prefix + "at", std::vector<std::string>(names.size()));
   }
-  return PointTable(names, poses, walls);
+  return PointTable(
+    names, poses, walls, elements,
+    node.declare_parameter<std::vector<std::string>>(
+      root + "at_role", std::vector<std::string>(names.size())));
 }
 
 // The actuators of robot.yaml, as galileo_config lists them; a robot without
@@ -188,6 +197,7 @@ public:
     recalibrate_ = rclcpp_action::create_client<RecalibrateAction>(
       this, "localization/recalibrate");
     move_actuator_ = rclcpp_action::create_client<MoveActuator>(this, "actuators/move");
+    move_stones_ = create_client<MoveStones>("game/move_stones");
     match_sub_ = create_subscription<MatchState>(
       "match/state", rclcpp::QoS(1).reliable().transient_local(),
       [this](MatchState::ConstSharedPtr message) {match_ = *message;});
@@ -263,6 +273,39 @@ public:
     return send<MoveActuator>(
       move_actuator_, goal, "actuator/" + actuator,
       [](const MoveActuator::Result & result) {return actuator_failure_of(result.code);});
+  }
+
+  OperationPtr start_stone_move(
+    StoneMove move, const std::string & element, int count) override
+  {
+    if (!move_stones_ || !move_stones_->service_is_ready()) {
+      RCLCPP_WARN(get_logger(), "game/move_stones is not available");
+      return nullptr;
+    }
+    auto request = std::make_shared<MoveStones::Request>();
+    request->kind = move == StoneMove::kTake ? MoveStones::Request::TAKE : MoveStones::Request::PUT;
+    request->element = element;
+    request->count = static_cast<std::uint8_t>(std::clamp(count, 0, 255));
+    const auto client = move_stones_;
+    const auto logger = get_logger();
+    // Its own resource: a record never waits for a motion, nor stops one.
+    return operations_.start(
+      "game", [client, request, logger](const auto & operation) {
+        if (!client->service_is_ready()) {
+          operation->complete(Failure::kRefused);
+          return;
+        }
+        // A record cannot be withdrawn once sent: nothing to cancel.
+        operation->accepted([]() {});
+        client->async_send_request(
+          request, [operation, logger](rclcpp::Client<MoveStones>::SharedFuture reply) {
+            const auto response = reply.get();
+            if (!response->accepted) {
+              RCLCPP_WARN(logger, "Stones not recorded: %s", response->detail.c_str());
+            }
+            operation->complete(response->accepted ? Failure::kNone : Failure::kRefused);
+          });
+      });
   }
 
 private:
@@ -526,6 +569,7 @@ private:
   rclcpp_action::Client<RotateAction>::SharedPtr rotate_;
   rclcpp_action::Client<RecalibrateAction>::SharedPtr recalibrate_;
   rclcpp_action::Client<MoveActuator>::SharedPtr move_actuator_;
+  rclcpp::Client<MoveStones>::SharedPtr move_stones_;
   Operations operations_;
   std::optional<std::pair<std::uint8_t, std::string>> sequence_ending_;
   rclcpp::Subscription<MatchState>::SharedPtr match_sub_;

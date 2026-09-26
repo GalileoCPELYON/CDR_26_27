@@ -113,6 +113,28 @@ private:
   OperationPtr operation_;
 };
 
+// Tell the believed table (ADR-042) that the robot took `count` stones from
+// the quarry a place serves, or put them on its tower or wall: to write once
+// the action succeeded. Refused when the place serves no element of that
+// role, or when the believed table cannot allow it (an empty quarry, empty
+// hands); the refusal is its reason, like a motion's.
+class StoneLeaf : public BT::StatefulActionNode
+{
+public:
+  StoneLeaf(
+    const std::string & name, const BT::NodeConfig & config, Robot * robot, StoneMove move);
+  static BT::PortsList providedPorts();
+  BT::NodeStatus onStart() override;
+  BT::NodeStatus onRunning() override;
+  void onHalted() override;
+  StoneMove move() const {return move_;}
+
+private:
+  Robot * robot_;
+  StoneMove move_;
+  OperationPtr operation_;
+};
+
 // Wait a number of seconds of match time.
 // Succeeds when the last motion or actuator move failed for `reason`; fails
 // when it did not, or when nothing has moved yet (ADR-035).
@@ -183,6 +205,13 @@ private:
 };
 
 void register_leaves(BT::BehaviorTreeFactory & factory, Robot * robot);
+
+// Places whose stones a tree takes or puts that serve no element of the
+// right role: takes from quarries, puts on towers and walls. Written
+// "place (why)". Without `parameters`, places a sequence receives from its
+// caller are left to the caller's own check.
+std::vector<std::string> misplaced_stone_moves(
+  BT::Tree & tree, const PointTable & points, bool parameters = true);
 
 // Places a tree names that the table does not know, so that a typo fails at
 // startup and not in front of the referee.

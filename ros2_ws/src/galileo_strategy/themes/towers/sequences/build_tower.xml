@@ -1,10 +1,11 @@
 <?xml version="1.0"?>
 <!--
-  Stand the stone held upright on a tower zone: one vertical stone is a
-  tower (rules E.1). The vacuum lets go before the arm rises, as a stone
-  still controlled at the end does not count; the robot then backs away so
-  that turning never sweeps the new tower. Parameter: `place`, the approach
-  of a tower of game_map.
+  Stand the stone held on a tower zone: one vertical stone is a tower (rules
+  E.1). Quarry stones lie flat, so the mechanism, not designed yet, has to
+  turn it upright. The vacuum lets go before the arm rises, as a stone still
+  controlled at the end does not count, and the believed table records the
+  tower (ADR-042); the robot then backs away so that turning never sweeps
+  it. Parameter: `place`, the approach of a tower of game_map.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
@@ -14,6 +15,7 @@
       <MoveActuator actuator="arm" position="down"/>
       <MoveActuator actuator="vacuum" position="idle"/>
       <Wait seconds="0.3"/>
+      <PutStones place="{place}"/>
       <MoveActuator actuator="arm" position="up"/>
       <Translate distance="-0.1"/>
     </Sequence>

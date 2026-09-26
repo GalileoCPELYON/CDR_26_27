@@ -13,6 +13,7 @@ Forthcoming
   action: actuators and positions named in robot.yaml, closed or open loop.
 * Add ActuatorStates, published by the HAL on actuators/state.
 * Add MotionOutcome.NO_ROUTE: navigation finds no route clear of the initial stones.
+* Add GameState, GameElement and MoveStones: the table the robot believes, from its own actions.
 
 0.2.0 (2026-09-11)
 ------------------

@@ -39,6 +39,7 @@ FLAG_NAME = re.compile(r'^[a-z][a-z0-9_]*$')
 # A tree node of that name already exists: a sequence cannot take it.
 RESERVED = frozenset({
     'Main', 'NavigateTo', 'Translate', 'Rotate', 'Recalibrate', 'MoveActuator', 'Wait',
+    'TakeStones', 'PutStones',
     'TimeRemainingAbove', 'IsSide', 'FailedBecause', 'SetFlag', 'FlagIs', 'Sequence',
     'Parallel', 'Fallback',
     'ReactiveSequence', 'ForceSuccess',
@@ -59,6 +60,15 @@ class Kind(Enum):
     RECALIBRATE = 'Recalibrate'
     ACTUATOR = 'MoveActuator'
     FLAG = 'SetFlag'
+    # Stones taken from a quarry or put on a tower or a wall (ADR-042).
+    TAKE = 'TakeStones'
+    PUT = 'PutStones'
+
+
+# Actions naming a place; only GO and RECALIBRATE drive to it.
+PLACED = frozenset({Kind.GO, Kind.RECALIBRATE, Kind.TAKE, Kind.PUT})
+# Roles of the map element a place must serve to take or put stones there.
+STONE_ROLES = {Kind.TAKE: frozenset({'quarry'}), Kind.PUT: frozenset({'tower', 'wall'})}
 
 
 MOTIONS = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.RECALIBRATE})
@@ -69,9 +79,10 @@ class Action:
     """One leaf of a sequence."""
 
     kind: Kind
-    # GO and RECALIBRATE: a place of the theme, or "{parameter}".
+    # GO, RECALIBRATE, TAKE and PUT: a place of the theme, or "{parameter}".
     target: str = ''
-    # WAIT: seconds; TRANSLATE: metres, + forward; ROTATE: radians, counterclockwise.
+    # WAIT: seconds; TRANSLATE: metres, + forward; ROTATE: radians, counterclockwise;
+    # TAKE and PUT: how many stones.
     value: float = 0.0
     actuator: str = ''
     position: str = ''
@@ -135,6 +146,8 @@ def _action(node: ElementTree.Element) -> Optional[Action]:
     try:
         if kind in (Kind.GO, Kind.RECALIBRATE):
             return Action(kind, target=str(get('target', '')))
+        if kind in STONE_ROLES:
+            return Action(kind, target=str(get('place', '')), value=int(get('count', '1')))
         if kind is Kind.WAIT:
             return Action(kind, value=float(str(get('seconds'))))
         if kind is Kind.TRANSLATE:
@@ -227,6 +240,9 @@ def _leaf(action: Action) -> str:
     kind = action.kind
     if kind in (Kind.GO, Kind.RECALIBRATE):
         attributes = f'target="{html.escape(action.target)}"'
+    elif kind in STONE_ROLES:
+        attributes = f'place="{html.escape(action.target)}"' + (
+            '' if action.value == 1 else f' count="{int(action.value)}"')
     elif kind is Kind.WAIT:
         attributes = f'seconds="{action.value:g}"'
     elif kind is Kind.TRANSLATE:
@@ -274,11 +290,26 @@ def render_sequence(sequence: Sequence) -> str:
 
 # -- checking ------------------------------------------------------------------
 
+def _stone_problem(kind: Kind, place: str, roles: Mapping[str, str]) -> Optional[str]:
+    """Say why stones cannot be taken or put at ``place``, or None."""
+    role = roles.get(place, '')
+    if role in STONE_ROLES[kind]:
+        return None
+    where = f'« {place} » ' + (f'sert un élément {role}' if role else 'ne sert aucun élément')
+    wanted = 'une carrière' if kind is Kind.TAKE else 'une tour ou un mur'
+    return f'{where}, il faut {wanted}'
+
+
 def sequence_problems(
     sequence: Sequence, places: Mapping[str, Pose], walls: Mapping[str, str],
-    actuators: Mapping[str, ActuatorConfig],
+    actuators: Mapping[str, ActuatorConfig], roles: Optional[Mapping[str, str]] = None,
 ) -> List[str]:
-    """Return what would make galileo_strategy refuse the sequence, or play it wrong."""
+    """
+    Return what would make galileo_strategy refuse the sequence, or play it wrong.
+
+    ``roles`` gives the role of the map element each place serves (ADR-040).
+    """
+    roles = roles or {}
     where = f'séquence {sequence.name}'
     found = []
     if not SEQUENCE_NAME.match(sequence.name) or sequence.name in RESERVED:
@@ -294,7 +325,7 @@ def sequence_problems(
         found.append(f'{where} : aucune action')
     for index, action in enumerate(sequence.actions, start=1):
         step = f'{where}, action {index}'
-        if action.kind in (Kind.GO, Kind.RECALIBRATE):
+        if action.kind in PLACED:
             parameter = action.parameter
             if parameter and parameter not in sequence.parameters:
                 found.append(f'{step} : paramètre « {parameter} » non déclaré')
@@ -303,6 +334,13 @@ def sequence_problems(
             elif (not parameter and action.kind is Kind.RECALIBRATE
                   and action.target not in walls):
                 found.append(f'{step} : « {action.target} » ne nomme aucun mur')
+            elif not parameter and action.kind in STONE_ROLES:
+                problem = _stone_problem(action.kind, action.target, roles)
+                if problem:
+                    found.append(f'{step} : {problem}')
+            if action.kind in STONE_ROLES and (
+                    action.value < 1 or action.value != int(action.value)):
+                found.append(f'{step} : un nombre entier de pierres, au moins une')
         elif action.kind is Kind.WAIT and action.value < 0.0:
             found.append(f'{step} : attente négative')
         elif action.kind is Kind.FLAG and not FLAG_NAME.match(action.flag):
@@ -326,8 +364,10 @@ def sequence_problems(
 def call_problems(
     sequence: Optional[Sequence], name: str, given: Mapping[str, str],
     places: Mapping[str, Pose], walls: Mapping[str, str],
+    roles: Optional[Mapping[str, str]] = None,
 ) -> List[str]:
     """Return what is wrong with calling ``name`` with the places ``given``."""
+    roles = roles or {}
     if sequence is None:
         return [f'séquence inconnue « {name} »']
     found = []
@@ -340,6 +380,10 @@ def call_problems(
         place = given.get(action.parameter, '')
         if action.kind is Kind.RECALIBRATE and place in places and place not in walls:
             found.append(f'{name} se recale depuis « {place} », qui ne nomme aucun mur')
+        if action.kind in STONE_ROLES and place in places:
+            problem = _stone_problem(action.kind, place, roles)
+            if problem:
+                found.append(f'{name} : {problem}')
     return found
 
 
@@ -379,6 +423,9 @@ def _perform(
         return max(0.0, action.value)
     if action.kind is Kind.FLAG:
         robot.flags[action.flag] = action.raised
+        return 0.0
+    if action.kind in STONE_ROLES:
+        # A record on the believed table: no time on the robot's side.
         return 0.0
     if action.kind in (Kind.GO, Kind.RECALIBRATE):
         target = places.get(action.target)
@@ -443,6 +490,12 @@ def describe(action: Action) -> str:
         return f'Se recaler depuis {action.target}'
     if kind is Kind.FLAG:
         return f'{"Lever" if action.raised else "Baisser"} le drapeau {action.flag}'
+    if kind in STONE_ROLES:
+        count = int(action.value)
+        stones = f'{count} pierre{"s" if count > 1 else ""}'
+        return (f'Noter {stones} prise{"s" if count > 1 else ""} à {action.target}'
+                if kind is Kind.TAKE else f'Noter {stones} posée{"s" if count > 1 else ""} '
+                f'sur {action.target}')
     return f'{action.actuator} → {action.position}'
 
 

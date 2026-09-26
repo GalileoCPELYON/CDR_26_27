@@ -27,6 +27,7 @@ from galileo_strategy_editor.theme import (
     dump_points,
     estimate,
     leg_duration,
+    load_anchors,
     load_points,
     load_walls,
     map_steps,
@@ -55,7 +56,13 @@ def test_the_towers_theme_is_editable() -> None:
         sequence.name: sequence for path in sorted((TOWERS / 'sequences').glob('*.xml'))
         for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name)
     }
-    assert problems(plan, points, sequences) == []
+    game_map = load_project_config(*installed_config_paths()).field.game_map
+    roles = {
+        name: game_map.element(element, 'yellow').role  # type: ignore[union-attr]
+        for name, element in load_anchors(
+            (TOWERS / 'points.yaml').read_text(encoding='utf-8')).items()
+    }
+    assert problems(plan, points, sequences, roles=roles) == []
 
 
 def test_render_then_parse_gives_the_same_plan() -> None:
