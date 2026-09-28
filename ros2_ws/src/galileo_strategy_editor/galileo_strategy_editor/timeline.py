@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Tuple
 
-from python_qt_binding.QtCore import QRectF, Qt
+from python_qt_binding.QtCore import QPointF, QRectF, Qt, Signal
 from python_qt_binding.QtGui import QColor, QPainter, QPen
 from python_qt_binding.QtWidgets import QWidget
 
@@ -28,12 +28,20 @@ WAIT_COLOUR = QColor('#bdbdbd')
 HOME_COLOURS = {'ok': QColor('#43a047'), 'tight': QColor('#fb8c00'), 'late': QColor('#e53935')}
 
 
+PAD = 16.0
+TOP = 6.0
+
+
 class TimelineBar(QWidget):
-    """Draws an estimate; it decides nothing."""
+    """Draws an estimate; it decides nothing. A click picks the step under it."""
+
+    stepClicked = Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
         self.setMinimumHeight(54)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._selected = -1
         self._duration = 100.0
         self._margin = 0.0
         # (label, start, end, is_wait) per step, then the return leg.
@@ -51,22 +59,40 @@ class TimelineBar(QWidget):
         tips = [f'{label} : {start:.0f} → {end:.0f} s' for label, start, end, _ in segments]
         if home is not None:
             tips.append(f'{home[0]} : {home[1]:.0f} → {home[2]:.0f} s')
-        self.setToolTip('\n'.join(tips))
+        self.setToolTip('\n'.join(tips) + '\n\nCliquer sur une étape pour la sélectionner.')
         self.update()
+
+    def set_selected(self, index: int) -> None:
+        """Outline one step, or none with -1."""
+        self._selected = index
+        self.update()
+
+    def _rect(self, start: float, end: float) -> QRectF:
+        scale = (self.width() - 2.0 * PAD) / max(self._duration, 1e-6)
+        left = PAD + max(0.0, start) * scale
+        right = PAD + min(self._duration, end) * scale
+        return QRectF(left, TOP, max(1.0, right - left), self.height() - 26.0)
+
+    def step_at(self, point: QPointF) -> int:
+        """Return the index of the step drawn under a pixel, or -1."""
+        for index, (_, start, end, _) in enumerate(self._segments):
+            if end > start and self._rect(start, end).contains(point):
+                return index
+        return -1
+
+    def mousePressEvent(self, event: object) -> None:  # noqa: N802 (Qt override)
+        index = self.step_at(QPointF(event.pos()))  # type: ignore[attr-defined]
+        if index >= 0:
+            self.stepClicked.emit(index)
 
     def paintEvent(self, _event: object) -> None:  # noqa: N802 (Qt override)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # Side padding keeps the 0 and last tick labels inside the widget.
-        pad = 16.0
-        width, top, height = self.width() - 2.0 * pad, 6.0, self.height() - 26.0
+        pad, top = PAD, TOP
+        width, height = self.width() - 2.0 * pad, self.height() - 26.0
         scale = width / max(self._duration, 1e-6)
-
-        def rect(start: float, end: float) -> QRectF:
-            left = pad + max(0.0, start) * scale
-            right = pad + min(self._duration, end) * scale
-            return QRectF(left, top, max(1.0, right - left), height)
-
+        rect = self._rect
         painter.fillRect(QRectF(pad, top, width, height), QColor('#f5f5f5'))
         for index, (label, start, end, is_wait) in enumerate(self._segments):
             area = rect(start, end)
@@ -74,6 +100,9 @@ class TimelineBar(QWidget):
             painter.setPen(QPen(QColor('white')))
             if area.width() > 18.0:
                 painter.drawText(area, Qt.AlignmentFlag.AlignCenter, str(index + 1))
+            if index == self._selected and end > start:
+                painter.setPen(QPen(QColor('#212121'), 3.0))
+                painter.drawRect(area.adjusted(1.5, 1.5, -1.5, -1.5))
         if self._home is not None:
             label, start, end, verdict = self._home
             area = rect(start, end)

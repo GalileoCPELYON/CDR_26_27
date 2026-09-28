@@ -22,9 +22,11 @@ from typing import List
 
 from galileo_config import installed_config_paths, load_project_config
 from galileo_config.geometry import Pose
+from galileo_strategy_editor.action_dialog import ActionChoices, ActionDialog
 from galileo_strategy_editor.canvas import Mode, snap, snap_heading
+from galileo_strategy_editor.cards import CardState, STATE
 from galileo_strategy_editor.editor_window import EditorWindow
-from galileo_strategy_editor.sequences import Kind, parse_sequences, Sequence
+from galileo_strategy_editor.sequences import Action, Kind, parse_sequences, Sequence
 from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
     dump_points,
@@ -41,7 +43,7 @@ import pytest
 from python_qt_binding.QtCore import QEvent, QPoint, Qt
 from python_qt_binding.QtGui import QMouseEvent
 from python_qt_binding.QtTest import QTest
-from python_qt_binding.QtWidgets import QApplication
+from python_qt_binding.QtWidgets import QApplication, QDialogButtonBox
 
 # A fixed theme of its own: the real demo is edited by the team.
 PLACES = {
@@ -275,10 +277,18 @@ def _steps(editor: EditorWindow) -> List[Step]:
     return editor._plan.steps
 
 
-def _answers(editor: EditorWindow, items: list, numbers: list) -> None:
-    """Answer the next dialogs of the editor in order, as an operator would."""
-    editor.ask_item = lambda label, options, current: items.pop(0)
-    editor.ask_number = lambda label, value, low, high: numbers.pop(0)
+def _answers(editor: EditorWindow, *actions: Action) -> List[ActionChoices]:
+    """Fill the next action dialogs in order, as an operator would; keep what they offered."""
+    offered: List[ActionChoices] = []
+    queue = list(actions)
+
+    def answer(kind: Kind, choices: ActionChoices, current: object) -> Action:
+        offered.append(choices)
+        assert queue[0].kind is kind
+        return queue.pop(0)
+
+    editor.ask_action = answer
+    return offered
 
 
 def test_a_sequence_is_written_in_the_editor_and_saved_for_the_engine(
@@ -287,12 +297,17 @@ def test_a_sequence_is_written_in_the_editor_and_saved_for_the_engine(
     assert editor.new_sequence('pick') is not None, 'a sequence name starts upper case'
     assert editor.new_sequence('Wait') is not None, 'a leaf of the engine'
     assert editor.new_sequence('Pick') is None
-    _answers(editor, ['{place}', 'lift', 'down'], [-15.0, 90.0])
+    offered = _answers(
+        editor, Action(Kind.GO, target='{place}'),
+        Action(Kind.ACTUATOR, actuator='lift', position='down'),
+        Action(Kind.TRANSLATE, value=-0.15), Action(Kind.ROTATE, value=math.pi / 2))
     editor.add_action(Kind.GO)
     editor.add_action(Kind.ACTUATOR)
     editor.toggle_together()
     editor.add_action(Kind.TRANSLATE)
     editor.add_action(Kind.ROTATE)
+    assert offered[0].places[0] == '{place}', 'its parameters come first'
+    assert not offered[0].can_join and offered[1].can_join
     assert editor.actions.count() == 4
     assert editor.actions.item(1).text().startswith('   ∥'), 'lowered while driving'
     editor.describe_sequence('Pick an item up.')
@@ -310,16 +325,16 @@ def test_a_sequence_is_written_in_the_editor_and_saved_for_the_engine(
 
 def test_the_plan_plays_a_sequence_at_a_place(editor: EditorWindow, tmp_path: Path) -> None:
     editor.new_sequence('Pick')
-    _answers(editor, ['{place}'], [])
+    _answers(editor, Action(Kind.GO, target='{place}'))
     editor.add_action(Kind.GO)
     before = editor.steps.count()
     editor._select('tour_b')
     editor.add_call('Pick', 'tour_b')
     assert editor.steps.count() == before + 1
     assert 'Pick (tour_b)' in editor.steps.item(editor.steps.currentRow()).text()
-    # Double-click the call to give it another place.
-    _answers(editor, ['tour_c'], [])
-    editor._ask_call_places(editor.steps.currentRow(), _steps(editor)[-1])
+    # Its places are given again in the step dialog, with its decisions.
+    editor.ask_options = lambda step: replace(step, places=(('place', 'tour_c'),))
+    editor.edit_step_options(editor.steps.currentRow())
     assert _steps(editor)[-1].given == {'place': 'tour_c'}
     assert editor.save()
     tree = (tmp_path / 'demo' / 'tree.xml').read_text(encoding='utf-8')
@@ -332,7 +347,7 @@ def test_renaming_a_place_or_a_sequence_follows_every_use(
     editor: EditorWindow, tmp_path: Path,
 ) -> None:
     editor.new_sequence('Pick')
-    _answers(editor, ['tour_a'], [])
+    _answers(editor, Action(Kind.GO, target='tour_a'))
     editor.add_action(Kind.GO)
     editor.add_call('Pick', 'tour_b')
     assert editor.save()
@@ -353,7 +368,7 @@ def test_renaming_a_place_or_a_sequence_follows_every_use(
 
 def test_a_parameter_added_or_removed_reaches_every_call(editor: EditorWindow) -> None:
     editor.new_sequence('Swap')
-    _answers(editor, ['{place}'], [])
+    _answers(editor, Action(Kind.GO, target='{place}'))
     editor.add_action(Kind.GO)
     editor.add_call('Swap', 'tour_a')
     assert editor.add_parameter('to') is None
@@ -366,7 +381,7 @@ def test_a_parameter_added_or_removed_reaches_every_call(editor: EditorWindow) -
 
 def test_sequence_edits_are_undone_like_any_other(editor: EditorWindow) -> None:
     editor.new_sequence('Pick')
-    _answers(editor, [], [2.0])
+    _answers(editor, Action(Kind.WAIT, value=2.0))
     editor.add_action(Kind.WAIT)
     editor.undo()
     assert editor._sequences['Pick'].actions == []
@@ -438,8 +453,7 @@ def test_a_flag_nothing_raises_blocks_saving(editor: EditorWindow) -> None:
     assert not editor.save()
     assert 'holding' in editor.messages.text()
     editor.new_sequence('Grab')
-    editor.ask_text = lambda label, current: 'holding'
-    _answers(editor, ['Lever'], [])
+    _answers(editor, Action(Kind.FLAG, flag='holding'))
     editor.add_action(Kind.FLAG)
     assert editor.actions.item(0).text().endswith('Lever le drapeau holding')
     assert editor.errors() == []
@@ -511,3 +525,86 @@ def test_initial_plan_can_be_compared_with_the_background(editor: EditorWindow) 
     assert not editor.canvas.initial_layout_visible
     editor.layout_box.setChecked(True)
     assert editor.canvas.initial_layout_visible
+
+
+def test_the_step_dialog_also_changes_what_the_step_does(application: QApplication) -> None:
+    places = ['start', 'tour_a', 'tour_b']
+    dialog = StepOptionsDialog(Step(target='tour_a'), places, {}, [], 100.0)
+    dialog.target.setCurrentText('tour_b')
+    assert dialog.step() == Step(target='tour_b')
+    wait = StepOptionsDialog(Step(seconds=1.0), places, {}, [], 100.0)
+    wait.seconds.setValue(2.5)
+    assert wait.step() == Step(seconds=2.5)
+    call = Step(sequence='Pick', places=(('place', 'tour_a'),))
+    dialog = StepOptionsDialog(call, places, {'Pick': Sequence('Pick', ['place'])}, [], 100.0)
+    dialog.given['place'].setCurrentText('start')
+    assert dialog.step().given == {'place': 'start'}
+    lost = StepOptionsDialog(Step(target='gone'), places, {}, [], 100.0)
+    assert lost.step() == Step(target='gone'), 'an unknown place is kept, not replaced'
+
+
+def test_the_action_dialog_speaks_in_centimetres_and_degrees(
+    application: QApplication,
+) -> None:
+    choices = ActionChoices(places=['{place}', 'start'], actuators={
+        'lift': ['up', 'down'], 'vacuum': ['grip', 'release']}, flags=['holding'])
+    back = ActionDialog(Kind.TRANSLATE, choices)
+    back.direction.setCurrentIndex(1)
+    back.number.setValue(15.0)
+    assert back.action().value == pytest.approx(-0.15)
+    turn = ActionDialog(Kind.ROTATE, choices, Action(Kind.ROTATE, value=-math.pi / 2))
+    assert turn.direction.currentIndex() == 1 and turn.number.value() == pytest.approx(90.0)
+    assert turn.action().value == pytest.approx(-math.pi / 2)
+    actuator = ActionDialog(Kind.ACTUATOR, choices)
+    actuator.actuator.setCurrentText('vacuum')
+    assert [actuator.position.itemText(i) for i in range(actuator.position.count())] == [
+        'grip', 'release'], 'positions follow the actuator'
+    assert actuator.action() == Action(Kind.ACTUATOR, actuator='vacuum', position='grip')
+    flag = ActionDialog(Kind.FLAG, choices)
+    ok = flag.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+    assert not ok.isEnabled(), 'no flag without a name'
+    flag.flag.setText('Holding')
+    assert not ok.isEnabled()
+    flag.flag.setText('holding')
+    flag.raised.setCurrentIndex(1)
+    assert ok.isEnabled()
+    assert flag.action() == Action(Kind.FLAG, flag='holding', raised=False)
+    first = ActionDialog(Kind.GO, replace(choices, can_join=False),
+                         Action(Kind.GO, target='start', with_previous=True))
+    assert not first.together.isEnabled() and first.action() == Action(Kind.GO, target='start')
+
+
+def test_steps_read_as_cards_numbered_like_the_table(editor: EditorWindow) -> None:
+    editor.ask_options = lambda step: replace(step, when=(('holding', True),))
+    editor.edit_step_options(1)
+    assert editor.steps.item(1).data(STATE) == CardState.WRONG.value, 'nothing raises holding'
+    assert editor.steps.item(0).data(STATE) == CardState.PLAYED.value
+    assert [label for _, label in editor._markers()] == ['1', '2', '3', '⌂']
+    editor.steps.setCurrentRow(1)
+    assert editor._focus() == {'tour_b'}
+
+
+def test_a_problem_leads_to_what_it_is_about(editor: EditorWindow) -> None:
+    editor.ask_options = lambda step: replace(step, when=(('holding', True),))
+    editor.edit_step_options(2)
+    editor.steps.setCurrentRow(0)
+    problem = editor.problems.item(0).data(Qt.ItemDataRole.UserRole)
+    assert problem.startswith('étape 3')
+    editor.tabs.setCurrentIndex(0)
+    editor.go_to_problem(problem)
+    assert editor.tabs.currentWidget() is editor._plan_page
+    assert editor.steps.currentRow() == 2
+
+
+def test_a_step_is_added_only_once_filled_in(editor: EditorWindow) -> None:
+    editor.new_sequence('Pick')
+    before = editor.steps.count()
+    editor.ask_options = lambda step: None
+    editor._add_call_asking('Pick')
+    assert editor.steps.count() == before, 'cancelled: nothing added'
+    editor.ask_options = lambda step: replace(step, places=(('place', 'tour_b'),))
+    editor._add_call_asking('Pick')
+    assert _steps(editor)[-1].given == {'place': 'tour_b'}
+    editor._fill_step_menu()
+    titles = [action.text() for action in editor.step_menu.actions()]
+    assert titles == ['Aller à un lieu', 'Jouer une séquence', 'Attendre…']

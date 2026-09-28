@@ -117,7 +117,11 @@ class Step:
 
     def label(self) -> str:
         """Say the step and its decisions in the operator's words."""
-        parts = [self.action_label()]
+        return ' · '.join([self.action_label(), *self.decision_labels()])
+
+    def decision_labels(self) -> List[str]:
+        """Say each decision of the step, in the order it is taken."""
+        parts = []
         if self.time_above > 0.0:
             parts.append(f's’il reste plus de {self.time_above:g} s')
         parts.extend(f'si {flag}' if raised else f'si pas {flag}' for flag, raised in self.when)
@@ -127,7 +131,7 @@ class Step:
             parts.append(f'sinon {self.otherwise.action_label()}')
         parts.extend(
             f'{"lève" if raised else "baisse"} {flag}' for flag, raised in self.then)
-        return ' · '.join(parts)
+        return parts
 
 
 def map_steps(step: Step, change: Callable[[Step], Optional[Step]]) -> Optional[Step]:
@@ -469,17 +473,21 @@ def estimate(
         tuple(skipped))
 
 
+def step_route(step: Step, sequences: Optional[Mapping[str, Sequence]] = None) -> List[str]:
+    """Places one step drives to, its sequence's included, decisions aside."""
+    if step.is_call:
+        sequence = (sequences or {}).get(step.sequence)
+        if sequence is None or sequence.actions is None:
+            return []
+        return route(bind(sequence.actions, step.given))
+    return [] if step.is_wait else [step.target]
+
+
 def plan_route(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -> List[str]:
     """Places the plan drives to, sequences included, from the start to home."""
-    sequences = sequences or {}
     targets = [HOME_DEFAULT]
     for step in plan.steps:
-        if step.is_call:
-            sequence = sequences.get(step.sequence)
-            if sequence is not None and sequence.actions is not None:
-                targets.extend(route(bind(sequence.actions, step.given)))
-        elif not step.is_wait:
-            targets.append(step.target)
+        targets.extend(step_route(step, sequences))
     return targets + [plan.home]
 
 

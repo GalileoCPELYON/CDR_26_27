@@ -171,11 +171,15 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   match l'empreinte entière dans la salle du trône, jugé sur la vérité
   terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.
 - **Éditeur de stratégie** `galileo_strategy_editor` (Qt), utilisable au seul
-  trackpad : modes sélection/ajout, poignée d'orientation par pas de 15°,
-  grille 1 cm / 5 cm / libre, raccourcis clavier, annuler/rétablir, menu au
-  tap à deux doigts, étapes réordonnées par glisser-déposer, miroir bleu en
-  transparence, barre de temps sur les 100 s, garde avant de perdre des
-  modifications. L'enregistrement valide une copie temporaire du thème avec
+  trackpad : modes sélection/ajout (bandeau sur la table en mode ajout),
+  poignée d'orientation par pas de 15°, grille 1 cm / 5 cm / libre, raccourcis
+  clavier, annuler/rétablir, menu au tap à deux doigts, étapes réordonnées par
+  glisser-déposer, miroir bleu en transparence, barre de temps sur les 100 s
+  (un clic y choisit l'étape), garde avant de perdre des modifications.
+  Onglets Lieux → Séquences → Plan de match ; étapes et actions en cartes
+  numérotées comme sur la table, l'étape choisie y est surlignée ; une seule
+  fenêtre par étape (ce qu'elle fait et ses décisions) et par action ; liste
+  des problèmes en continu, un clic mène à l'étape, la séquence ou le lieu. L'enregistrement valide une copie temporaire du thème avec
   le moteur C++ ;
   un XML que le modèle de l'éditeur ne représente pas entièrement garde son
   contenu original, même si quelques fragments sont reconnus.
@@ -184,7 +188,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   paramètres et description ; appelées depuis le plan avec leurs lieux ;
   vérifiées comme au démarrage du moteur ; comptées dans la barre de temps.
   Celles écrites à la main restent appelables et ne sont pas réécrites.
-  **Décisions** par étape (bouton Décisions…) et action **Drapeau** dans les
+  **Décisions** par étape (fenêtre de l'étape) et action **Drapeau** dans les
   séquences (ADR-036), relues à l'identique ; la barre de temps grise les
   étapes que le temps ou les drapeaux écarteraient. Les
   séquences du thème démo sont des sorties de l'éditeur, relues à

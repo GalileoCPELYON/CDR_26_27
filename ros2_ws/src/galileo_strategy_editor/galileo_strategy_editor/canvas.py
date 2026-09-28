@@ -40,7 +40,8 @@ COLOURS = {
     'place': QColor(255, 255, 255, 210), 'selected': QColor(255, 213, 79, 235),
     'hover': QColor('#1565c0'), 'invalid': QColor(229, 57, 53, 225),
     'start': QColor(189, 189, 189, 210), 'mirror': QColor(30, 136, 229, 90),
-    'plate': QColor(255, 255, 255, 215),
+    'plate': QColor(255, 255, 255, 215), 'focus': QColor('#00b0ff'),
+    'banner': QColor(33, 33, 33, 200),
 }
 
 
@@ -93,6 +94,10 @@ class TableCanvas(QWidget):
         self._selected = ''
         self._hovered = ''
         self._mirror = False
+        # (place, label) per stop: each step's number where it drives, ⌂ home.
+        self._markers: List[Tuple[str, str]] = []
+        # Places of the step or action selected in the lists.
+        self._focus: Set[str] = set()
         self.mode = Mode.SELECT
         self.grid = 0.01
         # (what, name): 'move' drags the body, 'turn' the heading handle.
@@ -101,11 +106,13 @@ class TableCanvas(QWidget):
 
     def show_theme(
         self, points: Dict[str, Pose], route: List[str], invalid: Set[str],
-        selected: str, mirror: bool,
+        selected: str, mirror: bool, markers: Optional[List[Tuple[str, str]]] = None,
+        focus: Optional[Set[str]] = None,
     ) -> None:
         """Display the theme as the editor currently holds it."""
         self._points, self._route, self._invalid = dict(points), list(route), set(invalid)
         self._selected, self._mirror = selected, mirror
+        self._markers, self._focus = list(markers or []), set(focus or ())
         self.update()
 
     def route_path(self) -> List[Pose]:
@@ -252,7 +259,6 @@ class TableCanvas(QWidget):
             for pose in (start, *self._points.values()):
                 self._draw_body(painter, field.mirror(pose), COLOURS['mirror'], 1.0)
         places = {'start': start, **self._points}
-        route = [places[name] for name in self._route if name in places]
         path = self.route_path()
         if len(path) > 1:
             painter.setPen(QPen(COLOURS['route'], 3.5, Qt.PenStyle.DashLine))
@@ -266,11 +272,45 @@ class TableCanvas(QWidget):
                       else COLOURS['place'])
             self._draw_body(painter, pose, colour, 3.0 if name == self._hovered else 1.5)
             self._label(painter, name, pose)
-        for index, pose in enumerate(route[1:], start=1):
-            self._marker(painter, index, pose)
+        for name in self._focus:
+            if name in places:
+                self._draw_focus(painter, places[name])
+        # Several stops at one place line up beside each other.
+        shown: Dict[str, int] = {}
+        for name, label in self._markers:
+            if name in places:
+                self._marker(painter, label, places[name], shown.get(name, 0),
+                             name in self._focus)
+                shown[name] = shown.get(name, 0) + 1
         if self._selected in self._points:
             self._draw_handle(painter, self._points[self._selected])
+        self._draw_banner(painter, table)
         painter.end()
+
+    def _draw_banner(self, painter: QPainter, table: QRectF) -> None:
+        """Say what a click does when it is not obvious: adding, or nothing yet."""
+        if self.mode is Mode.ADD:
+            text = 'Mode ajout : cliquer sur la table pour poser un lieu  ·  Échap pour finir'
+        elif not self._points:
+            text = ('Aucun lieu : touche A (ou « Ajouter un lieu »), '
+                    'puis cliquer sur la table')
+        else:
+            return
+        metrics = painter.fontMetrics()
+        plate = QRectF(0.0, 0.0, metrics.horizontalAdvance(text) + 24.0,
+                       metrics.height() + 12.0)
+        plate.moveCenter(QPointF(table.center().x(), table.top() + plate.height()))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(COLOURS['banner']))
+        painter.drawRoundedRect(plate, 6.0, 6.0)
+        painter.setPen(QPen(QColor('white')))
+        painter.drawText(plate, Qt.AlignmentFlag.AlignCenter, text)
+
+    def _draw_focus(self, painter: QPainter, pose: Pose) -> None:
+        corners = self._config.robot.footprint_corners(pose)
+        painter.setPen(QPen(COLOURS['focus'], 4.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPolygon(QPolygonF([self.to_widget(*corners[i]) for i in (0, 1, 3, 2)]))
 
     def _draw_body(self, painter: QPainter, pose: Pose, colour: QColor, width: float) -> None:
         corners = self._config.robot.footprint_corners(pose)
@@ -301,13 +341,15 @@ class TableCanvas(QWidget):
         painter.setPen(QPen(COLOURS['border']))
         painter.drawText(plate, Qt.AlignmentFlag.AlignCenter, name)
 
-    def _marker(self, painter: QPainter, index: int, pose: Pose) -> None:
+    def _marker(
+        self, painter: QPainter, label: str, pose: Pose, rank: int, focused: bool,
+    ) -> None:
         centre = self.to_widget(pose.x, pose.y)
-        centre = QPointF(centre.x() - 16.0, centre.y() + 14.0)
+        centre = QPointF(centre.x() - 16.0 + rank * 2.2 * MARKER_RADIUS_PX, centre.y() + 14.0)
         painter.setPen(QPen(QColor('white'), 1.5))
-        painter.setBrush(QBrush(COLOURS['route']))
-        painter.drawEllipse(centre, MARKER_RADIUS_PX, MARKER_RADIUS_PX)
+        painter.setBrush(QBrush(COLOURS['focus'] if focused else COLOURS['route']))
+        radius = MARKER_RADIUS_PX * (1.25 if focused else 1.0)
+        painter.drawEllipse(centre, radius, radius)
         painter.drawText(
-            QRectF(centre.x() - MARKER_RADIUS_PX, centre.y() - MARKER_RADIUS_PX,
-                   2 * MARKER_RADIUS_PX, 2 * MARKER_RADIUS_PX),
-            Qt.AlignmentFlag.AlignCenter, str(index))
+            QRectF(centre.x() - radius, centre.y() - radius, 2 * radius, 2 * radius),
+            Qt.AlignmentFlag.AlignCenter, label)
