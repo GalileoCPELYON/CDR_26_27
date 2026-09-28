@@ -5,3 +5,4 @@
 schema_version: 2
 points:
   quarry_south_outer: {x: 0.750, y: 0.310, theta: -1.5708, at: quarry_south_outer}
+  wall_south: {x: 0.240, y: 0.630, theta: -1.5708, at: wall_south}
