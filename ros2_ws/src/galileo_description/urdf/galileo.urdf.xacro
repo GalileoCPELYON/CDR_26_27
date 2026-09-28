@@ -2,9 +2,11 @@
 <!--
   Modèle URDF minimal du robot Galileo (Phase 1, sim-first).
   Volontairement grossier : châssis haut + 2 roues motrices + 2 roulettes
-  + LiDAR simulé. À raffiner quand la mécanique sera figée.
+  + LiDAR simulé + préhenseur avant (plaque à ventouses sur ascenseur).
+  À raffiner quand la mécanique sera figée.
   Les dimensions géométriques sont injectées depuis robot.yaml par le launch.
-  Repères : base_footprint (sol), base_link (axe des roues), laser (LiDAR haut).
+  Repères : base_footprint (sol), base_link (axe des roues), laser (LiDAR
+  haut), lift (plaque du préhenseur, mobile en z).
 -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="galileo">
 
@@ -48,12 +50,28 @@
   <xacro:arg name="estop_y" default="0.0"/>
   <xacro:arg name="estop_diameter" default="0.0"/>
   <xacro:arg name="estop_height" default="0.0"/>
+  <xacro:arg name="gripper_mass" default="0.0"/>
+  <xacro:arg name="gripper_depth_x" default="0.0"/>
+  <xacro:arg name="gripper_bottom_z" default="0.0"/>
+  <xacro:arg name="gripper_height_z" default="0.0"/>
+  <xacro:arg name="gripper_cup_spacing" default="0.0"/>
+  <xacro:arg name="gripper_cup_diameter" default="0.0"/>
+  <xacro:arg name="gripper_cup_reach" default="0.0"/>
+  <xacro:arg name="gripper_lift" default=""/>
+  <xacro:arg name="gripper_lift_min" default="0.0"/>
+  <xacro:arg name="gripper_lift_max" default="0.0"/>
+  <xacro:arg name="gripper_lift_speed" default="0.0"/>
+  <xacro:arg name="gripper_rows_z" default="[]"/>
+  <xacro:arg name="gripper_rows_vacuum" default="[]"/>
 
   <xacro:property name="base_x" value="$(arg base_x)"/>
   <xacro:property name="base_y" value="$(arg base_y)"/>
   <xacro:property name="base_z" value="$(arg base_z)"/>
   <xacro:property name="front_contact_offset" value="$(arg front_contact_offset)"/>
-  <xacro:property name="body_x" value="${front_contact_offset-base_x/2.0}"/>
+  <!-- Le préhenseur occupe la tranche avant de l'empreinte ; le châssis le reste. -->
+  <xacro:property name="gripper_depth" value="$(arg gripper_depth_x)"/>
+  <xacro:property name="chassis_x" value="${base_x-gripper_depth}"/>
+  <xacro:property name="body_x" value="${front_contact_offset-gripper_depth-chassis_x/2.0}"/>
   <xacro:property name="body_z" value="$(arg ground_clearance)"/>
   <xacro:property name="base_mass" value="$(arg base_mass)"/>
 
@@ -136,8 +154,8 @@
   <!-- Flèche visuelle vers +x sur le dessus, devant le LiDAR : aide à lire le
        cap en simulation. Sans collision ni masse. -->
   <xacro:property name="arrow_z" value="${body_z-wheel_radius+base_z+0.001}"/>
-  <xacro:property name="arrow_tip_x" value="${body_x+0.4*base_x}"/>
-  <xacro:property name="arrow_tail_x" value="${body_x+0.15*base_x}"/>
+  <xacro:property name="arrow_tip_x" value="${body_x+0.4*chassis_x}"/>
+  <xacro:property name="arrow_tail_x" value="${body_x+0.15*chassis_x}"/>
   <xacro:property name="arrow_width" value="${0.06*base_y}"/>
   <xacro:property name="arrow_head_length" value="${0.2*base_y}"/>
   <xacro:property name="arrow_head_offset" value="${arrow_head_length/2.0*cos(pi/4)}"/>
@@ -193,14 +211,14 @@
   <link name="base_link">
     <visual>
       <origin xyz="${body_x} 0 ${body_z-wheel_radius+base_z/2.0}" rpy="0 0 0"/>
-      <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
+      <geometry><box size="${chassis_x} ${base_y} ${base_z}"/></geometry>
       <material name="base_mat"><color rgba="0.2 0.4 0.8 1"/></material>
     </visual>
     <collision>
       <origin xyz="${body_x} 0 ${body_z-wheel_radius+base_z/2.0}" rpy="0 0 0"/>
-      <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
+      <geometry><box size="${chassis_x} ${base_y} ${base_z}"/></geometry>
     </collision>
-    <xacro:box_inertia m="${base_mass}" x="${base_x}" y="${base_y}" z="${base_z}"/>
+    <xacro:box_inertia m="${base_mass}" x="${chassis_x}" y="${base_y}" z="${base_z}"/>
     <xacro:arrow/>
     <xacro:beacon_mast/>
   </link>
@@ -215,6 +233,62 @@
   <xacro:wheel prefix="right" reflect="-1"/>
   <xacro:caster prefix="front" x="${caster_x}"/>
   <xacro:caster prefix="rear" x="${-caster_x}"/>
+
+  <!-- ============ Préhenseur : plaque à ventouses sur ascenseur ============ -->
+  <!-- Plaque avant, face de contact de l'empreinte (front_contact_offset) :
+       sa collision affleure ce plan, si bien que l'accostage d'un mur ou
+       d'une pile de carrière touche là où la configuration l'attend. Le
+       visuel montre la plaque en retrait et les six ventouses dont les
+       lèvres affleurent la face. Trois rangées de deux, une par pierre d'une
+       pile ; lift_joint la monte de 0 à la course de l'actionneur lift. -->
+  <xacro:property name="plate_z" value="$(arg gripper_height_z)"/>
+  <xacro:property name="plate_centre_z" value="${$(arg gripper_bottom_z)+plate_z/2.0}"/>
+  <xacro:property name="cup_radius" value="${$(arg gripper_cup_diameter)/2.0}"/>
+  <xacro:property name="cup_length" value="0.01"/>
+  <xacro:property name="cup_offset_y" value="${$(arg gripper_cup_spacing)/2.0}"/>
+  <xacro:property name="gripper_mass" value="$(arg gripper_mass)"/>
+
+  <xacro:macro name="cup" params="y z">
+    <visual>
+      <origin xyz="${gripper_depth/2.0-cup_length/2.0} ${y} ${z-plate_centre_z}" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="${cup_radius}" length="${cup_length}"/></geometry>
+      <material name="cup_mat"><color rgba="0.95 0.95 0.9 1"/></material>
+    </visual>
+  </xacro:macro>
+  <xacro:macro name="cup_rows" params="rows">
+    <xacro:if value="${len(rows) > 0}">
+      <xacro:cup y="${cup_offset_y}" z="${rows[0]}"/>
+      <xacro:cup y="${-cup_offset_y}" z="${rows[0]}"/>
+      <xacro:cup_rows rows="${rows[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+
+  <link name="lift">
+    <visual>
+      <origin xyz="${-cup_length/2.0} 0 0" rpy="0 0 0"/>
+      <geometry><box size="${gripper_depth-cup_length} ${base_y} ${plate_z}"/></geometry>
+      <material name="plate_mat"><color rgba="0.25 0.25 0.28 1"/></material>
+    </visual>
+    <xacro:cup_rows rows="${$(arg gripper_rows_z)}"/>
+    <collision>
+      <geometry><box size="${gripper_depth} ${base_y} ${plate_z}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${gripper_mass}"/>
+      <inertia
+        ixx="${gripper_mass*(base_y*base_y+plate_z*plate_z)/12.0}" ixy="0.0" ixz="0.0"
+        iyy="${gripper_mass*(gripper_depth*gripper_depth+plate_z*plate_z)/12.0}" iyz="0.0"
+        izz="${gripper_mass*(gripper_depth*gripper_depth+base_y*base_y)/12.0}"/>
+    </inertial>
+  </link>
+  <joint name="lift_joint" type="prismatic">
+    <parent link="base_link"/>
+    <child link="lift"/>
+    <origin xyz="${front_contact_offset-gripper_depth/2.0} 0 ${plate_centre_z-wheel_radius}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="$(arg gripper_lift_min)" upper="$(arg gripper_lift_max)"
+           effort="50.0" velocity="$(arg gripper_lift_speed)"/>
+  </joint>
 
   <!-- Repère LiDAR, dans la fente du mât de balise (ADR-007) -->
   <link name="laser">
@@ -270,6 +344,39 @@
       </sensor>
     </gazebo>
   </xacro:if>
+
+  <!-- ============ Gazebo : préhenseur ============ -->
+  <!-- La carte actionneurs simulée publie où en est chaque mécanisme sur
+       <sim>/actuators/<nom> ; Gazebo s'y tient. L'ascenseur suit sa
+       position ; chaque rangée de ventouses aspire tant que sa pompe tourne,
+       et ne tient une pierre que si ses deux ventouses y sont posées
+       (galileo_simulation, système Suction). -->
+  <xacro:macro name="suction_rows" params="zs vacuums">
+    <xacro:if value="${len(zs) > 0}">
+      <row>
+        <topic>$(arg sim_topic_prefix)/actuators/${vacuums[0]}</topic>
+        <cup>${gripper_depth/2.0} ${cup_offset_y} ${zs[0]-plate_centre_z}</cup>
+        <cup>${gripper_depth/2.0} ${-cup_offset_y} ${zs[0]-plate_centre_z}</cup>
+      </row>
+      <xacro:suction_rows zs="${zs[1:]}" vacuums="${vacuums[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <gazebo>
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>lift_joint</joint_name>
+      <topic>$(arg sim_topic_prefix)/actuators/$(arg gripper_lift)</topic>
+      <!-- Suivi en vitesse, bornée par la limite de lift_joint : plus
+           stable qu'en effort, et la carte simulée rampe déjà la consigne. -->
+      <use_velocity_commands>true</use_velocity_commands>
+    </plugin>
+    <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
+      <link>lift</link>
+      <cup_radius>${cup_radius}</cup_radius>
+      <reach>$(arg gripper_cup_reach)</reach>
+      <xacro:suction_rows zs="${$(arg gripper_rows_z)}" vacuums="${$(arg gripper_rows_vacuum)}"/>
+    </plugin>
+  </gazebo>
 
   <!-- ============ Gazebo : entraînement différentiel ============ -->
   <gazebo reference="front_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>

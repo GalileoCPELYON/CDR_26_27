@@ -212,7 +212,7 @@ ros2 launch galileo_sim_bringup robot.launch.py gui:=true placement:=corner plac
 ```bash
 # Terminal 2 : téléporter le robot 12 cm plus au nord que la pose nominale.
 gz service -s /world/table/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean \
-  --timeout 2000 --req 'name: "galileo" position: {x: 0.22 y: 0.34 z: 0.0} orientation: {w: 1.0}'
+  --timeout 2000 --req 'name: "galileo" position: {x: 0.25 y: 0.37 z: 0.0} orientation: {w: 1.0}'
 
 ros2 action send_goal --feedback /localization/calibrate_start \
   galileo_interfaces/action/CalibrateStart "{side: 0, placement: 1}"
@@ -230,7 +230,7 @@ Reposer le robot près du coin, puis relancer avec `placement: 1` :
 
 ```bash
 gz service -s /world/table/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean \
-  --timeout 2000 --req 'name: "galileo" position: {x: 0.22 y: 0.22 z: 0.0} orientation: {w: 1.0}'
+  --timeout 2000 --req 'name: "galileo" position: {x: 0.25 y: 0.25 z: 0.0} orientation: {w: 1.0}'
 ros2 action send_goal --feedback /localization/calibrate_start \
   galileo_interfaces/action/CalibrateStart "{side: 0, placement: 1}"
 ```
@@ -247,7 +247,7 @@ ros2 action send_goal --feedback /localization/calibrate_start \
 ```bash
 # Terminal 2, bringup neuf lancé avec placement:=corner
 gz service -s /world/table/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean \
-  --timeout 2000 --req 'name: "galileo" position: {x: 0.22 y: 0.65 z: 0.0} orientation: {w: 1.0}'
+  --timeout 2000 --req 'name: "galileo" position: {x: 0.25 y: 0.68 z: 0.0} orientation: {w: 1.0}'
 ros2 action send_goal --feedback /localization/calibrate_start \
   galileo_interfaces/action/CalibrateStart "{side: 0, placement: 1}"
 ```

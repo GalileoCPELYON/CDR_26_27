@@ -44,7 +44,7 @@ from galileo_strategy_editor.theme import (
 )
 import pytest
 
-TOWERS = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'towers'
+WALLS_THEME = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'walls'
 MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
 START = Pose(0.25, 1.0, 0.0)
 PLACES = {'start': START, 'tour_a': Pose(1.0, 1.4, 0.0), 'recal': Pose(0.4, 1.0, math.pi)}
@@ -59,16 +59,16 @@ PICK = Sequence('Pick', ['place'], [
     Action(Kind.ACTUATOR, actuator='arm', position='down', with_previous=True),
     Action(Kind.WAIT, value=0.5),
     Action(Kind.TRANSLATE, value=-0.15),
-    # Written to 1e-4 rad in the file, as the towers writes pi.
+    # Written to 1e-4 rad in the file, as the walls theme writes pi.
     Action(Kind.ROTATE, value=1.5708),
     Action(Kind.RECALIBRATE, target='recal'),
 ], 'Pick an item up somewhere, then dock the west wall.')
 
 
-def test_every_towers_sequence_is_editable_and_rewritten_unchanged() -> None:
-    # The towers sequences are the editor's own output: the engine loads them in
+def test_every_walls_sequence_is_editable_and_rewritten_unchanged() -> None:
+    # The walls sequences are the editor's own output: the engine loads them in
     # its tests, so a file the editor writes is one the engine plays.
-    files = sorted((TOWERS / 'sequences').glob('*.xml'))
+    files = sorted((WALLS_THEME / 'sequences').glob('*.xml'))
     assert files
     for path in files:
         text = path.read_text(encoding='utf-8')
@@ -76,6 +76,37 @@ def test_every_towers_sequence_is_editable_and_rewritten_unchanged() -> None:
         assert sequence.editable, path.name
         assert render_sequence(sequence) == text, path.name
         assert file_name(sequence.name) == path.name
+
+
+def test_a_contact_approach_is_written_as_a_blocked_end_that_succeeds() -> None:
+    actions = [
+        Action(Kind.GO, target='{place}'),
+        Action(Kind.CONTACT, value=0.11),
+        Action(Kind.TRANSLATE, value=-0.12),
+    ]
+    take = Sequence('Take', ['place'], actions)
+    text = render_sequence(take)
+    assert ('<Fallback>\n        <Translate distance="0.11" contact="true"/>\n'
+            '        <FailedBecause reason="blocked"/>\n      </Fallback>') in text
+    (read,) = parse_sequences(text, 'take.xml')
+    assert read.actions == actions
+    assert describe(actions[1]) == 'Avancer jusqu’au contact, 11 cm au plus'
+    # Another Fallback, or a contact drive left alone, stays hand-written.
+    other = text.replace('reason="blocked"', 'reason="refused"')
+    assert not parse_sequences(other, 'take.xml')[0].editable
+    bare = text.replace('<Translate distance="-0.12"/>',
+                        '<Translate distance="0.05" contact="true"/>')
+    assert not parse_sequences(bare, 'take.xml')[0].editable
+    # Done alone, and forward.
+    together = Sequence('Take', [], [
+        Action(Kind.ACTUATOR, actuator='arm', position='down'),
+        Action(Kind.CONTACT, value=0.11, with_previous=True),
+    ])
+    assert any('se fait seule' in problem
+               for problem in sequence_problems(together, PLACES, WALLS, ACTUATORS))
+    backwards = Sequence('Take', [], [Action(Kind.CONTACT, value=-0.1)])
+    assert any('avance' in problem
+               for problem in sequence_problems(backwards, PLACES, WALLS, ACTUATORS))
 
 
 def test_render_then_parse_gives_the_same_sequence() -> None:

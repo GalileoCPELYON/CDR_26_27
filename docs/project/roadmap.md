@@ -53,7 +53,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   il passera sur `galileo_match` pour la couleur et l'armement, et en lecture
   seule une fois le robot armé.
 - **`galileo_strategy` — implémenté** (ADR-030) : moteur BT, primitives
-  agnostiques, thème `towers` (quatre tours, puis retour dans la salle du trône).
+  agnostiques, thème `walls` (une carrière entière posée en mur par aller-retour, préhenseur à ventouses sur ascenseur, puis retour dans la salle du trône).
 - **`galileo_strategy_editor` — implémenté** : éditeur graphique des thèmes
   (lieux, plan, durée estimée), qui remplace le `route_editor` de l'ancien
   dépôt.

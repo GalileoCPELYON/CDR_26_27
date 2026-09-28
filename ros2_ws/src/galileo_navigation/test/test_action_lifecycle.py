@@ -302,6 +302,7 @@ def _admission_node(state: LocalizationState) -> Any:
         _snapshot=lambda: state, _field_length=3., _field_width=2.,
         _footprint_radius=0.1665, _route_lock=threading.Lock(),
         _route_active=False, _faulted=False, _obstacles=[STONES], _passing=PASSING,
+        _contact_reach=0.1,
     )
     node._claim = lambda: Navigation._claim(node)
     return node
@@ -348,6 +349,22 @@ def test_a_translation_never_brings_the_robot_closer_to_the_stones() -> None:
     assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
     goal.distance = 0.02
     assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+
+
+def test_an_approach_into_contact_is_short_and_forward() -> None:
+    # Facing the stack from the turning clearance, as the gripper takes it.
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.25, 0.9, 0.0
+    goal = NavigateTranslate.Goal()
+    goal.distance, goal.contact = 0.085, True
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
+    goal.contact = False
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    goal.contact = True
+    for distance in (0.2, -0.05, 0.0):
+        goal.distance = distance
+        assert Navigation._admit_translation(
+            _admission_node(state), goal) == GoalResponse.REJECT, distance
 
 
 def test_a_route_without_a_clear_path_moves_nothing() -> None:

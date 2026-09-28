@@ -76,6 +76,7 @@
 | ADR-041 | Pierres initiales = obstacles : la navigation garde le **rayon de pivotement** des empreintes de carrières (ligne droite si dégagée, sinon détour par graphe de visibilité, sinon `NO_ROUTE`) ; lieux trop proches refusés au chargement ; Gazebo pose les 30 pierres **dynamiques** depuis `game_map`. |
 | ADR-042 | `galileo_game` : **table crue** (`game/state`), déduite uniquement des actions réussies déclarées par la stratégie (`game/move_stones`, feuilles `TakeStones`/`PutStones` sur des lieux `at:`), remise à zéro à l'armement ; la navigation contourne ce qu'elle porte (carrières non vides, tours et murs construits). Jamais la vérité Gazebo. |
 | ADR-043 | Robot conforme au règlement général (`robot.yaml` v3, section `rules` vérifiée au chargement) : châssis 350 mm, BAU à 375 mm, **mât de balise** 80 mm à 430 mm ; **LiDAR dans une fente du mât, plan à 380 mm** (au-dessus des piles de 330 mm) ; il ne voit que les mâts adverses, la perception garde `opponent_reach` pour leur corps. |
+| ADR-044 | **Préhenseur** : plaque avant sur ascenseur (`lift`, 20 mm), **6 ventouses en 3 rangées de 2**, une par pierre d'une pile ; un circuit pompe + vanne par rangée (kit robot-maker 605, boucle ouverte) ; la plaque est la face de contact (empreinte 250 × 300 mm) ; prend une carrière entière = un **mur** ; approche bornée `NavigateTranslate.contact` ; thème `walls` (remplace `towers`) ; prise physique Gazebo par le système `galileo_simulation::Suction`. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -107,7 +108,7 @@
 │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
 │   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
 │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
-│   ├── galileo_simulation/     # assets Gazebo privés
+│   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
 │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
 │   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
 │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé

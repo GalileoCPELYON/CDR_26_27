@@ -154,7 +154,7 @@ def run_match() -> None:
         assert probe.call(probe.new_match, Trigger.Request()).success
         _cord(probe, inserted=True)
         probe.wait_for(lambda: probe.in_state(MatchState.PREPARING), 2.0, 'a new match')
-        # The towers strategy drove a whole match: the envelope has grown, and
+        # The walls strategy drove a whole match: the envelope has grown, and
         # only a start sequence tightens it again (ADR-028), rerun where the
         # robot stands as the operator would.
         calibration = ActionClient(probe, CalibrateStart, 'localization/calibrate_start')

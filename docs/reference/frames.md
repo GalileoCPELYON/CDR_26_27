@@ -53,8 +53,14 @@ opponents (`galileo_sim_opponents`, the default), or rendered by Gazebo and
 bridged from `/sim/scan` (`lidar:=rendered`). Both use the name and frame the
 real driver will use. `perception/obstacles` is expressed in `map`.
 
-The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, and `/sim/cmd_vel`
-interfaces are below the HAL boundary. Higher packages consume public HAL
+The gripper plate is the `lift` link, on the prismatic `lift_joint` from
+`base_link` (ADR-044). No public `joint_states` is published yet, so
+`robot_state_publisher` does not broadcast it. In simulation, the actuator
+board publishes each mechanism on `/sim/actuators/<name>`, bridged to Gazebo,
+where the lift joint and the suction rows follow it.
+
+The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, `/sim/cmd_vel` and
+`/sim/actuators/<name>` interfaces are below the HAL boundary. Higher packages consume public HAL
 actions, services and `localization/state`. `/odom` and TF remain available for
 standard ROS consumers; navigation uses the coherent state message and checks
 both source age and monotonic reception age.

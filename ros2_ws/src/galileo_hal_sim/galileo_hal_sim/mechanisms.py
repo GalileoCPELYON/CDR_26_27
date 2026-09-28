@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulated actuator board, state only: nothing is drawn in Gazebo."""
+"""Simulated actuator board: where each mechanism is, for the HAL and for Gazebo."""
 
 from __future__ import annotations
 

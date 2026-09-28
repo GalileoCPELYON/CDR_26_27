@@ -118,7 +118,8 @@ Snapshot = Tuple[
 # Where each kind of action is added from, in the sequences tab.
 ACTION_BUTTONS = (
     (Kind.GO, '+ Aller'), (Kind.WAIT, '+ Attendre'), (Kind.TRANSLATE, '+ Avancer / reculer'),
-    (Kind.ROTATE, '+ Tourner'), (Kind.RECALIBRATE, '+ Se recaler'),
+    (Kind.CONTACT, '+ Jusqu’au contact'), (Kind.ROTATE, '+ Tourner'),
+    (Kind.RECALIBRATE, '+ Se recaler'),
     (Kind.ACTUATOR, '+ Actionneur'), (Kind.FLAG, '+ Drapeau'),
     (Kind.TAKE, '+ Noter une prise'), (Kind.PUT, '+ Noter une pose'),
 )
@@ -1242,6 +1243,11 @@ class EditorWindow(QWidget):
         elif kind is Kind.TRANSLATE:
             asked = self.ask_number(
                 'Avancer (+) ou reculer (−), en cm :', value * 100.0 or 10.0, -300.0, 300.0)
+            scale = 0.01
+        elif kind is Kind.CONTACT:
+            # Bounded by navigation's route.contact_reach (ADR-044).
+            asked = self.ask_number(
+                'Avancer jusqu’au contact, au plus (cm) :', value * 100.0 or 11.0, 1.0, 15.0)
             scale = 0.01
         else:
             asked = self.ask_number(

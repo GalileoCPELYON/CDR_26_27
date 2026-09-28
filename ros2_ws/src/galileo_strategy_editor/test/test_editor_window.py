@@ -287,7 +287,7 @@ def test_a_sequence_is_written_in_the_editor_and_saved_for_the_engine(
     assert editor.new_sequence('pick') is not None, 'a sequence name starts upper case'
     assert editor.new_sequence('Wait') is not None, 'a leaf of the engine'
     assert editor.new_sequence('Pick') is None
-    _answers(editor, ['{place}', 'arm', 'down'], [-15.0, 90.0])
+    _answers(editor, ['{place}', 'lift', 'down'], [-15.0, 90.0])
     editor.add_action(Kind.GO)
     editor.add_action(Kind.ACTUATOR)
     editor.toggle_together()

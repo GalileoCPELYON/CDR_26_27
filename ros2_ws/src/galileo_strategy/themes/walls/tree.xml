@@ -1,0 +1,81 @@
+<?xml version="1.0"?>
+<!--
+  Walls of Camelot (rules E.1): the gripper takes a whole quarry stack and
+  sets it down on a wall zone as it is, a finished wall per trip. South
+  diagonal wall from the outer south quarry; front wall from the inner south
+  quarry, retried once if blocked, else from the south centre quarry; north
+  wall from the outer north quarry if 40 s remain. The south wall stays
+  free: it borders the corner of the start sequence, 75 mm from its south
+  staging. The flag `stack_held` takes a stack only with empty hands; one
+  that could not be set down goes to the next wall. The tour plays while
+  more than 20 s remain, a step that fails being skipped; then back to
+  "start" (E.3: the robot ends stopped inside the throne room).
+-->
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Fallback name="tour_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="20"/>
+          <Sequence name="tour">
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_south_outer"/>
+                <SetFlag flag="stack_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildWall" place="wall_south_diagonal"/>
+                <SetFlag flag="stack_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held" value="false"/>
+                <Fallback>
+                  <SubTree ID="TakeStack" place="quarry_south_inner"/>
+                  <Sequence>
+                    <FailedBecause reason="blocked"/>
+                    <Wait seconds="2"/>
+                    <SubTree ID="TakeStack" place="quarry_south_inner"/>
+                  </Sequence>
+                  <SubTree ID="TakeStack" place="quarry_center_south"/>
+                </Fallback>
+                <SetFlag flag="stack_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildWall" place="wall_front"/>
+                <SetFlag flag="stack_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="40"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_north_outer"/>
+                <SetFlag flag="stack_held"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildWall" place="wall_north"/>
+                <SetFlag flag="stack_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_tour"/>
+      </Fallback>
+      <RetryUntilSuccessful num_attempts="3">
+        <NavigateTo target="start"/>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

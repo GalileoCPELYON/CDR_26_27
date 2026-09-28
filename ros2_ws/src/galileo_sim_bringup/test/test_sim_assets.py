@@ -148,7 +148,22 @@ def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -
     collision = base.getElementsByTagName('collision')[0]
     origin = collision.getElementsByTagName('origin')[0]
     center = [float(v) for v in origin.getAttribute('xyz').split()]
-    assert math.isclose(center[0] + robot.footprint['length_x'] / 2.0, robot.bumper_offset)
+    size = [float(v) for v in collision.getElementsByTagName('box')[0]
+            .getAttribute('size').split()]
+    # The gripper plate is the front of the footprint, the chassis the rest:
+    # the plate's collision face is the contact face (ADR-044).
+    gripper = robot.gripper
+    assert gripper is not None
+    assert math.isclose(center[0] + size[0] / 2.0, robot.bumper_offset - gripper.depth_x)
+    assert math.isclose(center[0] - size[0] / 2.0, -robot.rear_reach)
+    lift = next(joint for joint in model.getElementsByTagName('joint')
+                if joint.getAttribute('name') == 'lift_joint')
+    plate_x = float(lift.getElementsByTagName('origin')[0].getAttribute('xyz').split()[0])
+    plate = next(link for link in model.getElementsByTagName('link')
+                 if link.getAttribute('name') == 'lift')
+    plate_size = [float(v) for v in plate.getElementsByTagName('collision')[0]
+                  .getElementsByTagName('box')[0].getAttribute('size').split()]
+    assert math.isclose(plate_x + plate_size[0] / 2.0, robot.bumper_offset)
     assert math.isclose(center[2] + robot.drive['wheel_radius']
                         - robot.footprint['height_z'] / 2.0,
                         robot.footprint['ground_clearance'])

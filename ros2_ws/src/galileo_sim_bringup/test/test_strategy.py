@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Gazebo acceptance of the towers strategy: a sequence alone, then a whole match."""
+"""Gazebo acceptance of the walls strategy: a sequence alone, then a whole match."""
 
 import math
 import os
@@ -50,20 +50,20 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from simulation_probe import SimulationProbe, true_pose  # noqa: E402
+from simulation_probe import gazebo_positions, SimulationProbe, true_pose, within  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
 
-# The towers tour reaches well past this from the start pose.
+# The walls tour reaches well past this from the start pose.
 MIN_EXCURSION = 0.5
 
 
 def generate_test_description() -> LaunchDescription:
-    """Launch the supported entry point with the towers theme, robot at its start."""
+    """Launch the supported entry point with the walls theme, robot at its start."""
     share = get_package_share_directory('galileo_sim_bringup')
     bringup = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'robot.launch.py')),
         launch_arguments={
-            'gui': 'false', 'start_side': 'yellow', 'strategy_theme': 'towers',
+            'gui': 'false', 'start_side': 'yellow', 'strategy_theme': 'walls',
         }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
@@ -78,7 +78,7 @@ def _play(
     probe: SimulationProbe, client: ActionClient, place: str,
     watch: Callable[[], None] = lambda: None, sequence: str = 'GoAndBack',
 ) -> Any:
-    """Play one of the towers theme's sequences from ``place`` and return its result."""
+    """Play one of the walls theme's sequences from ``place`` and return its result."""
     goal = RunSequence.Goal()
     goal.sequence = sequence
     goal.parameters = ['place']
@@ -131,11 +131,11 @@ def run_strategy() -> None:
                        durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
         probe.wait_for(
-            lambda: strategy[0] is not None and 'towers' in strategy[0].themes, 5.0,
+            lambda: strategy[0] is not None and 'walls' in strategy[0].themes, 5.0,
             'the offered strategies',
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
-            ('BuildTower', ['place']), ('GoAndBack', ['place']), ('TakeStone', ['place']),
+            ('BuildWall', ['place']), ('GoAndBack', ['place']), ('TakeStack', ['place']),
             ('WallRecalibration', ['place']),
         ]
         # ADR-031: a sequence plays alone while preparing, with the match colour.
@@ -180,7 +180,7 @@ def run_strategy() -> None:
         )
         select = probe.create_client(SelectStrategy, 'strategy/select')
         choice = SelectStrategy.Request()
-        choice.theme = 'towers'
+        choice.theme = 'walls'
         assert _call(probe, select, choice).accepted, 'chosen while preparing'
         assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
         probe.wait_for(lambda: state() == MatchState.ARMED, 2.0, 'armed')
@@ -216,16 +216,28 @@ def run_strategy() -> None:
             if not zone.contains(*corner)
         ]
         assert not outside, f'footprint leaves the throne room at {outside} ({reached})'
-        # The robot believes every stone it took is on a tower of its colour,
-        # or still in its hands: the table records only its own actions.
+        # The robot believes every stack it took is a wall of its colour, or
+        # still in its hands: the table records only its own actions.
         believed = game[0]
         assert believed is not None
+        emptied = [element.name for element in believed.elements
+                   if element.role == GameElement.QUARRY and element.stones < 3]
         taken = sum(3 - element.stones for element in believed.elements
                     if element.role == GameElement.QUARRY)
-        towers = {element.name: element.stones for element in believed.elements
-                  if element.role == GameElement.TOWER and element.stones}
-        assert taken >= 2 and taken == sum(towers.values()) + believed.held, (taken, towers)
-        assert all(name.startswith('yellow_') for name in towers), towers
+        walls = {element.name: element.stones for element in believed.elements
+                 if element.role == GameElement.WALL and element.stones}
+        assert taken >= 6 and taken == sum(walls.values()) + believed.held, (taken, walls)
+        assert all(name.startswith('yellow_') for name in walls), walls
+        # And Gazebo agrees: the stones of the emptied quarries really lie in
+        # the wall zones of its colour, the gripper having let them go.
+        zones = [zone.shape for zone in config.field.game_map.zones
+                 if zone.role == 'wall' and zone.name in walls]
+        stones = [stone.name for stone in config.field.game_map.initial_objects
+                  if stone.group in emptied]
+        truth = gazebo_positions(stones)
+        misplaced = {name: position for name, position in truth.items()
+                     if not any(within(shape, position[0], position[1]) for shape in zones)}
+        assert believed.held or not misplaced, misplaced
     finally:
         probe.destroy_node()
         if rclpy.ok():
@@ -233,7 +245,7 @@ def run_strategy() -> None:
 
 
 class TestStrategy(unittest.TestCase):
-    """Play the towers tree through a whole match."""
+    """Play the walls tree through a whole match."""
 
-    def test_towers_strategy(self) -> None:
+    def test_walls_strategy(self) -> None:
         run_strategy()

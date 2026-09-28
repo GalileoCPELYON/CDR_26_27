@@ -411,24 +411,24 @@ def test_actuators_go_to_named_positions_and_jog_within_bounds(
         lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
         config=config, move_actuator=lambda *args: moves.append(args),
     )
-    arm = config.robot.actuators['arm']
-    reading = ActuatorReading('arm', arm.positions['up'], measured=True, moving=False)
+    lift = config.robot.actuators['lift']
+    reading = ActuatorReading('lift', lift.positions['carry'], measured=True, moving=False)
     robot = replace(PREPARING_READY, actuators=(reading,))
     window.render(present(robot, SequenceState(), window.side))
-    window.actuator_buttons['arm'].click()
+    window.actuator_buttons['lift'].click()
     window.render(present(robot, SequenceState(), window.side))
     window.position_buttons['down'].click()
-    assert moves[-1] == ('arm', 'down', arm.positions['down'])
-    window.jog_steps[0.1].click()
+    assert moves[-1] == ('lift', 'down', lift.positions['down'])
+    window.jog_steps[0.01].click()
     window.jog_up.click()
-    assert moves[-1] == ('arm', '', pytest.approx(arm.positions['down'] + 0.1))
+    assert moves[-1] == ('lift', '', pytest.approx(lift.positions['down'] + 0.01))
     for _ in range(100):
         window.jog_down.click()
-    assert moves[-1] == ('arm', '', arm.minimum), 'never past robot.yaml'
+    assert moves[-1] == ('lift', '', lift.minimum), 'never past robot.yaml'
     frozen = replace(robot, estop_active=True)
     window.render(present(frozen, SequenceState(), window.side))
     count = len(moves)
-    window.position_buttons['up'].click()
+    window.position_buttons['carry'].click()
     window.jog_up.click()
     assert len(moves) == count, 'frozen, nothing is sent'
 

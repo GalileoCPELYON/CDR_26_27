@@ -21,9 +21,10 @@ import math
 from pathlib import Path
 import subprocess
 import time
-from typing import Optional, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 
 from ament_index_python.packages import get_package_share_directory
+from galileo_config.field_map import Rectangle
 from galileo_config.geometry import (
     compose_pose,
     inverse_pose,
@@ -95,8 +96,8 @@ class SimulationProbe(ContractProbe):
         )
 
 
-def gazebo_model_pose(model_name: str = 'galileo') -> Pose:
-    """Read an absolute model pose directly from Gazebo transport."""
+def _pose_info() -> list:
+    """Read every model pose of the world directly from Gazebo transport."""
     completed = subprocess.run(
         [
             'gz', 'topic', '--echo', '--topic', '/world/table/pose/info',
@@ -117,10 +118,12 @@ def gazebo_model_pose(model_name: str = 'galileo') -> Pose:
     if not stream:
         raise AssertionError('gz topic returned no pose/info message')
     document, _ = json.JSONDecoder().raw_decode(stream)
-    model = next(
-        (item for item in document.get('pose', ()) if item.get('name') == model_name),
-        None,
-    )
+    return list(document.get('pose', ()))
+
+
+def gazebo_model_pose(model_name: str = 'galileo') -> Pose:
+    """Read an absolute model pose directly from Gazebo transport."""
+    model = next((item for item in _pose_info() if item.get('name') == model_name), None)
     if model is None:
         raise AssertionError(f'Gazebo model {model_name!r} is absent from pose/info')
     position = model.get('position', {})
@@ -135,6 +138,28 @@ def gazebo_model_pose(model_name: str = 'galileo') -> Pose:
         y=float(position.get('y', 0.0)),
         theta=yaw,
     )
+
+
+def gazebo_positions(names: Iterable[str]) -> Dict[str, Tuple[float, float, float]]:
+    """Read where the named models really are, centre height included."""
+    wanted = set(names)
+    found = {
+        item['name']: tuple(
+            float(item.get('position', {}).get(axis, 0.0)) for axis in ('x', 'y', 'z'))
+        for item in _pose_info() if item.get('name') in wanted
+    }
+    missing = wanted - set(found)
+    if missing:
+        raise AssertionError(f'Gazebo models {sorted(missing)} are absent from pose/info')
+    return found  # type: ignore[return-value]
+
+
+def within(rectangle: Rectangle, x: float, y: float) -> bool:
+    """Return whether a table point lies on an oriented rectangle."""
+    dx, dy = x - rectangle.center[0], y - rectangle.center[1]
+    c, s = math.cos(rectangle.yaw), math.sin(rectangle.yaw)
+    return (abs(c * dx + s * dy) <= rectangle.size[0] / 2.0
+            and abs(-s * dx + c * dy) <= rectangle.size[1] / 2.0)
 
 
 def assert_gazebo_spawn(expected: Pose, tolerance: float = 0.005) -> None:

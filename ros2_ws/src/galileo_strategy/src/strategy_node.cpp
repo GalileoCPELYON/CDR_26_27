@@ -238,10 +238,11 @@ public:
     return send_motion<NavigateAction>(navigate_, goal);
   }
 
-  OperationPtr start_translation(double distance) override
+  OperationPtr start_translation(double distance, bool contact) override
   {
     TranslateAction::Goal goal;
     goal.distance = static_cast<float>(distance);
+    goal.contact = contact;
     return send_motion<TranslateAction>(translate_, goal);
   }
 

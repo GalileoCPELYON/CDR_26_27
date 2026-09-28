@@ -136,8 +136,9 @@ public:
   // One motion at a time. A null operation means admission was refused.
   // A successor may wait for a canceled predecessor to confirm its stop.
   virtual OperationPtr start_navigation(const Pose & target) = 0;
-  // Straight, heading kept: + forward, - backward (ADR-032).
-  virtual OperationPtr start_translation(double distance) = 0;
+  // Straight, heading kept: + forward, - backward (ADR-032); a contact
+  // approach may end against what lies ahead (ADR-044).
+  virtual OperationPtr start_translation(double distance, bool contact) = 0;
   // On the spot, relative to the current heading, counterclockwise positive.
   virtual OperationPtr start_rotation(double angle) = 0;
   // Reach `approach`, dock `wall`, and keep the contact only if believable.

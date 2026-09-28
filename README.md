@@ -193,7 +193,7 @@ Arguments du bringup simulation :
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
-| `strategy_theme` | nom de dossier | `towers` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
+| `strategy_theme` | nom de dossier | `walls` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
 | `field_config`, `robot_config` | chemins | fichiers installés de `galileo_config` | Autres `field.yaml` / `robot.yaml`, validés au chargement. |
@@ -521,11 +521,12 @@ cette mise à jour du `Dockerfile`.
 
 Pendant le match, `galileo_strategy` joue l'arbre du thème choisi sur l'écran
 opérateur (liste « Stratégie », en préparation seulement ; `strategy_theme`
-fixe le thème de départ, ADR-030). Le thème `towers` prend quatre pierres dans les
-carrières, les dresse sur les quatre tours du château (thème E.1), puis rentre
-par la porte dans la salle du trône ; armer puis tirer la tirette depuis
-l'écran suffit pour le voir. Ses actionneurs restent provisoires : aucune
-pierre n'est simulée.
+fixe le thème de départ, ADR-030). Le thème `walls` prend une carrière entière
+avec le préhenseur à ventouses et la pose telle quelle sur une zone de mur
+(trois pierres couchées empilées, thème E.1), trois fois, puis rentre dans la
+salle du trône ; armer puis tirer la tirette depuis l'écran suffit pour le
+voir. Dans Gazebo, les pierres sont réellement tenues, levées et lâchées
+(ADR-044).
 
 Écrire un thème, c'est créer `ros2_ws/src/galileo_strategy/themes/<thème>/`
 avec deux fichiers, et des séquences si besoin :
@@ -535,7 +536,8 @@ avec deux fichiers, et des séquences si besoin :
   Un lieu peut porter `wall: north|south|east|west` : le bord à accoster
   depuis ce lieu pour se recaler (miroité pour le bleu, ADR-032).
 - `tree.xml` : un arbre BehaviorTree.CPP v4 qui combine les feuilles
-  `NavigateTo target="…"`, `Translate distance="…"` (m, + avant),
+  `NavigateTo target="…"`, `Translate distance="…"` (m, + avant ;
+  `contact="true"` pour une approche courte au contact de ce qui est devant),
   `Rotate angle="…"` (rad, sens trigonométrique pour le jaune, inversé pour le
   bleu), `Recalibrate target="…"` (lieu qui porte un `wall`),
   `MoveActuator actuator="…" position="…"` (actionneur et position nommés
@@ -552,7 +554,7 @@ avec deux fichiers, et des séquences si besoin :
 - `sequences/*.xml` (ADR-031) : des sous-arbres réutilisables — prendre des
   blocs, les déposer — écrits et mis au point une fois. Chaque paramètre est un
   lieu, déclaré dans le `<TreeNodesModel>` et lu en `{place}` ;
-  `tree.xml` les appelle par `<SubTree ID="TakeStone" place="quarry_center_south"/>`. Une
+  `tree.xml` les appelle par `<SubTree ID="TakeStack" place="quarry_center_south"/>`. Une
   séquence ne reprend pas ses échecs : c'est `tree.xml` qui décide.
 
 ```xml
@@ -587,17 +589,25 @@ ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequen
 **Actionneurs** (ADR-033). Ils se déclarent dans `robot.yaml`, section
 `robot.actuators` : bornes `min`/`max` dans leur unité (rad pour un servo,
 0/1 pour une pompe), `speed`, `initial` et des `positions` nommées.
-`feedback: true` (la carte mesure la position) exige une `tolerance`. Les deux
-actionneurs actuels, `arm` et `vacuum`, sont **provisoires** en attendant le
-thème 2027. En simulation, ils n'existent qu'en état, sans rendu dans Gazebo.
-On les règle depuis la page **Actionneurs** de l'écran ; en ligne de
-commande, par nom de position ou par valeur :
+`feedback: true` (la carte mesure la position) exige une `tolerance`. Ce sont
+ceux du **préhenseur** (ADR-044), décrit par `robot.gripper` : une plaque à
+l'avant, sur un ascenseur `lift` (m, 0 à 20 mm, mesuré), avec six ventouses en
+trois rangées de deux, une par pierre d'une pile de carrière. Chaque rangée est
+un circuit pompe + vanne du kit robot-maker 605 : `vacuum_low`,
+`vacuum_middle`, `vacuum_high` (0/1, `release`/`suction`, boucle ouverte). En
+simulation, la carte simulée publie chaque mécanisme sur `sim/actuators/<nom>` :
+Gazebo monte la plaque, et une rangée qui aspire tient une pierre seulement si
+ses deux ventouses sont posées dessus. On les règle depuis la page
+**Actionneurs** de l'écran ; en ligne de commande, par nom de position ou par
+valeur :
 
 ```bash
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
-  "{actuator: arm, position: down}"
+  "{actuator: lift, position: carry}"
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
-  "{actuator: arm, value: 1.2}"
+  "{actuator: vacuum_low, position: suction}"
+ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
+  "{actuator: lift, value: 0.01}"
 ```
 
 **Éditeur graphique**, dans le conteneur, depuis le dépôt :

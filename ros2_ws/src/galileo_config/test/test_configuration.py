@@ -14,6 +14,7 @@
 
 """Tests for authoritative configuration loading and generated symmetry."""
 
+from dataclasses import replace
 import math
 from pathlib import Path
 import subprocess
@@ -162,6 +163,24 @@ def test_the_robot_is_one_the_general_rules_homologate() -> None:
     assert robot.lidar['visual_length'] < 0.02
 
 
+def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
+    """One row of two cups per stone of a stack, the raised plate under 350 mm."""
+    config = load_project_config(*installed_config_paths())
+    robot, stones = config.robot, config.field.game_map.initial_objects
+    gripper = robot.gripper
+    assert gripper is not None
+    length, _, height = stones[0].size
+    assert [round(row.z / height - 0.5) for row in gripper.rows] == [0, 1, 2]
+    assert gripper.cup_spacing + gripper.cup_diameter <= length
+    lift = robot.actuators[gripper.lift]
+    assert gripper.bottom_z + gripper.height_z + lift.maximum <= robot.rules['max_height']
+    # A carried stack stays under 350 mm too.
+    assert 3 * height + lift.positions['carry'] <= robot.rules['max_height']
+    assert not any(robot.actuators[row.vacuum].feedback for row in gripper.rows)
+    mappings = config.robot_xacro_mappings()
+    assert mappings['gripper_rows_vacuum'] == repr([row.vacuum for row in gripper.rows])
+
+
 @pytest.mark.parametrize('edit,problem', [
     (lambda r: r['robot']['footprint'].update(length_x=0.40), 'perimeter'),
     (lambda r: r['robot']['footprint'].update(height_z=0.34), 'chassis top'),
@@ -169,9 +188,17 @@ def test_the_robot_is_one_the_general_rules_homologate() -> None:
     (lambda r: r['robot']['emergency_stop'].update(diameter=0.015), 'too small'),
     (lambda r: r['robot']['mast'].update(top_z=0.44), '430'),
     (lambda r: r['robot']['mast'].update(side=0.12), 'section'),
-    (lambda r: r['robot']['mast'].update(y=0.09), 'on the chassis'),
+    (lambda r: r['robot']['mast'].update(x=-0.095), 'on the chassis'),
     (lambda r: r['robot']['sensors']['lidar'].update(visual_length=0.03), 'opening'),
     (lambda r: r['robot']['sensors']['lidar'].update(z=0.40), 'below the beacon'),
+    (lambda r: r['robot']['actuators']['lift'].update(max=0.06), 'raised plate top'),
+    (lambda r: r['robot']['gripper']['rows'][0].update(z=0.12), 'stone 1'),
+    (lambda r: r['robot']['gripper']['rows'].pop(), 'rows for stacks'),
+    (lambda r: r['robot']['gripper'].update(cup_spacing=0.32), 'across the plate'),
+    (lambda r: r['robot']['gripper']['rows'][1].update(vacuum='vacuum_low'), 'own vacuum'),
+    (lambda r: r['robot']['gripper'].update(lift='vacuum_low'), 'measured'),
+    (lambda r: r['robot']['gripper'].update(bottom_z=0.08), 'table borders'),
+    (lambda r: r['robot']['gripper'].update(depth_x=0.05), 'front caster'),
 ])
 def test_a_robot_outside_the_rules_is_refused(
     tmp_path: Path, edit: Any, problem: str,
@@ -369,7 +396,7 @@ def test_a_place_is_named_after_the_map_element_it_serves(tmp_path: Path) -> Non
     values = config.strategy_parameters(_points(
         tmp_path,
         '  tower_south_front: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n'
-        '  quarry_center_south_west: {x: 1.26, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
+        '  quarry_center_south_west: {x: 1.245, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
     ))
     # The link names the element; it is no parameter of the running robot.
     assert values['points.names'] == ['start', 'tower_south_front', 'quarry_center_south_west']
@@ -421,13 +448,10 @@ def test_actuators_reach_their_consumers_as_parameters() -> None:
     assert isinstance(config.robot.actuators, MappingProxyType)
 
 
-def test_without_actuators_no_parameter_is_generated(tmp_path: Path) -> None:
-    def remove(actuators: Any) -> None:
-        actuators.clear()
-
-    field_path, _ = installed_config_paths()
-    config = load_project_config(field_path, _write_actuators(tmp_path, remove))
-    assert config.actuator_parameters() == {}
+def test_without_actuators_no_parameter_is_generated() -> None:
+    config = load_project_config(*installed_config_paths())
+    bare = replace(config.robot, actuators=MappingProxyType({}), gripper=None)
+    assert replace(config, robot=bare).actuator_parameters() == {}
 
 
 def test_travel_time_follows_the_configured_speed() -> None:
@@ -439,14 +463,14 @@ def test_travel_time_follows_the_configured_speed() -> None:
 
 
 @pytest.mark.parametrize('edit', [
-    lambda a: a['arm']['positions'].update(outside=5.0),
-    lambda a: a['arm'].update(initial='nowhere'),
-    lambda a: a['arm'].update(min=3.0),
-    lambda a: a['arm'].pop('tolerance'),
-    lambda a: a['arm'].update(tolerance=10.0),
-    lambda a: a['vacuum'].update(tolerance=0.1),
-    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum'])}),
-    lambda a: a['vacuum'].update(speed=0.0),
+    lambda a: a['lift']['positions'].update(outside=5.0),
+    lambda a: a['lift'].update(initial='nowhere'),
+    lambda a: a['lift'].update(min=3.0),
+    lambda a: a['lift'].pop('tolerance'),
+    lambda a: a['lift'].update(tolerance=10.0),
+    lambda a: a['vacuum_low'].update(tolerance=0.1),
+    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum_low'])}),
+    lambda a: a['vacuum_low'].update(speed=0.0),
 ])
 def test_invalid_actuators_are_rejected(tmp_path: Path, edit: Any) -> None:
     field_path, _ = installed_config_paths()

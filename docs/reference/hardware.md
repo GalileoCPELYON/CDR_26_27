@@ -33,8 +33,31 @@
 | Carte | MCU | Rôle | Embarque |
 |---|---|---|---|
 | Moteurs | **STM32G474** (ex. G474RET6) | Esclave CAN « intelligent » | 2 steppers + drivers, 2 encodeurs, IMU/gyro, **PID 3 temps + EKF local** |
-| Actionneurs | **STM32G0B1** | Esclave CAN simple | servos, pompes (selon thème) |
+| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-044) : servo de l'ascenseur avec recopie de position, 3 pompes + 3 électrovannes |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
+
+### Préhenseur (ADR-044)
+
+Plaque à l'avant du robot, face de contact de l'empreinte, sur un ascenseur de
+**20 mm** de course : la hauteur qu'une pile de 330 mm peut prendre sans passer
+350 mm. Six ventouses en trois rangées de deux, espacées de 200 mm, une rangée
+au milieu de chaque pierre d'une pile de carrière (55, 165 et 275 mm au-dessus
+de la table, plaque en bas). Chaque rangée est un **kit préhenseur pneumatique
+robot-maker 605** :
+
+| Élément | Valeur du fabricant |
+|---|---|
+| Pompe | 3–5 V (nominal 4,5 V), 0,35 A à 5 V (pointes 1,1 A), 1,5–2,4 L/min, dépression 50–80 kPa, 65 × 27 mm, 58 g |
+| Électrovanne | 2 positions, 1 voie, 5 V : mise à l'air pour lâcher |
+| Ventouse | 20 mm, caoutchouc ; les deux d'une rangée sur un raccord en T |
+| Commande | carte L9110 (pont en H), à piloter par la G0B1 |
+
+Sous 50 kPa, une ventouse de 20 mm tient environ 15 N, pour une pierre de 90 g.
+La marge sert à l'étanchéité sur le carton, qui reste à mesurer. Trois pompes
+à 1,1 A de pointe demandent une alimentation 5 V dimensionnée en conséquence.
+Aucun capteur de pression n'est prévu : la prise n'est pas mesurée. Un
+vacuostat par circuit, lu par la G0B1, la rendrait vérifiable. Les dimensions
+vivent dans `robot.yaml` (`robot.gripper`), vérifiées au chargement.
 
 Pourquoi G474 (vs ancien ESP32/F446) : FDCAN, accélérateurs **CORDIC/FMAC**, timers moteur + HRTIM, M4F@170 MHz. Détail et alternatives : [`design/decisions.md`](../design/decisions.md), ADR-002.
 

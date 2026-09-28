@@ -23,7 +23,8 @@
         "caster",
         "sensors",
         "mast",
-        "emergency_stop"
+        "emergency_stop",
+        "gripper"
       ],
       "properties": {
         "footprint": {
@@ -52,6 +53,9 @@
               "$ref": "#/definitions/lidar"
             }
           }
+        },
+        "gripper": {
+          "$ref": "#/definitions/gripper"
         },
         "actuators": {
           "type": "object",
@@ -221,7 +225,8 @@
         "base",
         "drive_wheel",
         "caster",
-        "lidar"
+        "lidar",
+        "gripper"
       ],
       "properties": {
         "base": {
@@ -234,6 +239,9 @@
           "$ref": "#/definitions/positive"
         },
         "lidar": {
+          "$ref": "#/definitions/positive"
+        },
+        "gripper": {
           "$ref": "#/definitions/positive"
         }
       }
@@ -251,6 +259,64 @@
         },
         "radius": {
           "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "gripper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "depth_x",
+        "bottom_z",
+        "height_z",
+        "cup_spacing",
+        "cup_diameter",
+        "cup_reach",
+        "lift",
+        "rows"
+      ],
+      "properties": {
+        "depth_x": {
+          "$ref": "#/definitions/positive"
+        },
+        "bottom_z": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "cup_spacing": {
+          "$ref": "#/definitions/positive"
+        },
+        "cup_diameter": {
+          "$ref": "#/definitions/positive"
+        },
+        "cup_reach": {
+          "$ref": "#/definitions/positive"
+        },
+        "lift": {
+          "$ref": "#/definitions/name"
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "z",
+              "vacuum"
+            ],
+            "properties": {
+              "z": {
+                "$ref": "#/definitions/positive"
+              },
+              "vacuum": {
+                "$ref": "#/definitions/name"
+              }
+            }
+          }
         }
       }
     },

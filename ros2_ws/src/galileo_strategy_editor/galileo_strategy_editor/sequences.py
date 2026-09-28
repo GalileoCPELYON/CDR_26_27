@@ -63,6 +63,10 @@ class Kind(Enum):
     # Stones taken from a quarry or put on a tower or a wall (ADR-042).
     TAKE = 'TakeStones'
     PUT = 'PutStones'
+    # A short forward approach until the face meets what lies ahead, a
+    # quarry stack for the gripper (ADR-044). Not a leaf: it is written as a
+    # contact Translate whose blocked end, the contact sought, succeeds.
+    CONTACT = 'Contact'
 
 
 # Actions naming a place; only GO and RECALIBRATE drive to it.
@@ -71,7 +75,7 @@ PLACED = frozenset({Kind.GO, Kind.RECALIBRATE, Kind.TAKE, Kind.PUT})
 STONE_ROLES = {Kind.TAKE: frozenset({'quarry'}), Kind.PUT: frozenset({'tower', 'wall'})}
 
 
-MOTIONS = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.RECALIBRATE})
+MOTIONS = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.RECALIBRATE, Kind.CONTACT})
 
 
 @dataclass(frozen=True)
@@ -151,6 +155,9 @@ def _action(node: ElementTree.Element) -> Optional[Action]:
         if kind is Kind.WAIT:
             return Action(kind, value=float(str(get('seconds'))))
         if kind is Kind.TRANSLATE:
+            # A contact approach is only read with its Fallback, as CONTACT.
+            if get('contact', 'false') != 'false':
+                return None
             return Action(kind, value=float(str(get('distance'))))
         if kind is Kind.ROTATE:
             return Action(kind, value=float(str(get('angle'))))
@@ -164,12 +171,33 @@ def _action(node: ElementTree.Element) -> Optional[Action]:
         return None
 
 
+def _contact(node: ElementTree.Element) -> Optional[Action]:
+    """Read a contact approach: a contact Translate, else a blocked end."""
+    if len(node) != 2 or node.attrib:
+        return None
+    drive, blocked = node
+    if (drive.tag != 'Translate' or len(drive) or drive.get('contact') != 'true'
+            or blocked.tag != 'FailedBecause' or len(blocked)
+            or blocked.get('reason') != 'blocked'):
+        return None
+    try:
+        return Action(Kind.CONTACT, value=float(str(drive.get('distance'))))
+    except ValueError:
+        return None
+
+
 def _actions(tree: ElementTree.Element) -> Optional[List[Action]]:
     """Return the actions of a tree in the editor's shape, or None."""
     if len(tree) != 1 or tree[0].tag != 'Sequence':
         return None
     actions: List[Action] = []
     for node in tree[0]:
+        if node.tag == 'Fallback':
+            contact = _contact(node)
+            if contact is None:
+                return None
+            actions.append(contact)
+            continue
         if node.tag == 'Parallel':
             members = [_action(child) for child in node]
             together = (
@@ -265,6 +293,14 @@ def render_sequence(sequence: Sequence) -> str:
     comment.append(f'Written by {GENERATED_MARK}.')
     body = []
     for group in groups(sequence.actions):
+        if len(group) == 1 and group[0].kind is Kind.CONTACT:
+            body.extend([
+                '      <Fallback>',
+                f'        <Translate distance="{group[0].value:g}" contact="true"/>',
+                '        <FailedBecause reason="blocked"/>',
+                '      </Fallback>',
+            ])
+            continue
         if len(group) == 1:
             body.append(f'      {_leaf(group[0])}')
             continue
@@ -343,6 +379,8 @@ def sequence_problems(
                 found.append(f'{step} : un nombre entier de pierres, au moins une')
         elif action.kind is Kind.WAIT and action.value < 0.0:
             found.append(f'{step} : attente négative')
+        elif action.kind is Kind.CONTACT and action.value <= 0.0:
+            found.append(f'{step} : une approche au contact avance')
         elif action.kind is Kind.FLAG and not FLAG_NAME.match(action.flag):
             found.append(f'{step} : drapeau « {action.flag} » mal nommé')
         elif action.kind is Kind.ACTUATOR:
@@ -355,6 +393,8 @@ def sequence_problems(
     for group in groups(sequence.actions):
         if sum(action.kind in MOTIONS for action in group) > 1:
             found.append(f'{where} : deux déplacements en même temps')
+        if len(group) > 1 and any(action.kind is Kind.CONTACT for action in group):
+            found.append(f'{where} : une approche au contact se fait seule')
         names = [action.actuator for action in group if action.kind is Kind.ACTUATOR]
         if len(set(names)) != len(names):
             found.append(f'{where} : deux commandes du même actionneur en même temps')
@@ -434,7 +474,8 @@ def _perform(
         robot.pose = target
         extra = RECALIBRATION_ALLOWANCE if action.kind is Kind.RECALIBRATE else 0.0
         return leg_duration(here, target, motion) + extra
-    if action.kind is Kind.TRANSLATE:
+    if action.kind in (Kind.TRANSLATE, Kind.CONTACT):
+        # A contact approach may end sooner: timed at its full length.
         robot.pose = Pose(
             here.x + action.value * math.cos(here.theta),
             here.y + action.value * math.sin(here.theta), here.theta)
@@ -484,6 +525,8 @@ def describe(action: Action) -> str:
     if kind is Kind.TRANSLATE:
         way = 'Avancer' if action.value >= 0 else 'Reculer'
         return f'{way} de {abs(action.value) * 100:g} cm'
+    if kind is Kind.CONTACT:
+        return f'Avancer jusqu’au contact, {action.value * 100:g} cm au plus'
     if kind is Kind.ROTATE:
         return f'Tourner de {math.degrees(action.value):+.0f}°'
     if kind is Kind.RECALIBRATE:

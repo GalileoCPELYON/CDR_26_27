@@ -359,6 +359,20 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
         ],
     )
+    # The simulated actuator board drives its mechanisms in Gazebo: the lift
+    # joint follows its position, each suction row its pump.
+    mechanism_bridge = Node(
+        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='simulation_mechanism_bridge',
+        output='screen',
+        parameters=[use_sim_time],
+        arguments=[
+            f'{topic_prefix}/actuators/{name}@std_msgs/msg/Float64]gz.msgs.Double'
+            for name in config.robot.actuators
+        ],
+    )
     # The LiDAR is wired to the Pi, not behind the HAL: this bridge stands in
     # for the real driver and publishes the public scan directly.
     scan_bridge = Node(
@@ -454,8 +468,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
     )
-    # The actuator board of the HAL, in state only (ADR-033): it moves on the
-    # HAL's own permission, so it needs nothing from the match directly.
+    # The actuator board of the HAL (ADR-033), whose outputs Gazebo follows:
+    # it moves on the HAL's own permission, so it needs nothing from the match
+    # directly.
     actuators = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_hal_sim',
@@ -602,6 +617,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (clock_bridge, 'simulation clock bridge exited'),
         (odometry_bridge, 'simulation odometry bridge exited'),
         (command_bridge, 'simulation command bridge exited'),
+        (mechanism_bridge, 'simulation mechanism bridge exited'),
         (navigation, 'navigation exited'),
         (start_calibration, 'start calibration exited'),
         # Its grant is what lets anything move: a silent match must not leave
@@ -628,6 +644,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         clock_bridge,
         odometry_bridge,
         command_bridge,
+        mechanism_bridge,
         entity_bridge,
         opponents,
         watchdog,
@@ -757,7 +774,7 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 'strategy_theme',
-                default_value='towers',
+                default_value='walls',
                 description='galileo_strategy theme played until the operator picks another',
             ),
             DeclareLaunchArgument(

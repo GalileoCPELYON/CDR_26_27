@@ -18,14 +18,15 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   carrière, tour et mur, et en main) et sert `game/move_stones` ; feuilles
   `TakeStones`/`PutStones` dans les séquences, vérifiées au chargement ; remise
   à zéro à l'armement ; la navigation contourne les carrières non vides et les
-  constructions crues. Acceptation Gazebo : après un match `towers`, chaque
-  pierre prise est crue sur une tour jaune ou en main.
+  constructions crues. Acceptation Gazebo : après un match `walls`, chaque
+  pierre prise est crue sur un mur jaune ou en main, et Gazebo la trouve
+  réellement dans une zone de mur jaune.
 - **Pierres initiales** (ADR-041) : obstacles de la navigation (rayon de
   pivotement gardé, détour par graphe de visibilité), lieux trop proches ou
   accostages à travers des pierres refusés au chargement et dans l'éditeur,
   qui dessine et chronomètre les mêmes détours que la navigation ; 30 pierres dynamiques dans Gazebo, masse et
   frottement supposés. Acceptation Gazebo : la routine de waypoints contourne la
-  carrière centrale nord, le thème `towers` joue son match parmi les pierres.
+  carrière centrale nord, le thème `walls` joue son match parmi les pierres.
 - Modèle Gazebo provisoire généré depuis la configuration mécanique validée.
 - **HAL en deux couches** (ADR-034) : `galileo_hal_core` sert le contrat une
   seule fois (lease, permissions, admission, e-stop, supervision, pose REP-105,
@@ -97,12 +98,21 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Actionneurs** (ADR-033) : déclarés et nommés dans `robot.yaml` avec
   leurs positions, en boucle fermée (`feedback: true`, mesure dans une
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
-  par `sim_actuators`, en état seulement, sur la permission de mouvement du
-  HAL ; feuille `MoveActuator` vérifiée au démarrage. Deux actionneurs
-  **provisoires** (`arm`, `vacuum`) en attendant des mécanismes adaptés au thème
-  2027. Acceptation
-  Gazebo : atteint, commandé, état publié sur `actuators/state`, refus,
-  préemption, arrêt d'urgence en route, refus armé, séquence `TakeStone`.
+  par `sim_actuators`, sur la permission de mouvement du HAL ; feuille
+  `MoveActuator` vérifiée au démarrage.
+- **Préhenseur** (ADR-044) : plaque avant sur ascenseur (`lift`, 20 mm de
+  course, mesuré) et six ventouses en trois rangées de deux, une par pierre
+  d'une pile ; un circuit pompe + vanne par rangée (`vacuum_low`,
+  `vacuum_middle`, `vacuum_high`, boucle ouverte). Décrit par `robot.gripper`,
+  refusé au chargement s'il ne sert pas une pile ou sort du règlement (plaque
+  levée sous 350 mm). La plaque est la face de contact de l'empreinte, élargie
+  à 300 mm. Dans Gazebo, `lift_joint` suit la carte simulée, et le système
+  `galileo_simulation::Suction` tient une pierre quand les deux ventouses
+  d'une rangée qui aspire y sont posées, puis la lâche. Approche au contact
+  bornée (`NavigateTranslate.contact`, 0,15 m au plus). Acceptation Gazebo :
+  atteint, commandé, état publié, refus, préemption, arrêt d'urgence en route,
+  refus armé, puis `TakeStack` qui lève réellement la pile centrale sud, et
+  `BuildWall` qui la pose et la lâche dans la zone du mur avant.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en
@@ -130,23 +140,23 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   baissés, réessayer quand elle est bloquée, être remplacée par une autre, et
   lever ou baisser des drapeaux en cas de réussite ; une séquence lève ou
   baisse un drapeau (`SetFlag`). Un drapeau lu que rien n'écrit arrête le
-  démarrage. Le thème `towers` en utilise quelques-unes.
-  Thème `towers` : scénario plausible de construction de Camelot (thème E.1),
-  sur actionneurs encore provisoires : prendre une pierre dans une carrière
-  (`TakeStone`), la dresser sur une tour du château (`BuildTower`), quatre fois,
-  carrière centrale réessayée si bloquée puis remplacée par une autre ;
-  drapeau `stone_held` pour ne prendre une pierre que les mains vides et
-  reposer celle qui n'a pas pu l'être ; retour par la porte avant la salle du
-  trône, marge de 20 s. Estimation optimiste : retour vers 59 s. Aucun point
-  n'est compté ni supposé.
+  démarrage. Le thème `walls` en utilise quelques-unes.
+  Thème `walls` (ADR-044), qui remplace `towers` : murs de Camelot (thème
+  E.1). Prendre une carrière entière (`TakeStack`) et la poser telle quelle
+  sur une zone de mur (`BuildWall`) : mur diagonal sud, mur avant (carrière
+  intérieure sud réessayée si bloquée, sinon centrale sud), mur nord s'il
+  reste 40 s. Drapeau `stack_held` pour ne prendre une pile que les mains
+  vides. Retour dans la salle du trône, marge de 20 s. Aucun point n'est
+  compté ni supposé.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
   (`strategy/select`), jamais une fois armé.
   **Séquences** (ADR-031) : sous-arbres paramétrés par des lieux, rangés dans
   `themes/<thème>/sequences/`, appelables depuis `tree.xml` et validés au
   démarrage ; `strategy/run_sequence` en joue une seule pendant la
-  préparation. Thème `towers` : séquences `BuildTower(place)`, `GoAndBack(place)`,
-  `TakeStone(place)` et `WallRecalibration(place)`. Acceptation
+  préparation. Thème `walls` : séquences `BuildWall(place)`, `GoAndBack(place)`,
+  `TakeStack(place)` et `WallRecalibration(place)`, toutes éditables : l'éditeur
+  sait écrire l'approche au contact (« Jusqu'au contact »). Acceptation
   Gazebo : lieu inconnu refusé, `GoAndBack` jouée jusqu'à `quarry_center_south` et
   retour, séquence refusée une fois armé.
   **Petits mouvements et recalage en match** (ADR-032) : feuilles `Translate`
@@ -265,8 +275,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Capacité | État courant | Phase prévue |
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
-| Actionneurs réels | `MoveActuator` servi en simulation seulement, état sans rendu Gazebo ; deux actionneurs provisoires dans `robot.yaml` | Phase 4–5, avec la carte G0B1 |
-| Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues ; mécanismes provisoires, pierres non manipulées en simulation | Phase 5, avec les mécanismes et un capteur de prise |
+| Actionneurs réels | `MoveActuator` servi en simulation seulement ; préhenseur simulé dans Gazebo, ascenseur et ventouses encore à construire et mesurer (`cup_reach`, masse, servo) | Phase 4–5, avec la carte G0B1 |
+| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la navigation ignore la pile portée, 110 mm devant la plaque | Avec la carte G0B1, puis la navigation |
+| Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |

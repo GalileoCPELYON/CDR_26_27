@@ -75,9 +75,9 @@ public:
     sent.push_back(target);
     return started();
   }
-  OperationPtr start_translation(double distance) override
+  OperationPtr start_translation(double distance, bool contact) override
   {
-    moves.push_back({"translate", distance});
+    moves.push_back({contact ? "contact" : "translate", distance});
     return started();
   }
   OperationPtr start_rotation(double angle) override
@@ -336,8 +336,19 @@ TEST(Translate, SendsItsDistanceOnEitherSide)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.moves.size(), 1u);
   EXPECT_DOUBLE_EQ(robot.moves[0].second, -0.1);
+  EXPECT_EQ(robot.moves[0].first, "translate");
   robot.motion->state = MotionStatus::kFailed;
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
+}
+
+TEST(Translate, AsksForAContactApproachOnlyWhenTold)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from("<Translate distance=\"0.085\" contact=\"true\"/>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.moves.size(), 1u);
+  EXPECT_EQ(robot.moves[0], (std::pair<std::string, double>{"contact", 0.085}));
 }
 
 TEST(Rotate, BlueTurnsTheOtherWay)

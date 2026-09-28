@@ -37,10 +37,10 @@ start_zone:
 # heading comes from the shortest leg. That corner is the yellow stables
 # (x < 0.20, y < 0.30): place the PAMI once the sequence has left it.
 start_calibration:
-  placement: {x: 0.22, y: 0.22, theta: 0.0}
+  placement: {x: 0.25, y: 0.25, theta: 0.0}
   contacts:
     - wall: south
-      staging: {x: 0.22, y: 0.22, theta: -1.5707963267948966}
+      staging: {x: 0.25, y: 0.25, theta: -1.5707963267948966}
     - wall: west
       staging: {x: 0.40, y: 1.0, theta: 3.141592653589793}
 

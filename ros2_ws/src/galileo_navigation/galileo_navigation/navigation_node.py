@@ -134,7 +134,7 @@ class Navigation(Node):
         )
         for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
                      'robot.half_width', 'route.passing_margin',
-                     'route.departure_clearance',
+                     'route.contact_reach', 'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
                      'lease_duration', 'admission_wait'):
@@ -153,6 +153,7 @@ class Navigation(Node):
         self._transport_timeout = value('transport_timeout')
         self._lease_duration = value('lease_duration')
         self._admission_wait = value('admission_wait')
+        self._contact_reach = value('route.contact_reach')
         self._route_config = RouteConfig(
             value('route.departure_clearance'),
             value('route.max_departure_length'),
@@ -160,7 +161,8 @@ class Navigation(Node):
         for name, item in vars(self).copy().items():
             if name in ('_field_length', '_field_width', '_footprint_radius',
                         '_waypoint_timeout', '_route_timeout', '_pose_timeout',
-                        '_transport_timeout', '_lease_duration', '_admission_wait'):
+                        '_transport_timeout', '_lease_duration', '_admission_wait',
+                        '_contact_reach'):
                 if not math.isfinite(item) or item <= 0.0:
                     raise ValueError(f'{name} must be finite and positive')
         if self._lease_duration > MotionLease.Request.MAX_DURATION:
@@ -276,9 +278,14 @@ class Navigation(Node):
             arrival, self._field_length, self._field_width, self._footprint_radius,
         ):
             return GoalResponse.REJECT
+        if request.contact:
+            # Into what lies straight ahead, a stack for the gripper: short
+            # and forward, it may end closer to the stones than passing needs.
+            if not 0.0 < request.distance <= self._contact_reach:
+                return GoalResponse.REJECT
         # Nor may it bring the robot closer to the initial stones than turning
         # needs, unless it already stood closer and moves away.
-        if not leg_keeps_clear(
+        elif not leg_keeps_clear(
             self._obstacles or [], (state.pose.x, state.pose.y), (arrival.x, arrival.y),
             self._passing,
         ):

@@ -159,6 +159,38 @@ class ActuatorConfig:
 
 
 @dataclass(frozen=True)
+class GripperRow:
+    """Two suction cups side by side on one vacuum circuit."""
+
+    # Cup centres above the table with the lift down.
+    z: float
+    # The actuator running its pump and vent valve.
+    vacuum: str
+
+
+@dataclass(frozen=True)
+class GripperConfig:
+    """
+    The front plate on its lift, with rows of suction cups (theme E.1).
+
+    The plate is the front slab of the footprint: its face is the contact
+    face, with the cup lips flush on it. Its width is the footprint's.
+    """
+
+    depth_x: float
+    # Plate bottom above the table with the lift down, and plate height.
+    bottom_z: float
+    height_z: float
+    cup_spacing: float
+    cup_diameter: float
+    # How far ahead of the face a cup still seals.
+    cup_reach: float
+    # The actuator raising the plate, in metres above its lowest position.
+    lift: str
+    rows: Tuple[GripperRow, ...]
+
+
+@dataclass(frozen=True)
 class RobotConfig:
     """Mechanically meaningful robot geometry used by model and backends."""
 
@@ -174,6 +206,7 @@ class RobotConfig:
     # Construction limits of the general rules, checked on load.
     rules: Mapping[str, float] = MappingProxyType({})
     actuators: Mapping[str, ActuatorConfig] = MappingProxyType({})
+    gripper: GripperConfig | None = None
 
     @property
     def chassis_top(self) -> float:
@@ -496,7 +529,7 @@ class ProjectConfig:
     def robot_xacro_mappings(self) -> Dict[str, str]:
         """Return the complete mechanical-to-URDF Xacro mapping."""
         robot = self.robot
-        values = {
+        values: Dict[str, Any] = {
             'base_x': robot.footprint['length_x'],
             'base_y': robot.footprint['width_y'],
             'base_z': robot.footprint['height_z'],
@@ -533,6 +566,25 @@ class ProjectConfig:
             'estop_diameter': robot.emergency_stop['diameter'],
             'estop_height': robot.emergency_stop['height'],
         }
+        gripper = robot.gripper
+        if gripper is not None:
+            lift = robot.actuators[gripper.lift]
+            values.update({
+                'gripper_mass': robot.mass['gripper'],
+                'gripper_depth_x': gripper.depth_x,
+                'gripper_bottom_z': gripper.bottom_z,
+                'gripper_height_z': gripper.height_z,
+                'gripper_cup_spacing': gripper.cup_spacing,
+                'gripper_cup_diameter': gripper.cup_diameter,
+                'gripper_cup_reach': gripper.cup_reach,
+                'gripper_lift': gripper.lift,
+                'gripper_lift_min': lift.minimum,
+                'gripper_lift_max': lift.maximum,
+                'gripper_lift_speed': lift.speed,
+                # Xacro reads both lists as Python literals.
+                'gripper_rows_z': repr([row.z for row in gripper.rows]),
+                'gripper_rows_vacuum': repr([row.vacuum for row in gripper.rows]),
+            })
         return {name: str(value) for name, value in values.items()}
 
 
@@ -642,6 +694,7 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             name: _actuator(name, values)
             for name, values in robot_values.get('actuators', {}).items()
         }),
+        gripper=_gripper(robot_values['gripper']) if 'gripper' in robot_values else None,
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
@@ -685,6 +738,72 @@ def _validate_rules(robot: RobotConfig) -> None:
         raise ValueError('the mast opening for the LiDAR must stay under 20 mm (rules F.6)')
     if robot.scan_height + lidar['visual_length'] / 2.0 >= mast['top_z']:
         raise ValueError('the LiDAR slot must lie below the beacon support')
+
+
+def _gripper(values: Mapping[str, Any]) -> GripperConfig:
+    return GripperConfig(
+        **{key: _finite_float(values[key], f'gripper.{key}') for key in (
+            'depth_x', 'bottom_z', 'height_z', 'cup_spacing', 'cup_diameter', 'cup_reach')},
+        lift=str(values['lift']),
+        rows=tuple(
+            GripperRow(_finite_float(row['z'], f'gripper.rows[{index}].z'), str(row['vacuum']))
+            for index, row in enumerate(values['rows'])
+        ),
+    )
+
+
+def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
+    """
+    Refuse a gripper that cannot serve a quarry stack or breaks the rules.
+
+    Each row must face the middle band of one stone of a stack, both its cups
+    on that stone; its pump is a 0/1 actuator, the lift a measured one
+    starting from the plate's lowest position; the plate raised to the top
+    of its stroke stays under the rules' height (F.3).
+    """
+    gripper = robot.gripper
+    if gripper is None:
+        return
+    radius = gripper.cup_diameter / 2.0
+    width = robot.footprint['width_y']
+    if gripper.depth_x >= robot.bumper_offset - robot.caster['x_offset'] - robot.caster['radius']:
+        raise ValueError('gripper: the plate slab reaches into the front caster')
+    if gripper.cup_spacing / 2.0 + radius > width / 2.0:
+        raise ValueError('gripper: the cups of a row must fit across the plate')
+    if gripper.bottom_z >= field.border_height_z:
+        raise ValueError('gripper: the plate, the front face, must overlap the table borders')
+    lift = robot.actuators.get(gripper.lift)
+    if lift is None:
+        raise ValueError(f'gripper: lift {gripper.lift!r} is not an actuator')
+    if not lift.feedback or lift.minimum != 0.0:
+        raise ValueError('gripper: the lift must be measured and count from the plate lowest')
+    plate_top = gripper.bottom_z + gripper.height_z + lift.maximum
+    if plate_top > robot.rules['max_height']:
+        raise ValueError(f'gripper: the raised plate top {plate_top:.3f} m exceeds '
+                         f'{robot.rules["max_height"]} m (rules F.3)')
+    stones = field.game_map.initial_objects
+    if not stones:
+        raise ValueError('gripper: the map has no stones to take')
+    length, _, height = stones[0].size
+    levels = 1 + max(stone.level for stone in stones)
+    if len(gripper.rows) != levels:
+        raise ValueError(f'gripper: {len(gripper.rows)} rows for stacks of {levels} stones')
+    if gripper.cup_spacing + gripper.cup_diameter > length:
+        raise ValueError('gripper: both cups of a row must fit on one stone')
+    vacuums = [row.vacuum for row in gripper.rows]
+    if len(set(vacuums)) != len(vacuums) or gripper.lift in vacuums:
+        raise ValueError('gripper: every row needs its own vacuum circuit')
+    for level, row in enumerate(gripper.rows):
+        where = f'gripper.rows[{level}]'
+        if not level * height + radius <= row.z <= (level + 1) * height - radius:
+            raise ValueError(f'{where}: its cups must face stone {level + 1} of a stack')
+        if not gripper.bottom_z + radius <= row.z <= gripper.bottom_z + gripper.height_z - radius:
+            raise ValueError(f'{where}: its cups must lie on the plate')
+        vacuum = robot.actuators.get(row.vacuum)
+        if vacuum is None:
+            raise ValueError(f'{where}: vacuum {row.vacuum!r} is not an actuator')
+        if (vacuum.minimum, vacuum.maximum) != (0.0, 1.0):
+            raise ValueError(f'{where}: vacuum {row.vacuum!r} must run from 0 (off) to 1 (on)')
 
 
 def _actuator(name: str, values: Mapping[str, Any]) -> ActuatorConfig:
@@ -753,6 +872,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
     if robot.scan_height <= robot.chassis_top:
         raise ValueError('the LiDAR scan plane must clear the chassis it sits on')
     _validate_rules(robot)
+    _validate_gripper(field, robot)
     if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:
         raise ValueError(
             'LiDAR ranges must start beyond its own housing and end past their start'

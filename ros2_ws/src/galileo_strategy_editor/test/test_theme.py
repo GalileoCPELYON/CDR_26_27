@@ -41,26 +41,26 @@ from galileo_strategy_editor.theme import (
 )
 import pytest
 
-TOWERS = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'towers'
+WALLS_THEME = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'walls'
 MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
 START = Pose(0.25, 1.0, 0.0)
 
 
-def test_the_towers_theme_is_editable() -> None:
-    # The team edits the towers theme: only its shape is pinned, not its places.
-    plan = parse_tree((TOWERS / 'tree.xml').read_text(encoding='utf-8'))
+def test_the_walls_theme_is_editable() -> None:
+    # The team edits the walls theme: only its shape is pinned, not its places.
+    plan = parse_tree((WALLS_THEME / 'tree.xml').read_text(encoding='utf-8'))
     assert plan is not None
-    points = load_points((TOWERS / 'points.yaml').read_text(encoding='utf-8'))
+    points = load_points((WALLS_THEME / 'points.yaml').read_text(encoding='utf-8'))
     assert points
     sequences = {
-        sequence.name: sequence for path in sorted((TOWERS / 'sequences').glob('*.xml'))
+        sequence.name: sequence for path in sorted((WALLS_THEME / 'sequences').glob('*.xml'))
         for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name)
     }
     game_map = load_project_config(*installed_config_paths()).field.game_map
     roles = {
         name: game_map.element(element, 'yellow').role  # type: ignore[union-attr]
         for name, element in load_anchors(
-            (TOWERS / 'points.yaml').read_text(encoding='utf-8')).items()
+            (WALLS_THEME / 'points.yaml').read_text(encoding='utf-8')).items()
     }
     assert problems(plan, points, sequences, roles=roles) == []
 

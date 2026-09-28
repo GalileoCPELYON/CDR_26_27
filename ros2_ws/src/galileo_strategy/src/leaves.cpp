@@ -134,12 +134,16 @@ OperationPtr NavigateTo::begin()
 
 BT::PortsList Translate::providedPorts()
 {
-  return with_reason({BT::InputPort<double>("distance", "m, + forward, - backward")});
+  return with_reason({
+      BT::InputPort<double>("distance", "m, + forward, - backward"),
+      BT::InputPort<bool>("contact", false, "a short forward approach into what lies ahead"),
+  });
 }
 
 OperationPtr Translate::begin()
 {
-  return robot_->start_translation(required_input<double>(*this, "distance"));
+  return robot_->start_translation(
+    required_input<double>(*this, "distance"), required_input<bool>(*this, "contact"));
 }
 
 BT::PortsList Rotate::providedPorts()

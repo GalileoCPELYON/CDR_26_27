@@ -1631,3 +1631,96 @@ Un robot adverse très allongé, ou au mât décentré, peut dépasser la marge
 `opponent_reach`, à revoir avec des mesures. Les PAMI, sous le plan, restent
 invisibles au LiDAR.
 
+## ADR-044 — Un préhenseur à ventouses sur ascenseur, qui prend une pile entière
+
+**Contexte.** Une carrière est une pile de trois pierres couchées (ADR-042), et
+un mur est exactement cela : trois pierres couchées empilées dans une zone de
+mur (thème E.1). Les actionneurs `arm` et `vacuum` n'étaient que des états
+provisoires. L'équipe retient le kit préhenseur pneumatique robot-maker 605 :
+une pompe 5 V (50–80 kPa), une électrovanne 2/1 de mise à l'air, une ventouse
+de 20 mm et un raccord en T, sans capteur de pression.
+
+**Décision.** Le robot porte à l'avant une **plaque sur ascenseur** avec six
+ventouses, trois rangées de deux, une rangée par pierre d'une pile. Chaque
+rangée est un circuit du kit : une pompe et sa vanne pour deux ventouses en T.
+Une ventouse hors de la pierre fait fuir sa rangée entière, jamais les deux
+autres. Une carrière incomplète se prend donc encore, et une rangée peut
+lâcher sa pierre seule. `robot.yaml` décrit ce préhenseur (`gripper`) et quatre
+actionneurs (ADR-033). `lift` est mesuré, en mètres. `vacuum_low`,
+`vacuum_middle` et `vacuum_high` sont en boucle ouverte, 0/1. La plaque est la
+**tranche avant de l'empreinte** : sa face, où affleurent les lèvres des
+ventouses, est la face de contact. L'accostage, le rayon de pivotement et la
+salle du trône restent justes sans rien changer. L'empreinte passe à
+250 × 300 mm, la largeur d'une pierre (320 mm) moins un porte-à-faux de 10 mm
+de chaque côté. `galileo_config` refuse au chargement un préhenseur qui ne
+sert pas une pile ou qui sort du règlement. Les deux ventouses d'une rangée
+doivent tenir sur une pierre, face au milieu de sa pierre, sur la plaque. Il
+faut une rangée par étage, un circuit 0/1 par rangée, un ascenseur mesuré qui
+part du bas, et la plaque levée doit rester sous 350 mm (F.3). La course de
+l'ascenseur est donc de **20 mm** : une pile portée (330 mm) ne peut monter
+plus haut sans dépasser 350 mm. 15 mm suffisent à la décoller de la table.
+
+**Approche au contact.** Un lieu doit garder le rayon de pivotement des
+pierres (ADR-041) : la face s'arrête à 75 mm de la pile. `NavigateTranslate`
+gagne `contact`, une approche **en avant et bornée** (`route.contact_reach`,
+0,15 m) qui peut finir contre ce qui est devant. La feuille `Translate` la
+demande par `contact="true"`. `TakeStack` avance de 0,11 m, soit 35 mm
+au-delà de la face. Le contrôleur s'arrête à 15 mm près, et après un match
+l'erreur de pose dépasse 25 mm : à 0,10 m, l'acceptation a vu une approche
+finir avant la pile nord. On ne peut guère aller plus loin contre un bord :
+le HAL refuse une arrivée commandée d'où il ne pourrait pas pivoter, soit à
+moins de 0,195 m du bord, ce qui borne le dépassement à 40 mm. Une pile libre
+est poussée d'autant. Contre un bord, la pile ne cède pas et le HAL
+finit `BLOCKED`. La navigation le propage tel quel (ADR-021), et la séquence
+lit ce `blocked` comme le contact cherché. L'éditeur en fait une action à part
+entière, « Jusqu'au contact » : il la lit et l'écrit sous la forme de ce
+`Fallback` (`Translate contact="true"`, sinon `FailedBecause reason="blocked"`).
+Elle se joue seule, jamais en même temps qu'une autre action. Tout autre
+`Fallback` reste une séquence écrite à la main.
+
+**Thème `walls`.** Il remplace `towers`, que ce mécanisme ne peut plus jouer
+car il ne dresse pas une pierre. Chaque aller-retour prend une carrière
+entière (`TakeStack`) et la pose telle quelle sur une zone de mur
+(`BuildWall`). Le mur diagonal sud part de la carrière extérieure sud. Le mur
+avant part de la carrière intérieure sud, réessayée une fois, sinon de la
+carrière centrale sud. Le mur nord part de la carrière extérieure nord s'il
+reste 40 s. Le mur sud reste libre : il borde le coin de la séquence de départ,
+à 75 mm de son accostage sud. Construit, il empêcherait de la rejouer tant que
+la table crue n'est pas remise à zéro. Le retour à la salle du trône est gardé.
+
+**Simulation.** La carte actionneurs simulée publie où en est chaque mécanisme
+sur `sim/actuators/<nom>`, ponté vers Gazebo. `lift_joint` suit sa position
+(`JointPositionController`, en vitesse bornée par la limite du joint). Un
+système Gazebo du dépôt, `galileo_simulation::Suction`, tient ce que les
+ventouses d'une rangée touchent. Tant que sa pompe tourne, si **toutes** ses
+ventouses sont posées sur une même boîte dynamique (lèvre à moins de
+`cup_reach` de la face, disque entier sur la face), il crée un joint fixe. Il
+le retire quand la pompe s'arrête. Les pierres suivent alors vraiment la plaque
+: l'acceptation vérifie dans Gazebo qu'une pile se lève, puis qu'elle repose
+dans la zone du mur une fois lâchée. `DetachableJoint` de Gazebo n'a pas été
+retenu : il attache son enfant dès le démarrage et n'a pas d'option pour
+démarrer détaché. Avec 30 pierres, toutes seraient soudées au robot au spawn.
+La pose de coin de la séquence de départ passe de (0,22 ; 0,22) à
+(0,25 ; 0,25). Le robot élargi y tourne sur 0,195 m, et le recul après
+l'accostage sud doit finir à 0,245 m de chaque bord : rayon plus
+`departure_clearance`.
+
+**Limites.** Aucun capteur ne prouve la prise ni la libération : une commande
+`COMMANDED` reste une commande. Une approche qui finit avant la pile est crue
+prise ; seule l'acceptation, qui lit Gazebo, le voit. Un vacuostat par circuit la rendrait mesurable,
+il faudrait alors une entrée analogique par rangée sur la G0B1. La navigation
+ne connaît pas la pile portée, qui dépasse de 110 mm devant la plaque :
+le rayon de pivotement réel passe d'environ 0,195 m à 0,28 m chargé, sans que
+les routes le gardent. `blocked` ne distingue pas le contact d'un arrêt de la
+perception devant un adversaire (ADR-038). `cup_reach` (10 mm), la masse du
+préhenseur (0,3 kg) et l'ascenseur à servo mesuré sont des hypothèses. Les
+pas d'ajustement de l'écran (0,01 et 0,1 unité) conviennent à des radians, pas
+aux 20 mm de l'ascenseur.
+
+**Alternatives écartées.** Un seul circuit pour les six ventouses : une
+ventouse face au vide, dans une carrière entamée, ferait tout lâcher. Une pince
+: elle ne tient pas trois pierres empilées, et elle s'ouvre plus large que la
+pile. Lever plus haut pour empiler : impossible sous 350 mm avec une pile
+entière. Une approche jusqu'au lieu seul : l'erreur de pose après navigation
+(plusieurs centimètres) dépasse de loin la tolérance d'une ventouse.
+

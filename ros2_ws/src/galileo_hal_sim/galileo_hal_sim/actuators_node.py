@@ -12,16 +12,61 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulated actuator board: MoveActuator of galileo_hal_core, in state only."""
+"""Simulated actuator board: MoveActuator of galileo_hal_core, and its outputs."""
 
+from typing import List, Mapping
+
+from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuator_node import ActuatorNode
 from galileo_hal_core.runtime import spin
 from galileo_hal_sim.mechanisms import SimulatedMechanisms
+from rclpy.clock import Clock, ClockType
+from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from std_msgs.msg import Float64
+
+
+# The board's outputs, at the control rate of galileo_hal_core.
+OUTPUT_PERIOD = 0.02
+
+
+def drive_outputs(node: Node, board: SimulatedMechanisms) -> None:
+    """
+    Publish where each mechanism is on sim/actuators/<name>, for Gazebo.
+
+    The simulated world follows the board as real mechanisms follow their
+    drivers: the lift joint its position, a suction row its pump. Gazebo
+    alone decides what the cups then hold.
+    """
+    publishers = {
+        name: node.create_publisher(
+            Float64, f'sim/actuators/{name}',
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+        )
+        for name in board.values
+    }
+
+    def publish() -> None:
+        for name, publisher in publishers.items():
+            publisher.publish(Float64(data=board.values[name]))
+
+    node.create_timer(OUTPUT_PERIOD, publish, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
 
 def main() -> None:
-    """Serve the simulated actuators."""
-    spin(lambda: ActuatorNode('sim_actuators', SimulatedMechanisms))
+    """Serve the simulated actuators and drive their mechanisms in Gazebo."""
+    boards: List[SimulatedMechanisms] = []
+
+    def board(actuators: Mapping[str, ActuatorConfig]) -> SimulatedMechanisms:
+        boards.append(SimulatedMechanisms(actuators))
+        return boards[-1]
+
+    def node() -> ActuatorNode:
+        served = ActuatorNode('sim_actuators', board)
+        drive_outputs(served, boards[-1])
+        return served
+
+    spin(node)
 
 
 if __name__ == '__main__':

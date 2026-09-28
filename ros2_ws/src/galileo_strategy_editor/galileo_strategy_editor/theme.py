@@ -149,7 +149,7 @@ def map_steps(step: Step, change: Callable[[Step], Optional[Step]]) -> Optional[
 @dataclass
 class Plan:
     """
-    The tree shape the editor writes (the towers theme's shape).
+    The tree shape the editor writes (the walls theme's shape).
 
     The tour runs while more than ``home_margin`` seconds remain, a step that
     fails being skipped (an opponent in the way must not end the tour); then
