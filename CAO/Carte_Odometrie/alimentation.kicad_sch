@@ -3068,7 +3068,7 @@
 		)
 		(uuid "25ba822e-372e-5db6-bc91-79ba865e05a5")
 	)
-	(text "Q1 : P-MOS en tete, coupe si batterie inversee.\nD1 limite Vgs a -15 V (batterie jusqu'a 6S / 25,2 V).\n+BATT alimente aussi les MKS SERVO42D (feuille CAN).\nL'arret d'urgence coupe +BATT en amont de J1."
+	(text "Q1 : P-MOS en tete, coupe si batterie inversee.\nD1 limite Vgs a -15 V.\nEntree : 24 V regule en amont (buck), = tension nominale des MKS SERVO42D (24 V max).\nCarte seule : 28 V max (TVS D2). VBAT_SENSE detecte la coupure par l'arret d'urgence.\n+BATT alimente aussi les MKS SERVO42D (feuille CAN).\nL'arret d'urgence coupe +BATT en amont de J1."
 		(exclude_from_sim no)
 		(at 20 90 0)
 		(effects
@@ -4081,6 +4081,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C2041457"
+			(at 124.46 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 124.46 175.26 0)
 			(hide yes)
@@ -4380,6 +4391,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C45783"
+			(at 162.56 172.72 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 162.56 172.72 0)
 			(hide yes)
@@ -4647,7 +4669,7 @@
 				)
 			)
 		)
-		(property "Value" "XT30 batterie"
+		(property "Value" "Entree 24V"
 			(at 49.99 62.23 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4657,7 +4679,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_AMASS:AMASS_XT30PW-M_1x02_P2.50mm_Horizontal"
+		(property "Footprint" "TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal"
 			(at 40.64 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -4679,150 +4701,18 @@
 				)
 			)
 		)
+		(property "LCSC" "C466970"
+			(at 40.64 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Availability" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Check_prices" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description_1" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MANUFACTURER" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MF" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MP" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "PARTREV" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Package" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Price" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SNAPEDA_PN" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "STANDARD" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Sim.Pins" ""
-			(at 40.64 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SnapEDA_Link" ""
 			(at 40.64 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -4891,6 +4781,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 149.86 172.72 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C45783"
 			(at 149.86 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -5387,7 +5288,7 @@
 				)
 			)
 		)
-		(property "Value" "vert PWR"
+		(property "Value" "rouge PWR"
 			(at 336.8 62.23 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5409,6 +5310,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 330.2 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2286"
 			(at 330.2 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -6091,6 +6003,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C13585"
+			(at 30.48 165.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 30.48 165.1 0)
 			(hide yes)
@@ -6303,6 +6226,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 236.22 66.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15850"
 			(at 236.22 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -6843,6 +6777,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C2071056"
+			(at 83.82 165.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 83.82 165.1 0)
 			(hide yes)
@@ -7221,6 +7166,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 114.3 149.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C14663"
 			(at 114.3 149.86 0)
 			(hide yes)
 			(show_name no)
@@ -8300,6 +8256,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C25803"
+			(at 175.26 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 175.26 55.88 0)
 			(hide yes)
@@ -8589,6 +8556,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 66.04 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C5346822"
 			(at 66.04 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8978,6 +8956,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C13585"
+			(at 129.54 71.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 129.54 71.12 0)
 			(hide yes)
@@ -9190,6 +9179,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 93.98 71.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C19077583"
 			(at 93.98 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -9718,6 +9718,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C21190"
+			(at 309.88 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 309.88 60.96 0)
 			(hide yes)
@@ -10017,6 +10028,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C8598"
+			(at 60.96 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 60.96 248.92 0)
 			(hide yes)
@@ -10306,6 +10328,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 264.16 60.96 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C6186"
 			(at 264.16 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -10618,6 +10651,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C19077412"
+			(at 78.74 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 78.74 78.74 0)
 			(hide yes)
@@ -10907,6 +10951,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 111.76 71.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C116241"
 			(at 111.76 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -11293,6 +11348,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 43.18 165.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 43.18 165.1 0)
 			(hide yes)
@@ -11669,6 +11735,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C25804"
+			(at 190.5 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 190.5 55.88 0)
 			(hide yes)
@@ -11968,6 +12045,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 205.74 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 205.74 55.88 0)
 			(hide yes)
@@ -12257,6 +12345,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 289.56 66.04 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C45783"
 			(at 289.56 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -13314,6 +13413,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 60.96 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C25803"
 			(at 60.96 78.74 0)
 			(hide yes)
 			(show_name no)

@@ -2687,7 +2687,7 @@
 		)
 		(uuid "e16cb367-4f54-51e5-9dd6-2cae68d7f9b7")
 	)
-	(text "I2C3 : PC8 SCL / PC9 SDA        I2C4 : PC6 SCL / PC7 SDA\nUSART3 : PB10 TX / PB11 RX  (ou PD8 / PD9)     USART2 : PD5 TX / PD6 RX\nLPUART1/USART2 : PA2 TX / PA3 RX     UART4 : PC10 TX / PC11 RX     UART5 : PC12 TX / PD2 RX\nSPI2 : PF9 SCK, PB14 MISO, PB15 MOSI     SPI3 : PC10 SCK, PC11 MISO, PC12 MOSI     SPI4 : PE2 SCK, PE5 MISO, PE6 MOSI, PE4 NSS\nPWM servos : TIM3 CH1-4 = PC6-PC9, TIM4 CH1-4 = PD12-PD15, TIM1 CH1-4 = PE9/PE11/PE13/PE14, TIM15 = PF9/PF10\nADC : PB0 PB1 PB2 PB11 PB14 PB15 PC1 PC2 PC3 PA2 PA3 PE7-PE15 PD8-PD14\nFDCAN3 (3e bus possible) : PA8 RX / PB4 TX\n\nAttention : PB4 et PB6 portent les pull-down UCPD 'dead battery' jusqu'a PWR_CR3.UCPD_DBDIS = 1.\nPC15 : sortie faible courant (3 mA, 2 MHz)."
+	(text "I2C3 : PC8 SCL / PC9 SDA        I2C4 : PC6 SCL / PC7 SDA\nUSART3 : PB10 TX / PB11 RX  (ou PD8 / PD9)     USART2 : PD5 TX / PD6 RX\nLPUART1/USART2 : PA3 RX (PA2 pris par ENC1_Z)     UART4 : PC10 TX / PC11 RX     UART5 : PC12 TX / PD2 RX\nSPI2 : PF9 SCK, PB14 MISO, PB15 MOSI     SPI3 : PC10 SCK, PC11 MISO, PC12 MOSI     SPI4 : PE2 SCK, PE5 MISO, PE6 MOSI, PE4 NSS\nPWM servos : TIM3 CH1-4 = PC6-PC9, TIM4 CH1-4 = PD12-PD15, TIM1 CH1-4 = PE9/PE11/PE13/PE14, TIM15 = PF9/PF10\nADC : PB0 PB1 PB2 PB11 PB14 PB15 PC1 PC2 PC3 PA3 PE7-PE15 PD8-PD14\nFDCAN3 (3e bus possible) : PA8 RX / PB4 TX\n\nAttention : PB4 et PB6 portent les pull-down UCPD 'dead battery' jusqu'a PWR_CR3.UCPD_DBDIS = 1.\nPC15 : sortie faible courant (3 mA, 2 MHz)."
 		(exclude_from_sim no)
 		(at 150 130 0)
 		(effects
@@ -3128,16 +3128,6 @@
 			(type default)
 		)
 		(uuid "938a4d4a-2d9a-54a4-88a2-91e756d9063c")
-	)
-	(wire
-		(pts
-			(xy 144.78 63.5) (xy 142.24 63.5)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "9501b98d-c88d-50e1-9eca-600657d6dbc3")
 	)
 	(wire
 		(pts
@@ -4454,30 +4444,6 @@
 		(uuid "b4b6b278-46b5-5b94-aad1-845eefe080b3")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 322.58 76.2 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-	)
-	(global_label "PA2"
-		(shape bidirectional)
-		(at 142.24 63.5 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "b7018053-292c-5b8e-9dfb-0c0e19494e59")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 142.24 63.5 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7882,5 +7848,9 @@
 				)
 			)
 		)
+	)
+	(no_connect
+		(at 144.78 63.5)
+		(uuid "71035a08-c68e-4365-a5b3-4de4c315e91c")
 	)
 )

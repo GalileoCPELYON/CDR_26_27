@@ -30,7 +30,7 @@
 
 | Carte | MCU | Rôle | Embarque |
 |---|---|---|---|
-| Moteurs | **STM32G474VET6** (LQFP100) | Esclave CAN « intelligent » | 2 encodeurs E6B2-CWZ1X, maître du bus CAN privé des 2 MKS SERVO42D, IMU/gyro (carte fille SPI), **PID 3 temps + EKF local**, GPIO libres sur connecteurs |
+| Moteurs | **STM32G474VET6** (LQFP100) | Esclave CAN « intelligent » | 2 encodeurs E6B2-CWZ1X, maître du bus CAN privé des 2 MKS SERVO42D, IMU/gyro (carte fille SPI), **PID 3 temps + EKF local**, GPIO libres sur connecteurs. Programmation par USB-C (DFU, boutons BOOT0/RESET), SWD (ST-LINK) ou UART |
 | Actionneurs | **STM32G0B1** | Esclave CAN simple | servos, pompes (selon thème) |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
 

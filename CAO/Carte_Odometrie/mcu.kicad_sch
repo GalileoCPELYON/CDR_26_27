@@ -6345,7 +6345,7 @@
 		)
 		(uuid "5b01c09b-2767-5a29-8f31-2240b642d7f1")
 	)
-	(text "LEDS UTILISATEUR (PC13/PC14, 3 mA max)"
+	(text "LED UTILISATEUR (PC13, 3 mA max)"
 		(exclude_from_sim no)
 		(at 175 228 0)
 		(effects
@@ -6357,7 +6357,7 @@
 		)
 		(uuid "6d740519-551d-5dd9-b709-96f92bc7d0e4")
 	)
-	(text "Bootloader systeme : BOOT0 appuye au reset\n-> USB DFU (J3) ou USART1 (J4)."
+	(text "Bootloader systeme : maintenir BOOT0, appuyer/relacher RESET, relacher BOOT0\n-> USB DFU (J3, STM32CubeProgrammer) ou USART1 (J4). Sinon SWD (J2)."
 		(exclude_from_sim no)
 		(at 100 258 0)
 		(effects
@@ -6826,16 +6826,6 @@
 	)
 	(wire
 		(pts
-			(xy 228.6 203.2) (xy 231.14 203.2)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2f4f1c23-6b2d-5cc0-bf39-b2d6b94dd8ea")
-	)
-	(wire
-		(pts
 			(xy 355.6 160.02) (xy 358.14 160.02)
 		)
 		(stroke
@@ -7043,16 +7033,6 @@
 			(type default)
 		)
 		(uuid "4831bb54-744f-5814-9cb3-b449e4cb22b0")
-	)
-	(wire
-		(pts
-			(xy 243.84 245.11) (xy 243.84 242.57)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "49e9ddca-4f37-5212-b202-1d426b9c3fc8")
 	)
 	(wire
 		(pts
@@ -7273,16 +7253,6 @@
 			(type default)
 		)
 		(uuid "6c067e96-9c82-59ab-b227-e00dc78cc8be")
-	)
-	(wire
-		(pts
-			(xy 228.6 119.38) (xy 231.14 119.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "6c179b2d-556c-54ef-8b76-efa4d5a084c2")
 	)
 	(wire
 		(pts
@@ -7946,16 +7916,6 @@
 	)
 	(wire
 		(pts
-			(xy 226.06 245.11) (xy 226.06 242.57)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c6d6bda8-277b-554b-8115-f4507bb6de79")
-	)
-	(wire
-		(pts
 			(xy 228.6 111.76) (xy 231.14 111.76)
 		)
 		(stroke
@@ -8146,16 +8106,6 @@
 	)
 	(wire
 		(pts
-			(xy 243.84 252.73) (xy 243.84 255.27)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f1a50526-0d5e-5be1-8538-9e878d6b9bcd")
-	)
-	(wire
-		(pts
 			(xy 228.6 142.24) (xy 231.14 142.24)
 		)
 		(stroke
@@ -8243,16 +8193,6 @@
 			(type default)
 		)
 		(uuid "fe52467e-d579-5d91-98de-0c69070865ff")
-	)
-	(wire
-		(pts
-			(xy 226.06 252.73) (xy 226.06 255.27)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "fe78211e-678b-5830-b9c4-bf1fc91dd82a")
 	)
 	(wire
 		(pts
@@ -8374,16 +8314,6 @@
 		)
 		(uuid "3522a68c-1171-5b4a-8807-02fda27134a2")
 	)
-	(label "LED2_K"
-		(at 231.14 203.2 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "363b404f-a7ee-5d56-afbf-612a6110f750")
-	)
 	(label "BOOT0"
 		(at 149.86 243.84 270)
 		(effects
@@ -8433,16 +8363,6 @@
 			(justify left bottom)
 		)
 		(uuid "4f963e41-aae0-5766-b67d-ee286a594f10")
-	)
-	(label "LED2_A"
-		(at 226.06 255.27 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "50a024e4-b599-5164-a802-a15884d47565")
 	)
 	(label "HSE_OUT"
 		(at 52.07 226.06 0)
@@ -8554,16 +8474,6 @@
 		)
 		(uuid "a6ad837c-b852-5530-88c2-f53e3ea1d983")
 	)
-	(label "LED2_K"
-		(at 243.84 255.27 270)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "aa56e934-c8e3-5fe7-8815-acc6a2824e1a")
-	)
 	(label "SWDIO"
 		(at 304.8 55.88 0)
 		(effects
@@ -8573,16 +8483,6 @@
 			(justify left bottom)
 		)
 		(uuid "ac0087b2-4c1c-5b69-8718-d5eb5a5190e2")
-	)
-	(label "LED2_A"
-		(at 243.84 242.57 90)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "bd46d8a8-3770-5609-8f68-776adb13d1ed")
 	)
 	(label "SWCLK"
 		(at 304.8 53.34 0)
@@ -9804,7 +9704,7 @@
 			)
 		)
 	)
-	(global_label "PA2"
+	(global_label "ENC1_Z"
 		(shape bidirectional)
 		(at 231.14 86.36 0)
 		(fields_autoplaced yes)
@@ -10356,30 +10256,6 @@
 			)
 		)
 	)
-	(global_label "ENC1_Z"
-		(shape bidirectional)
-		(at 231.14 119.38 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d7ba2823-5aac-53f5-9abc-3631527f59b2")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 231.14 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
 	(global_label "ENC2_Z"
 		(shape bidirectional)
 		(at 180.34 177.8 180)
@@ -10519,6 +10395,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 99.06 236.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C14663"
 			(at 99.06 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -10699,83 +10586,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:+3V3")
-		(at 226.06 242.57 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "0f497b77-2120-5658-b459-0d3d79305718")
-		(property "Reference" "#PWR3045"
-			(at 226.06 242.57 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+3V3"
-			(at 226.06 237.49 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 226.06 242.57 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 226.06 242.57 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 226.06 242.57 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "116b9534-7b28-59fb-a158-c8bf8343844d")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/603fcdbf-f814-58e1-8e5b-0e7a3ec9a209"
-					(reference "#PWR3045")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:GND")
 		(at 114.3 243.84 0)
 		(unit 1)
@@ -10873,7 +10683,7 @@
 				)
 			)
 		)
-		(property "Value" "vert STATUS"
+		(property "Value" "rouge STATUS"
 			(at 208.91 250.19 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10895,6 +10705,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 200.66 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2286"
 			(at 200.66 248.92 0)
 			(hide yes)
 			(show_name no)
@@ -11117,6 +10938,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 45.72 226.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C400090"
 			(at 45.72 226.06 0)
 			(hide yes)
 			(show_name no)
@@ -11534,228 +11366,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:LED")
-		(at 243.84 248.92 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "2825f939-8849-5852-9844-bedf53a505a5")
-		(property "Reference" "D6"
-			(at 247.14 247.65 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "orange CAN"
-			(at 251.54 250.19 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "LED_SMD:LED_0603_1608Metric"
-			(at 243.84 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 243.84 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 243.84 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Availability" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Check_prices" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description_1" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MANUFACTURER" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MF" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MP" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "PARTREV" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Package" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Price" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SNAPEDA_PN" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "STANDARD" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Sim.Pins" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SnapEDA_Link" ""
-			(at 243.84 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "2144e519-d9a4-5ecd-9067-c022c9e61969")
-		)
-		(pin "2"
-			(uuid "2f73a53a-10b3-5a8c-9b10-4f48b78f5dcf")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/603fcdbf-f814-58e1-8e5b-0e7a3ec9a209"
-					(reference "D6")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Connector_Generic:Conn_01x04")
 		(at 309.88 210.82 0)
 		(unit 1)
@@ -12103,6 +11713,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 149.86 236.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2886894"
 			(at 149.86 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -12566,6 +12187,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 66.04 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 66.04 40.64 0)
 			(hide yes)
@@ -12778,6 +12410,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 129.54 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C14663"
 			(at 129.54 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -13164,6 +12807,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 55.88 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 55.88 40.64 0)
 			(hide yes)
@@ -13376,6 +13030,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 350.52 160.02 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2687116"
 			(at 350.52 160.02 0)
 			(hide yes)
 			(show_name no)
@@ -13774,6 +13439,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C23186"
+			(at 355.6 124.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 355.6 124.46 0)
 			(hide yes)
@@ -13986,6 +13662,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 205.74 144.78 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C431632"
 			(at 205.74 144.78 0)
 			(hide yes)
 			(show_name no)
@@ -14512,6 +14199,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C1634"
+			(at 60.96 238.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 60.96 238.76 0)
 			(hide yes)
@@ -14734,6 +14432,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 25.4 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 25.4 40.64 0)
 			(hide yes)
@@ -14946,6 +14655,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 345.44 124.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C23186"
 			(at 345.44 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -15578,6 +15298,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C21190"
+			(at 180.34 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 180.34 248.92 0)
 			(hide yes)
@@ -15954,6 +15685,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 35.56 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 35.56 40.64 0)
 			(hide yes)
@@ -16253,6 +15995,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C25804"
+			(at 134.62 236.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 134.62 236.22 0)
 			(hide yes)
@@ -16465,6 +16218,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 93.98 33.02 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1002"
 			(at 93.98 33.02 0)
 			(hide yes)
 			(show_name no)
@@ -16928,6 +16692,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C2886894"
+			(at 114.3 236.22 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 114.3 236.22 0)
 			(hide yes)
@@ -17294,6 +17069,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 119.38 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C14663"
 			(at 119.38 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -17757,6 +17543,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C1779"
+			(at 76.2 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 76.2 40.64 0)
 			(hide yes)
@@ -18046,6 +17843,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 294.64 124.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C3020560"
 			(at 294.64 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -18425,228 +18233,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R")
-		(at 226.06 248.92 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "b1c11d6b-fd0e-5ce7-a992-fb4478e0c4ea")
-		(property "Reference" "R9"
-			(at 229.36 247.65 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "1k"
-			(at 229.36 250.19 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Availability" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Check_prices" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description_1" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MANUFACTURER" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MF" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MP" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "PARTREV" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Package" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Price" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SNAPEDA_PN" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "STANDARD" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Sim.Pins" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SnapEDA_Link" ""
-			(at 226.06 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a00495e3-7a22-5e84-b8bd-bdc8ee8d6d23")
-		)
-		(pin "2"
-			(uuid "72132ce2-58e7-5dd4-a640-767adddd7e8a")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/603fcdbf-f814-58e1-8e5b-0e7a3ec9a209"
-					(reference "R9")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:+3.3VA")
 		(at 180.34 81.28 90)
 		(unit 1)
@@ -18766,6 +18352,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 109.22 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15849"
 			(at 109.22 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -19373,6 +18970,17 @@
 			)
 		)
 		(property "Datasheet" ""
+			(at 30.48 238.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1634"
 			(at 30.48 238.76 0)
 			(hide yes)
 			(show_name no)
@@ -20144,6 +19752,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C14663"
+			(at 45.72 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Description" ""
 			(at 45.72 40.64 0)
 			(hide yes)
@@ -20620,5 +20239,13 @@
 				)
 			)
 		)
+	)
+	(no_connect
+		(at 228.6 203.2)
+		(uuid "4a3efdfa-3d73-44ac-b301-7e29f0e420a4")
+	)
+	(no_connect
+		(at 228.6 119.38)
+		(uuid "fc4e0e6b-bf93-4a4d-89f0-04c4393bc976")
 	)
 )
