@@ -27,6 +27,7 @@ from galileo_strategy_editor.motion import leg_duration, Motion
 from galileo_strategy_editor.sequences import (
     bind,
     call_problems,
+    carried,
     FLAG_NAME,
     flags_set,
     initial_actuators,
@@ -459,7 +460,7 @@ def estimate(
             target = places.get(step.target)
             if target is None:
                 break
-            clock += leg_duration(robot.pose, target, motion)
+            clock += leg_duration(robot.pose, target, motion.under(robot.actuators))
             robot.pose = target
         if index not in skipped:
             robot.flags.update(step.then)
@@ -469,7 +470,8 @@ def estimate(
             break
     home = places.get(plan.home, start)
     return Timing(
-        tuple(ends), clock + leg_duration(robot.pose, home, motion), cut_at, tuple(untimed),
+        tuple(ends), clock + leg_duration(robot.pose, home, motion.under(robot.actuators)),
+        cut_at, tuple(untimed),
         tuple(skipped))
 
 
@@ -489,6 +491,23 @@ def plan_route(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -
     for step in plan.steps:
         targets.extend(step_route(step, sequences))
     return targets + [plan.home]
+
+
+def plan_carried(
+    plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None,
+    pumps: Optional[Mapping[str, ActuatorConfig]] = None,
+) -> List[bool]:
+    """Return, along ``plan_route``, whether each place is reached carrying (ADR-045)."""
+    on: Set[str] = set()
+    found = [False]
+    for step in plan.steps:
+        if step.is_call:
+            sequence = (sequences or {}).get(step.sequence)
+            if sequence is not None and sequence.actions is not None:
+                found.extend(carried(bind(sequence.actions, step.given), pumps or {}, on))
+        elif not step.is_wait:
+            found.append(bool(on))
+    return found + [bool(on)]
 
 
 def flags_raised(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -> List[str]:

@@ -24,6 +24,7 @@ import os
 from types import MappingProxyType
 from typing import Any, Dict, List, Mapping, Tuple
 
+from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
 from galileo_config.field_map import (
     Circle,
     FieldMap,
@@ -48,6 +49,8 @@ import yaml  # type: ignore[import-untyped]
 NO_WALL = -1
 # Map roles whose elements hold stones during play (ADR-042).
 STONE_HOLDERS = ('quarry', 'tower', 'wall')
+# Roles stones are put on: a place serving one is reached carrying (ADR-045).
+PUT_ROLES = ('tower', 'wall')
 
 
 def _shape_value(shape: Any, key: str) -> float:
@@ -188,6 +191,13 @@ class GripperConfig:
     # The actuator raising the plate, in metres above its lowest position.
     lift: str
     rows: Tuple[GripperRow, ...]
+    # Caps on the base while a row holds, or may hold, a stone (ADR-045).
+    carrying: MotionLimits
+
+    @property
+    def vacuums(self) -> Tuple[str, ...]:
+        """Return the pump actuators: one of them on means a stone may be held."""
+        return tuple(row.vacuum for row in self.rows)
 
 
 @dataclass(frozen=True)
@@ -224,16 +234,15 @@ class RobotConfig:
         return (self.bumper_offset - self.rear_reach) / 2.0
 
     @property
+    def empty_footprint(self) -> Footprint:
+        """Return the chassis alone, the gripper plate included; it holds the wheels."""
+        return Footprint(rectangle(
+            self.bumper_offset, self.rear_reach, 0.5 * self.footprint['width_y']))
+
+    @property
     def footprint_radius(self) -> float:
-        """Return the robot-centre clearance that holds for any heading."""
-        reach_x = max(self.bumper_offset, self.footprint['length_x'] - self.bumper_offset)
-        body = math.hypot(reach_x, 0.5 * self.footprint['width_y'])
-        wheels = math.hypot(
-            self.drive['wheel_radius'],
-            0.5 * (self.drive['wheel_separation'] + self.drive['wheel_width']),
-        )
-        casters = abs(self.caster['x_offset']) + self.caster['radius']
-        return max(body, wheels, casters)
+        """Return the robot-centre clearance that holds for any heading, empty."""
+        return self.empty_footprint.radius
 
     @property
     def bumper_offset(self) -> float:
@@ -283,13 +292,51 @@ class ProjectConfig:
     field: FieldConfig
     robot: RobotConfig
 
-    def hal_parameters(self, start_side: str) -> Dict[str, float]:
+    @property
+    def loaded_footprint(self) -> Footprint:
+        """
+        Return the chassis with a whole stack held on the gripper plate (ADR-045).
+
+        The stones lie across the plate as in a quarry: as deep as a stone is
+        wide, as wide as it is long, centred, and up to ``cup_reach`` off the
+        face, where a cup still holds.
+        """
+        empty = self.robot.empty_footprint
+        gripper = self.robot.gripper
+        if gripper is None:
+            return empty
+        length, width, _ = self.field.game_map.initial_objects[0].size
+        face = self.robot.bumper_offset + gripper.cup_reach
+        return Footprint(convex_hull(empty.vertices + rectangle(face + width, -face, length / 2)))
+
+    def load_parameters(self) -> Dict[str, Any]:
+        """
+        Return what the HAL needs to tell what the robot carries (ADR-045).
+
+        Both footprints as vertex columns in base_footprint, the caps while
+        carrying, and the pumps whose command decides it. Without a gripper
+        the robot never carries and the loaded footprint is the empty one.
+        """
+        values: Dict[str, Any] = {}
+        for name, footprint in (('empty', self.robot.empty_footprint),
+                                ('loaded', self.loaded_footprint)):
+            values[f'footprint.{name}.x'] = [x for x, _ in footprint.vertices]
+            values[f'footprint.{name}.y'] = [y for _, y in footprint.vertices]
+        gripper = self.robot.gripper
+        if gripper is not None:
+            values['load.vacuums'] = list(gripper.vacuums)
+            values.update({f'carrying.{name}': value for name, value in zip(
+                ('linear_speed', 'angular_speed', 'linear_acceleration',
+                 'angular_acceleration'), gripper.carrying.values)})
+        return values
+
+    def hal_parameters(self, start_side: str) -> Dict[str, Any]:
         """Return backend-neutral ROS parameters derived from domain config."""
         start = self.field.start_pose(start_side)
         return {
+            **self.load_parameters(),
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
-            'robot.footprint_radius': self.robot.footprint_radius,
             'robot.bumper_offset': self.robot.bumper_offset,
             'start_pose.x': start.x,
             'start_pose.y': start.y,
@@ -327,15 +374,14 @@ class ProjectConfig:
         return values
 
     def navigation_parameters(self) -> Dict[str, float]:
-        """Return the table bounds and robot extents navigation needs, and nothing else."""
+        """Return the table bounds navigation needs, and nothing else."""
         # Navigation validates targets against the same field the HAL does; it
         # has no business knowing the starting pose or the docking profile.
-        # The stones to drive around come from game/state (ADR-042).
+        # The stones to drive around come from game/state (ADR-042), what the
+        # robot occupies from robot/load (ADR-045).
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
-            'robot.footprint_radius': self.robot.footprint_radius,
-            'robot.half_width': self.robot.footprint['width_y'] / 2.0,
         }
 
     def game_parameters(self) -> Dict[str, Any]:
@@ -358,6 +404,10 @@ class ProjectConfig:
         for key in ('x', 'y', 'yaw', 'length', 'width', 'radius'):
             values[f'elements.{key}'] = [_shape_value(zone.shape, key) for zone in zones]
         return values
+
+    def turning_radius(self, loaded: bool) -> float:
+        """Return the circle the robot sweeps turning on the spot, carrying or not."""
+        return (self.loaded_footprint if loaded else self.robot.empty_footprint).radius
 
     def stone_clearance(self, pose: Pose) -> float:
         """
@@ -402,15 +452,20 @@ class ProjectConfig:
                         f'{points_path}: point {name!r} must be named after {element!r}')
                 anchors[name] = element
         for name, pose in yellow.items():
-            if not is_pose_within_field(
-                pose, self.field.length_x, self.field.width_y, self.robot.footprint_radius,
-            ):
-                raise ValueError(f'{points_path}: point {name!r} leaves no room to turn')
-            clearance = self.stone_clearance(pose)
-            if clearance < self.robot.footprint_radius:
+            # Stones are put on a wall or a tower: the robot gets there
+            # carrying them, and turns there with them (ADR-045).
+            loaded = name in anchors and self._element_role(anchors[name]) in PUT_ROLES
+            radius = self.turning_radius(loaded)
+            how = 'carrying stones' if loaded else 'empty'
+            if not is_pose_within_field(pose, self.field.length_x, self.field.width_y, radius):
                 raise ValueError(
-                    f'{points_path}: point {name!r} turns into initial stones '
-                    f'({clearance:.3f} m from them, {self.robot.footprint_radius:.3f} m needed)')
+                    f'{points_path}: point {name!r} leaves no room to turn {how} '
+                    f'({radius:.3f} m needed from the table edges)')
+            clearance = self.stone_clearance(pose)
+            if clearance < radius:
+                raise ValueError(
+                    f'{points_path}: point {name!r} turns into initial stones {how} '
+                    f'({clearance:.3f} m from them, {radius:.3f} m needed)')
         for name, wall in walls.items():
             lower, upper = self.field.docking[wall.name.lower()]
             contact = self.field.wall_contact(wall, self.robot.bumper_offset)
@@ -484,14 +539,10 @@ class ProjectConfig:
         return values
 
     def perception_parameters(self) -> Dict[str, float]:
-        """Return the table, the chassis and where the LiDAR sits on it."""
+        """Return the table and where the LiDAR sits; the body comes from robot/load."""
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
-            'robot.front': self.robot.bumper_offset,
-            'robot.rear': self.robot.rear_reach,
-            'robot.half_width': self.robot.footprint['width_y'] / 2.0,
-            'robot.footprint_radius': self.robot.footprint_radius,
             'lidar.x': self.robot.lidar['x'],
             'lidar.y': self.robot.lidar['y'],
             'lidar.yaw': self.robot.lidar['yaw'],
@@ -745,6 +796,10 @@ def _gripper(values: Mapping[str, Any]) -> GripperConfig:
         **{key: _finite_float(values[key], f'gripper.{key}') for key in (
             'depth_x', 'bottom_z', 'height_z', 'cup_spacing', 'cup_diameter', 'cup_reach')},
         lift=str(values['lift']),
+        carrying=MotionLimits(*(
+            _finite_float(values['carrying'][key], f'gripper.carrying.{key}') for key in (
+                'linear_speed', 'angular_speed', 'linear_acceleration',
+                'angular_acceleration'))),
         rows=tuple(
             GripperRow(_finite_float(row['z'], f'gripper.rows[{index}].z'), str(row['vacuum']))
             for index, row in enumerate(values['rows'])
@@ -862,6 +917,12 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('front contact face must lie within the robot footprint')
     if robot.caster['x_offset'] + robot.caster['radius'] > min(robot.bumper_offset, rear_reach):
         raise ValueError('caster extends beyond the configured contact footprint')
+    # The footprint is the chassis box: whatever turns with it must lie inside.
+    wheels = Footprint(rectangle(
+        robot.drive['wheel_radius'], robot.drive['wheel_radius'],
+        0.5 * (robot.drive['wheel_separation'] + robot.drive['wheel_width'])))
+    if not robot.empty_footprint.contains(wheels):
+        raise ValueError('the drive wheels stick out of the footprint')
     if robot.footprint['ground_clearance'] >= field.border_height_z:
         raise ValueError('the contact face must overlap the table borders')
     if robot.drive['wheel_radius'] + robot.lidar['z'] <= field.border_height_z:

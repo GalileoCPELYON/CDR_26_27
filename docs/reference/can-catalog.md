@@ -47,7 +47,9 @@ Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'av
 Chaque ligne de ce tableau doit avoir ses trames : estimation cohérente et
 révisée, lancement d'un mouvement et son issue, autorisation de rouler avec
 échéance appliquée par le G474, déclaration de pose, cible et mesure
-d'actionneur. Le catalogue n'a rien d'autre à transporter pour le contrat ;
+d'actionneur. Chaque mouvement porte aussi ses plafonds d'allure (vitesses et
+accélérations, freinage compris, ADR-045), que le G474 applique sous son
+propre profil sans jamais l'élever. Le catalogue n'a rien d'autre à transporter pour le contrat ;
 lease, permissions et statut restent sur le Pi.
 
 ## Robustesse

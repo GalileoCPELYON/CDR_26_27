@@ -470,14 +470,15 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     )
     # The actuator board of the HAL (ADR-033), whose outputs Gazebo follows:
     # it moves on the HAL's own permission, so it needs nothing from the match
-    # directly.
+    # directly. It switches the pumps only at rest, and a pump on succeeds
+    # once the HAL applies the carrying footprint and caps (ADR-045).
     actuators = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_hal_sim',
         executable='actuators',
         name='sim_actuators',
         output='screen',
-        parameters=[config.actuator_parameters(), use_sim_time],
+        parameters=[config.actuator_parameters(), config.load_parameters(), use_sim_time],
     )
     match = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,

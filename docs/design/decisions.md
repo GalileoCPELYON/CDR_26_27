@@ -1708,10 +1708,9 @@ l'accostage sud doit finir à 0,245 m de chaque bord : rayon plus
 **Limites.** Aucun capteur ne prouve la prise ni la libération : une commande
 `COMMANDED` reste une commande. Une approche qui finit avant la pile est crue
 prise ; seule l'acceptation, qui lit Gazebo, le voit. Un vacuostat par circuit la rendrait mesurable,
-il faudrait alors une entrée analogique par rangée sur la G0B1. La navigation
-ne connaît pas la pile portée, qui dépasse de 110 mm devant la plaque :
-le rayon de pivotement réel passe d'environ 0,195 m à 0,28 m chargé, sans que
-les routes le gardent. `blocked` ne distingue pas le contact d'un arrêt de la
+il faudrait alors une entrée analogique par rangée sur la G0B1. La pile
+portée, qui dépasse de 110 mm devant la plaque, était ignorée de la
+navigation ; ADR-045 la prend en compte. `blocked` ne distingue pas le contact d'un arrêt de la
 perception devant un adversaire (ADR-038). `cup_reach` (10 mm), la masse du
 préhenseur (0,3 kg) et l'ascenseur à servo mesuré sont des hypothèses. Les
 pas d'ajustement de l'écran (0,01 et 0,1 unité) conviennent à des radians, pas
@@ -1724,3 +1723,77 @@ pile. Lever plus haut pour empiler : impossible sous 350 mm avec une pile
 entière. Une approche jusqu'au lieu seul : l'erreur de pose après navigation
 (plusieurs centimètres) dépasse de loin la tolérance d'une ventouse.
 
+## ADR-045 — Ce que le robot porte : une empreinte et une allure publiées par le HAL
+
+**Contexte.** Une pile tenue par le préhenseur dépasse de 110 mm devant la
+plaque et mesure 320 mm de large (ADR-044). Le rayon de pivotement passait
+de 0,195 m à 0,29 m sans que personne le sache : l'empreinte était un
+paramètre figé au lancement, lu par le HAL, la navigation, la perception,
+l'éditeur et la vérification des lieux. Au lieu `wall_south` du thème `test`,
+à 0,24 m du bord ouest, la rotation finale balayait la pile dans la bordure.
+Et trois pierres tenues chacune par deux ventouses se cisaillent à la
+première accélération franche : en charge, il faut aussi rouler doucement.
+
+**Décision.** Une seule notion, la **charge**, d'où découlent ensemble
+l'encombrement et l'allure. Le HAL en est l'autorité, parce qu'il commande
+les pompes : le robot **porte** dès qu'une rangée est commandée allumée, ou
+relâche encore, quel que soit le nombre de pierres, et tant qu'aucun capteur
+ne dit mieux (`measured` faux). Deux états seulement, `EMPTY` et `CARRYING` ;
+zéro `UNKNOWN` réservé, compté comme porté, et `READY` attend que les pompes
+soient entendues. Le HAL publie sur `robot/load` (`LoadState`, latched) l'état,
+une révision, l'empreinte en `base_footprint` (`geometry_msgs/Polygon`) et les
+plafonds `MotionLimits` (vitesses et accélérations linéaire et angulaire,
+freinage compris), qui changent ensemble. Il republie l'empreinte en
+`geometry_msgs/PolygonStamped` sur `robot/footprint`, la convention de ROS pour
+une empreinte dynamique, que RViz affiche telle quelle.
+
+- **Source unique.** `galileo_config` dérive les deux empreintes de ce qui
+  existe : le châssis, et une pile en travers de la plaque (profondeur et
+  longueur d'une pierre de `field.yaml`), jusqu'à `cup_reach` de la face.
+  Un module pur, `galileo_config.body`, en tire le rayon de pivotement,
+  l'avant, l'arrière et la demi-largeur pour tous. Seuls les plafonds sont
+  nouveaux : `gripper.carrying` dans `robot.yaml`, hypothèses à mesurer.
+- **HAL.** Toute admission garde le rayon de l'empreinte courante ;
+  `Recalibrate` est refusé en charge (la pile, pas la plaque, toucherait le
+  bord). `MotionBackend` expose `nominal_limits` et reçoit
+  `begin(motion, limits)` : le profil de la carte abaissé aux plafonds, jamais
+  élevé (ADR-018 tient : le profil reste au firmware, le Pi ne pose que des
+  plafonds). La carte simulée plafonne son contrôleur ; le G474 devra faire
+  de même.
+- **Un mouvement, un profil.** Les pompes ne basculent qu'à l'arrêt : une
+  pompe attend au plus 0,5 s que la base s'arrête, puis est refusée. Une
+  pompe allumée ne réussit qu'une fois `hal/status.load` à `CARRYING` : ce qui
+  suit roule déjà prudemment. Une charge qui change pendant un mouvement
+  l'arrête (`INTERNAL_ERROR`). `TakeStack` accoste donc avant d'aspirer.
+- **Consommateurs.** La navigation prend rayon et bande dans `robot/load`, et
+  n'est prête qu'une fois la charge connue. La perception y lit le corps
+  (la pile devient l'avant) et freine au plus au plafond d'accélération : sa
+  distance d'arrêt s'allonge. L'écran dessine l'empreinte publiée. L'éditeur
+  suit les pompes le long du plan pour tracer et chronométrer les trajets
+  chargés. Un lieu `at:` d'un mur ou d'une tour, où l'on arrive chargé, est
+  vérifié au chargement avec le rayon chargé : `wall_north` (walls) et
+  `wall_south` (test) passent de x ≈ 0,23 m à 0,32 m ; leur pile déborde de
+  la zone, ce que le règlement admet (une pierre compte si une partie de sa
+  projection y est).
+
+**Limites.** La charge est déduite des commandes : une pompe allumée face au
+vide fait rouler le robot chargé pour rien, une pierre restée collée après
+une relâche ne se voit pas ; un vacuostat par rangée rendrait `measured` vrai
+sans changer le contrat. La pile est supposée centrée sur la plaque. Dans
+Gazebo, `Suction` soude les pierres : elles ne tombent jamais, la simulation
+prouve que les plafonds sont tenus, pas qu'ils suffisent ; les valeurs se
+mesurent sur le vrai préhenseur, en freinant de plus en plus fort jusqu'au
+glissement d'une pile de trois. En simulation, un arrêt sur retrait de
+permission reste celui de Gazebo (2 m/s²) ; le freinage plafonné est une
+exigence du G474. La vérification des lieux chargés ne suit pas l'arbre :
+elle suppose qu'on arrive chargé sur un mur ou une tour, et à vide ailleurs.
+
+**Alternatives écartées.** Un rayon chargé permanent : le coin de départ, la
+salle du trône et le recalage ne passeraient plus. Le `held` de
+`galileo_game` : une croyance en retard sur les pompes, et le HAL, qui garde
+les bords, ne peut lire une couche au-dessus de lui. Une vitesse ou une
+empreinte dans chaque goal : chaque feuille devrait s'en souvenir, et le HAL
+resterait aveugle. Des niveaux par nombre de pierres : rien ne les justifie
+encore ; les consommateurs lisant des valeurs résolues, il suffira de les
+ajouter dans `robot.yaml`. Un lien URDF de la charge : utile en 3D, inutile
+pour planifier en 2D, et Gazebo porte déjà les pierres.

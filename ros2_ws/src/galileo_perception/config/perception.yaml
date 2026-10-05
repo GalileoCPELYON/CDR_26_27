@@ -8,7 +8,9 @@
       base_distance: 0.10
       # Un tour de LiDAR (0,1 s), le trajet de la permission et une période HAL.
       reaction_time: 0.30
-      # Sous les 2 m/s² que tient la base simulée.
+      # Sous les 2 m/s² que tient la base simulée. En charge, le plafond
+      # d'accélération publié sur robot/load la remplace s'il est plus bas : la
+      # base freine doucement pour ne pas perdre ses pierres (ADR-045).
       deceleration: 1.5
       lateral_margin: 0.05
       # En dessous, la base est à l'arrêt : jamais retenue, elle peut toujours

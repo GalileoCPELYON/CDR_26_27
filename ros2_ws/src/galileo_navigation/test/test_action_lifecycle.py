@@ -27,9 +27,10 @@ from galileo_config.field_map import Rectangle
 from galileo_config.geometry import Pose
 from galileo_config.walls import Wall
 from galileo_interfaces.action import NavigateRotate, NavigateTo, NavigateTranslate
-from galileo_interfaces.msg import LocalizationState, MotionOutcome
+from galileo_interfaces.msg import LoadState, LocalizationState, MotionOutcome
 from galileo_navigation.navigation_node import Navigation, RouteStopped, RouteTransaction
 from galileo_navigation.planner import RouteConfig
+from geometry_msgs.msg import Point32
 import pytest
 from rclpy.action import GoalResponse
 
@@ -525,3 +526,35 @@ def test_another_session_is_refused_without_waiting() -> None:
             RouteTransaction('session', 0, time.monotonic() + 1.0),
         ))
     assert time.monotonic() - started < 0.05
+
+
+def _load(state: int, front: float) -> LoadState:
+    message = LoadState()
+    message.state = state
+    message.footprint.points = [
+        Point32(x=x, y=y) for x, y in ((front, 0.16), (-0.125, 0.15), (-0.125, -0.15),
+                                       (front, -0.16))]
+    return message
+
+
+def test_a_held_stack_widens_the_room_routes_keep() -> None:
+    """ADR-045: the turning circle and the band follow robot/load."""
+    state = LocalizationState()
+    state.session_id = 'current'
+    node = _admission_node(state)
+    node._passing_margin = 0.02
+    node.get_logger = lambda: SimpleNamespace(error=lambda _: None)
+    goal = NavigateTo.Goal()
+    goal.target.x, goal.target.y, goal.target.theta = 0.24, 0.63, -math.pi / 2.0
+    Navigation._on_load(node, _load(LoadState.EMPTY, 0.125))
+    assert node._footprint_radius == pytest.approx(math.hypot(0.125, 0.16))
+    assert node._passing == pytest.approx(0.18)
+    assert Navigation._admit_route(node, goal) == GoalResponse.ACCEPT
+    node._route_active = False
+    Navigation._on_load(node, _load(LoadState.CARRYING, 0.245))
+    assert node._footprint_radius == pytest.approx(math.hypot(0.245, 0.16))
+    # The stack would sweep the west edge turning there.
+    assert Navigation._admit_route(node, goal) == GoalResponse.REJECT
+    # An unset load is never read as a body.
+    Navigation._on_load(node, _load(LoadState.UNKNOWN, 0.125))
+    assert node._footprint_radius == pytest.approx(math.hypot(0.245, 0.16))

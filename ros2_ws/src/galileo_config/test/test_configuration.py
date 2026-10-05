@@ -75,19 +75,65 @@ def test_hal_parameters_contain_only_backend_neutral_values() -> None:
     parameters = config.hal_parameters('yellow')
 
     assert parameters['field.length_x'] == 3.0
-    assert parameters['robot.footprint_radius'] == config.robot.footprint_radius
+    assert 'robot.footprint_radius' not in parameters
+    assert parameters['footprint.empty.x'] == [x for x, _ in config.robot.empty_footprint.vertices]
+    assert parameters['load.vacuums'] == ['vacuum_low', 'vacuum_middle', 'vacuum_high']
     assert parameters['start_pose.x'] == 0.25
+
+
+def test_a_held_stack_lies_across_the_plate_and_widens_the_turn() -> None:
+    """ADR-045: a stone deep and a stone long, up to cup_reach off the face."""
+    config = load_project_config(*installed_config_paths())
+    robot, loaded = config.robot, config.loaded_footprint
+    gripper = robot.gripper
+    assert gripper is not None
+    length, width, _ = config.field.game_map.initial_objects[0].size
+    assert loaded.front == pytest.approx(robot.bumper_offset + gripper.cup_reach + width)
+    assert loaded.half_width == pytest.approx(length / 2.0)
+    assert loaded.rear == pytest.approx(robot.rear_reach)
+    assert loaded.contains(robot.empty_footprint)
+    assert robot.footprint_radius == pytest.approx(0.195, abs=1e-3)
+    assert loaded.radius == pytest.approx(math.hypot(0.245, 0.16))
+    assert config.turning_radius(True) == loaded.radius
+
+
+def test_carrying_caps_lower_the_drive() -> None:
+    config = load_project_config(*installed_config_paths())
+    parameters = config.load_parameters()
+    gripper = config.robot.gripper
+    assert gripper is not None
+    assert [parameters[f'carrying.{name}'] for name in (
+        'linear_speed', 'angular_speed', 'linear_acceleration', 'angular_acceleration',
+    )] == list(gripper.carrying.values)
+    assert parameters['footprint.loaded.x'] == [
+        x for x, _ in config.loaded_footprint.vertices]
+
+
+def test_a_wall_place_must_leave_room_to_turn_carrying(tmp_path: Path) -> None:
+    """A place where stones are put is reached with them on the plate (ADR-045)."""
+    config = load_project_config(*installed_config_paths())
+    points = tmp_path / 'points.yaml'
+    pose = {'x': 0.24, 'y': 0.63, 'theta': -1.5708}
+    for name, at, refused in (('courtyard', 'courtyard', False),
+                              ('wall_south', 'wall_south', True)):
+        points.write_text(yaml.safe_dump({'schema_version': 2, 'points': {
+            name: {**pose, 'at': at}}}), encoding='utf-8')
+        if refused:
+            with pytest.raises(ValueError, match='carrying stones'):
+                config.strategy_parameters(str(points))
+        else:
+            config.strategy_parameters(str(points))
 
 
 def test_perception_sees_the_chassis_faces_around_its_reference_point() -> None:
     config = load_project_config(*installed_config_paths())
     parameters = config.perception_parameters()
+    footprint = config.robot.empty_footprint
 
-    assert math.isclose(
-        parameters['robot.front'] + parameters['robot.rear'],
-        config.robot.footprint['length_x'],
-    )
-    assert parameters['robot.half_width'] == config.robot.footprint['width_y'] / 2.0
+    # The body itself comes from robot/load (ADR-045), derived from these.
+    assert not any(name.startswith('robot.') for name in parameters)
+    assert math.isclose(footprint.front + footprint.rear, config.robot.footprint['length_x'])
+    assert footprint.half_width == config.robot.footprint['width_y'] / 2.0
     assert parameters['lidar.yaw'] == config.robot.lidar['yaw']
     assert config.lidar_parameters()['lidar.samples'] == 500
 
@@ -123,7 +169,7 @@ def test_loaded_configuration_is_deeply_immutable() -> None:
         config.robot.drive['wheel_radius'] = 99.0  # type: ignore[index]
 
 
-def test_wheels_and_caster_contribute_to_the_turning_envelope(tmp_path: Path) -> None:
+def test_wheels_sticking_out_of_the_footprint_are_refused(tmp_path: Path) -> None:
     _, robot_path = installed_config_paths()
     with open(robot_path, encoding='utf-8') as stream:
         document = yaml.safe_load(stream)
@@ -140,12 +186,10 @@ def test_wheels_and_caster_contribute_to_the_turning_envelope(tmp_path: Path) ->
         calibration['contacts'][0]['staging']['x'] = 0.30
         calibration['contacts'][0]['staging']['y'] = 0.30
 
-    config = load_project_config(_write_field(tmp_path, clear_the_corner), str(changed_path))
-    expected_wheel_reach = math.hypot(
-        config.robot.drive['wheel_radius'],
-        (config.robot.drive['wheel_separation'] + config.robot.drive['wheel_width']) / 2.0,
-    )
-    assert config.robot.footprint_radius >= expected_wheel_reach
+    # The footprint is the chassis box everyone turns and drives with: a
+    # wheel beyond it would sweep what nobody checks.
+    with pytest.raises(ValueError, match='wheels stick out'):
+        load_project_config(_write_field(tmp_path, clear_the_corner), str(changed_path))
 
 
 def test_the_robot_is_one_the_general_rules_homologate() -> None:

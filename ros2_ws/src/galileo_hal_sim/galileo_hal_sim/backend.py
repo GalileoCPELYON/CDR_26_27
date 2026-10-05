@@ -20,6 +20,7 @@ import math
 import time
 from typing import Optional, Tuple, Union
 
+from galileo_config.body import MotionLimits
 from galileo_config.geometry import is_finite_pose, normalize_angle, Pose, yaw_from_quaternion
 from galileo_hal_core.backend import (
     BackendEvents,
@@ -36,7 +37,14 @@ from galileo_hal_core.backend import (
 )
 from galileo_hal_core.configuration import HalConfiguration
 from galileo_hal_sim.configuration import declare_parameters, load_configuration, SimConfiguration
-from galileo_hal_sim.controller import ControlStep, MotionController, StepState, Velocity
+from galileo_hal_sim.controller import (
+    capped,
+    ControlStep,
+    MotionController,
+    nominal_limits,
+    StepState,
+    Velocity,
+)
 from galileo_hal_sim.estimator import SimEstimator, stamp_seconds
 from galileo_hal_sim.recalibration import (
     approach_distance,
@@ -117,6 +125,11 @@ class SimBackend(MotionBackend):
         """Return the emulated controller's arrival tolerance on heading."""
         return self._config.controller.angle_tolerance
 
+    @property
+    def nominal_limits(self) -> MotionLimits:
+        """Return the emulated controller's own profile."""
+        return nominal_limits(self._config.controller)
+
     def estimate(self) -> Optional[Estimate]:
         """Return the emulated board's latest coherent estimate."""
         return self._estimator.snapshot()
@@ -139,11 +152,11 @@ class SimBackend(MotionBackend):
             )
         return None
 
-    def begin(self, motion: Motion) -> MotionRun:
-        """Start the emulated motion machine from the latest estimate."""
+    def begin(self, motion: Motion, limits: MotionLimits) -> MotionRun:
+        """Start the emulated motion machine from the latest estimate, under ``limits``."""
         if isinstance(motion, RecalibrateMotion):
-            return _DockingRun(self, motion)
-        controller = MotionController(self._config.controller)
+            return _DockingRun(self, motion, limits)
+        controller = MotionController(capped(self._config.controller, limits))
         pose, now = self._latest()
         if isinstance(motion, GoToMotion):
             controller.start_goto(pose, motion.target, now)
@@ -261,15 +274,18 @@ class _ControllerRun(MotionRun):
 class _DockingRun(MotionRun):
     """Recalibrate: face the wall, dock against it, then correct the table pose."""
 
-    def __init__(self, backend: SimBackend, motion: RecalibrateMotion) -> None:
+    def __init__(
+        self, backend: SimBackend, motion: RecalibrateMotion, limits: MotionLimits,
+    ) -> None:
         self._backend = backend
         self._motion = motion
+        self._limits = limits
         self._phase: int = Recalibrate.Feedback.PHASE_FACE_WALL
         # The goal carries only the edge (ADR-018), so the heading to hold and
         # the travel budget are both derived here from the table geometry and
         # the current estimate.
         pose, now = backend._latest()
-        self._controller = MotionController(backend._config.controller)
+        self._controller = MotionController(capped(backend._config.controller, limits))
         self._controller.start_rotate(
             pose, normalize_angle(motion.contact.heading - pose.theta), now,
         )
@@ -291,7 +307,7 @@ class _DockingRun(MotionRun):
         config = self._backend._config
         self._phase = Recalibrate.Feedback.PHASE_APPROACH
         self._budget = approach_distance(pose, self._motion.contact, config.recalibration)
-        self._controller = MotionController(config.approach_controller)
+        self._controller = MotionController(capped(config.approach_controller, self._limits))
         self._controller.start_translate(pose, self._budget, now)
 
     def _conclude(self, step: ControlStep, pose: Pose) -> Outcome:

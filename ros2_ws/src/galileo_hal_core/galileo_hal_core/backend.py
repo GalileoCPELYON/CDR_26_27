@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from typing import Optional, Protocol, Tuple, TYPE_CHECKING, Union
 
 from builtin_interfaces.msg import Time
+from galileo_config.body import MotionLimits
 from galileo_config.geometry import compose_pose, Pose
 from galileo_config.walls import ContactAxis, Wall, WallContact
 
@@ -194,6 +195,11 @@ class MotionBackend(ABC):
     def angle_tolerance(self) -> float:
         """Return the arrival tolerance on a heading, in radians."""
 
+    @property
+    @abstractmethod
+    def nominal_limits(self) -> MotionLimits:
+        """Return the drive's own profile, which the HAL may only lower (ADR-045)."""
+
     @abstractmethod
     def estimate(self) -> Optional[Estimate]:
         """Return the latest coherent estimate, or None before the first one."""
@@ -213,8 +219,13 @@ class MotionBackend(ABC):
         return None
 
     @abstractmethod
-    def begin(self, motion: Motion) -> MotionRun:
-        """Start carrying out an admitted motion from the latest estimate."""
+    def begin(self, motion: Motion, limits: MotionLimits) -> MotionRun:
+        """
+        Start carrying out an admitted motion from the latest estimate.
+
+        ``limits`` are at most ``nominal_limits``, cap by cap: the motion,
+        its braking included, never goes above them (ADR-045).
+        """
 
     @abstractmethod
     def grant(self, session: str, valid_until: float, allowed: bool) -> None:

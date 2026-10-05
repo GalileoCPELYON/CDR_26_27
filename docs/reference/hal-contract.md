@@ -169,6 +169,39 @@ valeur, mesurée ou seulement commandée, et mouvement en cours. En
 simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
 servira depuis la carte actionneurs.
 
+Exception pour les pompes du préhenseur (`robot.gripper`, ADR-045) : elles ne
+basculent qu'**à l'arrêt**. Une pompe à allumer ou couper pendant qu'un
+mouvement est actif attend au plus 0,5 s que la base s'arrête, puis finit
+`REFUSED`. Une pompe allumée ne répond `COMMANDED` qu'une fois que
+`hal/status.load` vaut `CARRYING` (au plus 1 s, sinon `INTERRUPTED`) : ce qui
+suit roule déjà avec l'encombrement et les plafonds de la charge.
+
+## Charge portée
+
+Le HAL est la seule autorité de ce que le robot occupe et de son allure
+(ADR-045). Il le déduit des pompes publiées sur `actuators/state` : une rangée
+commandée allumée, ou encore en mouvement (elle relâche), peut tenir une
+pierre, donc le robot **porte**. Il publie `robot/load` (`LoadState`, latched,
+à chaque changement) : état (`EMPTY`, `CARRYING` ; zéro `UNKNOWN` réservé),
+révision, `measured` (faux tant qu'aucun vacuostat ne prouve la prise),
+empreinte convexe en `base_footprint`, et plafonds `MotionLimits` (vitesses et
+accélérations linéaire et angulaire, freinage compris). L'empreinte chargée et
+les plafonds viennent de `galileo_config` : une pile en travers de la plaque,
+jusqu'à `cup_reach` de la face, et `gripper.carrying` de `robot.yaml`. La même
+empreinte part sur `robot/footprint` (`geometry_msgs/PolygonStamped`) pour
+RViz ; aucun nœud Galileo ne la lit.
+
+- Admission : la cible d'un `GoToPose`, l'arrivée d'un `Translate` et toute
+  rotation gardent le rayon de pivotement de l'empreinte **courante**.
+  `Recalibrate` est refusé en charge : la pile, pas la plaque, toucherait le
+  bord, et la pose inférée serait fausse de sa profondeur.
+- Exécution : `begin(motion, limits)` reçoit le profil de la carte abaissé aux
+  plafonds de la charge ; un plafond n'élève jamais une limite. Une charge qui
+  change entre l'admission et la fin d'un mouvement le termine
+  `INTERNAL_ERROR`, la base arrêtée.
+- Démarrage : `READY` n'est annoncé qu'une fois les pompes entendues ; jusque-là,
+  la charge inconnue compte comme portée.
+
 ## Pose publique et fraîcheur
 
 | Interface | Sémantique |
@@ -176,11 +209,12 @@ servira depuis la carte actionneurs.
 | `odom` (`nav_msgs/Odometry`) | Pose locale continue et covariance indicative de cette estimation |
 | TF `map -> odom -> base_footprint` | Correction globale puis odométrie continue |
 | `localization/state` (`LocalizationState`) | Pose table, correction, session, révision, date source et enveloppes d'erreur dans un message cohérent |
-| `hal/status` (`HalStatus`) | Backend, session, occupation, permissions, âge d'odométrie, e-stop et défaut |
+| `hal/status` (`HalStatus`) | Backend, session, occupation, permissions, âge d'odométrie, e-stop, défaut et charge appliquée |
+| `robot/load` (`LoadState`) | Charge portée, empreinte et plafonds d'allure appliqués à tout mouvement (ADR-045) |
 | `match_io/start_cord` (`StartCord`) | État de la tirette ; `UNKNOWN` si la carte ne répond pas |
 | `diagnostics` | Diagnostic opérationnel du HAL |
 
-`localization/state`, `hal/status`, `emergency_stop/active` et `match_io/start_cord` utilisent reliable,
+`localization/state`, `hal/status`, `robot/load`, `emergency_stop/active` et `match_io/start_cord` utilisent reliable,
 transient-local, profondeur 1. Les données d'odométrie publiques sont reliable ;
 la source simulation est best-effort. Une donnée latched n'est pas nécessairement
 fraîche. Les consommateurs contrôlent **la date source et l'âge de réception**.
@@ -282,7 +316,8 @@ et `Mechanisms` (carte actionneurs), définis dans
 | Frontière | Ce que la carte fournit |
 |---|---|
 | `estimate()` | Pose locale continue, correction `map -> odom`, révision, enveloppe, dernier contact, datés à la mesure et cohérents entre eux |
-| `begin(motion)` puis `step()` | Un mouvement à la fois, avancé à chaque période jusqu'à son `MotionOutcome` ; une correction retournée n'est répondue qu'une fois publiée |
+| `nominal_limits` | Profil propre de la carte (vitesses, accélérations), que le cœur ne peut qu'abaisser |
+| `begin(motion, limits)` puis `step()` | Un mouvement à la fois, sous `limits` freinage compris, avancé à chaque période jusqu'à son `MotionOutcome` ; une correction retournée n'est répondue qu'une fois publiée |
 | `grant(session, valid_until, allowed)` | Droit de rouler jusqu'à une échéance monotone, que la carte applique seule ; `allowed=false` arrête tout de suite |
 | `declare_pose(pose, bounds)` | Correction réécrite, enveloppe déclarée, contact oublié, révision incrémentée |
 | `admission_error(motion, estimate)` | Limites propres à la carte, par exemple la portée d'accostage |

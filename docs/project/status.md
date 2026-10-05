@@ -113,6 +113,21 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   atteint, commandé, état publié, refus, préemption, arrêt d'urgence en route,
   refus armé, puis `TakeStack` qui lève réellement la pile centrale sud, et
   `BuildWall` qui la pose et la lâche dans la zone du mur avant.
+- **Charge portée** (ADR-045) : dès qu'une pompe aspire, ou relâche encore,
+  le HAL publie sur `robot/load` une empreinte élargie à la pile (avant à
+  0,245 m, demi-largeur 0,16 m, rayon de pivotement 0,293 m au lieu de
+  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
+  0,4 m/s², 2 rad/s², hypothèses), appliqués par son admission et par la
+  carte moteurs simulée ; `robot/footprint` les montre dans RViz. La
+  navigation garde le rayon et la bande de l'empreinte publiée, la
+  perception s'arrête plus loin (pile en avant, freinage plafonné), l'écran
+  dessine la pile, l'éditeur trace et chronomètre les trajets chargés, et un
+  lieu `at:` d'un mur ou d'une tour est vérifié au chargement avec le rayon
+  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage refusé en charge.
+  `TakeStack` accoste avant d'aspirer ; `wall_north` (walls) et `wall_south`
+  (test) passent à x = 0,32 m. Acceptation Gazebo : charge publiée à
+  l'aspiration, relâche refusée en route, vitesses mesurées sous les
+  plafonds pendant tout le trajet chargé, match `walls` complet.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en

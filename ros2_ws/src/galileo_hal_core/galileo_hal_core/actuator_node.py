@@ -23,7 +23,7 @@ from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuators import ActuatorBank, Code, Ending, Mechanisms
 from galileo_hal_core.authority import PREEMPTING_SOURCE
 from galileo_interfaces.action import MoveActuator
-from galileo_interfaces.msg import ActuatorState, ActuatorStates, HalStatus
+from galileo_interfaces.msg import ActuatorState, ActuatorStates, HalStatus, LoadState
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
@@ -36,6 +36,12 @@ from rclpy.task import Future
 STATUS_MAX_AGE = 0.5
 CONTROL_PERIOD = 0.02
 FEEDBACK_PERIOD = 0.1
+# How long a pump switched on waits for the drive to apply the carrying caps:
+# a few state periods of both nodes (ADR-045).
+LOAD_CONFIRMATION = 1.0
+# How long a pump waits for the base to be seen at rest: the motion that just
+# ended may not have reached this node's view of the HAL yet.
+REST_WAIT = 0.5
 
 
 class ActuatorNode(Node):
@@ -45,7 +51,9 @@ class ActuatorNode(Node):
     Moving needs the permission the HAL grants the drive, read from its own
     status: refused armed, after the match and under emergency stop, and
     interrupted when it falls (ADR-029, ADR-033). No lease: an actuator moves
-    while the robot drives.
+    while the robot drives, except a pump, switched on or off only at rest; a
+    pump switched on succeeds once the drive applies the carrying footprint
+    and caps, so whatever follows already runs careful (ADR-045).
     """
 
     def __init__(
@@ -55,6 +63,11 @@ class ActuatorNode(Node):
     ) -> None:
         super().__init__(node_name)
         actuators = self._load_actuators()
+        vacuums: Any = self.declare_parameter('load.vacuums', Parameter.Type.STRING_ARRAY).value
+        self._vacuums: Tuple[str, ...] = tuple(vacuums or ())
+        unknown = [name for name in self._vacuums if name not in actuators]
+        if unknown:
+            raise ValueError(f'load.vacuums names unknown actuators: {unknown}')
         self._mechanisms = mechanisms(actuators)
         self._bank = ActuatorBank(actuators, self._mechanisms)
         self._steady = Clock(clock_type=ClockType.STEADY_TIME)
@@ -145,6 +158,11 @@ class ActuatorNode(Node):
         target, what = self._bank.resolve(request.actuator, request.position, request.value)
         if not refusal and target is None:
             refusal = what
+        engaging = False
+        if not refusal and request.actuator in self._vacuums:
+            assert target is not None
+            engaging = target > 0.0
+            refusal = await self._pump_refusal(request.actuator, engaging)
         if refusal:
             goal_handle.abort()
             result.code, result.detail = Code.REFUSED, refusal
@@ -158,6 +176,8 @@ class ActuatorNode(Node):
         self.get_logger().info(f'{request.actuator} -> {what}')
         ending = await verdict
         assert ending is not None
+        if engaging and ending.code in (Code.REACHED, Code.COMMANDED):
+            ending = await self._confirm_carrying(ending)
         if ending.code in (Code.REACHED, Code.COMMANDED):
             goal_handle.succeed()
         elif ending.code is Code.CANCELED:
@@ -166,6 +186,49 @@ class ActuatorNode(Node):
             goal_handle.abort()
         result.code, result.detail, result.value = int(ending.code), ending.detail, ending.value
         return result
+
+    async def _pump_refusal(self, actuator: str, engaging: bool) -> str:
+        """Return why a pump may not switch now, or an empty string."""
+        # A stone caught or dropped mid-route would change the footprint and
+        # the caps of a motion already planned and running.
+        on = self._bank.commands[actuator] > 0.0 or self._bank.moving(actuator)
+        if engaging == on:
+            return ''
+        deadline = time.monotonic() + REST_WAIT
+        while True:
+            status = self._status
+            if status is None or not status.motion_active:
+                return ''
+            if time.monotonic() >= deadline:
+                return f'{actuator}: pumps switch only while the base stands still'
+            await self._sleep(CONTROL_PERIOD)
+
+    async def _confirm_carrying(self, ending: Ending) -> Ending:
+        """Hold a pump's success until the drive applies the carrying caps."""
+        deadline = time.monotonic() + LOAD_CONFIRMATION
+        while time.monotonic() < deadline:
+            status = self._status
+            if status is not None and status.load == LoadState.CARRYING:
+                return ending
+            await self._sleep(CONTROL_PERIOD)
+        return Ending(
+            ending.move, Code.INTERRUPTED,
+            'the pump runs, but the drive did not confirm the carrying footprint and caps',
+            ending.value,
+        )
+
+    async def _sleep(self, duration: float) -> None:
+        wake: Future[None] = Future()
+
+        def done() -> None:
+            if not wake.done():
+                wake.set_result(None)
+
+        timer = self.create_timer(duration, done, clock=self._steady)
+        try:
+            await wake
+        finally:
+            self.destroy_timer(timer)
 
     def _step(self) -> None:
         now = time.monotonic()

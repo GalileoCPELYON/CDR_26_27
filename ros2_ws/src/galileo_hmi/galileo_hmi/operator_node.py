@@ -46,6 +46,7 @@ from galileo_interfaces.action import CalibrateStart, MoveActuator, RunSequence
 from galileo_interfaces.msg import (
     ActuatorStates,
     HalStatus,
+    LoadState,
     LocalizationState,
     MatchState,
     StrategyState,
@@ -112,6 +113,7 @@ class OperatorNode(Node):
             LocalizationState, 'localization/state', self._on_localization, state_qos,
         )
         self.create_subscription(Bool, 'emergency_stop/active', self._on_estop, state_qos)
+        self.create_subscription(LoadState, 'robot/load', self._on_load, state_qos)
         # Display only: nothing here perceives, avoids or decides (ADR-026).
         self.create_subscription(LaserScan, 'scan', self._on_scan, qos_profile_sensor_data)
         # galileo_match holds the side and the cycle; the screen only asks.
@@ -263,6 +265,13 @@ class OperatorNode(Node):
                         message.error_bound_theta),
                 pose_valid=bool(message.valid),
             )
+
+    def _on_load(self, message: LoadState) -> None:
+        if message.state not in (LoadState.EMPTY, LoadState.CARRYING):
+            return
+        footprint = tuple((float(point.x), float(point.y)) for point in message.footprint.points)
+        with self._lock:
+            self._robot = replace(self._robot, footprint=footprint or None)
 
     def _on_scan(self, message: LaserScan) -> None:
         scan = ScanSnapshot(

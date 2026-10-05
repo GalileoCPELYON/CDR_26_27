@@ -81,7 +81,9 @@ class TableCanvas(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._config = config
+        # Driven empty, or with a stack on the plate (ADR-045).
         self._roads = Roads.of(config)
+        self._carrying_roads = Roads.of(config, carrying=True)
         self.initial_layout_visible = True
         self._layout_renderer = QSvgRenderer(initial_layout_svg(
             config.field.game_map, config.field.length_x, config.field.width_y,
@@ -90,6 +92,8 @@ class TableCanvas(QWidget):
         self._image: Optional[QImage] = None if image.isNull() else image
         self._points: Dict[str, Pose] = {}
         self._route: List[str] = []
+        # Along the route: whether each place is reached carrying.
+        self._carried: List[bool] = []
         self._invalid: Set[str] = set()
         self._selected = ''
         self._hovered = ''
@@ -107,10 +111,11 @@ class TableCanvas(QWidget):
     def show_theme(
         self, points: Dict[str, Pose], route: List[str], invalid: Set[str],
         selected: str, mirror: bool, markers: Optional[List[Tuple[str, str]]] = None,
-        focus: Optional[Set[str]] = None,
+        focus: Optional[Set[str]] = None, carried: Optional[List[bool]] = None,
     ) -> None:
         """Display the theme as the editor currently holds it."""
         self._points, self._route, self._invalid = dict(points), list(route), set(invalid)
+        self._carried = list(carried or [])
         self._selected, self._mirror = selected, mirror
         self._markers, self._focus = list(markers or []), set(focus or ())
         self.update()
@@ -118,10 +123,13 @@ class TableCanvas(QWidget):
     def route_path(self) -> List[Pose]:
         """Return the poses the drawn route passes: around the stones when needed (ADR-041)."""
         places = {'start': self._config.field.start_pose('yellow'), **self._points}
-        route = [places[name] for name in self._route if name in places]
-        return route[:1] + [
-            waypoint for here, there in zip(route, route[1:])
-            for waypoint in self._roads.waypoints(here, there)]
+        carried = self._carried + [False] * (len(self._route) - len(self._carried))
+        stops = [(places[name], loaded) for name, loaded in zip(self._route, carried)
+                 if name in places]
+        return [pose for pose, _ in stops[:1]] + [
+            waypoint for (here, _), (there, loaded) in zip(stops, stops[1:])
+            for waypoint in (self._carrying_roads if loaded else self._roads).waypoints(
+                here, there)]
 
     def set_initial_layout_visible(self, visible: bool) -> None:
         """Show nominal starting geometry independently of strategy mirroring."""

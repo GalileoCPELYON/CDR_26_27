@@ -21,10 +21,17 @@ import time
 from typing import List, Optional, Tuple
 
 from builtin_interfaces.msg import Time
+from galileo_config.body import Footprint, MotionLimits
 from galileo_config.geometry import compose_pose, inverse_pose, Pose, yaw_from_quaternion
-from galileo_interfaces.msg import HalStatus, LocalizationState, Obstacle, Obstacles
+from galileo_interfaces.msg import (
+    HalStatus,
+    LoadState,
+    LocalizationState,
+    Obstacle,
+    Obstacles,
+)
 from galileo_interfaces.srv import SetMotionPermit
-from galileo_perception.guard import at_rest, Body, Guard, hazard
+from galileo_perception.guard import at_rest, Body, body_of, Guard, hazard
 from galileo_perception.scene import obstacles, on_table, Point, Scan, scan_points, transform
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import ParameterDescriptor
@@ -41,7 +48,6 @@ STATUS_MAX_AGE = 0.5
 PERMIT_SOURCE = 'perception'
 PARAMETERS = (
     'field.length_x', 'field.width_y',
-    'robot.front', 'robot.rear', 'robot.half_width', 'robot.footprint_radius',
     'lidar.x', 'lidar.y', 'lidar.yaw',
     'guard.base_distance', 'guard.reaction_time', 'guard.deceleration',
     'guard.lateral_margin', 'guard.moving_speed', 'guard.turning_speed',
@@ -50,8 +56,7 @@ PARAMETERS = (
     'scan.max_age', 'odom.max_age', 'permit.period', 'permit.duration',
 )
 POSITIVE = (
-    'field.length_x', 'field.width_y', 'robot.front', 'robot.rear',
-    'robot.half_width', 'robot.footprint_radius', 'guard.reaction_time',
+    'field.length_x', 'field.width_y', 'guard.reaction_time',
     'guard.deceleration', 'guard.moving_speed', 'guard.turning_speed',
     'table.max_position_bound', 'obstacles.gap', 'scan.max_age', 'odom.max_age',
     'permit.period',
@@ -84,14 +89,14 @@ class Perception(Node):
             raise ValueError('permit.duration must exceed permit.period and stay within '
                              'SetMotionPermit.MAX_DURATION')
         self._length, self._width = value['field.length_x'], value['field.width_y']
-        self._body = Body(
-            value['robot.front'], value['robot.rear'],
-            value['robot.half_width'], value['robot.footprint_radius'],
-        )
-        self._guard = Guard(*(value[f'guard.{name}'] for name in (
+        # What the robot occupies and how hard it brakes come from robot/load:
+        # until the HAL says, nothing is granted (ADR-045).
+        self._body: Optional[Body] = None
+        self._nominal_guard = Guard(*(value[f'guard.{name}'] for name in (
             'base_distance', 'reaction_time', 'deceleration', 'lateral_margin',
             'moving_speed', 'turning_speed', 'turning_margin', 'opponent_reach',
         )))
+        self._guard = self._nominal_guard
         self._mount = Pose(value['lidar.x'], value['lidar.y'], value['lidar.yaw'])
         self._margin = value['table.margin']
         self._max_bound = value['table.max_position_bound']
@@ -129,6 +134,7 @@ class Perception(Node):
             LocalizationState, 'localization/state', self._on_localization, state_qos,
         )
         self.create_subscription(HalStatus, 'hal/status', self._on_status, state_qos)
+        self.create_subscription(LoadState, 'robot/load', self._on_load, state_qos)
         self._permit = self.create_client(SetMotionPermit, 'motion/permit')
         # Renewal on steady time: a paused /clock must not keep a grant alive.
         self.create_timer(
@@ -139,6 +145,22 @@ class Perception(Node):
     def _on_status(self, message: HalStatus) -> None:
         self._status = message
         self._status_received = time.monotonic()
+
+    def _on_load(self, message: LoadState) -> None:
+        if message.state not in (LoadState.EMPTY, LoadState.CARRYING):
+            return
+        try:
+            footprint = Footprint(tuple((point.x, point.y) for point in message.footprint.points))
+            limits = MotionLimits(
+                message.limits.linear_speed, message.limits.angular_speed,
+                message.limits.linear_acceleration, message.limits.angular_acceleration,
+            )
+        except ValueError as error:
+            self.get_logger().error(f'robot/load ignored: {error}')
+            return
+        self._guard = self._nominal_guard.braking_within(limits)
+        self._body = body_of(footprint)
+        self._evaluate()
 
     def _on_localization(self, message: LocalizationState) -> None:
         self._localization = message
@@ -197,6 +219,8 @@ class Perception(Node):
             return 'no fresh odometry: the robot cannot place what it sees'
         if now - self._scan_received > self._scan_max_age:
             return 'no fresh LiDAR scan: the robot is blind'
+        if self._body is None:
+            return 'no robot/load yet: what the robot occupies is unknown'
         pose, linear, angular = self._odom
         here = transform(self._points, inverse_pose(pose))
         reason = hazard(here, linear, angular, self._body, self._guard)

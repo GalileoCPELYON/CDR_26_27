@@ -8,6 +8,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(builtin_interfaces REQUIRED)
+find_package(geometry_msgs REQUIRED)
 
 set(msg_files
   "msg/Pose2D.msg"
@@ -25,6 +26,8 @@ set(msg_files
   "msg/Obstacles.msg"
   "msg/GameElement.msg"
   "msg/GameState.msg"
+  "msg/MotionLimits.msg"
+  "msg/LoadState.msg"
 )
 set(srv_files
   "srv/SetLeds.srv"
@@ -56,7 +59,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   ${msg_files}
   ${srv_files}
   ${action_files}
-  DEPENDENCIES builtin_interfaces
+  DEPENDENCIES builtin_interfaces geometry_msgs
 )
 
 ament_export_dependencies(rosidl_default_runtime)

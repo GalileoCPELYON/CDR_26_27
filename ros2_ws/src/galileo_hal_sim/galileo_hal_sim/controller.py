@@ -21,6 +21,7 @@ from enum import Enum, IntEnum
 import math
 from typing import Optional
 
+from galileo_config.body import MotionLimits
 from galileo_config.geometry import normalize_angle, Pose
 
 
@@ -77,6 +78,27 @@ class ControllerConfig:
     stall_window: float
     min_linear_progress: float
     min_angular_progress: float
+
+
+def nominal_limits(config: ControllerConfig) -> MotionLimits:
+    """Return the profile the controller runs when nothing caps it."""
+    return MotionLimits(config.v_max, config.w_max, config.linear_accel_max,
+                        config.angular_accel_max)
+
+
+def capped(config: ControllerConfig, limits: MotionLimits) -> ControllerConfig:
+    """Return ``config`` lowered to ``limits``, as the G474 caps its profile (ADR-045)."""
+    w_max = min(config.w_max, limits.angular_speed)
+    return replace(
+        config,
+        v_max=min(config.v_max, limits.linear_speed),
+        w_max=w_max,
+        v_min=min(config.v_min, limits.linear_speed),
+        w_min=min(config.w_min, w_max),
+        linear_accel_max=min(config.linear_accel_max, limits.linear_acceleration),
+        angular_accel_max=min(config.angular_accel_max, limits.angular_acceleration),
+        translation_heading_w_max=min(config.translation_heading_w_max, w_max),
+    )
 
 
 def clamp(value: float, lower: float, upper: float) -> float:

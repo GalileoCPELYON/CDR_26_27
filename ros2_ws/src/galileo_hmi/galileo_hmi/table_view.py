@@ -106,6 +106,7 @@ class TableView(QWidget):
         self._estimate: Optional[Triple] = None
         self._bounds: Optional[Triple] = None
         self._valid = False
+        self._footprint: Optional[Tuple[Tuple[float, float], ...]] = None
         self._scan: Optional[ScanSnapshot] = None
         self._places: Tuple[Place, ...] = ()
         self._route: Tuple[Place, ...] = ()
@@ -121,12 +122,13 @@ class TableView(QWidget):
     def show_estimate(
         self, estimate: Optional[Triple], bounds: Optional[Triple], valid: bool,
         scan: Optional[ScanSnapshot] = None,
+        footprint: Optional[Tuple[Tuple[float, float], ...]] = None,
     ) -> None:
         """Draw a new estimate; an unchanged one costs nothing."""
-        state = (estimate, bounds, valid, scan)
-        if state == (self._estimate, self._bounds, self._valid, self._scan):
+        state = (estimate, bounds, valid, scan, footprint)
+        if state == (self._estimate, self._bounds, self._valid, self._scan, self._footprint):
             return
-        self._estimate, self._bounds, self._valid, self._scan = state
+        self._estimate, self._bounds, self._valid, self._scan, self._footprint = state
         self.update()
 
     @property
@@ -213,9 +215,17 @@ class TableView(QWidget):
 
     def _draw_robot(self, painter: QPainter, estimate: Triple) -> None:
         x, y, theta = estimate
-        # footprint_corners lists front-left, front-right, rear-left, rear-right.
-        corners = self._config.robot.footprint_corners(Pose(x, y, theta))
-        outline = QPolygonF([self.to_widget(*corners[i]) for i in (0, 1, 3, 2)])
+        if self._footprint is not None:
+            # As the HAL publishes it: a held stack shows on the plate (ADR-045).
+            cosine, sine = math.cos(theta), math.sin(theta)
+            outline = QPolygonF([
+                self.to_widget(x + cosine * along - sine * across,
+                               y + sine * along + cosine * across)
+                for along, across in self._footprint])
+        else:
+            # footprint_corners lists front-left, front-right, rear-left, rear-right.
+            corners = self._config.robot.footprint_corners(Pose(x, y, theta))
+            outline = QPolygonF([self.to_widget(*corners[i]) for i in (0, 1, 3, 2)])
         painter.setPen(QPen(QColor(BORDER_COLOUR), 2.0))
         painter.setBrush(QBrush(ROBOT_COLOUR if self._valid else STALE_COLOUR))
         painter.drawPolygon(outline)

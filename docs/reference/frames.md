@@ -5,7 +5,10 @@
 - `map`: table frame. Origin is the configured table corner; x follows table
   length, y follows table width, and z points upward.
 - `odom`: continuous local odometry frame. It may drift but never jumps.
-- `base_footprint`: ground-projected planar robot frame.
+- `base_footprint`: ground-projected planar robot frame, origin on the wheel
+  axis, the centre the robot turns about. The HAL publishes in it what the
+  robot occupies, a held stack included: `robot/load` (`LoadState`) and, for
+  RViz, `robot/footprint` (`geometry_msgs/PolygonStamped`) (ADR-045).
 - `base_link`: robot body frame, rigidly attached above `base_footprint`.
 - `laser`: fixed LiDAR frame above `base_link`. `scan`
   (`sensor_msgs/LaserScan`) is expressed in it: angle 0 along its x axis,

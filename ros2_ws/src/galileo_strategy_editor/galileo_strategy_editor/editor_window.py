@@ -27,14 +27,15 @@ import tempfile
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from galileo_config import Pose, ProjectConfig
+from galileo_config.configuration import PUT_ROLES
 from galileo_config.geometry import is_pose_within_field, normalize_angle
 from galileo_strategy_editor.action_dialog import ActionChoices, ActionDialog, TITLES
 from galileo_strategy_editor.canvas import HEADING_STEP, Mode, TableCanvas
 from galileo_strategy_editor.cards import card, CardDelegate, CardState
-from galileo_strategy_editor.motion import Roads
 from galileo_strategy_editor.sequences import (
     Action,
     bind,
+    carried,
     describe,
     file_name,
     groups,
@@ -63,6 +64,7 @@ from galileo_strategy_editor.theme import (
     Motion,
     parse_tree,
     Plan,
+    plan_carried,
     plan_route,
     problems,
     render_tree,
@@ -194,7 +196,7 @@ class EditorWindow(QWidget):
         self.setStyleSheet(STYLE)
         self._config, self._themes_dir = config, themes_dir
         # Timed along the routes navigation drives, around the stones (ADR-041).
-        self._motion = replace(motion, roads=Roads.of(config))
+        self._motion = motion.on(config)
         self._points: Dict[str, Pose] = {}
         # Edges some places recalibrate against (ADR-032): kept, not edited here.
         self._walls: Dict[str, str] = {}
@@ -1420,13 +1422,15 @@ class EditorWindow(QWidget):
         self.refresh(step_row, action_row)
 
     def _invalid_places(self) -> Set[str]:
-        field = self._config.field
-        radius = self._config.robot.footprint_radius
-        return {
-            name for name, pose in self._points.items()
-            if not is_pose_within_field(pose, field.length_x, field.width_y, radius)
-            or self._config.stone_clearance(pose) < radius
-        }
+        field, roles = self._config.field, self._roles()
+        invalid = set()
+        for name, pose in self._points.items():
+            # Stones are put where the robot comes carrying them (ADR-045).
+            radius = self._config.turning_radius(roles.get(name) in PUT_ROLES)
+            if (not is_pose_within_field(pose, field.length_x, field.width_y, radius)
+                    or self._config.stone_clearance(pose) < radius):
+                invalid.add(name)
+        return invalid
 
     def _shown_sequence(self) -> Optional[Sequence]:
         """Return the sequence the table shows: the one edited in its tab."""
@@ -1448,6 +1452,16 @@ class EditorWindow(QWidget):
         if self._plan is None:
             return []
         return plan_route(self._plan, self._sequences)
+
+    def _carried(self) -> List[bool]:
+        """Return, along ``_route``, whether each place is reached carrying (ADR-045)."""
+        pumps = {name: self._config.robot.actuators[name] for name in self._motion.pumps}
+        sequence = self._shown_sequence()
+        if sequence is not None:
+            return [False] + carried(self._preview(sequence), pumps, set())
+        if self._plan is None:
+            return []
+        return plan_carried(self._plan, self._sequences, pumps)
 
     def _markers(self) -> List[Tuple[str, str]]:
         """Return each stop on the table, numbered as the list beside it."""
@@ -1489,7 +1503,7 @@ class EditorWindow(QWidget):
             return
         self.canvas.show_theme(
             self._points, self._route(), self._invalid_places(), self._selected,
-            self.mirror_box.isChecked(), self._markers(), self._focus(),
+            self.mirror_box.isChecked(), self._markers(), self._focus(), self._carried(),
         )
         self.timeline_bar.set_selected(self.steps.currentRow())
         actions = (self._current() or Sequence('')).actions or []

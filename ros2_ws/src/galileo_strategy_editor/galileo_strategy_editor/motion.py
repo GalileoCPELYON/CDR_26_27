@@ -16,13 +16,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import math
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Mapping, Optional, Tuple
 
 from ament_index_python.packages import get_package_share_directory
+from galileo_config.body import MotionLimits
 from galileo_config.configuration import ProjectConfig
 from galileo_config.field_map import Rectangle
 from galileo_config.geometry import normalize_angle, Pose
@@ -49,10 +50,13 @@ class Roads:
     width: float
 
     @classmethod
-    def of(cls, config: ProjectConfig) -> 'Roads':
+    def of(cls, config: ProjectConfig, carrying: bool = False) -> 'Roads':
         """Take the stones, clearances and table navigation starts a match with."""
-        return cls(config.field.game_map.stone_groups, config.robot.footprint_radius,
-                   config.robot.footprint['width_y'] / 2.0 + passing_margin(),
+        # Turning sweeps the footprint's circle, driving its band, a held
+        # stack included (ADR-045): what navigation reads on robot/load.
+        footprint = config.loaded_footprint if carrying else config.robot.empty_footprint
+        return cls(config.field.game_map.stone_groups, footprint.radius,
+                   min(footprint.half_width + passing_margin(), footprint.radius),
                    config.field.length_x, config.field.width_y)
 
     def waypoints(self, start: Pose, target: Pose) -> List[Pose]:
@@ -82,6 +86,29 @@ class Motion:
     linear_accel: float
     angular_accel: float
     roads: Optional[Roads] = None
+    # How the robot drives while a pump may hold a stone, and those pumps
+    # (ADR-045); none without a gripper.
+    carrying: Optional['Motion'] = None
+    pumps: Tuple[str, ...] = ()
+
+    def on(self, config: ProjectConfig) -> 'Motion':
+        """Return this drive among the stones of ``config``, slower and wider carrying."""
+        empty = replace(self, roads=Roads.of(config))
+        gripper = config.robot.gripper
+        if gripper is None:
+            return empty
+        caps = MotionLimits(
+            self.v_max, self.w_max, self.linear_accel, self.angular_accel,
+        ).capped(gripper.carrying)
+        carrying = Motion(*caps.values, roads=Roads.of(config, carrying=True))
+        return replace(empty, carrying=carrying, pumps=gripper.vacuums)
+
+    def under(self, actuators: Mapping[str, float]) -> 'Motion':
+        """Return how the robot drives with its actuators where they are."""
+        if self.carrying is not None and any(
+                actuators.get(name, 0.0) > 0.0 for name in self.pumps):
+            return self.carrying
+        return self
 
 
 def ramp(distance: float, speed: float, accel: float) -> float:
