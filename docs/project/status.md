@@ -299,7 +299,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement ; préhenseur simulé dans Gazebo, ascenseur et ventouses encore à construire et mesurer (`cup_reach`, masse, servo) | Phase 4–5, avec la carte G0B1 |
-| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la navigation ignore la pile portée, 110 mm devant la plaque | Avec la carte G0B1, puis la navigation |
+| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-045) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
+| Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-045) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
