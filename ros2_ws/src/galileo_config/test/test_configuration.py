@@ -109,17 +109,17 @@ def test_carrying_caps_lower_the_drive() -> None:
         x for x, _ in config.loaded_footprint.vertices]
 
 
-def test_a_wall_place_must_leave_room_to_turn_carrying(tmp_path: Path) -> None:
+def test_a_wall_place_must_hold_the_carried_stack(tmp_path: Path) -> None:
     """A place where stones are put is reached with them on the plate (ADR-045)."""
     config = load_project_config(*installed_config_paths())
     points = tmp_path / 'points.yaml'
-    pose = {'x': 0.24, 'y': 0.63, 'theta': -1.5708}
-    for name, at, refused in (('courtyard', 'courtyard', False),
-                              ('wall_south', 'wall_south', True)):
+    for x, theta, refused in ((0.24, -1.5708, False), (0.24, 3.1416, True)):
         points.write_text(yaml.safe_dump({'schema_version': 2, 'points': {
-            name: {**pose, 'at': at}}}), encoding='utf-8')
+            'wall_south': {'x': x, 'y': 0.63, 'theta': theta, 'at': 'wall_south'}}}),
+            encoding='utf-8')
         if refused:
-            with pytest.raises(ValueError, match='carrying stones'):
+            # Facing west, the stack would hang over the west edge.
+            with pytest.raises(ValueError, match='stack over a table edge'):
                 config.strategy_parameters(str(points))
         else:
             config.strategy_parameters(str(points))

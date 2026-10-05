@@ -25,7 +25,12 @@ from typing import Any, Awaitable, Callable, List, Optional, Tuple
 from action_msgs.msg import GoalStatus
 from galileo_config.body import Footprint
 from galileo_config.field_map import Circle, Obstacle, Rectangle
-from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
+from galileo_config.geometry import (
+    is_finite_pose,
+    is_pose_within_field,
+    normalize_angle,
+    Pose,
+)
 from galileo_config.routes import leg_keeps_clear, NoRoute, plan_route
 from galileo_interfaces.action import (
     GoToPose,
@@ -120,6 +125,7 @@ class Navigation(Node):
         # What the robot occupies, from robot/load: None until the HAL has
         # spoken. Turning sweeps the footprint's circle, driving its band.
         self._load: Optional[LoadState] = None
+        self._footprint: Optional[Footprint] = None
         self._footprint_radius = math.inf
         self._passing = math.inf
         self._servers: List[ActionServer] = []
@@ -195,6 +201,7 @@ class Navigation(Node):
         # Translating sweeps the robot's width, plus a margin for heading
         # error; turning sweeps its whole footprint (ADR-042), a held stack
         # included (ADR-045).
+        self._footprint = footprint
         self._footprint_radius = footprint.radius
         self._passing = min(footprint.half_width + self._passing_margin, footprint.radius)
         self._load = message
@@ -273,9 +280,12 @@ class Navigation(Node):
 
     def _admit_route(self, request: NavigateTo.Goal) -> GoalResponse:
         target = Pose(request.target.x, request.target.y, request.target.theta)
-        if not is_pose_within_field(
-            target, self._field_length, self._field_width, self._footprint_radius,
-        ) or not math.isfinite(request.timeout) or request.timeout < 0.0:
+        # The robot must fit there; whether it can turn there depends on the
+        # heading it arrives with, judged once the route is planned (ADR-045).
+        if (not is_finite_pose(target) or self._footprint is None
+                or not self._footprint.turn_fits(
+                    target, 0.0, self._field_length, self._field_width)
+                or not math.isfinite(request.timeout) or request.timeout < 0.0):
             return GoalResponse.REJECT
         state = self._snapshot()
         if state is None or state.correction_revision < request.min_correction_revision:
@@ -538,6 +548,9 @@ class Navigation(Node):
             )
         except NoRoute as error:
             return MotionOutcome.NO_ROUTE, str(error)
+        problem = self._final_turn_problem(start, route)
+        if problem:
+            return MotionOutcome.NO_ROUTE, problem
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
             self._tick(tx, goal)
@@ -546,6 +559,25 @@ class Navigation(Node):
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
         return MotionOutcome.SUCCEEDED, 'route completed'
+
+    def _final_turn_problem(self, start: Pose, route: List[Pose]) -> str:
+        """Return why the turn at the target would sweep a table edge, or nothing."""
+        # Every corner keeps the whole turning circle; the target may not, so
+        # only the arc it really turns through counts: a robot carrying a
+        # stack can set it down near an edge by arriving nearly aligned.
+        assert self._footprint is not None
+        target = route[-1]
+        here = route[-2] if len(route) > 1 else start
+        if math.hypot(target.x - here.x, target.y - here.y) < 1e-6:
+            heading = here.theta
+        else:
+            heading = math.atan2(target.y - here.y, target.x - here.x)
+        arrival = Pose(target.x, target.y, heading)
+        if self._footprint.turn_fits(arrival, normalize_angle(target.theta - heading),
+                                     self._field_length, self._field_width):
+            return ''
+        return (f'arriving from ({here.x:.2f}, {here.y:.2f}), the final turn at the target '
+                'would sweep a table edge: approach it closer to its heading')
 
     async def _drive_translation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)

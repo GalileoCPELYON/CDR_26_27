@@ -28,7 +28,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from galileo_config import Pose, ProjectConfig
 from galileo_config.configuration import PUT_ROLES
-from galileo_config.geometry import is_pose_within_field, normalize_angle
+from galileo_config.geometry import normalize_angle
 from galileo_strategy_editor.action_dialog import ActionChoices, ActionDialog, TITLES
 from galileo_strategy_editor.canvas import HEADING_STEP, Mode, TableCanvas
 from galileo_strategy_editor.cards import card, CardDelegate, CardState
@@ -1422,15 +1422,10 @@ class EditorWindow(QWidget):
         self.refresh(step_row, action_row)
 
     def _invalid_places(self) -> Set[str]:
-        field, roles = self._config.field, self._roles()
-        invalid = set()
-        for name, pose in self._points.items():
-            # Stones are put where the robot comes carrying them (ADR-045).
-            radius = self._config.turning_radius(roles.get(name) in PUT_ROLES)
-            if (not is_pose_within_field(pose, field.length_x, field.width_y, radius)
-                    or self._config.stone_clearance(pose) < radius):
-                invalid.add(name)
-        return invalid
+        roles = self._roles()
+        # Stones are put where the robot comes carrying them (ADR-045).
+        return {name for name, pose in self._points.items()
+                if self._config.place_problem(pose, roles.get(name) in PUT_ROLES)}
 
     def _shown_sequence(self) -> Optional[Sequence]:
         """Return the sequence the table shows: the one edited in its tab."""

@@ -191,8 +191,10 @@ jusqu'à `cup_reach` de la face, et `gripper.carrying` de `robot.yaml`. La même
 empreinte part sur `robot/footprint` (`geometry_msgs/PolygonStamped`) pour
 RViz ; aucun nœud Galileo ne la lit.
 
-- Admission : la cible d'un `GoToPose`, l'arrivée d'un `Translate` et toute
-  rotation gardent le rayon de pivotement de l'empreinte **courante**.
+- Admission : une rotation n'est admise que si l'arc que balaie l'empreinte
+  **courante** reste sur la table, pas son cercle entier ; un `GoToPose` est
+  jugé sur sa rotation initiale, sa translation et sa rotation finale depuis
+  le cap d'arrivée. L'arrivée d'un `Translate` garde le rayon entier.
   `Recalibrate` est refusé en charge : la pile, pas la plaque, toucherait le
   bord, et la pose inférée serait fausse de sa profondeur.
 - Exécution : `begin(motion, limits)` reçoit le profil de la carte abaissé aux

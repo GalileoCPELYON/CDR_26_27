@@ -26,7 +26,7 @@ from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_core.admission import (
     declaration_error,
-    first_rotation,
+    goto_has_clearance,
     rotation_has_clearance,
     translation_target,
 )
@@ -348,14 +348,17 @@ class HalNode(Node):
     def _admit_goto(self, request: GoToPose.Goal) -> GoalResponse:
         motion = self._goto_motion(request)
         estimate, _ = self._estimate_snapshot()
+        # What each phase really sweeps, not a whole turning circle: a robot
+        # carrying a stack may finish a short turn near an edge (ADR-045).
         valid = is_pose_within_field(
-            motion.target, self._config.field_length, self._config.field_width,
-            self._body().footprint.radius,
+            motion.target, self._config.field_length, self._config.field_width, 0.0,
         )
         if valid and estimate is not None:
-            valid = self._rotation_has_clearance(
-                estimate.pose,
-                first_rotation(estimate.pose, motion.target, self._backend.distance_tolerance),
+            valid = goto_has_clearance(
+                estimate.pose, motion.target,
+                (self._backend.distance_tolerance, self._backend.angle_tolerance),
+                (self._config.field_length, self._config.field_width),
+                self._body().footprint,
             )
         return self._admit(
             motion if valid else None,
@@ -424,7 +427,7 @@ class HalNode(Node):
         return rotation_has_clearance(
             pose, angle, self._backend.angle_tolerance,
             (self._config.field_length, self._config.field_width),
-            self._body().footprint.radius,
+            self._body().footprint,
         )
 
     def _admit(

@@ -18,6 +18,7 @@
 import math
 
 from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
+from galileo_config.geometry import Pose
 import pytest
 
 
@@ -44,3 +45,27 @@ def test_a_cap_never_raises_a_limit() -> None:
     assert capped == MotionLimits(0.2, 2.0, 0.4, 2.0)
     with pytest.raises(ValueError):
         MotionLimits(0.2, 0.0, 0.4, 2.0)
+
+
+LOADED = Footprint(convex_hull(rectangle(0.125, 0.125, 0.15) + rectangle(0.245, -0.135, 0.16)))
+
+
+def test_a_turn_sweeps_only_its_arc() -> None:
+    # Standing still: the footprint itself, facing south.
+    west, east, south, north = LOADED.swept(-math.pi / 2.0, 0.0)
+    assert (west, east, south, north) == pytest.approx((0.16, 0.16, 0.245, 0.125))
+    # A full turn sweeps the whole circle.
+    assert LOADED.swept(0.0, 2.0 * math.pi) == pytest.approx((LOADED.radius,) * 4)
+    # Turning from west to south swings a stack corner through due west.
+    assert LOADED.swept(math.pi, math.pi / 2.0)[0] == pytest.approx(LOADED.radius)
+    # From south to east it never does: the rear corner reaches furthest west.
+    assert LOADED.swept(-math.pi / 2.0, math.pi / 2.0)[0] == pytest.approx(math.hypot(0.125, 0.15))
+
+
+def test_a_stack_turned_near_an_edge_fits_only_through_a_small_arc() -> None:
+    """ADR-045: 0.24 m from the west edge, a few degrees fit, a full turn does not."""
+    near = Pose(0.24, 0.63, math.radians(-100.0))
+    assert LOADED.turn_fits(near, math.radians(10.0), 3.0, 2.0)
+    assert not LOADED.turn_fits(near, math.radians(-80.0), 3.0, 2.0)
+    assert not LOADED.turn_fits(Pose(0.24, 0.63, 0.0), 2.0 * math.pi, 3.0, 2.0)
+    assert not LOADED.turn_fits(Pose(0.1, 0.63, math.pi), 0.0, 3.0, 2.0)

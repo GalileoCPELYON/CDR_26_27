@@ -1753,8 +1753,12 @@ une empreinte dynamique, que RViz affiche telle quelle.
   Un module pur, `galileo_config.body`, en tire le rayon de pivotement,
   l'avant, l'arrière et la demi-largeur pour tous. Seuls les plafonds sont
   nouveaux : `gripper.carrying` dans `robot.yaml`, hypothèses à mesurer.
-- **HAL.** Toute admission garde le rayon de l'empreinte courante ;
-  `Recalibrate` est refusé en charge (la pile, pas la plaque, toucherait le
+- **HAL.** Une rotation n'est admise que si ce qu'elle **balaie réellement**
+  reste sur la table : l'arc parcouru par chaque sommet de l'empreinte
+  courante (`Footprint.swept`), pas le cercle entier. Un `GoToPose` est jugé
+  sur ses trois phases (rotation vers la cible, translation, rotation finale
+  depuis le cap d'arrivée). Une translation garde le rayon entier à
+  l'arrivée, pour pouvoir repartir. `Recalibrate` est refusé en charge (la pile, pas la plaque, toucherait le
   bord). `MotionBackend` expose `nominal_limits` et reçoit
   `begin(motion, limits)` : le profil de la carte abaissé aux plafonds, jamais
   élevé (ADR-018 tient : le profil reste au firmware, le Pi ne pose que des
@@ -1770,11 +1774,14 @@ une empreinte dynamique, que RViz affiche telle quelle.
   (la pile devient l'avant) et freine au plus au plafond d'accélération : sa
   distance d'arrêt s'allonge. L'écran dessine l'empreinte publiée. L'éditeur
   suit les pompes le long du plan pour tracer et chronométrer les trajets
-  chargés. Un lieu `at:` d'un mur ou d'une tour, où l'on arrive chargé, est
-  vérifié au chargement avec le rayon chargé : `wall_north` (walls) et
-  `wall_south` (test) passent de x ≈ 0,23 m à 0,32 m ; leur pile déborde de
-  la zone, ce que le règlement admet (une pierre compte si une partie de sa
-  projection y est).
+  chargés. La navigation exige que l'empreinte tienne à la cible et que la
+  rotation finale, depuis le cap de la dernière branche, ne balaie aucun
+  bord ; sinon `NO_ROUTE`. Un lieu `at:` d'un mur ou d'une tour, où l'on
+  arrive chargé et d'où l'on repart vide, est vérifié au chargement : pile
+  sur la table au cap du lieu, rayon à vide sur la table, rayon chargé loin
+  des pierres. Près d'un bord, le thème y arrive presque aligné depuis un lieu
+  d'approche : `wall_south` (test) garde x = 0,24 m, atteint depuis
+  `wall_south_approach` ; `wall_north` (walls) passe à x = 0,32 m.
 
 **Limites.** La charge est déduite des commandes : une pompe allumée face au
 vide fait rouler le robot chargé pour rien, une pierre restée collée après
@@ -1786,7 +1793,9 @@ mesurent sur le vrai préhenseur, en freinant de plus en plus fort jusqu'au
 glissement d'une pile de trois. En simulation, un arrêt sur retrait de
 permission reste celui de Gazebo (2 m/s²) ; le freinage plafonné est une
 exigence du G474. La vérification des lieux chargés ne suit pas l'arbre :
-elle suppose qu'on arrive chargé sur un mur ou une tour, et à vide ailleurs.
+elle suppose qu'on arrive chargé sur un mur ou une tour, et à vide ailleurs ;
+la rotation finale n'est jugée qu'à l'exécution, et l'éditeur ne la signale
+pas encore.
 
 **Alternatives écartées.** Un rayon chargé permanent : le coin de départ, la
 salle du trône et le recalage ne passeraient plus. Le `held` de

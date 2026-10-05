@@ -409,6 +409,31 @@ class ProjectConfig:
         """Return the circle the robot sweeps turning on the spot, carrying or not."""
         return (self.loaded_footprint if loaded else self.robot.empty_footprint).radius
 
+    def place_problem(self, pose: Pose, loaded: bool) -> str:
+        """
+        Return what is wrong with a place, or nothing (ADR-041, ADR-045).
+
+        Empty, the robot must be able to turn there whatever its heading.
+        Where stones are put it arrives carrying them, and leaves empty: its
+        loaded footprint must fit at the place's heading and keep the loaded
+        turning circle off the stones, while the turn it makes there with the
+        stack depends on the heading it arrives with, which navigation judges
+        on the route (an approach nearly aligned with the place).
+        """
+        field, empty = self.field, self.robot.footprint_radius
+        if not is_pose_within_field(pose, field.length_x, field.width_y, empty):
+            return f'leaves no room to turn ({empty:.3f} m needed from the table edges)'
+        if loaded and not self.loaded_footprint.turn_fits(
+                pose, 0.0, field.length_x, field.width_y):
+            return 'puts the carried stack over a table edge'
+        radius = self.turning_radius(loaded)
+        clearance = self.stone_clearance(pose)
+        if clearance < radius:
+            how = ' carrying stones' if loaded else ''
+            return (f'turns into initial stones{how} '
+                    f'({clearance:.3f} m from them, {radius:.3f} m needed)')
+        return ''
+
     def stone_clearance(self, pose: Pose) -> float:
         """
         Return how far a pose stands from the initial stones.
@@ -452,20 +477,10 @@ class ProjectConfig:
                         f'{points_path}: point {name!r} must be named after {element!r}')
                 anchors[name] = element
         for name, pose in yellow.items():
-            # Stones are put on a wall or a tower: the robot gets there
-            # carrying them, and turns there with them (ADR-045).
             loaded = name in anchors and self._element_role(anchors[name]) in PUT_ROLES
-            radius = self.turning_radius(loaded)
-            how = 'carrying stones' if loaded else 'empty'
-            if not is_pose_within_field(pose, self.field.length_x, self.field.width_y, radius):
-                raise ValueError(
-                    f'{points_path}: point {name!r} leaves no room to turn {how} '
-                    f'({radius:.3f} m needed from the table edges)')
-            clearance = self.stone_clearance(pose)
-            if clearance < radius:
-                raise ValueError(
-                    f'{points_path}: point {name!r} turns into initial stones {how} '
-                    f'({clearance:.3f} m from them, {radius:.3f} m needed)')
+            problem = self.place_problem(pose, loaded)
+            if problem:
+                raise ValueError(f'{points_path}: point {name!r} {problem}')
         for name, wall in walls.items():
             lower, upper = self.field.docking[wall.name.lower()]
             contact = self.field.wall_contact(wall, self.robot.bumper_offset)

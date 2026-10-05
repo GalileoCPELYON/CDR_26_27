@@ -124,10 +124,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   dessine la pile, l'éditeur trace et chronomètre les trajets chargés, et un
   lieu `at:` d'un mur ou d'une tour est vérifié au chargement avec le rayon
   chargé. Les pompes ne basculent qu'à l'arrêt ; recalage refusé en charge.
-  `TakeStack` accoste avant d'aspirer ; `wall_north` (walls) et `wall_south`
-  (test) passent à x = 0,32 m. Acceptation Gazebo : charge publiée à
-  l'aspiration, relâche refusée en route, vitesses mesurées sous les
-  plafonds pendant tout le trajet chargé, match `walls` complet.
+  Rotations jugées sur l'arc réellement balayé (HAL et rotation finale de la
+  navigation). `TakeStack` accoste avant d'aspirer ; `wall_north` (walls)
+  passe à x = 0,32 m ; le thème `test` pose son mur à x = 0,24 m en y
+  arrivant presque aligné depuis `wall_south_approach`. Acceptation Gazebo :
+  charge publiée à l'aspiration, relâche refusée en route, vitesses mesurées
+  sous les plafonds pendant tout le trajet chargé, match `walls` complet, et
+  match `test` dont l'empreinte, pile comprise, ne passe jamais un bord
+  (vérité terrain) et dont la pile finit dans la zone du mur sud.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en

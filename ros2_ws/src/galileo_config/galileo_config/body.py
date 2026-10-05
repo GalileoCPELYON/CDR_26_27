@@ -26,6 +26,8 @@ from dataclasses import dataclass
 import math
 from typing import Iterable, Sequence, Tuple
 
+from galileo_config.geometry import Pose
+
 Point = Tuple[float, float]
 
 
@@ -93,6 +95,37 @@ class Footprint:
     def half_width(self) -> float:
         """Return the half-width of the band the footprint sweeps driving straight."""
         return max(abs(y) for _, y in self.vertices)
+
+    def swept(self, heading: float, angle: float) -> Tuple[float, float, float, float]:
+        """
+        Return how far the footprint reaches, turning by ``angle`` from ``heading``.
+
+        Table-axis offsets from the wheel axis, (-x, +x, -y, +y) reaches: what
+        a turn on the spot really sweeps, not its whole circle. Zero is the
+        footprint standing at ``heading``.
+        """
+        low, high = sorted((0.0, angle))
+        reaches = [0.0, 0.0, 0.0, 0.0]
+        for x, y in self.vertices:
+            radius, phase = math.hypot(x, y), math.atan2(y, x)
+            start, end = heading + phase + low, heading + phase + high
+            # Each vertex sweeps an arc: its extremes are the arc's ends, or an
+            # axis crossed on the way.
+            angles = [start, end] + [
+                k * math.pi / 2.0 for k in range(math.ceil(start / (math.pi / 2.0)),
+                                                 math.floor(end / (math.pi / 2.0)) + 1)]
+            for turn in angles:
+                px, py = radius * math.cos(turn), radius * math.sin(turn)
+                reaches = [max(reaches[0], -px), max(reaches[1], px),
+                           max(reaches[2], -py), max(reaches[3], py)]
+        return reaches[0], reaches[1], reaches[2], reaches[3]
+
+    def turn_fits(self, pose: Pose, angle: float, length: float, width: float) -> bool:
+        """Return whether turning by ``angle`` at ``pose`` stays on the table."""
+        west, east, south, north = self.swept(pose.theta, angle)
+        slack = 1e-9
+        return (pose.x - west >= -slack and pose.x + east <= length + slack
+                and pose.y - south >= -slack and pose.y + north <= width + slack)
 
     def contains(self, other: 'Footprint') -> bool:
         """Return whether ``other`` lies entirely within this footprint."""

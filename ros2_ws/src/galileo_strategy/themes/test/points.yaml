@@ -5,4 +5,8 @@
 schema_version: 2
 points:
   quarry_south_outer: {x: 0.750, y: 0.310, theta: -1.5708, at: quarry_south_outer}
-  wall_south: {x: 0.320, y: 0.630, theta: -1.5708, at: wall_south}
+  # Carrying the stack, the robot may only turn a few degrees at wall_south,
+  # 0.24 m from the west edge: it comes from here, nearly facing south
+  # (ADR-045).
+  wall_south_approach: {x: 0.320, y: 1.080, theta: -1.7469}
+  wall_south: {x: 0.240, y: 0.630, theta: -1.5708, at: wall_south}
