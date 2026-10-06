@@ -1,0 +1,297 @@
+# Contrat HAL — fondation v0.2
+
+Le HAL est la frontière entre ROS 2 et les cartes. Ce contrat est servi une
+seule fois par `galileo_hal_core`, au-dessus d'un backend remplaçable : `sim`
+est implémenté, `can` le sera (ADR-034). Les fichiers
+`galileo_interfaces/{action,msg,srv}` sont la référence des champs et constantes.
+La v0.2 modifie les types ROS : reconstruire et redémarrer tous les participants.
+Ne pas mélanger des binaires v0.1 et v0.2.
+
+Les noms ci-dessous sont relatifs au namespace du robot. À la racine,
+`motion/translate` devient `/motion/translate`. Les interfaces `sim/*` sont privées.
+
+## Mouvement et propriété
+
+| Action | Goal métier | Comportement |
+|---|---|---|
+| `motion/go_to_pose` | `target` en `map` | Rotation initiale, translation avec correction continue du cap vers la cible, rotation finale |
+| `motion/rotate` | `angle` relatif | Chemin court modulo `2*pi` |
+| `motion/translate` | `distance` signée | Cap capturé au départ ; une distance négative fait reculer |
+| `motion/recalibrate` | `wall` | Orientation vers le bord puis accostage lent et borné |
+
+Chaque goal porte aussi `lease_id`. Un seul mouvement est réservé à la fois.
+Un goal concurrent, non fini, hors limites, sans odométrie fraîche ou sans
+permission est rejeté avant exécution. Le HAL annonce les actions après sa
+première mesure valide. Un rejet ROS n'identifie pas sa cause : la navigation
+rapporte `HAL_REJECTED`, jamais un obstacle inventé.
+
+Sur la ligne droite planifiée, `NavigateTo` envoie un seul `GoToPose` : le HAL
+réévalue le cap vers la cible à partir de la pose courante pendant toute la
+translation. Il borne les variations des vitesses linéaire et angulaire et
+freine avant la tolérance d'arrivée. Le firmware moteur devra respecter ces
+propriétés avec des limites calibrées sur le châssis ; les nombres de
+`hal_sim.yaml` ne sont que provisoires. Un arrêt de sûreté coupe immédiatement
+la commande, sans rampe. Les futurs parcours avec changements de direction
+demanderont une primitive de trajectoire continue avant d'ajouter des points
+intermédiaires traversants.
+
+`motion/lease` (`MotionLease`) réserve le HAL pour une **manœuvre complète**, y
+compris les intervalles entre actions. Le client lit `session_id` dans l'état
+public, acquiert un token avec `ACQUIRE`, le renouvelle avec `RENEW` et le libère
+avec `RELEASE`. `QUERY` expose l'occupation courante. La durée est bornée à une
+seconde et mesurée en temps monotone. Un token expiré ne peut pas être renouvelé.
+Une nouvelle session HAL invalide les anciens tokens. La libération ou
+l'expiration inhibe le mouvement en cours ; réacquérir ne le fait pas reprendre.
+
+Un `lease_id` vide est accepté uniquement quand personne ne détient le HAL :
+c'est le mode diagnostic direct, soumis à l'e-stop, aux permissions et aux
+timeouts du backend. Les clients autonomes doivent acquérir et renouveler une
+lease. Les identifiants empêchent la concurrence accidentelle ; ils ne sont pas
+un mécanisme d'authentification DDS.
+
+## Permissions indépendantes
+
+`safety.required_permits` configure les sources obligatoires, par exemple
+`[match, perception]`, la liste du bringup simulation.
+Une source configurée absente, expirée ou négative interdit tout mouvement.
+`motion/permit` (`SetMotionPermit`) porte la session HAL, la source, une séquence
+strictement croissante, la permission et une durée maximale d'une seconde.
+Un accord doit aussi porter `issued_at`, en temps **système UTC synchronisé**,
+jamais en `/clock` simulée. Le transport consomme sa durée de validité : un
+accord périmé ou daté dans le futur est rejeté. Une interdiction n'exige pas
+cette fraîcheur pour arrêter, mais reste soumise à la session et à la séquence.
+
+Une source conserve sa séquence à travers ses redémarrages, ou repart dans
+une nouvelle session HAL ; un compteur remis à zéro ne réarme pas un ancien
+accord. Toutes les sources requises doivent accorder simultanément leur permission.
+Réarmer une source ne réarme ni une autre source ni l'e-stop. Une interruption
+invalide la génération du mouvement : un nouvel accord n'en reprend pas la
+trajectoire. Un mouvement interrompu par la source `perception`, qui retire
+sa permission devant un obstacle (ADR-038), se termine `PREEMPTED` ; par toute
+autre perte d'autorité, `AUTHORITY_LOST`. Un actionneur n'est pas retenu par
+la seule perception. `HalStatus.inhibit_causes` expose les sources bloquantes ;
+`motion_permitted` combine celles-ci, les défauts et l'e-stop. Ce champ n'est pas
+une garantie de disponibilité : l'admission vérifie aussi la pose et la propriété.
+
+## Accostage sans capteur de contact
+
+L'appelant rejoint une position d'approche dans une zone configurée de
+`field.yaml`, puis demande le bord. Le HAL tourne face au bord, pousse lentement
+sur la distance estimée **plus une marge**, et s'arrête sur absence de progression
+mesurée. Cette mesure doit venir des roues libres/IMU ou d'une autre estimation
+du châssis ; la rotation des roues motrices qui patinent ne suffit pas.
+
+Une perte de progression prouve un obstacle, pas son identité ni un appui
+mécanique parfaitement parallèle. La configuration de zone n'est pas une mesure
+d'absence d'adversaire. La simulation ne prétend donc pas confirmer le mur.
+
+| Résultat d'accostage | Effet |
+|---|---|
+| `CONTACT_INFERRED` | Arrêt plausible dans la fenêtre normale et angulaire ; pose nominale corrigée, incertitude conservée |
+| `CONTACT_UNCONFIRMED` | Arrêt trop loin de la face ou avec un cap incompatible ; aucune correction |
+| `NO_CONTACT` | Tout le budget a été parcouru sans arrêt de progression ; aucune correction |
+| Autre échec | Annulation, timeout, odométrie périmée, e-stop ou perte d'autorité propagés |
+
+La face de contact est `robot.footprint.front_contact_offset`. Une correction
+nominale fixe la coordonnée normale au bord et le cap sortant ; elle conserve la
+coordonnée tangentielle. Elle est écrite entièrement dans `map -> odom`.
+L'odométrie locale reste continue. L'enveloppe d'erreur est agrandie du déplacement
+de la pose nominale pour conserver toutes les positions admises avant
+l'inférence. Aucune confiance supplémentaire n'est créée par un simple blocage.
+
+Le profil de simulation est explicite dans `hal_sim.yaml` : approche 0,12 m/s,
+portée maximale 0,50 m plus marge 0,20 m, fenêtre normale 0,18 m et angulaire
+0,15 rad. Ces valeurs sont provisoires et propres à ce modèle ; elles ne
+constituent pas une calibration du robot réel.
+
+Pour rejoindre un coin : accoster un bord, **reculer suffisamment pour libérer
+le rayon de rotation**, rejoindre l'approche du bord perpendiculaire, puis
+accoster à nouveau. Cette séquence peut améliorer la pose nominale dans une
+zone connue libre ; elle ne certifie pas une position exacte sans observation
+indépendante. Aucun capteur de contact n'est ajouté au modèle.
+
+Le résultat contient `session_id`, `correction_revision` et `stamp`. Le HAL
+attend la publication de la révision avant de répondre. L'appelant doit ensuite
+**observer cette révision dans sa propre souscription** avant de consommer la
+pose : des topics DDS différents n'offrent pas un ordre global de livraison.
+
+## Déclaration de pose
+
+`localization/initialize` (`InitializePose`) déclare la pose table d'un robot
+posé à la main, avec l'enveloppe d'erreur que l'opérateur garantit. La séquence
+de départ s'en sert aussi, une fois garée, pour garantir la pose qu'elle vient
+de construire sur deux bords (ADR-028). Toute la
+correction est réécrite dans `map -> odom` ; l'odométrie locale reste continue.
+La révision de correction est incrémentée, et le HAL ne répond qu'une fois la
+pose déclarée publiée. Comme après un recalage, l'appelant observe cette
+révision dans sa propre souscription avant de consommer la pose.
+
+Une déclaration n'est pas une mesure : l'enveloppe publiée devient exactement
+celle déclarée, et aucun contact n'est mémorisé (`contact_evidence` revient à
+`CONTACT_NONE`). Seul le point de référence doit être sur la table : un robot
+posé contre un bord est plus près que son rayon de rotation, et l'admission des
+mouvements continue d'exiger ce dégagement avant de pivoter.
+
+La déclaration est refusée pendant un mouvement, pour une pose ou une enveloppe
+non finie, hors de l'aire de jeu, après un reset de source, avec une session
+périmée, ou sans la lease courante (`lease_id` vide seulement si personne ne
+possède le HAL). Les permissions de sécurité ne sont pas exigées : déclarer ne
+déplace rien, et l'opérateur pose le robot pendant que le match l'interdit.
+
+## Tirette
+
+Le HAL publie l'état de la tirette sur `match_io/start_cord` (`StartCord`), à
+chaque changement et au moins à 1 Hz. Le HAL CAN le lira sur la carte match
+I/O ; une carte absente ou muette publie `UNKNOWN`, qui ne vaut jamais
+« tirée ». En simulation, `sim/start_cord` (`SimSetStartCord`, privé) tient lieu
+des mains de l'opérateur ; la tirette démarre insérée.
+
+Au démarrage, l'enveloppe publiée autour de la pose de départ vient du
+bringup (`start_pose.position_bound`, `start_pose.heading_bound`) : seul celui
+qui a posé le robot peut en répondre. Une pose inconnue publie une enveloppe à
+sa mesure, jamais une précision que personne ne garantit. Le HAL ne décide rien
+du match : `galileo_match` interprète la tirette et retire sa permission
+`match` pour figer le robot (ADR-029).
+
+## Actionneurs
+
+`actuators/move` (`MoveActuator`, ADR-033) déplace un actionneur déclaré dans
+`robot.yaml`, vers une position nommée ou une valeur dans ses bornes. Pas de
+lease : un actionneur bouge pendant que le robot roule. La permission est
+celle du mouvement : refus sans permission fraîche (armé, match fini, arrêt
+d'urgence), `INTERRUPTED` si elle tombe en route. En boucle fermée, `REACHED`
+exige la mesure dans la tolérance, sinon `BLOCKED` au-delà d'une fois et demie
+la course plus 0,5 s, l'actionneur tenu là où il est. En boucle ouverte,
+`COMMANDED` dit seulement que la commande a été tenue le temps de la course.
+Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. Le HAL
+publie tous les actionneurs sur `actuators/state` (`ActuatorStates`, 10 Hz) :
+valeur, mesurée ou seulement commandée, et mouvement en cours. En
+simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
+servira depuis la carte actionneurs.
+
+## Pose publique et fraîcheur
+
+| Interface | Sémantique |
+|---|---|
+| `odom` (`nav_msgs/Odometry`) | Pose locale continue et covariance indicative de cette estimation |
+| TF `map -> odom -> base_footprint` | Correction globale puis odométrie continue |
+| `localization/state` (`LocalizationState`) | Pose table, correction, session, révision, date source et enveloppes d'erreur dans un message cohérent |
+| `hal/status` (`HalStatus`) | Backend, session, occupation, permissions, âge d'odométrie, e-stop et défaut |
+| `match_io/start_cord` (`StartCord`) | État de la tirette ; `UNKNOWN` si la carte ne répond pas |
+| `diagnostics` | Diagnostic opérationnel du HAL |
+
+`localization/state`, `hal/status`, `emergency_stop/active` et `match_io/start_cord` utilisent reliable,
+transient-local, profondeur 1. Les données d'odométrie publiques sont reliable ;
+la source simulation est best-effort. Une donnée latched n'est pas nécessairement
+fraîche. Les consommateurs contrôlent **la date source et l'âge de réception**.
+
+Le HAL ignore les doublons et les mesures réordonnées avant de rafraîchir son
+watchdog ou d'intégrer un incrément. Une quaternion invalide est refusée. Un
+retour d'horloge source de plus de 0,5 s verrouille un défaut de session ; le
+redémarrage du backend et une initialisation explicite de la pose sont requis.
+Un simple réarmement d'e-stop ne peut pas transformer ce reset en pose fiable.
+
+Les enveloppes de simulation dépendent de l'erreur d'échelle et de cap
+configurée, avec marge provisoire. Elles grandissent avec le déplacement et le
+temps. Les diagonales de covariance ne sont plus nulles ; les axes hors du plan
+non observés ont une variance élevée. Ce sont des enveloppes indicatives, **pas
+une covariance EKF calibrée**. Une future fusion probabiliste devra recevoir des
+incertitudes mesurées ; les limites de précision d'une mission doivent être
+vérifiées par son appelant.
+
+## Navigation transactionnelle
+
+`navigation/navigate_to` planifie une ligne droite, ou un détour autour des
+pierres initiales de la carte (ADR-041), et délègue les mouvements au HAL.
+Elle n'évite pas les adversaires : la perception arrête le robot (ADR-038).
+Une cible trop proche des pierres ou sans trajet termine en `NO_ROUTE`. Le goal porte `expected_session_id`,
+`min_correction_revision` et un `timeout` total monotone (0 utilise la valeur
+configurée). La navigation lit `localization/state`, acquiert une lease pour
+toute la route et ne possède jamais plus d'un renouvellement en attente.
+
+Après un contact mur, si la pose actuelle est encore trop proche du mur
+mémorisé pour pivoter, la navigation calcule un recul droit borné vers
+l'intérieur. Elle vérifie que ce recul éloigne du mur de contact, ne rase pas
+un autre bord, et reste sous `route.max_departure_length`. Elle exécute alors
+`Translate` sous la même lease, attend une nouvelle pose publique avec une
+marge de rotation, puis planifie les waypoints depuis cette pose. Le mur
+mémorisé n'est qu'un indice : aucun état « collé au mur » n'est verrouillé. En
+l'absence de recul géométriquement admissible, le HAL conserve son autorité
+d'admission ; la navigation n'essaie jamais de forcer un virage refusé. Cette
+géométrie ne remplace pas la perception d'obstacles (ADR-038).
+
+Le budget du goal borne l’exécution ; le résultat peut arriver ensuite pendant
+l’arrêt et la réconciliation, eux aussi bornés. Chaque attente d’admission, de
+résultat, de renouvellement et de nettoyage est
+bornée. Annulation ou exception conserve les handles nécessaires à l'arrêt du
+mouvement délégué. Si le dialogue ne peut être réconcilié, le client cesse les
+renouvellements et attend la borne d'expiration indépendante avant de libérer
+son slot. Il rapporte `TRANSPORT_LOST` et verrouille les nouvelles routes.
+`navigation/recover` (`std_srvs/Trigger`) ne réarme qu'après pose fraîche et
+confirmation HAL sans mouvement ni lease ; il ne reprend jamais une route.
+
+Une pose périmée arrête la route. Une session ou révision qui change pendant
+l'exécution produit `POSE_CHANGED`. Les résultats HAL sont conservés ; les
+échecs de transport et d'admission ont leurs propres codes.
+
+## Arrêt, délais et résultats
+
+`emergency_stop` (`EmergencyStop`) verrouille l'arrêt logiciel. La vérification
+finale et la publication de commande sont sérialisées avec l'e-stop : une
+commande positive ne peut pas dépasser son acquittement. `engage=false` réarme
+sans reprendre un mouvement et acquitte les défauts récupérables, mais pas un
+reset de source. L'arrêt matériel futur reste distinct.
+
+Les timestamps publics et le détecteur de progression utilisent l'horloge de
+mesure ROS ; `hal_sim` et navigation utilisent donc `use_sim_time=true`. Les
+budgets d'action et de route, leases, watchdogs et âges de réception utilisent
+le temps monotone indépendant. Une pause de Gazebo n'arrête pas ces protections.
+
+Le watchdog simulation reçoit un `DriveCommand` privé : session, séquence,
+expiration monotone absolue et vitesses. Un paquet retardé ne peut pas prolonger
+sa validité. La limite est 150 ms, réduite à l'expiration de la lease, des
+permissions et du mouvement. Le watchdog maintient zéro après expiration et
+rejette les anciennes sessions. Ce temps monotone partagé est propre aux
+processus du même hôte de simulation ; ce n'est pas un format de trame CAN.
+
+Toute sortie d'action publie zéro. `SUCCEEDED` et `CONTACT_INFERRED` terminent
+avec le statut ROS succeeded ; `CANCELED` avec canceled ; les autres échecs avec
+aborted. `PREEMPTED` reste réservé, sans producteur actuel. Les causes
+d'admission et de transport ont leurs propres codes : `HAL_REJECTED`,
+`AUTHORITY_LOST`, `TRANSPORT_LOST`, `CONTACT_UNCONFIRMED` et `POSE_CHANGED`.
+
+`MotionOutcome.UNKNOWN` occupe la valeur **zéro** et n'est jamais émis
+délibérément (ADR-023). Un message ROS non renseigné arrive à zéro : tant que
+`SUCCEEDED` valait 0, un résultat d'action livré vide — goal terminé par la
+couche action sans que le backend ait écrit son verdict — se lisait « mouvement
+réussi ». Tout consommateur doit traiter `UNKNOWN` comme un échec, ainsi qu'un
+`SUCCEEDED` que le statut ROS du goal contredit : deux autorités qui décrivent
+le même événement et se contredisent ne sont dignes de confiance ni l'une ni
+l'autre.
+
+## Frontière matérielle
+
+Le futur STM32G474 possède PID, phases de mouvement, estimation, détection de
+blocage et watchdog moteur. Le Pi adapte le protocole transactionnel, les
+horloges et les diagnostics. Reboot ou reconnexion ne reprend aucun ancien goal.
+
+Sous `galileo_hal_core`, un backend implémente `MotionBackend` (carte moteurs)
+et `Mechanisms` (carte actionneurs), définis dans
+`galileo_hal_core/backend.py` et `galileo_hal_core/actuators.py` :
+
+| Frontière | Ce que la carte fournit |
+|---|---|
+| `estimate()` | Pose locale continue, correction `map -> odom`, révision, enveloppe, dernier contact, datés à la mesure et cohérents entre eux |
+| `begin(motion)` puis `step()` | Un mouvement à la fois, avancé à chaque période jusqu'à son `MotionOutcome` ; une correction retournée n'est répondue qu'une fois publiée |
+| `grant(session, valid_until, allowed)` | Droit de rouler jusqu'à une échéance monotone, que la carte applique seule ; `allowed=false` arrête tout de suite |
+| `declare_pose(pose, bounds)` | Correction réécrite, enveloppe déclarée, contact oublié, révision incrémentée |
+| `admission_error(motion, estimate)` | Limites propres à la carte, par exemple la portée d'accostage |
+| `Mechanisms.command` / `measure` | Cible d'un actionneur, position mesurée en boucle fermée |
+
+Tout le reste (propriété, permissions, e-stop, fraîcheur, échéances, statut,
+verdicts des actionneurs) appartient au cœur et n'est jamais réécrit par un
+backend.
+Les exigences de protocole et les extensions futures sont dans le
+[catalogue CAN](can-catalog.md) et la [roadmap](../project/roadmap.md).
+`SetLeds` est généré mais non servi ; le bringup robot échoue explicitement tant que CAN et firmware
+ne sont pas implémentés.

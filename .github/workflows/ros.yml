@@ -1,0 +1,124 @@
+name: ROS 2 foundation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ros-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container-platforms:
+    name: Dev image (${{ matrix.platform }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            cache_scope: amd64
+          - platform: linux/arm64
+            cache_scope: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: false
+          cache-from: type=gha,scope=galileo-${{ matrix.cache_scope }}
+          cache-to: type=gha,mode=max,scope=galileo-${{ matrix.cache_scope }}
+
+  quality:
+    name: Quality (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and identify the tested image
+        run: |
+          docker build -t galileo-ci -f .devcontainer/Dockerfile .
+          docker image inspect galileo-ci --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm galileo-ci dpkg-query -W > tested-packages.tsv
+      - name: Resolve dependencies, build and test
+        run: |
+          docker run --rm --user root \
+            -e ROS_DOMAIN_ID=81 \
+            -v "$PWD:/workspace" -w /workspace/ros2_ws \
+            galileo-ci bash -lc '
+              source /opt/ros/lyrical/setup.bash
+              set -eo pipefail
+              rosdep update
+              rosdep check --from-paths src --ignore-src
+              colcon build --event-handlers console_direct+ \
+                --cmake-args -DCMAKE_BUILD_TYPE=Release
+              source install/setup.bash
+              colcon test --event-handlers console_direct+ \
+                --packages-skip galileo_sim_bringup
+              colcon test-result --verbose
+            '
+      - name: Upload colcon reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-colcon-reports-${{ runner.arch }}
+          path: |
+            tested-image-id.txt
+            tested-packages.tsv
+            ros2_ws/log
+            ros2_ws/build/**/test_results
+          if-no-files-found: ignore
+
+  simulation:
+    name: Gazebo acceptance (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and identify the tested image
+        run: |
+          docker build -t galileo-ci -f .devcontainer/Dockerfile .
+          docker image inspect galileo-ci --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm galileo-ci dpkg-query -W > tested-packages.tsv
+      - name: Build and run headless acceptance
+        run: |
+          docker run --rm --user root \
+            -e ROS_DOMAIN_ID=82 \
+            -v "$PWD:/workspace" -w /workspace/ros2_ws \
+            galileo-ci bash -lc '
+              source /opt/ros/lyrical/setup.bash
+              set -eo pipefail
+              colcon build --event-handlers console_direct+ \
+                --cmake-args -DCMAKE_BUILD_TYPE=Release
+              source install/setup.bash
+              colcon test --event-handlers console_direct+ \
+                --packages-select galileo_sim_bringup
+              colcon test-result --verbose
+            '
+      - name: Upload simulation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation-colcon-reports-${{ runner.arch }}
+          path: |
+            tested-image-id.txt
+            tested-packages.tsv
+            ros2_ws/log
+            ros2_ws/build/galileo_sim_bringup/test_results
+          if-no-files-found: ignore

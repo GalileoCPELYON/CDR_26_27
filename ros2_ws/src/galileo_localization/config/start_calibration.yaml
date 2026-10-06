@@ -1,0 +1,35 @@
+/**/start_calibration:
+  ros__parameters:
+    # Enveloppe déclarée au HAL autour de la pose nominale de coin (field.yaml) :
+    # robot posé à l'œil à quelques centimètres des deux murs, face à la table.
+    # Le démarrage vérifie que toute pose dans cette enveloppe peut pivoter sans
+    # toucher un mur. Valeurs provisoires, à mesurer sur la vraie table.
+    placement:
+      position_bound: 0.04
+      heading_bound: 0.10
+    # Enveloppe redéclarée une fois la séquence réussie et le robot garé : deux
+    # bords perpendiculaires jugés cohérents répondent alors de la pose, à la
+    # dérive près du court trajet vers la pose de départ (amendement ADR-022).
+    # Ne peut pas dépasser l'enveloppe de pose à la main. Valeurs provisoires,
+    # à mesurer sur la vraie table.
+    calibrated:
+      position_bound: 0.02
+      heading_bound: 0.02
+    # Rejet d'un contact incohérent. Le HAL accepte tout arrêt plausible dans
+    # sa propre fenêtre (0,18 m) ; la séquence exige en plus que la correction
+    # reste dans l'enveloppe publiée juste avant, plus ces marges de tassement.
+    # Une fois le cap fixé par un premier bord, le second ne peut plus le
+    # corriger que de la dérive accumulée entre les deux.
+    consistency:
+      position_margin: 0.02
+      heading_margin: 0.02
+      heading_agreement: 0.05
+    # Budget total. Le temps de préparation est de trois minutes, pose du
+    # Graal, des PAMI et des boulets comprise.
+    timeout: 90.0
+    transport_timeout: 0.5
+    pose_timeout: 0.5
+    lease_duration: 0.8
+    # Attente du résultat terminal d'une étape déléguée après l'échéance ou
+    # une annulation.
+    result_grace: 2.0

@@ -1,0 +1,20 @@
+{
+  "name": "Galileo ROS 2 Lyrical",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "remoteUser": "galileo",
+  "updateRemoteUserUID": true,
+  "initializeCommand": "mkdir -p /tmp/.X11-unix && (xhost +local:docker >/dev/null 2>&1 || true)",
+  "mounts": [
+    "source=/tmp/.X11-unix,target=/tmp/.X11-unix,type=bind"
+  ],
+  "containerEnv": {
+    "DISPLAY": "${localEnv:DISPLAY}",
+    "LIBGL_ALWAYS_SOFTWARE": "1"
+  },
+  "postCreateCommand": "rosdep update && sudo rosdep install --from-paths ros2_ws/src --ignore-src -r -y"
+}

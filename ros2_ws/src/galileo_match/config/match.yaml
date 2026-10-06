@@ -1,0 +1,16 @@
+/**/match:
+  ros__parameters:
+    # Au-dessus des 2 cm que garantit une séquence de départ réussie, sous les
+    # 4 cm d'un robot seulement posé à la main (ADR-028) : armer prouve que le
+    # robot est recalé. Le cap n'est pas jugé, son enveloppe grandit pendant
+    # l'attente du départ.
+    arming:
+      max_position_bound: 0.03
+    # Renouvelée plus souvent qu'elle n'expire : un match qui plante laisse
+    # expirer sa permission et le HAL s'arrête en moins d'une demi-seconde.
+    permit:
+      period: 0.2
+      duration: 0.5
+    # La tirette est publiée au moins à 1 Hz ; au-delà, la carte est muette.
+    start_cord:
+      max_age: 2.5

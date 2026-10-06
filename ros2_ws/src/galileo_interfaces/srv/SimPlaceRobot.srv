@@ -1,0 +1,10 @@
+# SIMULATION PRIVATE : tient lieu des mains de l'opérateur. Téléporte le robot
+# à une pose tirée au hasard près du coin de départ de la couleur, dans
+# l'enveloppe que déclare la séquence de départ. Refusé pendant un mouvement
+# ou quand une manœuvre possède le HAL. Jamais servi sur le robot réel : là,
+# l'opérateur déplace le robot à la main.
+uint8 side                       # constantes side de CalibrateStart
+---
+bool success
+string detail
+galileo_interfaces/Pose2D pose   # pose réelle où le robot a été posé

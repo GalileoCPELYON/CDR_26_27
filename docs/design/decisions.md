@@ -1,0 +1,1726 @@
+# Journal des décisions (ADR)
+
+Chaque entrée : la décision, son contexte, ses raisons, et les **alternatives
+rejetées**. Toutes sont **adoptées** sauf mention contraire. ADR-001 à ADR-011
+datent de juin 2026 ; les ADR suivantes suivent l'évolution de la fondation.
+
+---
+
+## ADR-001 — Pont SocketCAN plutôt que micro-ROS
+
+**Décision.** Communication Pi↔cartes via un **pont SocketCAN** : le Pi est sur le bus CAN, un nœud ROS2 (`galileo_hal_can`) traduit le catalogue CAN ↔ contrat ROS2. Les cartes sont des esclaves CAN « bruts ». **Pas de micro-ROS.**
+
+**Contexte.** Plusieurs cartes interfaces (moteurs, actionneurs, match I/O) sur un **bus CAN partagé**, Pi inclus. MCU à **CAN classique** (bxCAN / FDCAN configuré en classique).
+
+**Raisons.**
+- micro-ROS est pensé pour un transport **point-à-point** vers un Agent (série/UDP), pas pour un **bus de terrain multi-nœuds** en CAN classique.
+- Le transport CAN officiel de micro-ROS vise le **CAN-FD** et n'est supporté en standard que sur la famille Renesas RA ; sur STM32 à CAN classique il faudrait un transport custom fragmentant XRCE-DDS sur des trames de 8 octets (lourd, fragile).
+- SocketCAN sous Linux est éprouvé ; un seul nœud pont = le HAL, un seul endroit qui possède la traduction. Cartes plus simples (firmware CAN bare-metal). Déterminisme (arbitrage CAN), pas de couche session.
+
+**Alternatives rejetées.**
+- *micro-ROS sur le bus CAN* : à contre-emploi sur CAN classique (cf. ci-dessus).
+- *micro-ROS en série point-à-point par carte* : 3+ liens USB/UART, perte de l'immunité au bruit du CAN différentiel (steppers bruyants).
+
+**On reviendrait dessus si** : passage à des MCU CAN-FD **et** volonté d'exposer des types ROS2 natifs sur les MCU, **ou** abandon du bus partagé.
+
+**Conséquence.** On maintient un **catalogue CAN** comme source unique (cf. [`reference/can-catalog.md`](../reference/can-catalog.md)) ; idéalement généré (DBC/yaml → structs firmware + mapping pont) pour récupérer l'avantage « source unique » de micro-ROS.
+
+---
+
+## ADR-002 — STM32G474 (moteurs) + STM32G0B1 (cartes simples)
+
+**Décision.** Carte moteurs sur **STM32G474** (ex. G474RET6) ; cartes simples sur **STM32G0B1**. Remplace l'ancien ESP32 / STM32F446.
+
+**Raisons (G474).**
+- **FDCAN** (3 contrôleurs) : fait du CAN classique aujourd'hui, garde le CAN-FD ouvert (trames 64 o, plus de débit) sans rejouer le choix matériel.
+- **CORDIC + FMAC** : accélérateurs trigonométrie/filtrage → utiles pour l'EKF (sin/cos/atan2) et le filtrage encodeurs/IMU.
+- **Timers moteur** (3 advanced + HRTIM 184 ps + GP) : génération propre des pas steppers, décodage quadrature hardware.
+- Cortex-M4F @170 MHz, 512 Ko flash / 128 Ko SRAM. Même boîtier LQFP64 que le F446RET6 (migration PCB peu coûteuse ; **pas** drop-in firmware).
+
+**G0B1** pour actionneurs / match I/O : petit, pas cher, **FDCAN** → bus homogène FD-ready.
+
+**Note bus mixte.** CAN classique et CAN-FD **ne cohabitent pas** sur un même bus. Pour exploiter le FD un jour, **tous** les nœuds doivent être FDCAN (Pi compris : HAT/USB-CAN-FD). En attendant, configurer les G4/G0 en mode classique.
+
+**Alternative conservée.** Le **F446** resterait viable pour le modèle SocketCAN en CAN classique ; le G474 est choisi pour le future-proof (FDCAN) + accélérateurs, profitant du fait qu'on repart sur une base propre.
+
+---
+
+## ADR-003 — Pas de Nav2, pas de `ros2_control` complet
+
+**Décision.** Navigation et contrôle **maison**, légers. Pas de pile Nav2, pas de `controller_manager`/contrôleurs standards.
+
+**Raisons.**
+- Table 3×2 m connue + actions précises point-à-point ⇒ Nav2 (AMCL, costmaps, recovery, contrôle continu `cmd_vel`) est sur-dimensionné et se bat contre le modèle de mouvement.
+- `ros2_control` brille avec ses contrôleurs standards ; or l'**odométrie vient de roues folles** (pas des roues motrices) et le mouvement est en **3 phases** → on réécrirait des contrôleurs custom en gardant la lourdeur.
+
+**Alternative rejetée.** Réutiliser l'ancienne config Nav2 : c'était une source de dette (params morts, dérive commentaire↔valeur, inflation surdimensionnée).
+
+---
+
+## ADR-004 — Interface de mouvement par actions (PID 3 temps), pas `cmd_vel`
+
+**Décision.** Le contrat HAL utilise des **actions** : `GoToPose` (PID 3 temps :
+angle→distance→angle), `Rotate`, `Translate` et `Recalibrate`. **Pas** de flux
+`cmd_vel`/`Twist` public. La sémantique de correction de `Recalibrate` a été
+figée en ADR-020 avant que le backend simulation ne la serve.
+
+**Raisons.** Le STM32 exécute un PID 3 temps point-à-point localement. Les actions (annulables, avec feedback de phase/progression) collent à des moves longs et précis ; un flux de vitesse serait un décalage avec ce modèle. Voir le [contrat HAL](../reference/hal-contract.md).
+
+---
+
+## ADR-005 — 2 encodeurs (roues folles) + gyro primaire pour le cap
+
+**Décision.** **2 roues folles** d'odométrie (encodeurs 8000 t/tr). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) pour fusionner le recalage et **croiser** le cap (gyro vs différentiel des roues).
+
+**Raisons.** Sur un différentiel, le cap issu de l'odométrie roues dérive vite (diamètre/glissement) ; le gyro est meilleur. Deux roues donnent en plus un **cap redondant** indépendant → l'EKF détecte dérive gyro / patinage / robot soulevé. Robustesse jugée prioritaire pour la compétition.
+
+**Alternative.** *Une seule roue centrale + gyro* : plus simple mécaniquement, mais le gyro devient point de défaillance unique sur le cap, et l'EKF deviendrait limite sur-dimensionné (un filtre complémentaire suffirait). Choix : **2 roues** pour la redondance.
+
+---
+
+## ADR-006 — Stratégie en Behavior Tree
+
+**Décision.** Couche stratégie en **BehaviorTree.CPP** (+ ROS2). Feuilles = primitives agnostiques au thème (C++) ; arbres = fichiers **XML** par thème. Sélecteur de missions simple (liste de priorités) au départ.
+
+**Raisons.** Le thème 2027 est inconnu → il faut pouvoir réécrire la stratégie **sans** toucher au moteur ni aux couches basses. Les BT gèrent nativement priorités et fallback (« essaie A sinon B »), sont réactifs (tick), et l'XML isole le « quoi » du « comment ». Complexité justifiée (elle simplifie le futur).
+
+**Alternative rejetée.** Machine à états : explose en transitions quand les missions/conditions se multiplient ; réordonner pour un nouveau thème = chirurgie.
+
+---
+
+## ADR-007 — Localisation : odométrie + recalage mur (LiDAR = perception seule)
+
+**Décision.** Localisation = odométrie + **recalage par contact mur**. **Pas** d'AMCL/SLAM/balises. Le **LiDAR sert uniquement à la perception** (adversaires/obstacles).
+
+**Raisons.** Le LiDAR est **monté haut** pour voir les **mâts adverses** ; les bordures de table sont basses → le LiDAR ne les voit pas, donc pas de localisation LiDAR-sur-murs. Le recalage se fait mécaniquement (pousser contre un bord connu).
+
+**Invariant vérifié.** La hauteur des bordures vit dans `field.yaml`
+(`field.border_height_z`) et la hauteur du LiDAR dans `robot.yaml` ; `galileo_config`
+refuse au chargement toute géométrie où le LiDAR ne dominerait pas les bordures.
+Aucune valeur n'est répétée dans le monde Gazebo ni dans cette ADR.
+
+---
+
+## ADR-008 — Sim-first via Gazebo, swap au niveau HAL
+
+**Décision.** Développer en **simulation Gazebo** d'abord (URDF temporaire, table 3×2), avec `galileo_hal_sim` implémentant le même contrat que `galileo_hal_can`. Brancher le réel ensuite, sans changer les couches hautes.
+
+**Raisons.** Permet de coder le soft **avant** la mécanique, et de tester la logique (mouvement 3 temps, recalage, stratégie) entièrement en sim.
+
+---
+
+## ADR-009 — Monorepo, contracts-first, préfixe `galileo_`
+
+**Décision.** Un dépôt unique : `ros2_ws/` (paquets), `firmware/`, `docs/`, `tools/`. Préfixe `galileo_`. Dépendances qui pointent vers `galileo_interfaces`. **Pas de paquet-dieu.**
+
+**Raisons.** L'ancien repo concentrait l'intégration dans un seul paquet/launch (`my_robot_pi`, 8 dépendances). On compose par launch, pas par couplage de code. Les règles qui en découlent sont dans les [conventions](../project/conventions.md).
+
+---
+
+## ADR-010 — Type `galileo_interfaces/Pose2D` maison (au lieu de `geometry_msgs/Pose2D`)
+
+**Décision.** Le contrat de mouvement (`GoToPose`, `Recalibrate`) utilise un message **`galileo_interfaces/Pose2D`** (`float64 x, y, theta`) défini dans `galileo_interfaces`, et **non** `geometry_msgs/Pose2D`.
+
+**Raisons.** `geometry_msgs/Pose2D` a été **retiré** de ROS 2 (absent sur Lyrical Luth ; vérifié à l'install — `ros2 interface show geometry_msgs/msg/Pose2D` échoue). Le robot est strictement **planaire** (repère table), donc un type 2D dédié est plus juste qu'un `Pose` 3D et supprime toute dépendance à un type déprécié. Mis à jour dans le [contrat HAL](../reference/hal-contract.md).
+
+**Alternative rejetée.** `geometry_msgs/Pose` (3D) : surdimensionné pour un mouvement plan, et oblige à manipuler quaternions là où un cap `theta` suffit.
+
+---
+
+## ADR-011 — Arrêt d'urgence logiciel = service `EmergencyStop`
+
+**Décision.** L'e-stop logiciel du contrat HAL est un **service**
+`galileo_interfaces/EmergencyStop` (`bool engage` → `bool active`) qui
+court-circuite toute action de mouvement en cours. Son état est diffusé sur
+`/emergency_stop/active` avec QoS transient-local. Il complète (ne remplace pas)
+l'**e-stop matériel** câblé côté électronique.
+
+**Raisons.** Le service sépare la commande set/clear de l'observation ; le topic
+latched permet aux consommateurs tardifs de connaître l'inhibition sans modifier
+son état. L'e-stop était un manque connu de l'ancien repo.
+
+---
+
+## ADR-012 — Pose table HAL conforme REP-105
+
+**Décision.** Le HAL actif reste l'unique autorité de la pose publique, mais il
+publie la chaîne standard `map → odom → base_footprint → base_link` :
+
+- `odom → base_footprint` et `/odom` représentent l'estimation locale continue ;
+- `map → odom` porte la correction table et peut sauter lors d'un recalage ;
+- les consommateurs obtiennent `map → base_link` par composition TF.
+
+En simulation, `/sim/odom_raw` reste privé et **n'est jamais republié tel quel** :
+le HAL en intègre les incréments à travers un modèle d'erreur, ancre l'estimation
+à l'origine de `odom` et porte la pose de départ configurée dans `map → odom`
+(cf. ADR-019). Sur le robot, le G474 doit exposer à la fois son estimation
+continue et sa correction table (ou les deux poses permettant au HAL de calculer
+cette correction).
+
+**Raisons.** Ce modèle conserve l'EKF et le recalage sur le G474, sans créer une
+seconde estimation sur le Pi, tout en respectant REP-105. Un contrôleur local
+peut utiliser l'odométrie continue même lorsqu'une correction globale saute ; les
+outils ROS standards s'intègrent sans adaptateur spécifique.
+
+**Alternative rejetée.** Publier directement `map → base_link` dans `/odom` :
+plus court pour le POC, mais confond état continu et correction globale, rend la
+covariance ambiguë et crée une dette avant le premier recalage réel.
+
+---
+
+## ADR-013 — Backends et capacités honnêtes
+
+**Décision.** Les bringups de simulation et du robot sont des paquets distincts.
+Seul le bringup simulation est opérationnel pendant le POC ; le bringup robot
+échoue explicitement tant que le backend CAN n'est pas implémenté. Les interfaces
+futures peuvent être générées contracts-first, mais aucun serveur ne doit
+annoncer une capacité simulée par un stub mensonger. `SetLeds` est donc absent
+du graphe courant ; `Recalibrate` n'y est entré qu'une fois sa sémantique de
+contact définie et vérifiée (ADR-020), les actionneurs qu'une fois leur
+contrat défini (`MoveActuator`, ADR-033, qui remplace `SetActuator`).
+
+**Raisons.** Un échec explicite protège les tests et les couches hautes contre de
+faux succès. Le même jeu de tests de contrat pourra être appliqué au backend CAN
+et au hardware-in-the-loop lorsque ceux-ci existeront.
+
+---
+
+## ADR-014 — Bringups séparés et dépendances installables
+
+**Décision.** `galileo_config` contient la configuration indépendante du
+backend. `galileo_sim_bringup` dépend de Gazebo et du HAL simulé ; le futur
+`galileo_robot_bringup` dépendra du HAL CAN et des drivers matériels. Un paquet
+de composition commun ne sera créé que lorsqu’il contiendra une vraie
+composition partagée.
+
+**Raisons.** Les dépendances `package.xml` ne sont pas conditionnelles à un
+argument de launch. Un bringup unique `backend:=sim|can` imposerait donc Gazebo
+sur l'image réelle, ou cacherait des dépendances à `rosdep`. Séparer les
+entrypoints garde une frontière de déploiement aussi propre que la frontière ROS.
+
+---
+
+## ADR-015 — Asservissement et fusion sur le STM32G474
+
+**Décision.** Le G474 possède les boucles PID, la machine de mouvement en trois
+phases, la génération des pas, l'acquisition encodeurs/IMU, l'EKF, la détection
+de blocage et le watchdog moteur. Le Pi envoie des objectifs transactionnels et
+traduit les états firmware en actions ROS ; il ne ferme aucune boucle moteur et
+ne publie aucun `cmd_vel` public.
+
+Le HAL simulé reproduit les mêmes sémantiques observables, mais ses gains restent
+des paramètres de simulation. Ils ne constituent pas la configuration du PID
+réel.
+
+**Raisons.** Les boucles critiques doivent rester déterministes et indépendantes
+des latences Linux, DDS et CAN. Le swap de backend ne doit pas déplacer la
+responsabilité temps réel ni exposer le détail de l'asservissement aux couches
+hautes.
+
+---
+
+## ADR-016 — Cyclone DDS explicite pour les processus ROS du Pi
+
+**Décision.** Les images de développement, CI et robot fixent
+`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`. Tous les nœuds du Pi utilisent donc le
+même middleware choisi, au lieu de dépendre du RMW par défaut de la distribution.
+`CYCLONEDDS_URI` le restreint au loopback, avec une découverte unicast vers
+localhost : le graphe n'est jamais annoncé sur le réseau du stand.
+
+**Raisons.** Le graphe Galileo est local au Pi et composé de plusieurs processus
+à latence courte. Les essais Fast DDS dans Docker Desktop ont produit des pauses
+de transport supérieures aux budgets de sûreté ainsi que des terminaisons
+instables de `ros_gz_bridge`. Cyclone DDS supprime aussi une source de variation
+entre postes, CI et déploiement. Ce choix n'affecte ni le protocole CAN ni les
+boucles temps réel du STM32.
+
+**On reviendrait dessus si** des mesures reproductibles sur la cible Pi 5
+montrent un autre RMW supérieur sur latence, jitter, mémoire et arrêt propre ; le
+contrat ROS et les tests HAL restent inchangés.
+
+---
+
+## ADR-017 — ROS 2 Launch possède directement le serveur Gazebo
+
+**Décision.** Le bringup résout puis lance directement `gz-sim-server` fourni
+par `gz_sim_vendor`. Il n'utilise pas la commande enveloppe `gz sim`. Le client
+graphique reste un processus distinct et optionnel.
+
+**Raisons.** L'enveloppe Ruby `gz` crée un processus enfant que ROS 2 Launch ne
+possède pas. Arrêter le launch pouvait donc tuer l'enveloppe tout en laissant le
+serveur et son monde actifs, rendant le prochain bringup non reproductible. La
+possession du vrai PID garantit la propagation des signaux et a été vérifiée sur
+deux cycles d'acceptation consécutifs dans le même conteneur.
+
+**Conséquence.** Le chemin interne du vendor est contrôlé au démarrage : une
+mise à jour Gazebo incompatible échoue explicitement au lieu de retomber sur un
+processus non supervisé. Cette résolution est confinée au bringup simulation et
+n'affecte aucun contrat public ni l'image robot.
+
+---
+
+## ADR-018 — Le profil d'accostage de `Recalibrate` appartient au firmware
+
+**Décision.** Le goal `Recalibrate` ne porte que le **bord visé**. La vitesse
+d'approche, le seuil de détection de contact et le profil de décélération sont
+possédés par le STM32G474 ; ils ne traversent pas le bus CAN.
+
+**Contexte.** Le goal contenait un champ `approach_speed` hérité du premier jet
+du contrat, alors qu'ADR-015 place « les boucles PID, la machine de mouvement, la
+génération des pas » sur le G474 et interdit au Pi de fermer une boucle moteur.
+
+**Raisons.**
+- Le Pi ne dispose d'aucune information que le firmware n'a pas déjà : ni le
+  courant moteur, ni les encodeurs, ni l'IMU ne remontent à cette cadence. Un
+  réglage décidé en haut serait un réglage décidé à l'aveugle.
+- Une primitive sans réglage est plus difficile à mal utiliser en match. Une
+  vitesse d'accostage exposée à la couche stratégie finit par être « optimisée »
+  la veille de la compétition, sur le paramètre le plus susceptible d'abîmer la
+  mécanique ou de fausser le recalage.
+- Le contrat reste identique pour les backends simulation et CAN : moins il
+  transporte de détail d'asservissement, moins le swap peut mentir.
+
+**Alternative rejetée.** *Conserver `approach_speed` comme paramètre de mission
+(« accoste doucement »)* : défendable, mais il faudrait alors définir sa
+sémantique exacte des deux côtés de la frontière et la tester, pour un besoin qui
+n'est apparu dans aucun scénario. À rouvrir si un thème 2027 impose des
+accostages de raideurs franchement différentes.
+
+**Conséquence.** `Recalibrate.action` expose `wall` seul. Le firmware devra
+documenter son profil d'accostage dans `can_catalog/` au moment de l'implémenter.
+
+---
+
+## ADR-019 — La simulation publie une odométrie qui dérive
+
+**Décision.** `galileo_hal_sim` ne republie jamais la pose vérité terrain de
+Gazebo. Il intègre ses **incréments** à travers un modèle d'erreur déterministe
+(erreur d'échelle sur la distance, biais de gyroscope) et publie le résultat.
+L'estimation démarre à l'origine de `odom` ; `map → odom` porte la pose de départ
+configurée. La vérité terrain reste disponible sous `/sim/*` **uniquement** pour
+les vérifications de test.
+
+**Contexte.** Jusqu'ici la pose publique était exacte en permanence : le HAL
+ancrait `map → odom` une fois puis recopiait la pose Gazebo.
+
+**Raisons.**
+- ADR-007 fait de « odométrie + recalage mur » **toute** la localisation. Sans
+  dérive, `Recalibrate` n'a rien à corriger et ne peut pas être validée en
+  simulation — la brique centrale de la localisation resterait non testée
+  jusqu'au robot réel, ce que le sim-first devait précisément éviter.
+- Navigation et stratégie seraient réglées contre un robot omniscient ; leurs
+  tolérances seraient fausses et invalidées d'un coup en Phase 4.
+- Les seuils de blocage sont calibrés sur la progression observée ; sans bruit,
+  ils ne rencontrent jamais le cas réel où le bruit ressemble à du progrès.
+- La dérive non corrigée est un défaut identifié de l'ancien robot
+  (retour d’expérience de l’ancien dépôt). La reproduire en simulation est le seul moyen de la
+  traiter avant la compétition plutôt que pendant.
+
+**Déterministe, sans aléa.** Le modèle n'utilise aucun générateur pseudo-aléatoire :
+une acceptation doit rester reproductible. Un bruit stochastique rendrait les
+tests intermittents pour une valeur de vérification quasi nulle. La dérive avance
+avec le **temps simulé** — c'est un processus du monde simulé — alors que les
+échéances de sûreté restent en temps mural monotone.
+
+**Alternative rejetée.** *Injecter le bruit dans Gazebo (plugin d'odométrie
+bruité)* : le bruit vivrait dans le modèle du robot, donc dans un asset partagé
+avec la description réelle, et ne serait pas rejouable indépendamment du
+simulateur. Le garder sous la frontière HAL le confine au backend simulation.
+
+**Conséquence.** Les valeurs de `hal_sim.yaml` sont provisoires et devront être
+recalées sur les mesures du robot réel. Elles ne sont **pas** une spécification
+du capteur : leur rôle est de forcer les couches hautes à tolérer l'erreur.
+
+**Amendement (ADR-028).** Le profil par défaut est celui d'un robot étalonné
+(0,5 %, 0,03 °/s). Le profil pessimiste d'origine (2 %, 0,11 °/s) reste dans
+`odometry_stress.yaml`, activé par `odometry_stress:=true` : les acceptances qui
+prouvent qu'un recalage corrige une dérive réelle le demandent explicitement.
+
+---
+
+## ADR-020 — Sémantique de contact du recalage mur
+
+> Révisé par ADR-022 : les assertions de contact certain, de lecture TF et
+> d’attente terminale non bornée ci-dessous décrivent la décision historique.
+
+
+**Décision.** Un contact franc contre un bord de table fixe **deux degrés de
+liberté et deux seulement** : la coordonnée **normale** au mur et le **cap**. La
+coordonnée **tangentielle** n'est pas corrigée. La correction est écrite
+**entièrement dans `map → odom`** ; `odom → base_footprint` n'est jamais
+réécrit. Un accostage qui parcourt tout son budget sans rien toucher renvoie
+`MotionOutcome.NO_CONTACT` et **ne corrige rien**.
+
+**Contexte.** ADR-007 fait du recalage mur toute la correction de localisation,
+ADR-018 réduit le goal au seul bord visé, et ADR-019 vient de rendre la dérive
+observable. Il restait à définir ce qu'« un contact » signifie exactement, sans
+quoi le backend simulation et le futur backend CAN pouvaient corriger deux
+choses différentes.
+
+**Ce que le contact établit.**
+
+- **Normale.** Le robot s'arrête quand sa face avant touche le bord. La
+  coordonnée de son point de référence vaut donc `bord ± bumper_offset`, où
+  `bumper_offset` est une donnée mécanique de `robot.yaml`
+  (`footprint.length_x / 2`).
+- **Cap.** Un contact à plat aligne mécaniquement le robot sur le mur. Le cap
+  vaut la normale sortante du bord visé. Mesuré en simulation : après contact,
+  le cap réel s'écarte de la normale de **0,002 rad**, contre 0,05 rad d'erreur
+  accumulée avant l'accostage.
+- **Tangentielle.** Le mur n'en dit **rien**. Une routine qui veut borner les
+  deux axes doit accoster **deux murs perpendiculaires** — c'est ce que fait
+  l'acceptation de bout en bout.
+
+**L'aire de jeu est la face interne des murs.** Les bordures Gazebo ont été
+déplacées **à l'extérieur** de `[0, length_x] × [0, width_y]`. Sans cela, une
+demi-épaisseur de bordure (10 mm) se serait glissée entre `field.yaml` et la
+pose corrigée, c'est-à-dire exactement la dérive doc↔valeur que
+les [conventions](../project/conventions.md) interdisent. `galileo_config` refuse en plus toute géométrie où le
+châssis passerait **au-dessus** des bordures : le contact serait alors
+mécaniquement impossible et chaque recalage échouerait silencieusement.
+
+**Détection du contact = perte de progression.** La simulation ne dispose pas
+plus de capteur de contact que le futur firmware : les deux constatent le
+contact parce que le robot **cesse d'avancer alors qu'on le pousse**. Le
+détecteur de blocage existant est donc réutilisé tel quel, avec une fenêtre et
+un seuil propres à l'accostage.
+
+**Le budget d'accostage est ce qui rend la primitive utilisable.** Le robot
+commande la distance qu'il **croit** le séparer du mur, **plus une marge** — et
+cette croyance est précisément ce qui a dérivé. Sans marge, un robot qui se
+croit déjà arrivé n'avancerait pas. Symétriquement, un mur plus loin que le
+budget de l'accostage fait **rejeter** le goal : une poussée à l'aveugle de deux
+mètres à vitesse d'accostage traverse du terrain que le robot ne voit pas et
+coûte un temps de match qu'il n'a pas.
+
+**`NO_CONTACT` plutôt qu'un code existant.** `BLOCKED` dit l'inverse de ce qui
+s'est passé (arrêt de progression) et `TIMEOUT` parle du temps, pas du mur. La
+stratégie doit pouvoir distinguer « j'ai recalé » de « je n'ai pas trouvé le
+mur, ma pose est toujours fausse » sans qu'un canal parallèle soit inventé plus
+tard hors du contrat — même raisonnement que `PREEMPTED` (ADR-013). Le code est
+**ajouté** à `MotionOutcome`, aucune valeur existante n'est renumérotée.
+
+**Alternative rejetée.** *Corriger la pose complète au contact (les trois
+degrés de liberté)* : plus simple à écrire, et faux. La coordonnée le long du
+mur serait remplacée par une valeur inventée, donc un recalage pourrait
+**dégrader** l'estimation. Le contrat vérifie au contraire qu'un recalage ne
+laisse jamais l'estimation plus fausse qu'il ne l'a trouvée.
+
+**Alternative rejetée.** *Détecter le contact par un capteur simulé dédié
+(bumper Gazebo)* : plus direct en simulation, mais le vrai robot n'en a pas. Le
+backend simulation aurait alors une capacité que le backend CAN devra imiter
+sans l'avoir, ce qu'ADR-008 interdit précisément.
+
+**Conséquence.** Le profil d'accostage vit dans `hal_sim.yaml`
+(`recalibrate.*`), pas dans le goal (ADR-018). Le firmware G474 devra
+documenter le sien dans `can_catalog/` et satisfaire le **même** test de
+contrat.
+
+---
+
+## ADR-021 — `galileo_navigation` planifie, le HAL exécute
+
+> Révisé par ADR-022 : les assertions de contact certain, de lecture TF et
+> d’attente terminale non bornée ci-dessous décrivent la décision historique.
+> Révisé par ADR-027 : le découpage d'une ligne droite en `GoToPose` successifs
+> a été supprimé pour éviter les arrêts intermédiaires.
+
+
+**Décision.** `galileo_navigation` transforme une pose cible en **liste de
+waypoints** et les exécute **uniquement** via `GoToPose`. Il expose
+`NavigateTo.action` sur `/navigation/navigate_to`, lit la pose publique par
+**TF** (`map → base_footprint`) et ne connaît ni backend actif, ni topic
+`/sim/*`, ni détail d'asservissement. Il **propage tel quel** le `MotionOutcome`
+du HAL.
+
+**Contexte.** La Phase 2 demande « pose cible → waypoints, ligne droite
+d'abord ». Sans frontière explicite, cette couche devient vite l'endroit où
+fuient les détails du backend, comme dans l'ancien repo.
+
+**Raisons.**
+- **Ligne droite d'abord, mais pas un stub.** La table est vide tant que
+  `galileo_perception` n'existe pas (Phase 3) : un planificateur qui inventerait
+  des contournements ne serait vérifiable par rien. Ce que le découpage en
+  segments apporte est réel et mesurable : chaque waypoint relance le 3 temps,
+  donc réaligne le cap, et l'erreur de cap cesse de se transformer en écart
+  latéral sur toute la longueur d'une jambe.
+- **Aucune traduction du résultat.** La stratégie doit distinguer un adversaire
+  (`BLOCKED`, demain `PREEMPTED`) d'un `TIMEOUT`. Réécrire le code en un booléen
+  « échec » détruirait l'information que le contrat a été conçu pour porter.
+- **Délégation transactionnelle.** Une route ne se termine jamais avec un goal
+  HAL encore actif. À l'annulation ou à l'expiration du délai navigation, elle
+  annule le waypoint délégué et attend son état terminal avant de libérer le
+  slot de route ; abandonner seulement la future locale laisserait le robot
+  continuer après un résultat déjà rendu.
+- **TF plutôt que `/odom`.** `map → base_footprint` est la pose publique
+  composée ; s'abonner à `/odom` seul reviendrait à ignorer la correction que le
+  recalage vient d'appliquer.
+
+**Ce que cette couche ne fait pas.** Elle ne décide **pas** quand recaler.
+Séquencer les recalages est un arbitrage de confiance de localisation : c'est
+la responsabilité que la roadmap réserve à un futur `galileo_localization`, et
+en attendant elle appartient à l'appelant (aujourd'hui l'acceptation, demain la
+stratégie). Une couche qui recalerait « toute seule » rendrait le coût en temps
+de match invisible à celui qui le paye.
+
+**Alternative rejetée.** *Ne pas créer le paquet et laisser la stratégie
+enchaîner des `GoToPose`* : cohérent tant que tout est en ligne droite, mais
+l'évitement d'obstacle de la Phase 3 devrait alors se greffer dans le moteur BT,
+c'est-à-dire dans la couche qu'ADR-006 veut pouvoir réécrire entièrement à la
+sortie du règlement.
+
+**Conséquence.** `galileo_localization` **reste non créé** : le HAL possède la
+pose (ADR-012) et rien n'orchestre encore les recalages. Le paquet ne se
+justifiera que le jour où il arbitrera vraiment.
+
+
+---
+
+## ADR-022 — Propriété bornée et localisation honnête (v0.2)
+
+**Décision.** La route possède une lease de session HAL expirante, avec au plus
+un renouvellement en attente. Toutes les opérations distantes ont une échéance.
+Une issue ambiguë entraîne arrêt par expiration et récupération explicite ; une
+future locale abandonnée n'est pas une preuve d'arrêt physique.
+
+Les permissions de sources indépendantes se combinent par ET, expirent et ne
+reprennent aucun mouvement interrompu. La commande privée du simulateur porte
+sa propre expiration et sa séquence ; l'e-stop sérialise sa décision avec la
+publication finale. L'intégration ignore les doublons et détecte un reset source.
+
+**Localisation.** `LocalizationState` remplace la lecture du dernier TF dans la
+navigation : pose, date source, correction, révision et session sont atomiques.
+Le résultat d'un recalage fournit une barrière de révision que le consommateur
+doit lui-même observer. Les horloges de mesure ROS et de sûreté monotone sont
+séparées explicitement.
+
+**Accostage.** Le matériel reste sans capteur de contact. Une poussée lente avec
+surcourse dans une zone configurée autorise seulement `CONTACT_INFERRED`, après
+vérification du résidu normal et du cap. Une obstruction trop précoce ou de
+travers donne `CONTACT_UNCONFIRMED`. Recentrer la pose nominale ne réduit jamais
+l'enveloppe d'erreur antérieure. Seule exception, à la fin d'une séquence de
+départ réussie : voir ADR-028. L'hypothèse historique « tout blocage est le mur
+et fixe exactement le cap » est abandonnée. Les tests de vérité terrain prouvent
+le scénario simulé, pas l'identification d'un mur dans toutes les situations.
+
+**Évolution.** Schémas de configuration v2, garde au sol et face de contact
+explicites, namespace ROS et partition Gazebo paramétrables. Aucun paquet vide
+n'est créé pour simuler la présence du CAN, de la perception ou de la stratégie.
+Voir le [contrat HAL](../reference/hal-contract.md) pour le comportement courant
+et [l’état du projet](../project/status.md) pour les garanties validées et les
+limites restantes.
+
+---
+
+## ADR-023 — `MotionOutcome` réserve zéro : `UNKNOWN` n'est jamais un succès
+
+**Décision.** `MotionOutcome.UNKNOWN = 0` ; toutes les autres constantes sont
+décalées d'un rang. Aucun backend n'émet délibérément `UNKNOWN`. Tout
+consommateur traite `UNKNOWN`, ainsi qu'un `SUCCEEDED` contredit par le statut
+ROS du goal, comme un échec dont l'issue réelle est inconnue.
+
+**Contexte.** `SUCCEEDED` valait zéro depuis la fondation. Un message ROS non
+renseigné arrive à zéro : un résultat d'action livré vide — goal terminé par la
+couche action sans que le backend ait écrit son verdict, processus qui meurt en
+cours de route — se lisait donc « mouvement réussi ». `galileo_navigation`
+enchaînait alors sur le waypoint suivant en se croyant arrivée.
+
+**Raisons.**
+- **La valeur par défaut doit être l'échec.** Sur un robot autonome, ce qu'un
+  bug produit gratuitement ne doit jamais être ce qui autorise la suite de la
+  mission.
+- **Deux autorités, une seule vérité.** Le statut ROS du goal et le code métier
+  décrivent le même événement. Quand ils se contredisent, aucun des deux n'est
+  digne de confiance : la navigation rend `INTERNAL_ERROR`.
+- **Gratuit maintenant, impossible plus tard.** Les quinze constantes sont
+  référencées par symbole partout — aucun littéral numérique dans le dépôt — donc
+  le décalage est mécanique tant qu'aucun firmware ne les grave. Après la
+  Phase 4, le catalogue CAN et les cartes les porteraient.
+
+**Alternative rejetée.** *Garder la numérotation et ne vérifier que le statut
+ROS côté client* : cela répare le seul consommateur d'aujourd'hui et laisse le
+piège armé pour la stratégie, les outils et le futur HIL, qui liront tous ce
+même message. Le coût évité — un décalage de constantes — est très inférieur au
+risque conservé.
+
+**Conséquence.** Toute reconstruction doit repartir d'un workspace propre : un
+`install/` périmé mélangé à un paquet neuf décoderait les verdicts décalés d'un
+rang, sans erreur visible.
+
+---
+
+## ADR-024 — Le HAL publie ses serveurs d'action hors du chemin de l'odométrie
+
+**Décision.** Les quatre serveurs d'action sont créés par un timer dédié, sur son
+propre groupe de callbacks, et seulement une fois l'odométrie **fraîche**. Un
+drapeau unique ne bascule qu'après la création des quatre, et c'est lui qui
+autorise l'état `READY`.
+
+**Contexte.** La création se faisait depuis `_on_raw_odom`. Elle bâtit une
+douzaine d'entités RMW et prend plusieurs centaines de millisecondes ; comme
+l'odométrie tourne sur un groupe mutuellement exclusif, l'ingestion restait gelée
+pendant toute la durée. Le HAL annonçait `READY` avec une pose déjà plus vieille
+que son propre budget de fraîcheur, puis rejetait le tout premier goal du client.
+L'acceptation Gazebo l'a montré : « Motion action servers are READY », puis
+« odometry age 0.311s exceeds 0.250s » trois millisecondes plus tard.
+
+**Raisons.**
+- **Une annonce de disponibilité ne doit pas consommer ce qu'elle annonce.** La
+  construction ne peut plus affamer la mesure dont dépend l'admission.
+- **`READY` est une promesse, pas une étape.** L'ancien état lisait
+  `_goto_server is not None`, vrai dès le premier serveur créé : le HAL se
+  déclarait prêt au milieu de sa propre construction. L'état intermédiaire est
+  désormais `INITIALIZING`, qui est la vérité.
+
+**Alternative rejetée.** *Allonger `safety.odom_stale_timeout` pour absorber la
+durée de construction* : cela dégraderait en permanence la garantie de fraîcheur
+du contrat pour contourner un problème de démarrage.
+
+**Conséquence.** Un simulateur durablement plus lent que le budget de fraîcheur
+n'annonce plus du tout ses actions au lieu de les annoncer puis de tout refuser ;
+`HalStatus` distingue explicitement `INITIALIZING` de `DEGRADED`.
+
+
+---
+
+## ADR-025 — Séquence de départ : déclaration de pose et deux bords, orchestrées par `galileo_localization`
+
+**Décision.** Le HAL expose un service `localization/initialize`
+(`InitializePose`) : l'opérateur, ou une couche au-dessus, **déclare** la pose
+table d'un robot posé à la main et l'enveloppe d'erreur qu'il garantit. Le paquet
+`galileo_localization` est créé et sert l'action `localization/calibrate_start`
+(`CalibrateStart`). Elle déclare la pose nominale de coin, accoste deux bords
+perpendiculaires via `NavigateTo` et `Recalibrate`, **juge chaque contact**, puis
+rejoint la pose de départ. Un contact que le HAL accepte mais que la séquence
+contredit termine en `CALIBRATION_INCONSISTENT`.
+
+**Contexte.** Au départ, le robot est posé à l'œil à quelques centimètres du
+coin de table sud de sa couleur, face à la table, sans toucher les murs ; le bleu
+est le miroir exact. Plaqué contre deux murs, il ne pourrait plus pivoter : sa
+demi-diagonale (0,166 m) dépasse sa demi-largeur (0,11 m), et un robot
+différentiel collé par le flanc ne peut que glisser le long du mur. La pose
+nominale laisse donc le cercle de rotation entier sur la table, enveloppe
+déclarée comprise. La salle du trône n'a qu'un vrai mur ; ses autres côtés sont
+des lignes. Le HAL ne connaissait jusqu'ici que la pose de départ configurée au
+lancement : un robot déplacé à la main ne pouvait pas être re-déclaré, donc
+aucune séquence n'était relançable.
+
+**Raisons.**
+- **La déclaration est une primitive HAL, pas une estimation parallèle.** Elle
+  réécrit `map → odom` comme un recalage (ADR-012) ; le HAL reste l'unique
+  propriétaire de la pose. Sur le robot réel, elle deviendra une commande de
+  réinitialisation de l'état du G474.
+- **Une déclaration n'est pas une mesure.** L'enveloppe publiée devient
+  exactement celle déclarée, et aucun contact n'est mémorisé. La séquence doit
+  donc encore accoster.
+- **Rejeter l'incohérent là où l'information existe.** Le HAL accepte tout arrêt
+  plausible dans sa fenêtre de 0,18 m ; il ne sait pas d'où vient le robot. La
+  séquence le sait : elle a déclaré l'enveloppe et l'a regardée grandir. Une
+  correction qui en sort est un arrêt sur autre chose (PAMI, pierre), et une fois
+  le cap fixé par un premier bord, le second ne peut plus corriger que la dérive.
+  Croire un tel contact déplacerait la pose d'un coup ; s'arrêter et faire
+  reposer le robot est l'issue honnête.
+- **L'ordre limite la dérive.** Le dernier contact est le plus proche de la pose
+  de départ : le cap final vient du trajet le plus court. Ce qui reste est
+  l'erreur d'échelle sur la remontée depuis le bord sud, qu'aucun ordre ne
+  supprime et que seule la calibration des roues d'odométrie réduira.
+- **Le paquet orchestre, il n'estime pas.** C'est la condition fixée par ADR-021
+  pour créer `galileo_localization` : il séquence des recalages et arbitre leur
+  crédibilité, sans seconde estimation sur le Pi.
+
+**Alternatives rejetées.**
+- *Pose de coin comme `start_pose` au lancement* : la séquence ne serait correcte
+  qu'une fois, juste après le démarrage, et jamais relançable.
+- *Robot plaqué contre les deux murs du coin* : pose plus précise, mais il faudrait
+  une primitive HAL de sortie en arc pour s'en dégager.
+- *Faire juger la cohérence par le HAL* : il faudrait lui passer l'historique de
+  la manœuvre, que le goal `Recalibrate` ne porte volontairement pas (ADR-018).
+- *Réessayer automatiquement un contact incohérent* : ce qui a arrêté le robot
+  est peut-être encore là. Le temps de préparation permet de reposer le robot.
+
+**Relance.** Le goal dit d'où part le robot : `PLACED_AT_CORNER` déclare la pose
+de coin, `KEEP_ESTIMATE` garde l'estimation courante pour relancer la séquence
+après un succès sans le reposer. Zéro est réservé et refusé, comme pour
+`MotionOutcome` (ADR-023) : un goal non renseigné ne doit ni déclarer une pose
+de coin à un robot garé ailleurs, ni faire confiance à une estimation que
+personne n'a garantie. En simulation, `placement:=corner` tire la pose
+d'apparition dans l'enveloppe même que déclare la séquence.
+
+**Conséquence.** `field.yaml` porte la salle du trône (`start_zone`), la pose
+nominale de coin et la liste ordonnée des accostages (`start_calibration`) du
+côté jaune ; le bleu est généré. Le chargement vérifie que l'empreinte **entière**
+de départ tient dans la zone, que la pose de coin permet de pivoter et que les
+deux bords sont perpendiculaires ; la séquence vérifie au démarrage que toute
+l'enveloppe déclarée le permet aussi. Le coin est l'écurie jaune : les PAMI y
+sont posés une fois la séquence partie. Le futur
+HAL CAN devra servir `InitializePose` avec la même sémantique.
+
+**Amendement (ADR-028).** Une fois garée, la séquence réussie redéclare la pose
+courante avec l'enveloppe serrée `calibrated` de `start_calibration.yaml`.
+
+
+---
+
+## ADR-026 — Écran tactile opérateur : `galileo_hmi`, client des interfaces publiques
+
+**Décision.** Le robot porte un écran tactile (~6 pouces) relié au Raspberry Pi 5
+(DSI ou HDMI + USB tactile). Il est servi par le paquet `galileo_hmi` : une
+application **Qt native** en Python (`python_qt_binding`, comme `rqt`), qui est
+aussi un nœud ROS, `operator_screen`. Elle ne parle qu'aux interfaces publiques
+et n'importe aucun paquet métier. La même application tourne dans une fenêtre sur
+le PC contre la simulation, et en plein écran sur le Pi.
+
+**Ce que l'écran fait (v1, sans `galileo_match`).**
+- **État permanent** (bandeau) : état du HAL, e-stop, pose estimée et son
+  incertitude, révision de correction.
+- **Préparation** : choix de la couleur, puis lancement de la séquence de
+  départ, « robot posé au coin » (`PLACED_AT_CORNER`). « Relancer sur
+  place » (`KEEP_ESTIMATE`) n'est proposé qu'après une séquence de la session
+  HAL courante qui a laissé la pose digne de confiance : succès, annulation,
+  blocage, délai, arrêt ou autorité perdue. Jamais après un contact incohérent
+  ou non confirmé, une absence de contact ou une pose périmée.
+- **Séquence en cours** : étape et mur visé, bouton d'annulation.
+- **Résultat** : succès, ou code d'échec traduit en consigne opérateur
+  (« reposer le robot près du coin », « réarmer l'arrêt »…).
+- **Arrêt logiciel** toujours visible (`emergency_stop`), avec réarmement.
+- **Réinitialiser** : annule la séquence en cours, attend son arrêt et remet
+  l'écran au départ. Il ne réarme jamais l'arrêt logiciel.
+- **En simulation seulement**, changer d'équipe ou réinitialiser repose aussi le
+  robot près du coin de la couleur, via le service privé `sim/place_robot` de
+  `galileo_sim_operator` : les mains de l'opérateur dans Gazebo. Sur le robot
+  réel, ce service n'existe pas et l'opérateur déplace le robot lui-même ;
+  l'écran ne connaît pas Gazebo, il appelle le service seulement s'il répond.
+
+**Ce que l'écran ne fait jamais.**
+- **Pas de départ de match.** Le départ reste à la tirette : aucun bouton
+  « GO ».
+- **Pas d'arrêt d'urgence principal.** L'arrêt d'urgence reste matériel ; le
+  bouton de l'écran s'ajoute à lui, il ne le remplace pas.
+- **Pas d'état qui n'existe que dans l'écran.** La couleur choisie ne vit dans
+  l'écran que tant que `galileo_match` n'existe pas ; elle passera ensuite à
+  `galileo_match`, seule autorité, que l'écran ne fera que régler.
+- **Pas de rôle de sûreté.** Le processus n'est pas critique : s'il plante, le
+  robot, le HAL et le futur match continuent. Le bringup ne s'arrête pas pour
+  lui.
+
+**Cible future, avec `galileo_match`.** La machine à états du match vit dans
+`galileo_match`, pas dans l'écran : initialisation → couleur choisie → recalé →
+armé (tirette insérée) → match → fin et arrêt. L'écran l'affiche et en
+déclenche les transitions de préparation. Une fois le robot armé, il passe en
+**lecture seule** : le règlement interdit de toucher le robot après la
+préparation.
+
+**Raisons.**
+- **Qt natif plutôt que page web** : moins de pièces (ni navigateur ni pont
+  WebSocket), démarrage plus fiable sur le Pi, et `python_qt_binding` est déjà
+  une dépendance ROS standard.
+- **Écran relié au Pi plutôt que carte CAN dédiée** : rien de plus sur le bus,
+  et l'interface est au même endroit que ROS.
+- **Client des interfaces publiques** : l'écran se développe dès maintenant
+  contre la simulation. Il ne crée aucun couplage : on peut le réécrire sans
+  toucher au reste.
+- **Logique séparée de l'affichage** : ce que l'écran permet dans chaque état
+  (boutons actifs, textes, consignes) est une fonction pure, testée sans Qt ni
+  ROS ; la couche Qt se contente d'afficher.
+
+**Alternatives rejetées.**
+- *Page web en mode kiosque + rosbridge* : plus facile à styliser et consultable
+  depuis un téléphone, mais un navigateur et un pont de plus à démarrer et à
+  maintenir sur le robot.
+- *Mettre la machine à états du match dans l'écran* : un plantage de l'interface
+  bloquerait le match.
+
+**Conséquence.** L'image de développement installe `python_qt_binding`. Les
+cibles tactiles font au moins 60 px et l'interface tient dans 800 × 480. Le
+bringup simulation lance l'écran sur demande (`hmi:=true`), hors des processus
+critiques ; le bringup robot le lancera en plein écran quand il existera.
+
+**Amendement (septembre 2026) : écran ~7", préparation guidée par étapes.**
+Tout ne tient plus lisiblement sur une seule vue de 800 × 480, et une pile de
+pages avec accueil et retour laissait l'opérateur deviner l'ordre et l'endroit
+où il se trouvait. L'écran suit donc la préparation **dans son ordre** : un rail
+à gauche liste les étapes numérotées **1 Couleur, 2 Stratégie, 3 Recalage,
+4 Match**, chacune avec un badge d'état (à faire, fait ✓, à revoir !) et un mot
+sur elle (« Jaune », « demo », « Fait · ± 0,4 cm », « 1 point à régler »),
+puis l'outil **Carte**, puis **ARRÊT**, toujours au même endroit. L'étape
+affichée est surlignée ; toute page est à une touche, sans historique, et
+chaque étape se termine par « Suivant : … → ». Le recalage vient **juste avant
+d'armer**, parce que tout mouvement ensuite rouvre l'enveloppe (ADR-028).
+Chaque page dit en une ligne à quoi elle sert et ne montre que les actions
+possibles maintenant. La page Match liste ce qui empêche d'armer, puis le
+bouton **Armer**. Une fois armé, l'écran est **forcé** sur Match, en lecture
+seule, avec la carte et le temps restant, jusqu'au nouveau match, qui ramène à
+l'étape 1. L'écran impose son **propre thème sombre** (style Fusion, palette et
+feuille de style), si bien que le thème du bureau, clair ou sombre, ne peut
+plus rendre un bouton illisible. L'état des étapes et la navigation sont des
+logiques pures (`screen_model.py`, `pages.py`), testées sans Qt.
+
+Sous les étapes, une entrée **Outils** mène à trois pages, chacune avec un
+bouton retour « ← » vers les outils : **Carte** ; **Séquences**, qui joue une séquence du
+thème choisi avec ses lieux (`strategy/run_sequence`, ADR-031) et l'arrête,
+depuis « Tester une séquence » de l'étape Stratégie aussi ; **Actionneurs**,
+qui montre chaque actionneur en direct (`actuators/state`), l'envoie à ses
+positions nommées et l'ajuste pas à pas (0,01 ou 0,1, dans les bornes de
+`robot.yaml`) pour trouver les valeurs à recopier à la main dans `robot.yaml`
+(ADR-033). L'écran n'écrit jamais `robot.yaml`. Une séquence jouée déplace le
+robot : l'étape Recalage repasse « à refaire » et propose « Relancer ici ».
+Une seule chose bouge à la fois : pendant une séquence, ni recalage ni
+changement de couleur ou de stratégie.
+
+---
+
+## ADR-027 — Ligne droite continue et vitesse à variation bornée
+
+**Constat.** Le découpage à 0,6 m d'une seule ligne droite lançait plusieurs
+`GoToPose` successifs. Chaque action freinait à son point terminal, publiait
+zéro et attendait son résultat avant la suivante. Pour le trajet de
+`(0,25 ; 1,0)` à `(1,2 ; 0,6)`, cela ajoutait un arrêt à `(0,725 ; 0,8)`.
+Le renouvellement de lease ne change pas la génération d'autorité ; le
+watchdog coupe après 150 ms sans commande encore valide.
+
+**Décision.** Tant que le plan est une seule ligne droite, la navigation
+envoie un `GoToPose` unique vers la pose finale. La translation du HAL corrige
+le cap vers la cible à partir de chaque nouvelle pose. En simulation, les
+vitesses linéaire et angulaire ont des variations bornées et une vitesse de
+freinage bornée par la distance résiduelle. Le futur firmware moteur applique
+les mêmes propriétés avec des limites mesurées sur le robot. Une annulation,
+une perte d'autorité, un défaut ou un arrêt d'urgence coupent la commande
+immédiatement ; la sûreté ne dépend jamais d'une rampe d'arrêt.
+
+**Portée.** Le contrôleur en trois temps garde une rotation initiale et une
+orientation finale. La ligne droite ne comporte plus de freinage puis relance
+au milieu. Des parcours avec plusieurs points traversants nécessiteront une
+action de suivi de trajectoire qui possède toute la route et gère sa vitesse
+aux virages ; enchaîner des `GoToPose` y recréerait le même problème.
+
+---
+
+## ADR-028 — Enveloppe d'erreur resserrée : départ garanti et erreurs systématiques
+
+**Décision.** Trois changements, qui amendent ADR-019, ADR-022 et ADR-025.
+1. **La séquence de départ garantit la pose qu'elle a construite.** Une fois
+   deux bords perpendiculaires accostés, chaque contact jugé cohérent avec
+   l'enveloppe qu'il corrigeait, et le robot garé à la pose de départ, elle
+   redéclare la pose courante au HAL (`InitializePose`) avec l'enveloppe
+   `calibrated` (2 cm, 0,02 rad, provisoires).
+2. **L'enveloppe du HAL simulation traite les erreurs du modèle comme
+   systématiques.** L'échelle de roue et le biais du gyroscope sont constants
+   pendant un match : leur effet dépend du déplacement plus que du chemin
+   parcouru, et un aller-retour se compense en grande partie. La borne suit le
+   déplacement D et le déplacement pondéré par le temps M depuis le dernier
+   réglage de l'enveloppe, avec des termes du second ordre et de glissement le
+   long du chemin. La borne historique, en longueur de chemin, reste calculée et
+   la plus serrée des deux est publiée.
+3. **La simulation représente par défaut un robot étalonné** (ADR-019 amendé).
+
+**Contexte.** Après deux allers-retours sur la table, l'écran opérateur montrait
+une enveloppe d'environ un demi-mètre alors que l'erreur réelle mesurée restait
+de quelques centimètres. Deux causes : l'incertitude de cap déclarée au coin
+(0,1 rad) ne diminuait jamais, puisqu'aucun contact sans capteur ne réduit
+l'enveloppe (ADR-022), et chaque mètre s'additionnait comme si l'erreur allait
+toujours dans le même sens. Une enveloppe aussi large n'informe plus personne.
+
+**Raisons.**
+- **Au départ, la séquence dispose de ce qui manque à un contact isolé.** Elle a
+  déclaré une enveloppe, l'a vue grandir, et a vérifié que les deux corrections
+  y tiennent. Un obstacle qui imiterait les deux bords à la fois, sur une table
+  préparée par l'opérateur, dans l'enveloppe déclarée, est l'hypothèse qu'elle
+  accepte. En match, un contact isolé reste régi par ADR-022.
+- **Déclarer une fois garé, pas contre le mur.** Une déclaration efface le
+  dernier contact, dont la navigation a besoin pour reculer droit avant de
+  pivoter.
+- **Une borne systématique reste une borne.** Sous le modèle d'erreur simulé,
+  `test_uncertainty.py` vérifie à chaque pas que l'erreur réelle reste dans
+  l'enveloppe, sur des allers-retours, des carrés, des parcours aléatoires avec
+  arrêts, avec ou sans recentrage, et sur les profils étalonné et pessimiste.
+  L'acceptance de la séquence de départ vérifie aussi, sur la vérité Gazebo, que
+  l'enveloppe serrée contient l'erreur réelle.
+
+**Alternatives rejetées.**
+- *Réduire seulement la dérive* : l'incertitude de cap héritée du coin continue
+  de dominer ; l'enveloppe ne perd qu'un tiers.
+- *Réduire l'enveloppe à chaque contact en match* : un PAMI ou un robot adverse
+  peuvent arrêter le robot ; c'est exactement ce qu'ADR-022 refuse.
+
+**On reviendrait dessus si** un capteur de contact réel (micro-rupteurs de
+pare-chocs) était ajouté : un contact confirmé pourrait alors réduire
+l'enveloppe à tout moment du match. Le futur HAL CAN publiera la borne issue de
+l'EKF du G474, pas ce modèle.
+
+---
+
+## ADR-029 — Cycle de match : `galileo_match`, source de permission et tirette HAL
+
+**Décision.** `galileo_match` est la seule autorité du cycle de match, de la
+couleur et du chrono. Il publie `match/state` (`MatchState`) et sert
+`match/set_side` (`SetMatchSide`), `match/arm`, `match/disarm` et `match/reset`
+(`std_srvs/Trigger`). Quatre états : `PREPARING` → `ARMED` → `RUNNING` →
+`FINISHED`, avec retour de `ARMED` à `PREPARING` par désarmement et de
+`FINISHED` à `PREPARING` par un nouveau match. Zéro est réservé (`UNKNOWN`).
+
+- **L'arrêt passe par les permissions existantes.** Le match est la source
+  `match` de `safety.required_permits` : il accorde le mouvement en
+  `PREPARING` et `RUNNING`, le refuse en `ARMED` (règle H.1 : plus de
+  mouvement jusqu'au départ) et en `FINISHED` (règle H.3).
+- **La tirette est une entrée HAL.** Le HAL publie `match_io/start_cord`
+  (`StartCord`), lue sur la carte match I/O en CAN, tenue en simulation par
+  `sim/start_cord` (`SimSetStartCord`), les mains de l'opérateur. Zéro est
+  réservé : une carte muette publie `UNKNOWN`, qui ne vaut jamais « tirée ».
+- **Départ** sur le seul passage `INSERTED` → `REMOVED` observé en `ARMED`.
+- **Armer** exige : HAL prêt, pas d'arrêt d'urgence, tirette insérée et
+  fraîche, pose valide et enveloppe de position au plus
+  `arming.max_position_bound` (3 cm provisoires). Seule une séquence de départ
+  réussie serre l'enveloppe sous ce seuil (ADR-028) : le match sait que le
+  robot est recalé sans connaître la séquence. Le cap n'est pas jugé, son
+  enveloppe grandit pendant l'attente. `arm_blockers` dit à l'écran ce qui
+  manque.
+- **Arrêt d'urgence** : sans effet en `ARMED`, le règlement tolère le BAU en
+  attendant le départ ; en `RUNNING`, il termine le match
+  (`END_EMERGENCY_STOP`), comme un BAU pressé par l'arbitre.
+- **Chrono en temps ROS** : en simulation, le robot joue 100 s simulées même
+  sous le temps réel. La durée réglementaire (100 s, règle H.2) vit dans
+  `field.yaml`.
+
+**Raisons.**
+- **Réutiliser l'inhibition du HAL** : elle est déjà expirante, par source et
+  testée. Une interruption invalide la trajectoire ; un match qui plante voit
+  ses accords expirer en moins d'une seconde et le robot s'arrête.
+- **La couleur a une seule autorité.** L'écran la règle, le match la détient,
+  la stratégie et la séquence de départ la lisent. L'interrupteur de couleur
+  de la carte match I/O (`STATE_COLOR`) est retiré du catalogue CAN : deux
+  sources pourraient se contredire.
+- **Juger « recalé » sur l'état public** évite de coupler le match à la
+  séquence de départ ou de lui faire orchestrer la préparation.
+
+**Écran (ADR-026 précisé).** Il règle la couleur par le match, arme avec la
+liste de ce qui bloque, affiche le temps restant et propose un nouveau match
+en `FINISHED`. Il est en lecture seule en `ARMED` et `RUNNING`, sauf l'arrêt
+logiciel. En simulation seulement, un bouton « Tirer la tirette » appelle
+`sim/start_cord` quand ce service répond ; sur le robot il n'existe pas, et
+aucun départ n'est jamais proposé à l'écran.
+
+**Alternatives rejetées.**
+- *Nouvelle primitive HAL de gel* : doublerait l'inhibition par permissions.
+- *Chrono en temps monotone* : en simulation lente, le robot perdrait du temps
+  de jeu que le vrai robot aurait.
+- *Le match lance la séquence de départ* : plus explicite, mais le match
+  deviendrait aussi l'orchestrateur de la préparation.
+
+**Enveloppe de démarrage.** Le HAL démarre en croyant la pose de départ
+configurée ; l'enveloppe qu'il publie alors vient du bringup
+(`start_pose.position_bound`, `start_pose.heading_bound`). La simulation qui
+pose le robot exactement à la pose de départ en répond (1 cm, 0,01 rad) ; une
+pose à la main près du coin la laisse inconnue (diagonale de table, π) jusqu'à
+la déclaration de la séquence. Sans cela, le match armerait un robot jamais
+recalé, qui se croirait à 1 cm près ailleurs que là où il est.
+
+**Hors périmètre.** Couper les actionneurs en fin de match (Phase 5) : le HAL
+appliquera la même permission. Le HAL CAN devra publier `StartCord` avec la
+même sémantique (Phase 4).
+
+---
+
+## ADR-030 — Moteur de stratégie v1 : `galileo_strategy`
+
+**Décision.** `galileo_strategy` réalise ADR-006 : un nœud C++ qui joue un
+arbre BehaviorTree.CPP (v4) choisi par thème, pendant le match seulement.
+
+- **Un thème est un dossier** `themes/<thème>/` : `tree.xml` dit *quoi faire*,
+  `points.yaml` dit *où*, côté jaune seulement. `galileo_config` génère le bleu
+  avec `field.mirror` et ajoute `start`, la pose de départ de `field.yaml` ; le
+  moteur reçoit les deux côtés déjà prêts. Aucune coordonnée dans l'XML.
+- **Feuilles v1, génériques** : `NavigateTo(target)`, `Wait(seconds)`,
+  `TimeRemainingAbove(seconds)`, `IsSide(side)`. Elles ne connaissent qu'une
+  interface `Robot` ; le nœud ROS l'implémente, les tests la simulent.
+- **Cycle** : l'arbre est créé au passage en `RUNNING`, avec la couleur du
+  match, tické à 10 Hz sur le fil unique du nœud, et arrêté hors de `RUNNING`.
+  Un arbre terminé avant la fin laisse le robot immobile jusqu'à la fin.
+- **Échec explicite au démarrage** : un arbre mal formé ou un lieu inconnu
+  arrête le bringup, jamais le robot en plein match.
+
+**Raisons.**
+- **La symétrie reste à un seul endroit.** Un moteur C++ ne peut pas appeler
+  `galileo_config` ; lui faire recevoir des lieux déjà miroités évite une
+  seconde implémentation.
+- **Le thème 2027 se réécrit sans toucher au moteur** : un XML et un YAML, que
+  des tests valident (chargement par le vrai moteur, lieux connus et sur la
+  table).
+- **Aucune responsabilité de sûreté** : le match fige le robot par sa
+  permission (ADR-029), la navigation borne chaque route. Le moteur peut
+  planter sans rien débloquer ; le bringup s'arrête pour le signaler.
+- **`NavigateTo` échoue sur tout sauf un succès confirmé** (ADR-023) :
+  blocage, refus, préemption future et résultat vide sont des échecs que
+  l'arbre traite par ses replis. Dans l'arbre qu'écrit l'éditeur, chaque étape
+  du tour est sous un `ForceSuccess` : une étape ratée (un adversaire sur le
+  chemin) est sautée et le tour continue, au lieu de renvoyer le robot à la
+  base dès le premier échec. Seule la marge de temps arrête le tour.
+
+**Choix du thème à l'écran.** Le bringup fournit tous les thèmes installés ;
+le moteur les valide tous au démarrage, publie `strategy/state`
+(`StrategyState` : thèmes offerts, thème joué) et sert `strategy/select`
+(`SelectStrategy`), accepté seulement en `PREPARING`, comme la couleur. Il
+reste la seule autorité du thème ; `strategy_theme` ne fixe que le thème
+initial. L'écran opérateur propose la liste et la fige une fois armé.
+`StrategyState` porte aussi la géométrie du thème choisi : lieux jaunes et
+bleus (miroir de `galileo_config`) et lieux visés par l'arbre dans l'ordre de
+parcours. L'écran la superpose à sa carte sur demande, sans lire les fichiers
+du thème (ADR-026).
+
+**Reportés.** Recalage en match (réalisé par ADR-032 ; feuille `Recalibrate`, qui devra gérer sa
+lease), actionneurs (réalisés par ADR-033), adversaires (réalisés par ADR-038). L'arbre de
+démonstration n'a aucune action de jeu : un tour de trois lieux, puis retour
+dans la salle du trône avant la fin (règle E.3).
+
+## ADR-031 — Séquences : sous-arbres réutilisables, mis au point seuls
+
+**Décision.** Une action de jeu qui revient (prendre des blocs, les déposer,
+se recaler) s'écrit **une fois**, comme une *séquence* : un sous-arbre
+BehaviorTree.CPP nommé, rangé dans `themes/<thème>/sequences/*.xml`.
+
+- **Paramètres = lieux.** Une séquence déclare ses paramètres dans le
+  `<TreeNodesModel>` standard (`<SubTree ID="…"><input_port name="place"/>`) et
+  les lit en `{place}`. Chaque paramètre reçoit un lieu nommé du thème ; rien
+  d'autre pour l'instant (pas de nombre saisi à l'écran).
+- **`tree.xml` l'appelle** par `<SubTree ID="PickBlocks" place="stock_2"/>`.
+- **Une séquence ne reprend pas ses échecs** : elle échoue dès qu'une feuille
+  échoue, et `tree.xml` décide des replis. Les séquences restent simples et
+  toutes les décisions de match restent lisibles au même endroit.
+- **Validée au démarrage, comme l'arbre** (`Playbook`) : chaque séquence est
+  construite seule, chaque paramètre remplacé par un lieu connu ; un lieu
+  inconnu, un paramètre lu sans être déclaré, un paramètre que l'arbre
+  n'envoie pas, deux séquences du même nom arrêtent le bringup. La route
+  affichée à l'écran suit les lieux passés aux séquences.
+- **Mise au point seule** : l'action `strategy/run_sequence` (`RunSequence`)
+  joue une séquence du thème choisi avec ses lieux, **seulement en
+  `PREPARING`**, avec la couleur du match ; le temps restant y vaut la durée
+  entière du match. Le moteur répond toujours par un résultat : `REFUSED`
+  (hors préparation, séquence ou lieu inconnu, paramètre manquant ou en trop,
+  autre séquence en cours), `FAILED`, `CANCELED`, ou `INTERRUPTED` si le match
+  quitte la préparation ; zéro réservé (ADR-023). Le thème ne change pas
+  pendant qu'une séquence joue. `StrategyState` liste les séquences du thème
+  et leurs paramètres pour l'écran.
+
+**Raisons.**
+- **Aucun concept nouveau dans le moteur** : BehaviorTree.CPP sait déjà
+  appeler un sous-arbre avec des ports ; le format reste lisible par Groot2.
+- **On teste une fois, on réutilise** : la même séquence tourne sur la table
+  pendant la préparation et dans le match, avec les mêmes feuilles.
+- **Pas de nouvelle autorité de mouvement** : une séquence jouée seule passe
+  par les mêmes feuilles, donc par la navigation et la permission `match`
+  (ADR-029) ; armer l'interrompt.
+
+**Suite prévue.** Petits mouvements et recalage en match relayés par
+`galileo_navigation`, seul détenteur de la lease (feuilles `Translate`,
+`Rotate`, `Recalibrate` ; lieux de recalage portant leur mur, miroité par
+`galileo_config`) ; actionneurs par nom et positions nommées de `robot.yaml`,
+en boucle ouverte ou fermée, refusés armé et après la fin ; pages Séquences et
+Actionneurs sur l'écran opérateur ; séquences dans l'éditeur.
+
+**Amendement (septembre 2026) : séquences dans l'éditeur.**
+`galileo_strategy_editor` écrit et appelle les séquences sans passer par
+Groot2. Une séquence y est une **liste ordonnée d'actions** : aller à,
+attendre, avancer ou reculer, tourner, se recaler, bouger un actionneur. Une
+action peut se faire **en même temps que la précédente** : ces actions
+s'écrivent sous un `Parallel` qui réussit quand toutes ont réussi et échoue dès
+que l'une échoue. Chaque séquence a ses paramètres (des lieux, lus en
+`{nom}`) et une description, écrite en commentaire. Elle est enregistrée dans
+son propre fichier, `sequences/<nom_en_minuscules>.xml`.
+
+- **Réécriture.** L'éditeur ne réécrit que les fichiers qui ont cette forme.
+  Tout autre fichier, écrit à la main, reste tel quel : ses séquences restent
+  appelables, avec une durée inconnue.
+- **Appels depuis le plan.** Le plan de match appelle une séquence par
+  `<SubTree ID="…" lieu="…"/>`, un lieu par paramètre.
+- **Refus à l'enregistrement.** L'enregistrement refuse ce que le moteur
+  refuserait au démarrage :
+  - lieu, paramètre, actionneur ou position inconnus ;
+  - recalage depuis un lieu sans mur ;
+  - appel qui ne donne pas exactement les paramètres attendus.
+
+  Il refuse aussi deux déplacements en même temps, car la navigation n'en tient
+  qu'un et le second remplacerait le premier.
+- **Durée estimée.** La barre de temps compte chaque action : trajets aux
+  limites de vitesse, courses des actionneurs depuis leur position connue (tirée
+  de `robot.yaml`), 3 s d'accostage par recalage. Des actions faites ensemble
+  durent autant que la plus longue.
+- **Fichiers du thème démo.** Ce sont les sorties de l'éditeur : les tests
+  vérifient qu'il les relit et les réécrit à l'identique. Un fichier écrit par
+  l'éditeur est donc un fichier que le moteur charge.
+
+## ADR-032 — Petits mouvements et recalage en match pour les séquences
+
+**Décision.** Trois feuilles de plus pour écrire des séquences (ADR-031) :
+`Translate distance="…"`, `Rotate angle="…"` et `Recalibrate target="…"`.
+
+- **Petits mouvements relayés par la navigation.** `navigation/translate`
+  (`NavigateTranslate`) et `navigation/rotate` (`NavigateRotate`) passent par
+  la même lease, la même admission (un mouvement à la fois, rien après une
+  faute non réconciliée) et la même réconciliation que les routes. Une
+  translation est refusée si son arrivée ne laisse plus pivoter le robot ; une
+  rotation recule d'abord droit d'un mur qui vient d'être touché, comme une
+  route. La stratégie ne voit jamais le HAL.
+- **Angles écrits pour le jaune.** Les lieux arrivent miroités de
+  `galileo_config` ; un angle relatif est la seule grandeur que le moteur
+  miroite lui-même : le bleu, image par réflexion, tourne dans l'autre sens.
+- **Lieux de recalage.** Un lieu de `points.yaml` peut porter `wall:
+  north|south|east|west`, le bord à accoster depuis ce lieu. `galileo_config`
+  miroite le bord avec le lieu (est ↔ ouest) et vérifie que le lieu est dans
+  la plage d'accostage de `field.yaml`. Le moteur refuse au démarrage un
+  `Recalibrate` depuis un lieu sans bord ; pour un paramètre de séquence, la
+  vérification a lieu là où le lieu est donné (appel dans `tree.xml`, ou
+  `run_sequence`).
+- **Recalage orchestré par `galileo_localization`**, pas par la navigation :
+  l'action `localization/recalibrate` (`RecalibrateAt`) rejoint le point
+  d'approche par la navigation, accoste sous sa propre lease, puis **juge le
+  contact avec la règle de la séquence de départ** (la correction doit tenir
+  dans l'enveloppe publiée juste avant, plus les marges). En match, le cap a
+  dérivé depuis le départ : c'est l'enveloppe de cap, pas l'accord entre deux
+  bords, qui borne sa correction.
+- **Un contact incohérent est annulé.** Le HAL a déjà appliqué la correction ;
+  la localisation redéclare (`InitializePose`) la pose que l'ancienne
+  correction donnerait maintenant, avec une enveloppe au moins aussi large que
+  celles d'avant et d'après le contact, puis répond
+  `CALIBRATION_INCONSISTENT`. L'arbre décide de la suite.
+
+**Raisons.**
+- **En match, un PAMI ou le robot adverse peuvent arrêter l'accostage.** Le
+  HAL accepte tout arrêt plausible dans sa fenêtre (0,18 m en simulation) ;
+  sans jugement, la suite du match partirait d'une pose fausse sans que
+  personne ne le signale. ADR-021 interdit à la navigation de juger un
+  recalage ; la localisation sait déjà le faire (ADR-025).
+- **Annuler plutôt que signaler seulement** : la pose d'avant, avec une
+  enveloppe élargie, reste vraie ; la pose corrigée à tort ne l'est pas.
+- **Un seul client de mouvement pour la stratégie** : la navigation, qui
+  possède déjà lease, bornes et réconciliation ; la localisation prend la
+  lease comme pendant la séquence de départ, jamais en même temps.
+
+**Limites connues.** Un contact annulé laisse le robot contre l'obstacle, sa
+dernière position de contact oubliée par la redéclaration : la route suivante
+pivote sans recul préalable. Un recalage en match ne resserre jamais
+l'enveloppe (ADR-028) : avant d'armer, seule la séquence de départ le fait.
+
+**Acceptation Gazebo.** La séquence `WallRecalibration` du thème towers accoste le bord
+ouest, recule, fait demi-tour et rentre ; un mât posé à 2 cm du mur arrête un
+accostage 10 cm trop tôt, le contact est jugé incohérent et l'estimation
+restaurée reste à moins de 5 cm de la vérité.
+
+## ADR-033 — Actionneurs nommés, en boucle ouverte ou fermée
+
+**Décision.** Les actionneurs se déclarent dans `robot.yaml` et se pilotent par
+leur nom, avec l'action `actuators/move` (`MoveActuator`) servie par le HAL.
+Elle remplace `SetActuator`, réservé et jamais servi.
+
+- **Déclaration.** Chaque actionneur a ses bornes (`min`, `max`, dans son
+  unité : rad pour un servo, 0/1 pour une pompe), sa vitesse, sa position
+  initiale et des **positions nommées** (`up`, `down`, `suction`…).
+  `feedback: true` dit que la carte mesure la position (boucle fermée) et
+  exige une `tolerance` ; `feedback: false` qu'on ne connaît que la commande
+  (boucle ouverte). `galileo_config` valide et génère les paramètres pour le
+  HAL et le moteur de stratégie.
+- **Résultat honnête.** Boucle fermée : `REACHED` quand la mesure entre dans la
+  tolérance, `BLOCKED` si elle n'y est pas après une fois et demie la course
+  plus 0,5 s ; l'actionneur reste alors là où il est. Boucle ouverte :
+  `COMMANDED` une fois la course écoulée, sans prétendre rien mesurer. Zéro
+  reste réservé (ADR-023).
+- **Même permission que le mouvement, sans lease.** Refusé quand le HAL
+  n'accorde plus le mouvement (armé, match fini, arrêt d'urgence, ADR-029) ;
+  interrompu (`INTERRUPTED`) si la permission tombe en route. Un actionneur
+  bouge pendant que le robot roule : pas de lease. Un nouveau goal sur le même
+  actionneur remplace le précédent (`PREEMPTED`).
+- **Goal par position nommée ou par valeur.** Les arbres n'utilisent que les
+  positions nommées ; une valeur brute, bornée par `min`/`max`, sert à régler
+  les positions depuis l'écran (incrément suivant), valeurs recopiées ensuite
+  à la main dans `robot.yaml`.
+- **Feuille `MoveActuator actuator="…" position="…"`.** Succès sur `REACHED`
+  ou `COMMANDED`, échec sinon ; stoppée, elle annule son seul actionneur. Elle
+  laisse le mouvement tranquille : sous un `Parallel`, le robot roule et lève
+  son bras en même temps. Actionneur et position sont des littéraux (un
+  paramètre de séquence est un lieu, ADR-031), vérifiés au démarrage contre
+  `robot.yaml`.
+- **État publié.** Le HAL publie tous les actionneurs sur `actuators/state`
+  (`ActuatorStates`) à 10 Hz : valeur mesurée ou commandée, et laquelle. Un
+  topic muet veut dire carte ou HAL absents.
+- **Simulation en état seulement.** Le nœud `sim_actuators` de
+  `galileo_hal_sim` fait avancer chaque mécanisme à sa vitesse et lit la
+  permission dans le `hal/status` du HAL (périmé au-delà de 0,5 s : refus).
+  Rien n'est dessiné ni simulé physiquement dans Gazebo. Depuis ADR-034, la
+  permission et les verdicts sont servis par `galileo_hal_core` ; le sim ne
+  fournit que les mécanismes.
+- **Réglage à l'écran.** La page Actionneurs de l'écran opérateur (ADR-026)
+  envoie les positions nommées et ajuste pas à pas ; les valeurs trouvées se
+  recopient à la main dans `robot.yaml`.
+
+**Raisons.**
+- **Le thème 2027 est inconnu** : des noms et des positions nommées suffisent
+  à écrire des séquences maintenant ; les vrais mécanismes remplaceront les
+  deux actionneurs **provisoires** (`arm`, servo mesuré ; `vacuum`, pompe
+  sans capteur) sans toucher aux arbres qui gardent les mêmes noms.
+- **Boucle fermée ou non n'est pas encore tranché** : le contrat couvre les
+  deux, et le résultat dit lequel a été obtenu plutôt que de faire passer une
+  commande pour une mesure.
+- **Règles H.1 et fin de match** : un actionneur est un mouvement du robot ;
+  réutiliser la permission du HAL évite une seconde autorité.
+- **Une action plutôt qu'un service** : un mouvement prend du temps, se suit,
+  s'annule et se remplace.
+
+**Limites connues.** Interrompue, une commande en boucle ouverte déjà partie
+est exécutée par la carte : seule une position mesurée peut être tenue. Couper
+les actionneurs (pompe relâchée) en fin de match reste à la carte et au HAL
+CAN. `SetLeds` reste réservé (ADR-013).
+
+**Acceptation Gazebo.** Positions nommées atteintes (`REACHED`) et pompe
+commandée (`COMMANDED`) ; valeur hors bornes, position ou actionneur inconnus
+refusés ; un second goal préempte le premier ; arrêt d'urgence en route :
+`INTERRUPTED`, puis refus ; armé : refus, désarmé : de nouveau permis ; la
+séquence `TakeStone` du thème towers roule vers une carrière en levant le bras,
+descend, aspire et remonte (d'abord `PickUp`, remplacée par le scénario de
+l'ADR-040).
+
+---
+
+## ADR-034 — Un seul cœur de HAL, des backends qui ne sont que des cartes
+
+**Décision.** Le contrat HAL est servi **une seule fois**, par
+`galileo_hal_core` : serveurs d'action, lease et permissions, admission,
+supervision d'un mouvement (annulation, e-stop, fraîcheur, échéance), pose
+publique REP-105, statut, diagnostics, déclaration de pose, et
+`actuators/move` avec ses verdicts. Un backend n'implémente que deux
+frontières, taillées sur les cartes :
+
+- `MotionBackend`, la carte moteurs : une estimation cohérente (pose locale,
+  correction, révision, enveloppe, contact), un mouvement exécuté pas à pas
+  jusqu'à son `Outcome`, une autorisation de rouler **expirante** (`grant`),
+  une déclaration de pose, et ses propres limites d'admission (portée
+  d'accostage, ADR-018) ;
+- `Mechanisms`, la carte actionneurs : commander une cible, mesurer.
+
+`galileo_hal_sim` émule ces cartes sur Gazebo ; `galileo_hal_can` les pilotera
+en SocketCAN. Un faux backend en processus teste le cœur sans simulateur.
+
+**Contexte.** `HalSim` (1 300 lignes) mêlait le contrat et Gazebo, et le nœud
+des actionneurs simulés portait aussi la permission et les verdicts. Le HAL
+CAN aurait dû tout recopier ou tout réécrire : deux comportements qui
+divergent sans que rien ne le voie, précisément ce que la convention « une
+implémentation, une seule » interdit.
+
+**Raisons.**
+- **Le contrat ne peut plus diverger entre sim et réel** : il n'existe qu'une
+  fois. Les tests boîte noire vérifient ce qui reste propre à chaque carte.
+- **La frontière est la spécification du catalogue CAN.** Ce qu'elle transporte
+  (estimation datée et révisée, mouvement et issue, autorisation expirante,
+  déclaration, cible et mesure d'actionneur) est ce que les trames devront
+  porter ; le firmware sait ce qu'il doit fournir avant qu'on écrive une trame.
+- **ADR-015 respecté** : `grant` porte une échéance monotone que la carte doit
+  appliquer seule ; le Pi ne ferme aucune boucle, il autorise.
+- **Un second backend, même factice, garde la frontière honnête** : si le cœur
+  ne tournait que sur Gazebo, rien n'empêcherait une dépendance cachée à la
+  simulation.
+
+**Alternatives rejetées.**
+- *Écrire `galileo_hal_can` en copiant `HalSim`* : rapide, puis deux contrats.
+- *Une frontière au niveau vitesse (`cmd_vel` privé)* : contredit ADR-015,
+  le PID trois temps et la détection de blocage vivent sur le G474.
+- *Mettre tout l'accostage dans le cœur* : le profil appartient à la carte
+  (ADR-018) ; le cœur ne vérifie que ce que la table configure (zone
+  d'accostage, dégagement de rotation).
+
+**Conséquences.** Le point d'entrée `wait_ready` vient de `galileo_hal_core`.
+Les noms de nœuds, topics, paramètres et `hal_sim.yaml` sont inchangés. Une
+nouvelle primitive de mouvement ajoute un type `Motion` au cœur et son
+exécution dans **chaque** backend.
+
+---
+
+## ADR-035 — L'arbre sait pourquoi un mouvement a échoué
+
+**Décision.** Chaque feuille de mouvement (`NavigateTo`, `Translate`,
+`Rotate`, `Recalibrate`) et `MoveActuator` écrit en finissant, sur son port
+de sortie `reason`, un mot parmi un vocabulaire court :
+
+| Mot | Sens pour la stratégie | Codes lus |
+|---|---|---|
+| `none` | Réussi | `SUCCEEDED` confirmé par le statut ROS ; `REACHED`, `COMMANDED` |
+| `blocked` | Quelque chose barre le chemin : attendre, réessayer ou aller ailleurs | `BLOCKED`, `PREEMPTED`, `CONTACT_UNCONFIRMED`, `CALIBRATION_INCONSISTENT` ; actionneur `BLOCKED` |
+| `timeout` | Plus long que son budget | `TIMEOUT` |
+| `refused` | N'a pas pu partir : lieu inconnu, serveur absent, goal rejeté, aucun trajet | `HAL_REJECTED`, `NO_ROUTE` (ADR-041), goal non envoyé ou rejeté ; actionneur `REFUSED` |
+| `stopped` | Arrêté par le match, l'arrêt d'urgence ou un ordre plus récent | `CANCELED`, `ESTOPPED`, `AUTHORITY_LOST` ; actionneur `INTERRUPTED`, `PREEMPTED`, `CANCELED` |
+| `lost` | Le robot n'est pas où il croit : se recaler d'abord | `NO_CONTACT` |
+| `fault` | Quelque chose sous la stratégie a cassé | tout le reste, `UNKNOWN` d'abord, et un succès que le statut ROS contredit |
+
+Sans remappage, le mot va dans l'entrée `{@failure}` du blackboard **racine** :
+un échec dans une séquence (sous-arbre) atteint l'arbre qui l'appelle. La
+condition `FailedBecause reason="blocked"` réussit si le dernier mouvement a
+échoué pour cette raison ; elle échoue si rien n'a encore bougé ou si le
+dernier mouvement a réussi. Une raison mal orthographiée arrête le chargement
+de l'arbre, comme un lieu inconnu. Le nœud ROS journalise chaque échec avec
+son mot et le détail du HAL.
+
+**Raisons.**
+- **L'arbre ne peut pas choisir sans cause** : attendre qu'un adversaire passe
+  n'a de sens que pour `blocked` ; réessayer un lieu `refused` échouera encore.
+- **Un vocabulaire de décision, pas de transport** : les 17 codes de
+  `MotionOutcome` décrivent qui a échoué dans la pile ; un auteur de thème
+  n'en exploite que quelques cas, et `ODOM_STALE` ou `TRANSPORT_LOST` ne
+  changent pas sa décision. La table vit en un seul endroit
+  (`galileo_strategy/failures.cpp`), testée code par code.
+- **Une condition nommée plutôt qu'un script** : l'éditeur pourra l'écrire, et
+  le chargement la vérifie ; une comparaison de chaînes dans un script BT se
+  tromperait en silence.
+
+**Alternatives rejetées.** *Exposer le code brut* : l'arbre dépendrait de la
+numérotation de `MotionOutcome`. *Une feuille « réessayer si bloqué »* : fige
+une seule politique, alors que `Fallback` + `FailedBecause` + `Wait` exprime
+attendre, réessayer ou abandonner.
+
+**Limite.** Levée par ADR-038 : un adversaire vu par le LiDAR arrête le robot
+avant contact, avec `PREEMPTED`, lu `blocked` comme un blocage mécanique.
+
+---
+
+## ADR-036 — Des étapes qui décident, et une mémoire du match
+
+**Décision.** Une étape du plan écrit par l'éditeur porte des **décisions**
+facultatives, chacune rendue en BehaviorTree.CPP standard :
+
+| Décision | XML écrit |
+|---|---|
+| ne commencer que s'il reste plus de X s | `TimeRemainingAbove` en tête d'une `Sequence` |
+| ne jouer que si des drapeaux sont levés / baissés | `FlagIs flag="…" [value="false"]` en tête |
+| bloquée : réessayer N fois (N ≤ 3) après W s | `Fallback` : l'action, puis N fois `Sequence(FailedBecause blocked, Wait W, action)` |
+| sinon, jouer une autre étape | dernier enfant du `Fallback` |
+| en cas de réussite, lever / baisser des drapeaux | `SetFlag flag="…" [value="false"]` en fin de `Sequence` |
+
+L'étape reste sous son `ForceSuccess` : ne pas jouer ou échouer quand même la
+fait sauter, sans arrêter le tour (ADR-030). Une étape de remplacement ne
+décide rien elle-même.
+
+La **mémoire du match** est un jeu de drapeaux booléens nommés, sur le
+blackboard **racine** (`flag_<nom>`) : `SetFlag` les écrit, `FlagIs` les lit,
+un drapeau jamais levé vaut baissé. Une séquence lève un drapeau pour dire à
+l'arbre ce qu'elle a accompli (`holding` après une prise). Au démarrage, lire
+un drapeau que rien n'écrit (arbre ou séquence) arrête le bringup, comme un
+lieu inconnu. L'éditeur relit exactement ce qu'il écrit ; toute autre forme
+reste un arbre écrit à la main, retouché dans Groot2.
+
+**Raisons.**
+- **La stratégie doit choisir sans que l'équipe quitte l'éditeur** : sauter un
+  stock déjà pris, changer d'ordre selon le temps restant, ne déposer que si
+  l'on tient quelque chose, attendre qu'un adversaire passe. Chacun de ces
+  choix est une décision par étape ; aucun ne demande un éditeur d'arbre
+  général.
+- **Des nœuds nommés plutôt que des scripts** : `FlagIs`, `SetFlag`,
+  `FailedBecause` sont vérifiés au chargement ; une expression de script BT
+  mal orthographiée échouerait en silence ou en plein match.
+- **Des booléens suffisent** : ce qui est fait, ce que le robot tient. Un
+  compteur (points, niveau) viendra s'il manque au thème 2027.
+
+**Alternatives rejetées.** *Un `plan.yaml` source que l'éditeur compile en
+XML* : deux sources de vérité pour un même arbre. *Des scripts BT
+(`_skipIf`, `Script`)* : puissants mais invérifiables au démarrage, et
+illisibles pour l'écran de l'éditeur. *Un nœud « réessayer si bloqué »* :
+figerait une politique que `Fallback` + `FailedBecause` exprime déjà.
+
+**Limites.** Les paramètres d'une séquence restent des lieux ; une valeur
+numérique (niveau, nombre) passe aujourd'hui par une position nommée
+d'actionneur ou une séquence dédiée. La barre de temps suppose que tout
+réussit au premier essai. La route de l'écran opérateur montre une seule fois
+un lieu réessayé.
+
+
+---
+
+## ADR-037 — Commandes de stratégie identifiées et arrêt confirmé
+
+**Décision.** Chaque feuille de mouvement ou d'actionneur possède une opération
+qui conserve son propre résultat et sa propre annulation. Le client C++ partage
+un seul cycle de vie pour toutes les actions : envoi, acceptation, résultat,
+annulation et confirmation terminale. Les budgets d'acceptation, de résultat et
+d'arrêt utilisent l'horloge monotone et sont configurés dans `strategy.yaml`.
+
+Une ressource est soit le déplacement du robot, soit un actionneur nommé. Deux
+branches parallèles susceptibles de commander la même ressource sont refusées
+au chargement du thème, y compris à travers les sous-arbres. Le client refuse
+également une commande concurrente à l'exécution. Une commande suivant une
+annulation peut attendre la confirmation terminale de sa devancière ; elle
+n'est pas envoyée avant cette confirmation.
+
+`RunSequence` attend la terminaison de ses enfants avant d'annoncer une
+annulation ou une fin. Si le budget d'arrêt expire, il répond `FAILED` avec un
+arrêt non confirmé ; la ressource reste indisponible. Une réponse tardive peut
+réconcilier cet arrêt, mais ne réécrit jamais le verdict déjà communiqué. Une
+acceptation tardive déclenche encore l'annulation du goal accepté. Sans réponse
+terminale, il faut rétablir le transport et confirmer l'arrêt ou redémarrer la
+pile ; relancer simplement une séquence ne libère pas la ressource.
+
+**Raisons.** Un état global par actionneur confondait le résultat de deux
+commandes. Une demande d'annulation acquittée ne prouve pas que le robot a fini
+de s'arrêter. Les mêmes garanties doivent s'appliquer aux déplacements et aux
+actionneurs, sans dépendre de l'ordre des callbacks ni d'une horloge simulée.
+
+**Alternatives rejetées.** Remplacer silencieusement la commande précédente ;
+libérer une ressource après un délai sans résultat terminal ; suivre chaque
+transport avec une copie différente de la logique d'annulation.
+
+**Éditeur et validation.** Le XML reste la source du comportement. L'éditeur
+ne réécrit un arbre ou une séquence que si le document complet correspond à ce
+que son modèle peut générer : éléments, attributs, ordre et commentaires
+internes. Toute extension non représentée reste en lecture seule. Les anciens
+arbres dont les échecs n'étaient pas ignorés ne sont pas migrés silencieusement.
+Avant d'enregistrer, une copie temporaire du thème complet passe par le même
+`Playbook` C++ que le robot (`strategy --validate-only`). Les vérifications Python
+servent aux diagnostics immédiats ; le moteur décide de la validité finale,
+y compris pour les XML conservés tels quels. Un refus ou une validation
+indisponible laisse les fichiers sources inchangés.
+
+---
+
+## ADR-038 — Perception : la permission de rouler vers un obstacle
+
+**Décision.** `galileo_perception` lit le `scan` public, l'odométrie et la pose
+table, et fait deux choses :
+
+- **publier `perception/obstacles`** (`Obstacles`) : les retours du dernier tour,
+  sur la table seulement, groupés en obstacles (centre et rayon en repère
+  table) ;
+- **tenir la source de permission `perception`** du HAL (ADR-022). Elle est
+  retirée tant que le robot **roule vers** un retour situé dans le couloir de
+  son châssis, plus proche que sa distance d'arrêt
+  `base + v × réaction + v² / (2 × décélération)` (`perception.yaml`), ou tourne
+  sur place avec un retour dans son cercle balayé. Un robot à l'arrêt n'est
+  jamais retenu : il peut toujours s'éloigner. Une fois retirée, la permission
+  ne revient qu'une fois le robot arrêté.
+
+Le HAL requiert désormais `match` **et** `perception`. Un mouvement que la
+perception interrompt se termine `PREEMPTED` (`MotionAuthority.interrupted_by`),
+propagé tel quel par la navigation et lu `blocked` par l'arbre (ADR-035) : les
+décisions d'ADR-036 (réessayer après W s, sinon ailleurs) s'appliquent sans rien
+de nouveau. La navigation attend au plus `admission_wait` (1 s) une autorité
+refusée avant de répondre `HAL_REJECTED`, pour que l'étape qui suit une
+préemption ne soit pas refusée pendant le freinage. Les actionneurs ignorent un
+refus venu de la seule perception : elle garde la base, pas un mécanisme.
+
+**Sûreté par défaut.** Scan plus vieux que 0,35 s, odométrie plus vieille que
+0,25 s ou perception arrêtée (permission expirée en 0,4 s) : plus rien ne roule.
+Les retours hors table ne comptent que si la pose est connue à 10 cm près ;
+sinon tout ce que voit le LiDAR compte, public compris. Les points sont tenus
+dans le repère `odom`, continu : un robot qui avance entre deux tours ne se
+rapproche pas d'un obstacle figé à la distance du tour précédent.
+
+**Simulation.** Le `gpu_lidar` de Gazebo suspend la physique pendant son rendu
+logiciel (voir l'état du projet) : la perception ne pouvait pas rouler avec.
+`galileo_sim_opponents` pose des adversaires (cylindres) dans Gazebo sur
+`sim/opponents` (`PoseArray`) et **calcule** le `scan` par lancer de rayons
+contre eux, depuis la vérité terrain et le montage de `robot.yaml`, avec le
+bruit de la fiche technique. C'est le défaut (`lidar:=computed`) ;
+`lidar:=rendered` garde le capteur rendu, qui voit tous les modèles.
+
+**Raisons.**
+- **La permission existait pour cela** (ADR-022) : un seul chemin d'arrêt, déjà
+  borné, déjà testé, au lieu d'un canal de préemption parallèle.
+- **Juger le mouvement réel, pas l'intention** : la vitesse mesurée dit où va
+  le robot, quelle que soit la couche qui l'a commandé (navigation, séquence de
+  départ, recalage).
+- **Un résultat qui dit pourquoi** : `PREEMPTED` distingue « quelqu'un devant »
+  d'un match fini ou d'un arrêt d'urgence (`AUTHORITY_LOST`, `stopped`).
+
+**Alternatives rejetées.** *Arrêter dans la navigation* : la séquence de départ
+et le recalage ne passent pas par elle. *Retirer la permission tant qu'un
+obstacle est proche, même à l'arrêt* : le robot ne pourrait plus s'en éloigner.
+*Transmettre au HAL la direction du mouvement demandé* : élargit le contrat
+alors que la vitesse mesurée suffit. *Rendre le LiDAR plus rarement* : chaque
+rendu gèle quand même la physique.
+
+**Limites.** Un robot relancé vers un obstacle immobile repart, puis s'arrête
+de nouveau un peu plus près, jamais en deçà d'environ `base_distance` : les
+réessais de l'arbre sont bornés (ADR-036). Aucun contournement : la route reste
+une ligne droite. Le scan calculé ne voit que les adversaires simulés, pas les
+éléments de jeu ni les modèles posés par un test. Distance d'arrêt, latence du
+pilote et freinage réels restent à mesurer sur le robot. Le bringup robot
+devra lancer le pilote LiDAR et la perception.
+
+
+## ADR-039 — Carte initiale du jeu dans la configuration, rendu partagé
+
+**Décision.** La section `game_map` de `field.yaml` v3 décrit des zones peintes
+(rectangles orientés, cercles, polygones) et l'implantation nominale des pierres.
+Le modèle immuable de `galileo_config` développe la symétrie et valide formes,
+sources, identifiants et absence de chevauchement physique initial. La salle du
+trône réutilise `start_zone`. Les dimensions écrites priment sur le dessin de la
+bêta ; tout relevé de grille ou hypothèse de placement est identifié comme tel.
+
+**Affichage.** Un SVG métrique transparent produit sans ROS ni Qt par la
+bibliothèque est rendu dans l'éditeur et l'écran opérateur. Les deux interfaces
+partagent ainsi le tracé, sans importer l'autre paquet métier ni introduire un
+nouveau nœud. Le plan initial de l'écran est optionnel et limité à la page Carte.
+
+**Portée.** Un rôle de zone n'implique ni collision ni interdiction. Les pierres
+sont des positions initiales, jamais des observations en match. Navigation,
+collisions Gazebo et suivi des objets seront intégrés séparément sur cette base.
+
+**Alternatives écartées.** Extraire les obstacles du JPEG confond marquages et
+volumes physiques. Recopier des coordonnées dans chaque vue crée plusieurs
+sources de vérité. Donner directement les poses réelles de Gazebo à la stratégie
+rendrait la simulation plus informée que le robot. Créer un service ROS pour une
+configuration immuable ajoute une dépendance d'exécution sans besoin actuel.
+
+**Vérification et limites.** Voir la [référence de carte](../reference/field-map.md),
+notamment les écarts texte/plan et les placements de pierres encore nominaux.
+
+## ADR-040 — Les lieux d'un thème portent le nom des éléments de la carte
+
+**Décision.** Un lieu de `points.yaml` qui sert un élément de `game_map` le
+déclare par `at:` (nom côté jaune : `tower_south`, `quarry_center_south`…) et
+porte son nom, seul ou suivi d'un suffixe (`wall_front_gate`). Le même nom
+désigne l'élément miroité pour le bleu. `galileo_config` refuse au chargement
+un élément inconnu de la carte ou un lieu qui n'en porte pas le nom : renommer
+un élément de la carte casse visiblement les thèmes qui le servent au lieu de
+les laisser dériver. Un simple point de passage reste libre et sans `at`.
+
+**Éditeur.** Un lieu posé sur un élément en prend le nom et le lien (le plus
+petit élément sous le point : la salle du trône plutôt que la cour). La colonne
+« Élément de la carte » montre, change ou retire le lien, avec annulation.
+
+**Portée.** Le lien nomme, il ne contraint pas la pose : l'approche dépend du
+mécanisme, pas encore défini, et aucune portée n'est inventée. Il ne devient
+pas un paramètre ROS : le moteur joue des lieux, comme avant. `points.yaml`
+reste au schéma 2, le champ étant optionnel.
+
+**Alternatives écartées.** Déduire l'élément du seul nom est ambigu
+(`tower_south_front` serait aussi `tower_south` + suffixe). Nommer les lieux
+comme les éléments sans lien vérifié reviendrait à une convention sans contrôle.
+Rattacher la pose à l'élément par un décalage calculé exigerait un mécanisme
+qui n'existe pas encore.
+
+## ADR-041 — Les pierres initiales sont des obstacles, pour la navigation et Gazebo
+
+**Décision.** Les empreintes des dix carrières de `game_map` (leurs trois
+pierres avant le match, les deux moitiés de table) sont les obstacles de la
+navigation. Le centre du robot en reste à au moins le rayon de pivotement de
+l'empreinte (`robot.footprint_radius`) : le robot peut tourner à chaque
+waypoint et translater entre eux, sans marge supplémentaire. La ligne droite
+reste la route tant qu'elle est dégagée, puisque chaque waypoint est un arrêt.
+Sinon, le plus court chemin passe par les sommets d'octogones tangents à cette
+distance autour de chaque empreinte (graphe de visibilité, Dijkstra) ; chaque
+coin regarde déjà le segment suivant. Une cible trop proche, ou sans chemin,
+termine en `NO_ROUTE` (nouveau code de `MotionOutcome`, lu `refused` par la
+stratégie) sans que rien ne bouge. Un robot déjà trop proche peut s'éloigner,
+jamais se rapprocher ; une translation relayée suit la même règle.
+
+**Même règle partout.** La géométrie et le planificateur vivent dans
+`galileo_config` (`field_map`, `routes`), comme la géométrie de contact mur :
+la navigation les exécute, l'éditeur de stratégie dessine et chronomètre
+exactement les mêmes trajets, détours compris. `navigation_parameters` transmet
+les rectangles. Le chargement d'un thème refuse un lieu où le robot ne pourrait
+pas tourner sans toucher ces pierres ; l'éditeur le montre en rouge et refuse
+de l'enregistrer, avant que la navigation ne le refuse en match.
+
+**Simulation.** Le launch pose les 30 pierres de `initial_objects` dans le monde,
+d'après le modèle `galileo_simulation/worlds/stone.sdf` : boîtes **dynamiques**
+(un robot qui les heurte les pousse ou les renverse), empilées par trois avec
+1 mm de jeu sous chaque étage pour ne pas s'interpénétrer au départ. Masse (0,1 kg) et frottement (0,5) sont des
+hypothèses signalées dans ce modèle, à remplacer par des mesures. Le scan
+calculé (défaut) ne les contient pas. **Le LiDAR rendu voit leur sommet au
+loin** : le robot est bien à plat et le plan à 335 mm, mais les rayons du
+`gpu_lidar` de Gazebo (gz-rendering 10) pointent **vers le bas** de 0,29 à
+0,43°, soit un demi-pas horizontal (0,36° pour 500 points). Mesuré avec des
+boîtes de hauteur connue : posées au sol, une boîte de 330 mm est vue à 1 m
+mais pas à 0,5 m ; suspendues, aucune boîte au-dessus du plan n'est vue, ni
+une boîte qui le traverse de 330 à 530 mm à 1 m ; à 2 000 points, l'écart
+disparaît presque. Le champ vertical y vaut bien zéro : l'unique rangée lit
+l'image de profondeur rendue un demi-texel sous l'horizon. À 2 m, le rayon
+passe ~13 mm sous le plan. C'est un artefact du rendu, pas du modèle du robot.
+Avec le plan d'alors à 335 mm, il voyait le haut des piles (330 mm) : le LiDAR
+est depuis monté dans le mât de balise, plan à 380 mm (ADR-043).
+`stones:=false` laisse la table nue pour un contrôle du capteur seul.
+
+**Portée et limites.** L'empreinte d'une carrière reste un obstacle tout le
+match, même vidée : sans suivi des objets, rien n'indique qu'une pierre est
+partie, ni où une pierre posée ou une tour construite se trouve. Les
+constructions, la dépose et les pierres déplacées attendent ce suivi. Les
+remparts, douves et zones peintes ne sont pas des obstacles. L'accostage d'un
+bord n'est pas planifié, mais un lieu de recalage ou une étape de la séquence de
+départ dont l'accostage (largeur du robot, jusqu'au bord) traverserait des
+pierres est refusé au chargement ; les spans de `docking` restent larges.
+
+**Alternatives écartées.** Une grille d'occupation ou Nav2 (écarté, ADR-003)
+pour dix rectangles connus. Des obstacles statiques dans Gazebo : un robot mal
+placé y « bloquerait » au lieu de renverser les pierres comme sur la vraie
+table. Une marge de sécurité en plus du rayon de pivotement : les approches de
+carrière n'ont que quelques centimètres, et le disque circonscrit est déjà
+large de 5,6 cm par côté en translation.
+
+## ADR-042 — La table crue par le robot, déduite de ses propres actions
+
+**Contexte.** Une carrière vidée ne doit plus bloquer la navigation, une tour
+construite doit la bloquer, et la stratégie doit savoir ce qu'elle a déjà fait.
+Le robot n'a aucun capteur qui voie les pierres ; la simulation, elle, connaît
+leur vraie position, qu'aucune couche au-dessus du HAL ne doit lire (ADR-019).
+
+**Décision.** Un nouveau paquet `galileo_game` est la seule autorité de ce que
+le robot **croit** : pierres sur chaque carrière, tour et mur de `game_map`, et
+pierres en main. Il publie `game/state` (latched, `GameState`, formes de la
+carte comprises) et sert `game/move_stones` (`MoveStones`). Le compte ne change
+que lorsque la stratégie déclare une action réussie : feuilles `TakeStones` et
+`PutStones`, placées dans les séquences après la prise ou la libération, sur un
+lieu qui sert l'élément (`at:`, ADR-040) et dont `galileo_config` transmet le
+nom développé de chaque couleur. Prendre ne se fait que sur une carrière,
+poser que sur une tour ou un mur ; un compte négatif est refusé, et la feuille
+échoue alors en `refused`. Le moteur refuse au chargement une feuille dont le
+lieu ne sert pas un élément du bon rôle ; l'éditeur le signale aussi.
+
+**Remise à zéro.** À l'armement, personne ne touche plus la table : elle
+redevient l'implantation initiale, et ce que les séquences jouées en
+préparation ont noté est oublié. Après la fin du match, plus rien n'est noté.
+
+**Navigation.** Ses obstacles sont les éléments crus non vides, avec leurs
+formes (rectangle d'une pile, cercle d'une tour) : une carrière vidée cesse
+d'en être un, une tour construite le devient. Tant que `game/state` n'est pas
+reçu, elle n'annonce pas ses actions. La règle de dégagement devient double :
+rayon d'encombrement pour pivoter à un waypoint, demi-largeur plus une marge
+(`route.passing_margin`, 2 cm) en translation. Sans cela, le robot ne rentrerait
+plus par la porte du château, 300 mm entre deux tours construites.
+
+**Carrières.** Les trois pierres d'une carrière sont une pile de pierres
+couchées, 330 mm de haut, dont l'empreinte est celle d'une pierre (D.4 lu
+avec le plan) ; la carte et Gazebo le représentent ainsi.
+
+**Portée et limites.** Aucune mesure : une pierre prise par l'adversaire,
+tombée ou mal saisie reste crue en place ; un robot bloqué par une pile
+fantôme finira en `blocked`. Le suivi n'a pas de capacité par zone ni de règle
+de construction : ce n'est pas un arbitre. L'éditeur chronomètre les trajets
+autour des pierres initiales, sans simuler les constructions du plan.
+
+**Alternatives écartées.** Lire les poses Gazebo : la simulation en saurait
+plus que le robot réel. Garder cet état dans les drapeaux de la stratégie : la
+navigation ne les voit pas. Le confier à `galileo_match` : il en deviendrait
+un paquet-dieu, pour une remise à zéro qu'un abonnement suffit à suivre.
+
+## ADR-043 — Un modèle du robot conforme au règlement, LiDAR dans le mât de balise
+
+**Contexte.** Le plan du LiDAR à 335 mm ne passait que 5 mm au-dessus des piles
+des carrières (330 mm). Le règlement général 1.3 fixe la hauteur du robot à
+350 mm (F.3), mais en exclut le mât du support de balise et les capteurs qui y
+sont intégrés ; ce mât porte un plateau à 430 ± 5 mm, a une section entre un
+cercle de 70 mm et un carré de 100 mm, se tient à moins de 100 mm du centre du
+robot, et ne peut être ouvert que sur moins de 20 mm pour un dispositif
+tournant (F.6). Le bouton d'arrêt d'urgence, rouge, d'au moins 20 mm, peut
+monter à 375 mm (F.3, F.4.c).
+
+**Décision.** `robot.yaml` passe au schéma 3 : châssis haut de 350 mm, mât de
+80 mm de section au centre avec son plateau à 430 mm, bouton d'arrêt de 40 mm
+dont le sommet est à 375 mm, et le LiDAR qui tourne dans une fente de 18 mm du
+mât, plan à **380 mm**. Ce plan passe 50 mm au-dessus des piles, murs et tours
+(≤ 330 mm) et reste sous le plateau adverse, dans la bande 350–430 mm que le
+règlement garde pleine. Une section `rules` porte les limites du règlement et
+`galileo_config` refuse au chargement un robot qui ne les respecte pas
+(périmètre de départ, hauteurs, bouton, mât, fente). L'URDF dessine le mât en
+deux tronçons autour de la fente, et le bouton.
+
+**Conséquences.** À 380 mm, le LiDAR ne voit de l'adversaire que son **mât** :
+son corps s'étend dessous. La perception ajoute donc `guard.opponent_reach`
+(0,20 m, provisoire : un robot au périmètre de départ maximal tient dans un
+cercle de 0,19 m) à sa distance d'arrêt, à son couloir et à son cercle de
+rotation. L'adversaire simulé a un corps de 350 mm et un mât de 430 mm ; le
+LiDAR calculé coupe celui qu'atteint son plan. Les constructions hautes (porte
+de 430 mm, Graal surélevé) restent visibles, dans les zones du château.
+
+**Limites.** L'empreinte du châssis (250 × 220 mm, périmètre 0,94 m) reste
+provisoire : le règlement autorise jusqu'à 1,2 m. Aucun mécanisme, ni la zone
+d'autocollant de 100 × 70 mm, ni le périmètre déployé ne sont encore modélisés.
+Un robot adverse très allongé, ou au mât décentré, peut dépasser la marge
+`opponent_reach`, à revoir avec des mesures. Les PAMI, sous le plan, restent
+invisibles au LiDAR.
+
+## ADR-044 — Un préhenseur à ventouses sur ascenseur, qui prend une pile entière
+
+**Contexte.** Une carrière est une pile de trois pierres couchées (ADR-042), et
+un mur est exactement cela : trois pierres couchées empilées dans une zone de
+mur (thème E.1). Les actionneurs `arm` et `vacuum` n'étaient que des états
+provisoires. L'équipe retient le kit préhenseur pneumatique robot-maker 605 :
+une pompe 5 V (50–80 kPa), une électrovanne 2/1 de mise à l'air, une ventouse
+de 20 mm et un raccord en T, sans capteur de pression.
+
+**Décision.** Le robot porte à l'avant une **plaque sur ascenseur** avec six
+ventouses, trois rangées de deux, une rangée par pierre d'une pile. Chaque
+rangée est un circuit du kit : une pompe et sa vanne pour deux ventouses en T.
+Une ventouse hors de la pierre fait fuir sa rangée entière, jamais les deux
+autres. Une carrière incomplète se prend donc encore, et une rangée peut
+lâcher sa pierre seule. `robot.yaml` décrit ce préhenseur (`gripper`) et quatre
+actionneurs (ADR-033). `lift` est mesuré, en mètres. `vacuum_low`,
+`vacuum_middle` et `vacuum_high` sont en boucle ouverte, 0/1. La plaque est la
+**tranche avant de l'empreinte** : sa face, où affleurent les lèvres des
+ventouses, est la face de contact. L'accostage, le rayon de pivotement et la
+salle du trône restent justes sans rien changer. L'empreinte passe à
+250 × 300 mm, la largeur d'une pierre (320 mm) moins un porte-à-faux de 10 mm
+de chaque côté. `galileo_config` refuse au chargement un préhenseur qui ne
+sert pas une pile ou qui sort du règlement. Les deux ventouses d'une rangée
+doivent tenir sur une pierre, face au milieu de sa pierre, sur la plaque. Il
+faut une rangée par étage, un circuit 0/1 par rangée, un ascenseur mesuré qui
+part du bas, et la plaque levée doit rester sous 350 mm (F.3). La course de
+l'ascenseur est donc de **20 mm** : une pile portée (330 mm) ne peut monter
+plus haut sans dépasser 350 mm. 15 mm suffisent à la décoller de la table.
+
+**Approche au contact.** Un lieu doit garder le rayon de pivotement des
+pierres (ADR-041) : la face s'arrête à 75 mm de la pile. `NavigateTranslate`
+gagne `contact`, une approche **en avant et bornée** (`route.contact_reach`,
+0,15 m) qui peut finir contre ce qui est devant. La feuille `Translate` la
+demande par `contact="true"`. `TakeStack` avance de 0,11 m, soit 35 mm
+au-delà de la face. Le contrôleur s'arrête à 15 mm près, et après un match
+l'erreur de pose dépasse 25 mm : à 0,10 m, l'acceptation a vu une approche
+finir avant la pile nord. On ne peut guère aller plus loin contre un bord :
+le HAL refuse une arrivée commandée d'où il ne pourrait pas pivoter, soit à
+moins de 0,195 m du bord, ce qui borne le dépassement à 40 mm. Une pile libre
+est poussée d'autant. Contre un bord, la pile ne cède pas et le HAL
+finit `BLOCKED`. La navigation le propage tel quel (ADR-021), et la séquence
+lit ce `blocked` comme le contact cherché. L'éditeur en fait une action à part
+entière, « Jusqu'au contact » : il la lit et l'écrit sous la forme de ce
+`Fallback` (`Translate contact="true"`, sinon `FailedBecause reason="blocked"`).
+Elle se joue seule, jamais en même temps qu'une autre action. Tout autre
+`Fallback` reste une séquence écrite à la main.
+
+**Thème `walls`.** Il remplace `towers`, que ce mécanisme ne peut plus jouer
+car il ne dresse pas une pierre. Chaque aller-retour prend une carrière
+entière (`TakeStack`) et la pose telle quelle sur une zone de mur
+(`BuildWall`). Le mur diagonal sud part de la carrière extérieure sud. Le mur
+avant part de la carrière intérieure sud, réessayée une fois, sinon de la
+carrière centrale sud. Le mur nord part de la carrière extérieure nord s'il
+reste 40 s. Le mur sud reste libre : il borde le coin de la séquence de départ,
+à 75 mm de son accostage sud. Construit, il empêcherait de la rejouer tant que
+la table crue n'est pas remise à zéro. Le retour à la salle du trône est gardé.
+
+**Simulation.** La carte actionneurs simulée publie où en est chaque mécanisme
+sur `sim/actuators/<nom>`, ponté vers Gazebo. `lift_joint` suit sa position
+(`JointPositionController`, en vitesse bornée par la limite du joint). Un
+système Gazebo du dépôt, `galileo_simulation::Suction`, tient ce que les
+ventouses d'une rangée touchent. Tant que sa pompe tourne, si **toutes** ses
+ventouses sont posées sur une même boîte dynamique (lèvre à moins de
+`cup_reach` de la face, disque entier sur la face), il crée un joint fixe. Il
+le retire quand la pompe s'arrête. Les pierres suivent alors vraiment la plaque
+: l'acceptation vérifie dans Gazebo qu'une pile se lève, puis qu'elle repose
+dans la zone du mur une fois lâchée. `DetachableJoint` de Gazebo n'a pas été
+retenu : il attache son enfant dès le démarrage et n'a pas d'option pour
+démarrer détaché. Avec 30 pierres, toutes seraient soudées au robot au spawn.
+La pose de coin de la séquence de départ passe de (0,22 ; 0,22) à
+(0,25 ; 0,25). Le robot élargi y tourne sur 0,195 m, et le recul après
+l'accostage sud doit finir à 0,245 m de chaque bord : rayon plus
+`departure_clearance`.
+
+**Limites.** Aucun capteur ne prouve la prise ni la libération : une commande
+`COMMANDED` reste une commande. Une approche qui finit avant la pile est crue
+prise ; seule l'acceptation, qui lit Gazebo, le voit. Un vacuostat par circuit la rendrait mesurable,
+il faudrait alors une entrée analogique par rangée sur la G0B1. La navigation
+ne connaît pas la pile portée, qui dépasse de 110 mm devant la plaque :
+le rayon de pivotement réel passe d'environ 0,195 m à 0,28 m chargé, sans que
+les routes le gardent. `blocked` ne distingue pas le contact d'un arrêt de la
+perception devant un adversaire (ADR-038). `cup_reach` (10 mm), la masse du
+préhenseur (0,3 kg) et l'ascenseur à servo mesuré sont des hypothèses. Les
+pas d'ajustement de l'écran (0,01 et 0,1 unité) conviennent à des radians, pas
+aux 20 mm de l'ascenseur.
+
+**Alternatives écartées.** Un seul circuit pour les six ventouses : une
+ventouse face au vide, dans une carrière entamée, ferait tout lâcher. Une pince
+: elle ne tient pas trois pierres empilées, et elle s'ouvre plus large que la
+pile. Lever plus haut pour empiler : impossible sous 350 mm avec une pile
+entière. Une approche jusqu'au lieu seul : l'erreur de pose après navigation
+(plusieurs centimètres) dépasse de loin la tolérance d'une ventouse.
+

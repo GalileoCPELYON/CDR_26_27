@@ -1,0 +1,18 @@
+# Navigation : pose cible -> route exécutée uniquement par les actions de
+# mouvement publiques du HAL. Une ligne droite est un seul GoToPose pour éviter
+# un arrêt artificiel en chemin. Le planificateur ignore le backend actif.
+# Goal
+galileo_interfaces/Pose2D target   # cible en repère table
+string expected_session_id   # empty accepts the current session
+uint64 min_correction_revision
+float32 timeout             # total route budget in steady seconds; 0 = default
+---
+# Result
+# Le code du HAL est conservé pour distinguer BLOCKED d'un TIMEOUT. Le détail
+# ajoute le contexte de route; transport, admission et pose ont leurs codes.
+galileo_interfaces/MotionOutcome outcome
+---
+# Feedback
+uint16 waypoint_index        # waypoint en cours, à partir de 0
+uint16 waypoint_count        # waypoints de l'itinéraire planifié
+galileo_interfaces/Pose2D waypoint

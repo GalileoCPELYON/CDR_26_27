@@ -1,0 +1,6 @@
+# Choisit le thème joué au prochain départ. Refusé hors de la préparation du
+# match (MatchState.PREPARING) : une fois armé, la stratégie ne change plus.
+string theme
+---
+bool accepted
+string detail
