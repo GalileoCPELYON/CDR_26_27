@@ -6,10 +6,10 @@
 	(paper "A3")
 	(title_block
 		(title "Encodeurs E6B2-CWZ1X (line driver 5 V)")
-		(date "2026-09-25")
-		(rev "2.0")
+		(date "2026-10-06")
+		(rev "3.0")
 		(company "Galileo - CPE Lyon - CDR 2027")
-		(comment 1 "Carte moteurs/odometrie : STM32G474VET6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
+		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)
 	(lib_symbols
 		(symbol "Connector_Generic:Conn_01x08"
@@ -1285,7 +1285,7 @@
 		)
 		(uuid "5c2085fa-070e-5a25-9dc6-c42d7d51b61e")
 	)
-	(text "AM26LV32 alimente en 3,3 V : sorties directement compatibles MCU,\nentrees 5 V acceptees (mode commun -0,3..5,5 V). Voie 4 inutilisee (fail-safe).\nENC1 -> TIM2 (PD3/PD4, index PA2 = TIM2_CH3 en capture)\nENC2 -> TIM5 (PA0/PA1, index PD11 = TIM5_ETR)"
+	(text "AM26LV32 alimente en 3,3 V : sorties directement compatibles MCU,\nentrees 5 V acceptees (mode commun -0,3..5,5 V). Voie 4 inutilisee (fail-safe).\nENC1 -> TIM2 32 bits (PA0 CH1 / PA1 CH2, index PA2 = TIM2_CH3 en capture)\nENC2 -> TIM4 (PB6 CH1 / PB7 CH2, index PB9 = TIM4_CH4 en capture)"
 		(exclude_from_sim no)
 		(at 250 40 0)
 		(effects
@@ -2280,7 +2280,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C527448"
+		(property "Description" ""
 			(at 190.5 220.98 0)
 			(hide yes)
 			(show_name no)
@@ -2291,7 +2291,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C527448"
 			(at 190.5 220.98 0)
 			(hide yes)
 			(show_name no)
@@ -2734,6 +2734,83 @@
 		)
 	)
 	(symbol
+		(lib_id "power:+5V")
+		(at 43.18 198.12 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "13856061-8efe-40b3-8985-15cf4d8eff5a")
+		(property "Reference" "#PWR6024"
+			(at 43.18 198.12 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 43.18 198.12 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 43.18 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 43.18 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 43.18 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d50d14ce-bf27-43ba-8d7f-6fba9bb29424")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
+					(reference "#PWR6024")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:+3V3")
 		(at 215.9 184.15 0)
 		(unit 1)
@@ -2940,7 +3017,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C527448"
+		(property "Description" ""
 			(at 190.5 83.82 0)
 			(hide yes)
 			(show_name no)
@@ -2951,7 +3028,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C527448"
 			(at 190.5 83.82 0)
 			(hide yes)
 			(show_name no)
@@ -3292,7 +3369,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C15849"
+		(property "Description" ""
 			(at 99.06 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -3303,7 +3380,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C15849"
 			(at 99.06 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -3525,7 +3602,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C918126"
+		(property "Description" ""
 			(at 50.8 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -3536,7 +3613,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C918126"
 			(at 50.8 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -3787,7 +3864,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C15849"
+		(property "Description" ""
 			(at 99.06 187.96 0)
 			(hide yes)
 			(show_name no)
@@ -3798,7 +3875,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C15849"
 			(at 99.06 187.96 0)
 			(hide yes)
 			(show_name no)
@@ -4020,7 +4097,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C918126"
+		(property "Description" ""
 			(at 50.8 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -4031,7 +4108,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C918126"
 			(at 50.8 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -4070,6 +4147,83 @@
 			(project "Carte_Odometrie"
 				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
 					(reference "J20")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 43.18 63.5 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "672d7a6e-4cad-450c-819b-c7aaca31426f")
+		(property "Reference" "#PWR6022"
+			(at 43.18 63.5 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 43.18 63.5 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 43.18 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 43.18 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 43.18 63.5 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "815f7549-7fe3-489c-928d-310028c70ea5")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
+					(reference "#PWR6022")
 					(unit 1)
 				)
 			)
@@ -4205,7 +4359,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 215.9 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -4216,7 +4370,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 215.9 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -4386,6 +4540,83 @@
 		)
 	)
 	(symbol
+		(lib_id "power:+5V")
+		(at 99.06 181.61 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "7298d332-e413-463c-ad03-4161d1d9c3fb")
+		(property "Reference" "#PWR6023"
+			(at 99.06 181.61 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 99.06 181.61 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 99.06 181.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 99.06 181.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 99.06 181.61 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "1605af1f-d6aa-4df0-b6c8-4e3d40f90c30")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
+					(reference "#PWR6023")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:+3V3")
 		(at 190.5 198.12 0)
 		(unit 1)
@@ -4515,7 +4746,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 215.9 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4526,7 +4757,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 215.9 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -5229,237 +5460,6 @@
 			(project "Carte_Odometrie"
 				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
 					(reference "#PWR6021")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+5V")
-		(at 43.18 63.5 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "672d7a6e-4cad-450c-819b-c7aaca31426f")
-		(property "Reference" "#PWR6022"
-			(at 43.18 63.5 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+5V"
-			(at 43.18 63.5 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 43.18 63.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 43.18 63.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 43.18 63.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "815f7549-7fe3-489c-928d-310028c70ea5")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
-					(reference "#PWR6022")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+5V")
-		(at 99.06 181.61 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "7298d332-e413-463c-ad03-4161d1d9c3fb")
-		(property "Reference" "#PWR6023"
-			(at 99.06 181.61 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+5V"
-			(at 99.06 181.61 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 99.06 181.61 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 99.06 181.61 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 99.06 181.61 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "1605af1f-d6aa-4df0-b6c8-4e3d40f90c30")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
-					(reference "#PWR6023")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+5V")
-		(at 43.18 198.12 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "13856061-8efe-40b3-8985-15cf4d8eff5a")
-		(property "Reference" "#PWR6024"
-			(at 43.18 198.12 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+5V"
-			(at 43.18 198.12 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 43.18 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 43.18 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 43.18 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "d50d14ce-bf27-43ba-8d7f-6fba9bb29424")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/6deaff4d-082b-5c0c-9ca8-7e25da5e1b34"
-					(reference "#PWR6024")
 					(unit 1)
 				)
 			)

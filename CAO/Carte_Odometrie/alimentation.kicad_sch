@@ -6,10 +6,10 @@
 	(paper "A3")
 	(title_block
 		(title "Alimentation : batterie, 5 V, 3,3 V")
-		(date "2026-09-25")
-		(rev "2.0")
+		(date "2026-10-06")
+		(rev "3.0")
 		(company "Galileo - CPE Lyon - CDR 2027")
-		(comment 1 "Carte moteurs/odometrie : STM32G474VET6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
+		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)
 	(lib_symbols
 		(symbol "Connector_Generic:Conn_01x02"
@@ -4081,7 +4081,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2041457"
+		(property "Description" ""
 			(at 124.46 175.26 0)
 			(hide yes)
 			(show_name no)
@@ -4092,7 +4092,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C2041457"
 			(at 124.46 175.26 0)
 			(hide yes)
 			(show_name no)
@@ -4391,7 +4391,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C45783"
+		(property "Description" ""
 			(at 162.56 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -4402,7 +4402,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C45783"
 			(at 162.56 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -4701,7 +4701,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C466970"
+		(property "Description" ""
 			(at 40.64 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -4712,7 +4712,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C466970"
 			(at 40.64 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -4791,7 +4791,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C45783"
+		(property "Description" ""
 			(at 149.86 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -4802,7 +4802,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C45783"
 			(at 149.86 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -5320,7 +5320,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2286"
+		(property "Description" ""
 			(at 330.2 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -5331,7 +5331,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C2286"
 			(at 330.2 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -6003,7 +6003,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C13585"
+		(property "Description" ""
 			(at 30.48 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6014,7 +6014,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C13585"
 			(at 30.48 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6236,7 +6236,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C15850"
+		(property "Description" ""
 			(at 236.22 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -6247,7 +6247,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C15850"
 			(at 236.22 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -6777,7 +6777,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2071056"
+		(property "Description" ""
 			(at 83.82 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6788,7 +6788,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C2071056"
 			(at 83.82 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -7176,7 +7176,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 114.3 149.86 0)
 			(hide yes)
 			(show_name no)
@@ -7187,7 +7187,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 114.3 149.86 0)
 			(hide yes)
 			(show_name no)
@@ -8256,7 +8256,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25803"
+		(property "Description" ""
 			(at 175.26 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8267,7 +8267,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C25803"
 			(at 175.26 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8566,7 +8566,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C5346822"
+		(property "Description" ""
 			(at 66.04 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8577,7 +8577,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C5346822"
 			(at 66.04 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8956,7 +8956,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C13585"
+		(property "Description" ""
 			(at 129.54 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -8967,7 +8967,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C13585"
 			(at 129.54 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -9189,7 +9189,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C19077583"
+		(property "Description" ""
 			(at 93.98 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -9200,7 +9200,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C19077583"
 			(at 93.98 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -9718,7 +9718,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C21190"
+		(property "Description" ""
 			(at 309.88 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -9729,7 +9729,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C21190"
 			(at 309.88 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -10028,7 +10028,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C8598"
+		(property "Description" ""
 			(at 60.96 248.92 0)
 			(hide yes)
 			(show_name no)
@@ -10039,7 +10039,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C8598"
 			(at 60.96 248.92 0)
 			(hide yes)
 			(show_name no)
@@ -10338,7 +10338,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C6186"
+		(property "Description" ""
 			(at 264.16 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -10349,7 +10349,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C6186"
 			(at 264.16 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -10651,7 +10651,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C19077412"
+		(property "Description" ""
 			(at 78.74 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -10662,7 +10662,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C19077412"
 			(at 78.74 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -10961,7 +10961,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C116241"
+		(property "Description" ""
 			(at 111.76 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -10972,7 +10972,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C116241"
 			(at 111.76 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -11348,7 +11348,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 43.18 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -11359,7 +11359,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 43.18 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -11735,7 +11735,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25804"
+		(property "Description" ""
 			(at 190.5 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -11746,7 +11746,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C25804"
 			(at 190.5 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -12045,7 +12045,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 205.74 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -12056,7 +12056,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 205.74 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -12355,7 +12355,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C45783"
+		(property "Description" ""
 			(at 289.56 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -12366,7 +12366,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C45783"
 			(at 289.56 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -13423,7 +13423,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25803"
+		(property "Description" ""
 			(at 60.96 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -13434,7 +13434,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C25803"
 			(at 60.96 78.74 0)
 			(hide yes)
 			(show_name no)

@@ -51,7 +51,7 @@ flowchart TB
     subgraph REAL["Backend réel — futur"]
         HALCAN["galileo_hal_can<br/>pont ROS ↔ SocketCAN"]
         CAN["Bus CAN"]
-        MOTOR["STM32G474 moteurs<br/>PID · EKF · watchdog"]
+        MOTOR["STM32G473 moteurs<br/>PID · EKF · watchdog"]
         ACT["STM32G0B1<br/>actionneurs"]
         IO["STM32G0B1<br/>tirette · LEDs · match I/O"]
 
@@ -324,7 +324,7 @@ flowchart LR
         DECISION --> ADAPTER
     end
 
-    subgraph MCU["STM32G474 — temps réel"]
+    subgraph MCU["STM32G473 — temps réel"]
         MOTION["Machine de mouvement<br/>trois phases"]
         PID["PID et génération des pas"]
         ESTIMATION["Encodeurs · IMU · EKF"]

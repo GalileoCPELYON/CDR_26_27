@@ -6,10 +6,10 @@
 	(paper "A3")
 	(title_block
 		(title "Bus CAN : robot (Pi) + prive moteurs MKS")
-		(date "2026-09-25")
-		(rev "2.0")
+		(date "2026-10-06")
+		(rev "3.0")
 		(company "Galileo - CPE Lyon - CDR 2027")
-		(comment 1 "Carte moteurs/odometrie : STM32G474VET6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
+		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)
 	(lib_symbols
 		(symbol "Connector_Generic:Conn_01x03"
@@ -189,6 +189,525 @@
 						)
 					)
 					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "Connector_Generic:Conn_01x05"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x05"
+				(at 0 -7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Conn_01x05_1_1"
+				(rectangle
+					(start -1.27 6.35)
+					(end 1.27 -6.35)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 5.207)
+					(end 0 4.953)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -4.953)
+					(end 0 -5.207)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 5.08 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 3.81)
+					(name "Pin_5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "Connector_Generic:Conn_01x06"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x06"
+				(at 0 -10.16 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Conn_01x06_1_1"
+				(rectangle
+					(start -1.27 6.35)
+					(end 1.27 -8.89)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 5.207)
+					(end 0 4.953)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -4.953)
+					(end 0 -5.207)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -7.493)
+					(end 0 -7.747)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 5.08 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 3.81)
+					(name "Pin_5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -7.62 0)
+					(length 3.81)
+					(name "Pin_6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1452,525 +1971,6 @@
 			)
 			(embedded_fonts no)
 		)
-			(symbol "Connector_Generic:Conn_01x05"
-			(pin_names
-				(offset 1.016)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "J"
-				(at 0 7.62 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Conn_01x05"
-				(at 0 -7.62 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "connector"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Conn_01x05_1_1"
-				(rectangle
-					(start -1.27 6.35)
-					(end 1.27 -6.35)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-				(rectangle
-					(start -1.27 5.207)
-					(end 0 4.953)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 2.667)
-					(end 0 2.413)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 0.127)
-					(end 0 -0.127)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 -2.413)
-					(end 0 -2.667)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 -4.953)
-					(end 0 -5.207)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(pin passive line
-					(at -5.08 5.08 0)
-					(length 3.81)
-					(name "Pin_1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 2.54 0)
-					(length 3.81)
-					(name "Pin_2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 0 0)
-					(length 3.81)
-					(name "Pin_3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -2.54 0)
-					(length 3.81)
-					(name "Pin_4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -5.08 0)
-					(length 3.81)
-					(name "Pin_5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
-			(symbol "Connector_Generic:Conn_01x06"
-			(pin_names
-				(offset 1.016)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "J"
-				(at 0 7.62 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Conn_01x06"
-				(at 0 -10.16 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "connector"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Conn_01x06_1_1"
-				(rectangle
-					(start -1.27 6.35)
-					(end 1.27 -8.89)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-				(rectangle
-					(start -1.27 5.207)
-					(end 0 4.953)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 2.667)
-					(end 0 2.413)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 0.127)
-					(end 0 -0.127)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 -2.413)
-					(end 0 -2.667)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 -4.953)
-					(end 0 -5.207)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 -7.493)
-					(end 0 -7.747)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(pin passive line
-					(at -5.08 5.08 0)
-					(length 3.81)
-					(name "Pin_1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 2.54 0)
-					(length 3.81)
-					(name "Pin_2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 0 0)
-					(length 3.81)
-					(name "Pin_3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -2.54 0)
-					(length 3.81)
-					(name "Pin_4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -5.08 0)
-					(length 3.81)
-					(name "Pin_5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -7.62 0)
-					(length 3.81)
-					(name "Pin_6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 	)
 	(text "Deux connecteurs en parallele (chainage).\nJP1 ferme uniquement si la carte est en bout de bus.\nS (mode silencieux) a GND : transceiver toujours actif."
 		(exclude_from_sim no)
@@ -1983,7 +1983,7 @@
 		)
 		(uuid "2da6e1a8-f4d7-581d-8b08-15af40b7a1fa")
 	)
-	(text "BUS CAN ROBOT (FDCAN1 -> Raspberry Pi / autres cartes)"
+	(text "BUS CAN ROBOT (FDCAN3 -> Raspberry Pi / autres cartes)"
 		(exclude_from_sim no)
 		(at 20 25 0)
 		(effects
@@ -2017,6 +2017,54 @@
 			(justify left top)
 		)
 		(uuid "f7d61cf7-1cdd-5b29-b54b-db5d20f02125")
+	)
+	(no_connect
+		(at 233.68 220.98)
+		(uuid "4948e7fb-afa1-47c8-836d-612511533111")
+	)
+	(no_connect
+		(at 233.68 226.06)
+		(uuid "56499307-cf7e-40d0-a529-2a3b0634b15d")
+	)
+	(no_connect
+		(at 233.68 218.44)
+		(uuid "6c2d3a0d-31cd-4186-a7c3-bf86b69aa4f0")
+	)
+	(no_connect
+		(at 233.68 203.2)
+		(uuid "75b5ef47-24f4-4e7e-af87-357257dc3ff9")
+	)
+	(no_connect
+		(at 233.68 205.74)
+		(uuid "7e5ce3ef-9a7f-497a-a616-610b38af3cf9")
+	)
+	(no_connect
+		(at 233.68 223.52)
+		(uuid "933e3d20-0d1a-4616-bfea-83420e9c1479")
+	)
+	(no_connect
+		(at 299.72 218.44)
+		(uuid "9d61d2aa-294d-437c-bc43-7db4f4ad9b3c")
+	)
+	(no_connect
+		(at 299.72 198.12)
+		(uuid "a4e79009-b1bc-4a38-a9d5-cd3e7c75489b")
+	)
+	(no_connect
+		(at 299.72 223.52)
+		(uuid "a6d11e56-80f8-4a85-9294-49883e9330f9")
+	)
+	(no_connect
+		(at 233.68 198.12)
+		(uuid "d753c277-ba5d-46c6-bf88-76238f206302")
+	)
+	(no_connect
+		(at 299.72 203.2)
+		(uuid "f0e51db3-943d-4195-887c-518e3243b462")
+	)
+	(no_connect
+		(at 233.68 200.66)
+		(uuid "f8285fea-f4c2-492a-9c54-5b1a285cd176")
 	)
 	(wire
 		(pts
@@ -2448,6 +2496,26 @@
 		)
 		(uuid "256ae2bd-f30c-53f8-a3e4-5622269d8091")
 	)
+	(label "CAN_MOT_L"
+		(at 299.72 193.04 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "27178462-aaf5-413f-ad16-93fcc80af5af")
+	)
+	(label "CAN_MOT_L"
+		(at 299.72 213.36 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "554e50f3-48b1-42cd-92e2-3d1d8975d3a6")
+	)
 	(label "CAN_SYS_H"
 		(at 114.3 68.58 0)
 		(effects
@@ -2519,6 +2587,16 @@
 		(uuid "b759a1c3-48ae-5394-93dc-ab8a1b177d09")
 	)
 	(label "CAN_MOT_H"
+		(at 299.72 215.9 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "b8f5ec56-ea13-4751-9ca1-f03f63a1942e")
+	)
+	(label "CAN_MOT_H"
 		(at 139.7 199.39 90)
 		(effects
 			(font
@@ -2587,6 +2665,16 @@
 			(justify left bottom)
 		)
 		(uuid "da9551b9-c9e5-5dfb-8924-c5380572bd41")
+	)
+	(label "CAN_MOT_H"
+		(at 299.72 195.58 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e0bcbc24-2adc-4e24-9fe0-9a27bac417fb")
 	)
 	(label "CAN_MOT_L"
 		(at 160.02 213.36 270)
@@ -2747,7 +2835,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22787"
+		(property "Description" ""
 			(at 139.7 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -2758,7 +2846,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C22787"
 			(at 139.7 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -3279,7 +3367,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 50.8 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -3290,7 +3378,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 50.8 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -3589,7 +3677,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 40.64 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3600,7 +3688,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 40.64 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4377,6 +4465,108 @@
 		)
 	)
 	(symbol
+		(lib_id "Connector_Generic:Conn_01x06")
+		(at 238.76 198.12 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "474295a3-3e40-454c-9075-d2cb65a579d7")
+		(property "Reference" "J7"
+			(at 237.49 191.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "MKS G alim"
+			(at 237.49 207.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
+			(at 238.76 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 238.76 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 238.76 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C144397"
+			(at 238.76 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bbc0c480-18d8-49ac-b47d-da5692ee6a49")
+		)
+		(pin "2"
+			(uuid "21db236a-a90f-4230-b9ee-a0c1860a3361")
+		)
+		(pin "3"
+			(uuid "ab1cbed0-f5e8-42fa-bd13-297e30e8f8c3")
+		)
+		(pin "4"
+			(uuid "5e9a2495-10c2-48c9-909a-428891194226")
+		)
+		(pin "5"
+			(uuid "2b48fa7a-19a3-4327-858c-ac53af949fe3")
+		)
+		(pin "6"
+			(uuid "86e2cc78-5e9c-4a8c-87e0-cf1b218d47ea")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
+					(reference "J7")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:GND")
 		(at 231.14 63.5 270)
 		(unit 1)
@@ -4583,7 +4773,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 40.64 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -4594,7 +4784,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 40.64 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -4970,7 +5160,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C14663"
+		(property "Description" ""
 			(at 50.8 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4981,7 +5171,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C14663"
 			(at 50.8 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -5228,6 +5418,83 @@
 		)
 	)
 	(symbol
+		(lib_id "power:GND")
+		(at 299.72 200.66 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "6950bd59-b144-4441-9835-d06a719a018a")
+		(property "Reference" "#PWR6025"
+			(at 299.72 200.66 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 299.72 200.66 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 299.72 200.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 299.72 200.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 299.72 200.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7185098d-6f96-4104-be18-bc4536bb6ec3")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
+					(reference "#PWR6025")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Interface_CAN_LIN:TJA1051T-3")
 		(at 99.06 71.12 0)
 		(unit 1)
@@ -5280,7 +5547,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C38695"
+		(property "Description" ""
 			(at 99.06 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -5291,7 +5558,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C38695"
 			(at 99.06 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -5531,7 +5798,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C144394"
+		(property "Description" ""
 			(at 238.76 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -5542,7 +5809,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C144394"
 			(at 238.76 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -6023,6 +6290,105 @@
 		)
 	)
 	(symbol
+		(lib_id "Connector_Generic:Conn_01x05")
+		(at 304.8 198.12 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "94fed3a9-8f5f-43d6-b580-e6eedcd4da02")
+		(property "Reference" "J9"
+			(at 303.53 191.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "MKS G CAN"
+			(at 303.53 207.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+			(at 304.8 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 304.8 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 304.8 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C157991"
+			(at 304.8 198.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "90d21219-d33a-409b-94d8-36c1c368fb3d")
+		)
+		(pin "2"
+			(uuid "9d9fcb80-caf6-458d-aa88-762f44f795fe")
+		)
+		(pin "3"
+			(uuid "de8740f6-d47a-4fdb-ba2f-c8006b5b5976")
+		)
+		(pin "4"
+			(uuid "d27a7cb9-5457-4aea-bfc0-8dcad20cab7b")
+		)
+		(pin "5"
+			(uuid "465ee4b4-a818-4db9-8560-3f1f0314b6e2")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
+					(reference "J9")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "power:GND")
 		(at 40.64 62.23 0)
 		(unit 1)
@@ -6152,7 +6518,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22787"
+		(property "Description" ""
 			(at 139.7 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -6163,7 +6529,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C22787"
 			(at 139.7 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -6385,7 +6751,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C38695"
+		(property "Description" ""
 			(at 99.06 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -6396,7 +6762,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C38695"
 			(at 99.06 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -6867,7 +7233,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C144394"
+		(property "Description" ""
 			(at 238.76 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -6878,7 +7244,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "LCSC" "C144394"
 			(at 238.76 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -7052,6 +7418,182 @@
 	)
 	(symbol
 		(lib_id "power:GND")
+		(at 299.72 220.98 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "e47a7092-8b14-4c27-ae76-27e48fb7c8fd")
+		(property "Reference" "#PWR6026"
+			(at 299.72 220.98 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 299.72 220.98 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 299.72 220.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 299.72 220.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 299.72 220.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "0705d8b1-25a8-465f-97c3-6aeafb2c1de7")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
+					(reference "#PWR6026")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x05")
+		(at 304.8 218.44 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f1c5032f-3730-4dc1-b8d3-d82dc6fc9453")
+		(property "Reference" "J15"
+			(at 303.53 211.56 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "MKS D CAN"
+			(at 303.53 227.86 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+			(at 304.8 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 304.8 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 304.8 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C157991"
+			(at 304.8 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "34f61249-22cb-41da-abd7-22a2f6a6d0a0")
+		)
+		(pin "2"
+			(uuid "254e0d1e-d3b5-4a15-b379-c3149e0d0fe7")
+		)
+		(pin "3"
+			(uuid "a49bc90d-3a00-4740-8497-f26a3c951a16")
+		)
+		(pin "4"
+			(uuid "54dd7f99-46fc-40a6-bb8b-53e2c69faefa")
+		)
+		(pin "5"
+			(uuid "df5bd163-4e60-42bd-9348-3b992c42bb39")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
+					(reference "J15")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
 		(at 50.8 196.85 0)
 		(unit 1)
 		(body_style 1)
@@ -7122,6 +7664,108 @@
 			(project "Carte_Odometrie"
 				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
 					(reference "#PWR5015")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x06")
+		(at 238.76 218.44 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f7b5025d-7427-4aa5-ba17-98e16a0d174c")
+		(property "Reference" "J8"
+			(at 237.49 211.56 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "MKS D alim"
+			(at 237.49 227.86 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
+			(at 238.76 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 238.76 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 238.76 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C144397"
+			(at 238.76 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "882725b6-b865-43a3-a117-1081dd2dca96")
+		)
+		(pin "2"
+			(uuid "e12f304b-dade-47a1-9748-3294b6a7fcdd")
+		)
+		(pin "3"
+			(uuid "8efc0d2e-b7d8-48ef-b0c0-d84d0edc9e9d")
+		)
+		(pin "4"
+			(uuid "1690ab26-333f-462a-ab18-953b69191eff")
+		)
+		(pin "5"
+			(uuid "2b65ef3f-c6bf-4f80-8ceb-c0d09926f77f")
+		)
+		(pin "6"
+			(uuid "dfb2da99-ab78-4be7-955c-5f7977e883a0")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
+					(reference "J8")
 					(unit 1)
 				)
 			)
@@ -7203,649 +7847,5 @@
 				)
 			)
 		)
-	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x06")
-		(at 238.76 198.12 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "474295a3-3e40-454c-9075-d2cb65a579d7")
-		(property "Reference" "J7"
-			(at 237.49 191.24 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "MKS G alim"
-			(at 237.49 207.54 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
-			(at 238.76 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 238.76 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C144397"
-			(at 238.76 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 238.76 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "bbc0c480-18d8-49ac-b47d-da5692ee6a49")
-		)
-		(pin "2"
-			(uuid "21db236a-a90f-4230-b9ee-a0c1860a3361")
-		)
-		(pin "3"
-			(uuid "ab1cbed0-f5e8-42fa-bd13-297e30e8f8c3")
-		)
-		(pin "4"
-			(uuid "5e9a2495-10c2-48c9-909a-428891194226")
-		)
-		(pin "5"
-			(uuid "2b48fa7a-19a3-4327-858c-ac53af949fe3")
-		)
-		(pin "6"
-			(uuid "86e2cc78-5e9c-4a8c-87e0-cf1b218d47ea")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
-					(reference "J7")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x06")
-		(at 238.76 218.44 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "f7b5025d-7427-4aa5-ba17-98e16a0d174c")
-		(property "Reference" "J8"
-			(at 237.49 211.56 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "MKS D alim"
-			(at 237.49 227.86 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
-			(at 238.76 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 238.76 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C144397"
-			(at 238.76 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 238.76 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "882725b6-b865-43a3-a117-1081dd2dca96")
-		)
-		(pin "2"
-			(uuid "e12f304b-dade-47a1-9748-3294b6a7fcdd")
-		)
-		(pin "3"
-			(uuid "8efc0d2e-b7d8-48ef-b0c0-d84d0edc9e9d")
-		)
-		(pin "4"
-			(uuid "1690ab26-333f-462a-ab18-953b69191eff")
-		)
-		(pin "5"
-			(uuid "2b65ef3f-c6bf-4f80-8ceb-c0d09926f77f")
-		)
-		(pin "6"
-			(uuid "dfb2da99-ab78-4be7-955c-5f7977e883a0")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
-					(reference "J8")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x05")
-		(at 304.8 198.12 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "94fed3a9-8f5f-43d6-b580-e6eedcd4da02")
-		(property "Reference" "J9"
-			(at 303.53 191.24 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "MKS G CAN"
-			(at 303.53 207.54 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
-			(at 304.8 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 304.8 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C157991"
-			(at 304.8 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 304.8 198.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "90d21219-d33a-409b-94d8-36c1c368fb3d")
-		)
-		(pin "2"
-			(uuid "9d9fcb80-caf6-458d-aa88-762f44f795fe")
-		)
-		(pin "3"
-			(uuid "de8740f6-d47a-4fdb-ba2f-c8006b5b5976")
-		)
-		(pin "4"
-			(uuid "d27a7cb9-5457-4aea-bfc0-8dcad20cab7b")
-		)
-		(pin "5"
-			(uuid "465ee4b4-a818-4db9-8560-3f1f0314b6e2")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
-					(reference "J9")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x05")
-		(at 304.8 218.44 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "f1c5032f-3730-4dc1-b8d3-d82dc6fc9453")
-		(property "Reference" "J15"
-			(at 303.53 211.56 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "MKS D CAN"
-			(at 303.53 227.86 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
-			(at 304.8 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 304.8 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C157991"
-			(at 304.8 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 304.8 218.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "34f61249-22cb-41da-abd7-22a2f6a6d0a0")
-		)
-		(pin "2"
-			(uuid "254e0d1e-d3b5-4a15-b379-c3149e0d0fe7")
-		)
-		(pin "3"
-			(uuid "a49bc90d-3a00-4740-8497-f26a3c951a16")
-		)
-		(pin "4"
-			(uuid "54dd7f99-46fc-40a6-bb8b-53e2c69faefa")
-		)
-		(pin "5"
-			(uuid "df5bd163-4e60-42bd-9348-3b992c42bb39")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
-					(reference "J15")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(no_connect
-		(at 233.68 198.12)
-		(uuid "d753c277-ba5d-46c6-bf88-76238f206302")
-	)
-	(no_connect
-		(at 233.68 200.66)
-		(uuid "f8285fea-f4c2-492a-9c54-5b1a285cd176")
-	)
-	(no_connect
-		(at 233.68 203.2)
-		(uuid "75b5ef47-24f4-4e7e-af87-357257dc3ff9")
-	)
-	(no_connect
-		(at 233.68 205.74)
-		(uuid "7e5ce3ef-9a7f-497a-a616-610b38af3cf9")
-	)
-	(no_connect
-		(at 233.68 218.44)
-		(uuid "6c2d3a0d-31cd-4186-a7c3-bf86b69aa4f0")
-	)
-	(no_connect
-		(at 233.68 220.98)
-		(uuid "4948e7fb-afa1-47c8-836d-612511533111")
-	)
-	(no_connect
-		(at 233.68 223.52)
-		(uuid "933e3d20-0d1a-4616-bfea-83420e9c1479")
-	)
-	(no_connect
-		(at 233.68 226.06)
-		(uuid "56499307-cf7e-40d0-a529-2a3b0634b15d")
-	)
-	(label "CAN_MOT_L"
-		(at 299.72 193.04 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "27178462-aaf5-413f-ad16-93fcc80af5af")
-	)
-	(label "CAN_MOT_H"
-		(at 299.72 195.58 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "e0bcbc24-2adc-4e24-9fe0-9a27bac417fb")
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 299.72 200.66 270)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "6950bd59-b144-4441-9835-d06a719a018a")
-		(property "Reference" "#PWR6025"
-			(at 299.72 200.66 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 299.72 200.66 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 299.72 200.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 299.72 200.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 299.72 200.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "7185098d-6f96-4104-be18-bc4536bb6ec3")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
-					(reference "#PWR6025")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(no_connect
-		(at 299.72 198.12)
-		(uuid "a4e79009-b1bc-4a38-a9d5-cd3e7c75489b")
-	)
-	(no_connect
-		(at 299.72 203.2)
-		(uuid "f0e51db3-943d-4195-887c-518e3243b462")
-	)
-	(label "CAN_MOT_L"
-		(at 299.72 213.36 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "554e50f3-48b1-42cd-92e2-3d1d8975d3a6")
-	)
-	(label "CAN_MOT_H"
-		(at 299.72 215.9 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "b8f5ec56-ea13-4751-9ca1-f03f63a1942e")
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 299.72 220.98 270)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "e47a7092-8b14-4c27-ae76-27e48fb7c8fd")
-		(property "Reference" "#PWR6026"
-			(at 299.72 220.98 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 299.72 220.98 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 299.72 220.98 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 299.72 220.98 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 299.72 220.98 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "0705d8b1-25a8-465f-97c3-6aeafb2c1de7")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/411b9b3a-0773-5aab-84fe-5f5e19005549"
-					(reference "#PWR6026")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(no_connect
-		(at 299.72 218.44)
-		(uuid "9d61d2aa-294d-437c-bc43-7db4f4ad9b3c")
-	)
-	(no_connect
-		(at 299.72 223.52)
-		(uuid "a6d11e56-80f8-4a85-9294-49883e9330f9")
 	)
 )

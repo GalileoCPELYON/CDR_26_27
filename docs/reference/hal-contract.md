@@ -249,7 +249,7 @@ l'autre.
 
 ## Frontière matérielle
 
-Le futur STM32G474 possède PID, phases de mouvement, estimation, détection de
+Le futur STM32G473 possède PID, phases de mouvement, estimation, détection de
 blocage et watchdog moteur. Le Pi adapte le protocole transactionnel, les
 horloges et les diagnostics. Reboot ou reconnexion ne reprend aucun ancien goal.
 Les exigences de protocole et les extensions futures sont dans le

@@ -6,13 +6,13 @@
 	(paper "A3")
 	(title_block
 		(title "Carte moteurs / odometrie - robot principal")
-		(date "2026-09-25")
-		(rev "2.0")
+		(date "2026-10-06")
+		(rev "3.0")
 		(company "Galileo - CPE Lyon - CDR 2027")
-		(comment 1 "Carte moteurs/odometrie : STM32G474VET6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
+		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)
 	(lib_symbols)
-	(text "Pilote 2 encodeurs E6B2-CWZ1X (roues folles) et 2 NEMA 17 via MKS SERVO42D sur un bus CAN prive.\nParle au Raspberry Pi par le bus CAN robot. Tous les GPIO non utilises sont sortis sur J10-J13.\nProgrammation : SWD (J2, ST-LINK), USB-C DFU (J3), UART bootloader (J4)."
+	(text "Pilote 2 encodeurs E6B2-CWZ1X (roues folles) et 2 NEMA 17 via MKS SERVO42D sur un bus CAN prive.\nParle au Raspberry Pi par le bus CAN robot. GPIO libres sortis sur J10 et J11.\nProgrammation : SWD (J2, ST-LINK), USB-C DFU (J3), UART bootloader (J4)."
 		(exclude_from_sim no)
 		(at 30 80 0)
 		(effects
@@ -23,7 +23,7 @@
 		)
 		(uuid "005a4c57-54d0-5a2c-9a06-bc4f177fba4d")
 	)
-	(text "AFFECTATION DES BROCHES STM32G474VET6\n\nPA0   -> ENC2_A\nPA1   -> ENC2_B\nPD11  -> ENC2_Z\nPD3   -> ENC1_A\nPD4   -> ENC1_B\nPA2   -> ENC1_Z (TIM2_CH3, capture de l index)\nPD0   -> CAN_SYS_RX\nPD1   -> CAN_SYS_TX\nPB12  -> CAN_MOT_RX\nPB13  -> CAN_MOT_TX\nPA4   -> IMU_CS\nPA5   -> IMU_SCK\nPA6   -> IMU_MISO\nPA7   -> IMU_MOSI\nPC4   -> IMU_INT1\nPC5   -> IMU_INT2\nPA9   -> USART1_TX\nPA10  -> USART1_RX\nPA11  -> USB_DM\nPA12  -> USB_DP\nPA13  -> SWDIO\nPA14  -> SWCLK\nPB3   -> SWO\nPF0   -> HSE_IN\nPF1   -> HSE_OUT\nPG10  -> NRST\nPB8   -> BOOT0\nPC0   -> VBAT_SENSE\nPC13  -> LED1_K\n\nNon connectes : PA15 PC14\n\nGPIO libres sur connecteurs : 55\nPE2 PE3 PE4 PE5 PE6 PC15 PF9 PF10 PC1 PC2 PC3 PF2 PA3 PB0 PB1 PB2 PE7 PE8 PE9 PE10 PE11 PE12 PE13 PE14 PE15 PB10 PB11 PB14 PB15 PD8 PD9 PD10 PD12 PD13 PD14 PD15 PC6 PC7 PC8 PC9 PA8 PC10 PC11 PC12 PD2 PD5 PD6 PD7 PB4 PB5 PB6 PB7 PB9 PE0 PE1"
+	(text "AFFECTATION DES BROCHES STM32G473RCT6 (LQFP-64)\n\nPA0   -> ENC1_A (TIM2_CH1)\nPA1   -> ENC1_B (TIM2_CH2)\nPA2   -> ENC1_Z (TIM2_CH3)\nPB6   -> ENC2_A (TIM4_CH1)\nPB7   -> ENC2_B (TIM4_CH2)\nPB9   -> ENC2_Z (TIM4_CH4)\nPA8   -> CAN_SYS_RX (FDCAN3)\nPA15  -> CAN_SYS_TX (FDCAN3)\nPB12  -> CAN_MOT_RX (FDCAN2)\nPB13  -> CAN_MOT_TX (FDCAN2)\nPD2   -> IMU_CS\nPC10  -> IMU_SCK (SPI3)\nPC11  -> IMU_MISO (SPI3)\nPC12  -> IMU_MOSI (SPI3)\nPB4   -> IMU_INT1\nPB5   -> IMU_INT2\nPA9   -> USART1_TX\nPA10  -> USART1_RX\nPA11  -> USB_DM\nPA12  -> USB_DP\nPA13  -> SWDIO\nPA14  -> SWCLK\nPB3   -> SWO\nPF0   -> HSE_IN\nPF1   -> HSE_OUT\nPG10  -> NRST\nPB8   -> BOOT0\nPC0   -> VBAT_SENSE (ADC1_IN6)\nPC13  -> LED1_K\n\nNon connectee : PC14\n\nGPIO libres sur connecteurs : 22\nJ10 : PA3 PA4 PA5 PA6 PC3 PA7 PC2 PC1 PC4 PC5 PC15 PB0 PB1 PB2 PB10 PB11\nJ11 : PB14 PB15 PC6 PC7 PC8 PC9"
 		(exclude_from_sim no)
 		(at 30 105 0)
 		(effects
@@ -46,7 +46,7 @@
 		)
 		(uuid "73bf5ffe-be35-5e57-93e4-5264fd043db1")
 	)
-	(text "CHOIX\n- STM32G474VET6 (LQFP100) au lieu du RET6 : 86 GPIO, 3 FDCAN, TIM2/TIM5 32 bits pour les encodeurs.\n- Plus de drivers pas-a-pas : les MKS SERVO42D ferment la boucle moteur ; le G474 garde PID 3 temps + EKF (ADR-015).\n- Deux bus CAN : FDCAN1 bus robot (Pi), FDCAN2 bus prive MKS (charge et IDs isoles).\n- TJA1051T/3 : CAN FD 5 Mbit/s, logique 3,3 V par VIO (FDCAN-ready, cf. hardware.md).\n- IMU sur carte fille SPI (J14) : capteur au choix, montage au centre de rotation.\n- HSE 8 MHz quartz : precision d'horloge exigee par le CAN."
+	(text "CHOIX\n- STM32G473RCT6 (LQFP-64) : le G474VET6 est en rupture. Meme famille G4 (Cortex-M4F 170 MHz,\n  CORDIC/FMAC, 3 FDCAN), sans HRTIM (inutile : les MKS SERVO42D generent les pas). En stock JLCPCB, pose par JLC.\n- Plus de drivers pas-a-pas : les MKS SERVO42D ferment la boucle moteur ; le G473 garde PID 3 temps + EKF (ADR-015).\n- Deux bus CAN : FDCAN3 bus robot (Pi), FDCAN2 bus prive MKS (charge et IDs isoles).\n  FDCAN1 inutilisable en LQFP-64 avec l USB (PA11/PA12) et BOOT0 (PB8).\n- TJA1051T/3 : CAN FD 5 Mbit/s, logique 3,3 V par VIO (FDCAN-ready, cf. hardware.md).\n- IMU sur carte fille SPI (J14) : capteur au choix, montage au centre de rotation.\n- HSE 8 MHz quartz : precision d horloge exigee par le CAN."
 		(exclude_from_sim no)
 		(at 180 105 0)
 		(effects
@@ -292,5 +292,4 @@
 			(page "1")
 		)
 	)
-	(embedded_fonts no)
 )

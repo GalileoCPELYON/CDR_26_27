@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="620" viewBox="0 0 680 620" role="img">
 <title>Architecture système complète du robot CDR 2027</title>
-<desc>Cerveau ROS2 sur Raspberry Pi (orchestration, stratégie Behavior Tree, navigation, perception, localisation) au-dessus du pont HAL SocketCAN. Bus CAN portant trois cartes : moteurs G474 (2 steppers, 2 encodeurs roues folles, IMU/gyro, PID 3 temps + EKF), actionneurs G0B1, match I/O G0B1. Alternative simulation Gazebo sur le même contrat.</desc>
+<desc>Cerveau ROS2 sur Raspberry Pi (orchestration, stratégie Behavior Tree, navigation, perception, localisation) au-dessus du pont HAL SocketCAN. Bus CAN portant trois cartes : moteurs G473 (2 steppers, 2 encodeurs roues folles, IMU/gyro, PID 3 temps + EKF), actionneurs G0B1, match I/O G0B1. Alternative simulation Gazebo sur le même contrat.</desc>
 <defs>
 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
 <style>
@@ -63,7 +63,7 @@ text{font-family:'Helvetica Neue',Arial,sans-serif}
 <circle cx="570" cy="328" r="2.5" fill="#73726c"/>
 
 <rect x="40" y="360" width="290" height="200" rx="12" fill="none" stroke="#D85A30" stroke-width="1"/>
-<text class="th" x="58" y="384" text-anchor="start">Carte moteurs — G474</text>
+<text class="th" x="58" y="384" text-anchor="start">Carte moteurs — G473</text>
 <text class="ts" x="58" y="401" text-anchor="start">PID 3 temps + EKF (local)</text>
 <g><rect x="58" y="412" width="120" height="40" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/>
 <text class="th" x="118" y="429" text-anchor="middle">Stepper G</text>

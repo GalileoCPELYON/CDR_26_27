@@ -56,7 +56,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel
-- `firmware/` : firmware G474 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
+- `firmware/` : firmware G473 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
 - `galileo_hal_can` : pont SocketCAN implémentant **le même contrat**.
 - *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
 - Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `tools/`).
