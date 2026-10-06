@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "Galileo") (type "KiCad") (uri "${KIPRJMOD}/lib/Galileo.kicad_sym") (options "") (descr "Symboles projet Galileo"))
+)
