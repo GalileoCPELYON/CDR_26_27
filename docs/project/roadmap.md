@@ -5,7 +5,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ## Phases
 
 ### Phase 0 — Fondations
-- **POC implémenté.** Monorepo, `ros2_ws/`, environnement Lyrical reproductible,
+- **POC implémenté.** Monorepo, `software/ros2_ws/`, environnement Lyrical reproductible,
   CI (`colcon build`/`test`/lint), `CLAUDE.md` + `docs/`.
 - **`galileo_interfaces`** : les actions/services/topics du [contrat HAL](../reference/hal-contract.md).
 - `galileo_config` : `field.yaml` et `robot.yaml` versionnés, validés par schéma,
@@ -60,12 +60,12 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel
-- `firmware/` : firmware G474 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
+- `software/firmware/` : firmware G474 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
 - `galileo_hal_can` : backend SocketCAN implémentant `MotionBackend` et
   `Mechanisms` sous le même `galileo_hal_core` (ADR-034) ; le contrat n'est
   pas réécrit.
 - *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
-- Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `tools/`).
+- Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `software/tools/`).
 - Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.
 - *Jalon* : le robot réel exécute la routine de waypoints.
 

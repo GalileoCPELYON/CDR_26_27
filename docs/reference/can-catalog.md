@@ -8,7 +8,7 @@
 
 ## Principe : une source unique
 
-Le catalogue CAN est **le HAL au niveau fil**. Pour éviter la dérive entre firmware et pont (un défaut classique), on le décrit dans **un seul fichier** (`firmware/can_catalog/`, au format DBC ou YAML) qui **génère** :
+Le catalogue CAN est **le HAL au niveau fil**. Pour éviter la dérive entre firmware et pont (un défaut classique), on le décrit dans **un seul fichier** (`software/firmware/can_catalog/`, au format DBC ou YAML) qui **génère** :
 - les structs/parseurs côté **firmware** (G474, G0B1) ;
 - le **mapping** côté pont `galileo_hal_can` (trame CAN ↔ action/topic ROS2).
 

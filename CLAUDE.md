@@ -91,32 +91,35 @@
 ```
 .
 ├── CLAUDE.md
-├── docs/                       # CE bundle de contexte
-├── ros2_ws/src/
-│   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
-│   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
-│   ├── galileo_description/    # URDF/xacro + meshes
-│   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
-│   ├── galileo_hal_can/        # futur backend SocketCAN (réel)┐ cartes seulement
-│   ├── galileo_hal_sim/        # backend Gazebo (sim)          ┘ un seul actif
-│   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
-│   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
-│   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
-│   ├── galileo_navigation/     # pose cible → waypoints
-│   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
-│   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
-│   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
-│   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
-│   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
-│   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
-│   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
-│   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
-│   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
-│   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
-├── firmware/                   # projets STM32 (hors colcon)
-│   ├── motors_g474/  actuators_g0b1/  match_io_g0b1/
-│   └── can_catalog/            # source unique → génère structs firmware + mapping pont
-└── tools/                      # route_editor, calibration odo/gyro
+├── docs/                           # CE bundle de contexte
+├── mechanical/                     # CAO SolidWorks (châssis, groupe moteur, encodeurs, actionneurs…)
+├── electronics/                    # projets KiCad, un dossier par carte (schéma, PCB, fabrication)
+└── software/
+    ├── ros2_ws/src/
+    │   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
+    │   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
+    │   ├── galileo_description/    # URDF/xacro + meshes
+    │   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
+    │   ├── galileo_hal_can/        # futur backend SocketCAN (réel)┐ cartes seulement
+    │   ├── galileo_hal_sim/        # backend Gazebo (sim)          ┘ un seul actif
+    │   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
+    │   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
+    │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
+    │   ├── galileo_navigation/     # pose cible → waypoints
+    │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
+    │   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
+    │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
+    │   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
+    │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
+    │   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
+    │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
+    │   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
+    │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
+    │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
+    ├── firmware/                   # projets STM32 (hors colcon)
+    │   ├── motors_g474/  actuators_g0b1/  match_io_g0b1/
+    │   └── can_catalog/            # source unique → génère structs firmware + mapping pont
+    └── tools/                      # docker, sim, futurs route_editor + calibration odo/gyro
 ```
 
 ## 7. Index des documents

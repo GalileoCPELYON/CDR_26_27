@@ -30,7 +30,7 @@ import yaml  # type: ignore[import-untyped]
 
 
 # The editor writes sources, never the installed copy: a rebuild publishes them.
-THEMES_RELATIVE = ('ros2_ws/src/galileo_strategy/themes', 'src/galileo_strategy/themes')
+THEMES_RELATIVE = ('software/ros2_ws/src/galileo_strategy/themes', 'src/galileo_strategy/themes')
 
 
 def find_themes(start: Path) -> Optional[Path]:

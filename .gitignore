@@ -15,7 +15,7 @@ Thumbs.db
 desktop.ini
 
 # --------------------------------------------------------------------------
-#  ROS 2 / colcon (workspace ros2_ws/)
+#  ROS 2 / colcon (workspace software/ros2_ws/)
 # --------------------------------------------------------------------------
 build/
 install/
@@ -75,9 +75,9 @@ compile_commands.json
 # --------------------------------------------------------------------------
 #  STM32 / firmware (STM32CubeIDE, Makefile, PlatformIO)
 # --------------------------------------------------------------------------
-firmware/**/Debug/
-firmware/**/Release/
-firmware/**/build/
+software/firmware/**/Debug/
+software/firmware/**/Release/
+software/firmware/**/build/
 *.elf
 *.bin
 *.hex
@@ -87,7 +87,7 @@ firmware/**/build/
 .pio/
 
 # --------------------------------------------------------------------------
-#  KiCad (CAO/ — schémas & PCB)
+#  KiCad (electronics/ — schémas & PCB)
 # --------------------------------------------------------------------------
 *-backups/
 *.kicad_pcb-bak
@@ -95,9 +95,14 @@ firmware/**/build/
 *.bak
 *.kicad_prl
 _autosave-*
+*.lck
 *~
 fp-info-cache
 sym-lib-table-bak
+# Historique local KiCad (dépôt git interne) et sauvegardes d'outils
+.history/
+.mcp-backups/
+*_drc_violations.json
 # Sorties de fabrication régénérables (dé-commenter si besoin)
 # *.gbr
 # *.drl

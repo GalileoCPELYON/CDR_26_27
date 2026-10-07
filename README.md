@@ -37,7 +37,7 @@ testée et l’inventaire des paquets. Ce n’est pas une reconstruction bit à 
 
 Avec VS Code et l’extension Dev Containers : ouvrir le dépôt, puis
 `Ctrl+Shift+P` → **Dev Containers: Reopen in Container**. Chaque terminal
-interactif du conteneur source ROS et, une fois construit, `ros2_ws/install`.
+interactif du conteneur source ROS et, une fois construit, `software/ros2_ws/install`.
 Sous Linux, le socket X11 et `DISPLAY` de l’hôte sont transmis, donc
 `gui:=true` ouvre le client Gazebo. Le conteneur force le rendu OpenGL logiciel
 (`LIBGL_ALWAYS_SOFTWARE=1`) : il n’a pas accès au GPU de l’hôte, et les GPU
@@ -47,16 +47,16 @@ rendu Ogre 1, vue 3D et statistiques seulement, sans ombres, texture de table
 en 1500 × 1000 et llvmpipe borné à deux threads. Surveiller le
 facteur temps réel affiché : s’il chute, le HAL et le watchdog manquent de CPU.
 Sous macOS, cette transmission ne vise pas XQuartz : utiliser
-`tools/run_docker.sh` pour la GUI.
+`software/tools/run_docker.sh` pour la GUI.
 
 Sans VS Code :
 
 ```bash
 docker build -t galileo-ros -f .devcontainer/Dockerfile .
-tools/run_docker.sh
+software/tools/run_docker.sh
 ```
 
-`tools/run_docker.sh` bind-mounts le dépôt et forwarde X11 quand un
+`software/tools/run_docker.sh` bind-mounts le dépôt et forwarde X11 quand un
 `DISPLAY` est disponible, pour que `gui:=true` puisse ouvrir le client
 Gazebo. Sans display, il retombe silencieusement sur `gui:=false`. Pour un
 `docker run` minimal sans GUI :
@@ -69,8 +69,8 @@ Construire, dans le conteneur :
 
 ```bash
 rosdep update
-rosdep check --from-paths ros2_ws/src --ignore-src
-cd ros2_ws
+rosdep check --from-paths software/ros2_ws/src --ignore-src
+cd software/ros2_ws
 source /opt/ros/lyrical/setup.bash
 colcon build --event-handlers console_direct+ \
   --cmake-args -DCMAKE_BUILD_TYPE=Release
@@ -85,18 +85,18 @@ Container, vérifier :
 
 ```bash
 id
-stat -c '%A %u:%g %n' /workspace /workspace/ros2_ws/log
-mkdir /workspace/ros2_ws/log/.permission_probe && rmdir /workspace/ros2_ws/log/.permission_probe
+stat -c '%A %u:%g %n' /workspace /workspace/software/ros2_ws/log
+mkdir /workspace/software/ros2_ws/log/.permission_probe && rmdir /workspace/software/ros2_ws/log/.permission_probe
 ```
 
 Si le dernier test échoue, vérifier sur l'hôte :
 
 ```bash
-stat -f '%Sp %Su:%Sg %N' ros2_ws/log
+stat -f '%Sp %Su:%Sg %N' software/ros2_ws/log
 ```
 
 Un répertoire possédé par `root` peut être réparé par son propriétaire avec
-`sudo chown -R "$(id -u):$(id -g)" ros2_ws/log` (ou en supprimant `ros2_ws/log`,
+`sudo chown -R "$(id -u):$(id -g)" software/ros2_ws/log` (ou en supprimant `software/ros2_ws/log`,
 qui est un artefact ignoré par Git), puis le Dev Container doit être
 reconstruit. `updateRemoteUserUID` aligne explicitement l'UID de `galileo` sur
 celui de l'utilisateur local quand le runtime Dev Container le permet.
@@ -113,7 +113,7 @@ C'est la commande à lancer avant de pousser. Elle reproduit ce que fait la CI.
 
 ```bash
 docker build -t galileo-ci -f .devcontainer/Dockerfile .
-docker run --rm -v "$PWD:/workspace" -w /workspace/ros2_ws galileo-ci bash -lc '
+docker run --rm -v "$PWD:/workspace" -w /workspace/software/ros2_ws galileo-ci bash -lc '
   source /opt/ros/lyrical/setup.bash
   rm -rf build install log
   colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
@@ -151,7 +151,7 @@ colcon test-result --verbose
 ### Descendre à un fichier ou à un test
 
 `colcon test` masque la sortie test par test. Pour itérer vite, appeler
-directement les exécuteurs sous-jacents depuis `ros2_ws` :
+directement les exécuteurs sous-jacents depuis `software/ros2_ws` :
 
 ```bash
 # Un fichier de tests, ou un test précis.
@@ -179,7 +179,7 @@ Cette vérification-là demande la cible et appartient à la Phase 4.
 
 ```bash
 source /opt/ros/lyrical/setup.bash
-source ros2_ws/install/setup.bash
+source software/ros2_ws/install/setup.bash
 ros2 launch galileo_sim_bringup robot.launch.py gui:=false start_side:=yellow
 ```
 
@@ -213,11 +213,11 @@ faisceau. Poser un adversaire, puis le voir dans les obstacles de la perception
 
 ```bash
 ros2 launch galileo_sim_bringup robot.launch.py gui:=false
-tools/place_opponents.sh 1.3 1.0
+software/tools/place_opponents.sh 1.3 1.0
 ros2 topic echo /perception/obstacles --once
 ros2 action send_goal /navigation/navigate_to galileo_interfaces/action/NavigateTo \
   "{target: {x: 2.0, y: 1.0, theta: 0.0}}"
-tools/place_opponents.sh
+software/tools/place_opponents.sh
 ```
 
 Avec `lidar:=rendered`, Gazebo rend le capteur : il voit tous les modèles, mais
@@ -244,13 +244,13 @@ réseau, et les commandes n'atteindront jamais le simulateur. Il faut un
 
 ```bash
 # Terminal 1 : le simulateur
-tools/run_docker.sh
-source /opt/ros/lyrical/setup.bash && source ros2_ws/install/setup.bash
+software/tools/run_docker.sh
+source /opt/ros/lyrical/setup.bash && source software/ros2_ws/install/setup.bash
 ros2 launch galileo_sim_bringup robot.launch.py gui:=false
 
 # Terminal 2, sur l'hôte : entrer dans ce conteneur
 docker exec -it "$(docker ps -lq)" bash
-source /opt/ros/lyrical/setup.bash && source /workspace/ros2_ws/install/setup.bash
+source /opt/ros/lyrical/setup.bash && source /workspace/software/ros2_ws/install/setup.bash
 ```
 
 ### Regarder ce que le robot croit
@@ -439,8 +439,8 @@ simulation) sont dans
 [docs/reference/tests-sequence-depart.md](docs/reference/tests-sequence-depart.md).
 
 Pose nominale, murs et approches : `start_calibration` dans
-`ros2_ws/src/galileo_config/config/field.yaml`. Tolérances et budget :
-`ros2_ws/src/galileo_localization/config/start_calibration.yaml`.
+`software/ros2_ws/src/galileo_config/config/field.yaml`. Tolérances et budget :
+`software/ros2_ws/src/galileo_localization/config/start_calibration.yaml`.
 
 ### Écran opérateur
 
@@ -512,7 +512,7 @@ Les retours du scan s'y affichent en violet, placés
 depuis la même pose estimée : un scan qui ne colle pas aux mâts montre une pose
 fausse. Les bordures sont sous le faisceau (ADR-007) : sur une table vide, rien
 ne s'affiche. Un scan de plus de 0,5 s n'est plus montré.
-Pour voir quelque chose, poser un adversaire : `tools/place_opponents.sh 2.2 1.4`.
+Pour voir quelque chose, poser un adversaire : `software/tools/place_opponents.sh 2.2 1.4`.
 
 L'image doit contenir `python_qt_binding` : reconstruire le conteneur après
 cette mise à jour du `Dockerfile`.
@@ -528,7 +528,7 @@ salle du trône ; armer puis tirer la tirette depuis l'écran suffit pour le
 voir. Dans Gazebo, les pierres sont réellement tenues, levées et lâchées
 (ADR-044).
 
-Écrire un thème, c'est créer `ros2_ws/src/galileo_strategy/themes/<thème>/`
+Écrire un thème, c'est créer `software/ros2_ws/src/galileo_strategy/themes/<thème>/`
 avec deux fichiers, et des séquences si besoin :
 
 - `points.yaml` : des lieux nommés **côté jaune** (`x`, `y`, `theta` en repère
@@ -616,7 +616,7 @@ ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
 ros2 run galileo_strategy_editor strategy_editor
 ```
 
-Il ouvre les thèmes **sources** (`ros2_ws/src/galileo_strategy/themes`) et se
+Il ouvre les thèmes **sources** (`software/ros2_ws/src/galileo_strategy/themes`) et se
 pilote entièrement au trackpad, sans molette ni clic droit obligatoires :
 
 | Geste | Effet |

@@ -49,13 +49,13 @@ RUN existing_user="$(getent passwd "${USER_UID}" | cut -d: -f1)"; \
 WORKDIR /workspace
 USER galileo
 
-# Interactive shells (Dev Container terminals, tools/run_docker.sh) start with
+# Interactive shells (Dev Container terminals, software/tools/run_docker.sh) start with
 # ROS and, once built, the workspace overlay already sourced. Ubuntu's .bashrc
 # returns early for non-interactive shells, so CI's `bash -lc` keeps sourcing
 # explicitly and never picks up a stale install/ by accident.
 RUN printf '%s\n' \
         'source /opt/ros/lyrical/setup.bash' \
-        'if [ -f /workspace/ros2_ws/install/setup.bash ]; then source /workspace/ros2_ws/install/setup.bash; fi' \
+        'if [ -f /workspace/software/ros2_ws/install/setup.bash ]; then source /workspace/software/ros2_ws/install/setup.bash; fi' \
         >> /home/galileo/.bashrc
 
 CMD ["bash"]

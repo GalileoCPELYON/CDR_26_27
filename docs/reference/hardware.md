@@ -1,6 +1,6 @@
 # Matériel
 
-> Le matériel **n'est pas figé** (la mécanique se construit en parallèle). Ce document fige les **choix d'architecture** ; les dimensions numériques seront renseignées dans `ros2_ws/src/galileo_config/config/robot.yaml`, puis injectées dans l’URDF. La table et la pose de départ restent dans `field.yaml`.
+> Le matériel **n'est pas figé** (la mécanique se construit en parallèle). Ce document fige les **choix d'architecture** ; les dimensions numériques seront renseignées dans `software/ros2_ws/src/galileo_config/config/robot.yaml`, puis injectées dans l’URDF. La table et la pose de départ restent dans `field.yaml`.
 
 ## Calcul (cerveau)
 
@@ -65,13 +65,13 @@ Pourquoi G474 (vs ancien ESP32/F446) : FDCAN, accélérateurs **CORDIC/FMAC**, t
 
 - **CAN classique** aujourd'hui ; matériel **FDCAN-ready** (G4/G0).
 - **Attention bus mixte** : classique et FD ne cohabitent pas. Pour passer au FD : **tous** les nœuds FDCAN (Pi compris). Sinon, configurer les G4/G0 en mode classique.
-- Les cartes parlent un **catalogue de trames** défini dans `firmware/can_catalog/` (cf. [`can-catalog.md`](can-catalog.md)) — **pas** de micro-ROS sur les MCU.
+- Les cartes parlent un **catalogue de trames** défini dans `software/firmware/can_catalog/` (cf. [`can-catalog.md`](can-catalog.md)) — **pas** de micro-ROS sur les MCU.
 
 ## Firmware
 
-- Projets STM32 dans `firmware/` (hors colcon), un par carte.
+- Projets STM32 dans `software/firmware/` (hors colcon), un par carte.
 - La carte moteurs exécute en local : génération des pas, lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Pendant la translation de `GoToPose`, elle corrige le cap vers la cible à partir de la pose courante et applique des limites d'accélération et de freinage calibrées. Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
-- **Source unique** du protocole : `firmware/can_catalog/` → génère structs firmware **et** mapping du pont (`galileo_hal_can`).
+- **Source unique** du protocole : `software/firmware/can_catalog/` → génère structs firmware **et** mapping du pont (`galileo_hal_can`).
 
 ## Sécurité / homologation (à intégrer tôt)
 

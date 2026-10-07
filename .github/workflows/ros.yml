@@ -56,7 +56,7 @@ jobs:
         run: |
           docker run --rm --user root \
             -e ROS_DOMAIN_ID=81 \
-            -v "$PWD:/workspace" -w /workspace/ros2_ws \
+            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             galileo-ci bash -lc '
               source /opt/ros/lyrical/setup.bash
               set -eo pipefail
@@ -77,8 +77,8 @@ jobs:
           path: |
             tested-image-id.txt
             tested-packages.tsv
-            ros2_ws/log
-            ros2_ws/build/**/test_results
+            software/ros2_ws/log
+            software/ros2_ws/build/**/test_results
           if-no-files-found: ignore
 
   simulation:
@@ -100,7 +100,7 @@ jobs:
         run: |
           docker run --rm --user root \
             -e ROS_DOMAIN_ID=82 \
-            -v "$PWD:/workspace" -w /workspace/ros2_ws \
+            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             galileo-ci bash -lc '
               source /opt/ros/lyrical/setup.bash
               set -eo pipefail
@@ -119,6 +119,6 @@ jobs:
           path: |
             tested-image-id.txt
             tested-packages.tsv
-            ros2_ws/log
-            ros2_ws/build/galileo_sim_bringup/test_results
+            software/ros2_ws/log
+            software/ros2_ws/build/galileo_sim_bringup/test_results
           if-no-files-found: ignore

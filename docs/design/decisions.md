@@ -111,7 +111,7 @@ Aucune valeur n'est répétée dans le monde Gazebo ni dans cette ADR.
 
 ## ADR-009 — Monorepo, contracts-first, préfixe `galileo_`
 
-**Décision.** Un dépôt unique : `ros2_ws/` (paquets), `firmware/`, `docs/`, `tools/`. Préfixe `galileo_`. Dépendances qui pointent vers `galileo_interfaces`. **Pas de paquet-dieu.**
+**Décision.** Un dépôt unique : `software/ros2_ws/` (paquets), `software/firmware/`, `docs/`, `software/tools/`. Préfixe `galileo_`. Dépendances qui pointent vers `galileo_interfaces`. **Pas de paquet-dieu.**
 
 **Raisons.** L'ancien repo concentrait l'intégration dans un seul paquet/launch (`my_robot_pi`, 8 dépendances). On compose par launch, pas par couplage de code. Les règles qui en découlent sont dans les [conventions](../project/conventions.md).
 

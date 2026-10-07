@@ -3,10 +3,10 @@
 # précédents : le LiDAR calculé les voit, la perception arrête le robot devant.
 # À lancer dans le conteneur, pendant un bringup sans namespace.
 #
-# Usage : tools/place_opponents.sh [X Y]...
-#   tools/place_opponents.sh 1.3 1.0            # un adversaire en (1,3 m ; 1,0 m)
-#   tools/place_opponents.sh 1.3 1.0 2.2 0.6    # deux adversaires
-#   tools/place_opponents.sh                    # plus aucun sur la table
+# Usage : software/tools/place_opponents.sh [X Y]...
+#   software/tools/place_opponents.sh 1.3 1.0            # un adversaire en (1,3 m ; 1,0 m)
+#   software/tools/place_opponents.sh 1.3 1.0 2.2 0.6    # deux adversaires
+#   software/tools/place_opponents.sh                    # plus aucun sur la table
 set -euo pipefail
 
 if [ $(($# % 2)) -ne 0 ]; then

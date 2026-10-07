@@ -6,7 +6,7 @@ manuels en simulation. La procédure opérateur est dans le
 [README](../../README.md#séquence-de-départ).
 
 Toutes les commandes se lancent **dans le conteneur** Lyrical, depuis
-`/workspace/ros2_ws`, après :
+`/workspace/software/ros2_ws`, après :
 
 ```bash
 source /opt/ros/lyrical/setup.bash
