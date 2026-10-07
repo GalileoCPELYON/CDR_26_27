@@ -31,7 +31,7 @@ class RecalibrationConfig:
 
     # ADR-018 keeps this out of the goal: the approach speed and the contact
     # threshold belong to whoever closes the motor loop. These are the
-    # simulation values; the G474 firmware will own its own equivalents.
+    # simulation values; the G473 firmware will own its own equivalents.
     approach_speed: float
     contact_window: float
     contact_progress: float

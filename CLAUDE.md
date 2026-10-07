@@ -41,7 +41,7 @@
 | # | Décision |
 |---|---|
 | ADR-001 | Communication Pi↔cartes via **pont SocketCAN** sur le Pi. **Pas de micro-ROS.** Cartes = esclaves CAN « bruts ». |
-| ADR-002 | MCU : **STM32G474** (carte moteurs), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
+| ADR-002 | MCU : **STM32G473** (carte moteurs ; G474 en rupture, oct. 2026), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
 | ADR-003 | **Pas de Nav2, pas de `ros2_control` complet.** Navigation/contrôle maison, légers. |
 | ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`, `Recalibrate`). **Pas** de flux `cmd_vel` public. |
 | ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
@@ -51,7 +51,7 @@
 | ADR-009 | **Monorepo**, contracts-first, préfixe `galileo_`, dépendances qui pointent vers le bas, **pas de paquet-dieu**. |
 | ADR-012 | Pose conforme **REP-105** : `map→odom→base_footprint→base_link`; le HAL adapte, le STM32 conserve état continu + correction. |
 | ADR-013/014 | Capacités honnêtes et **bringups sim/robot séparés** pour ne jamais installer Gazebo sur le robot. |
-| ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G474** ; aucune boucle moteur fermée par le Pi. |
+| ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G473** ; aucune boucle moteur fermée par le Pi. |
 | ADR-019 | La simulation publie une **odométrie qui dérive** ; la vérité terrain Gazebo n'est jamais republiée. |
 | ADR-020 | Accostage borné ; v0.2/ADR-022 : correction nominale inférée, incertitude conservée, jamais la tangentielle. |
 | ADR-021 | `galileo_navigation` planifie des waypoints et **propage tel quel** le résultat du HAL ; il ne décide pas quand recaler. |
@@ -84,7 +84,7 @@
 - **Base** : différentiel 2 roues, **moteurs pas-à-pas**, 2 roues folles d'odométrie.
 - **Capteurs** : encodeurs (8000 t/tr), **IMU/gyro**, **LiDAR** en hauteur.
 - **Bus** : **CAN classique** aujourd'hui, **FDCAN-ready** (G4/G0 le permettent). NB : classique et FD ne se mélangent pas sur un même bus → si un jour FD, tous les nœuds doivent être FDCAN, Pi compris.
-- **Cartes CAN** : moteurs (G474 ; 2 steppers+drivers, 2 encodeurs, IMU, PID 3 temps + EKF local), actionneurs (G0B1 ; servos, pompes), match I/O (G0B1 ; tirette, LEDs).
+- **Cartes CAN** : moteurs (G473 ; 2 steppers+drivers, 2 encodeurs, IMU, PID 3 temps + EKF local), actionneurs (G0B1 ; servos, pompes), match I/O (G0B1 ; tirette, LEDs).
 
 ## 6. Structure cible du dépôt (détail : `docs/design/architecture.md`)
 

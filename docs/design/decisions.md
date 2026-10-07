@@ -27,21 +27,34 @@ datent de juin 2026 ; les ADR suivantes suivent l'évolution de la fondation.
 
 ---
 
-## ADR-002 — STM32G474 (moteurs) + STM32G0B1 (cartes simples)
+## ADR-002 — STM32G473 (moteurs) + STM32G0B1 (cartes simples)
 
-**Décision.** Carte moteurs sur **STM32G474** (ex. G474RET6) ; cartes simples sur **STM32G0B1**. Remplace l'ancien ESP32 / STM32F446.
+**Décision.** Carte moteurs sur **STM32G473RCT6** (LQFP-64) ; cartes simples sur **STM32G0B1**. Remplace l'ancien ESP32 / STM32F446.
 
-**Raisons (G474).**
+**Révision (octobre 2026).** Le choix initial était le **STM32G474** (G474VET6 sur
+la première carte) ; il est en rupture chez les distributeurs. Le **G473RCT6** est
+le même cœur et les mêmes périphériques **sans HRTIM**, en stock chez JLCPCB
+(posé par l'assembleur), moins cher. Le HRTIM ne sert plus : les MKS SERVO42D
+génèrent les pas. Le LQFP-64 suffit : FDCAN2 (bus privé MKS) et FDCAN3 (bus
+robot), TIM2 32 bits + TIM4 pour les encodeurs, I2C3 pour l'IMU (MPU6050), USB, et 22 GPIO
+libres sur connecteurs. Brochage : `electronics/Carte_Odometrie` (feuille racine du
+schéma).
+
+**Raisons (G4).**
 - **FDCAN** (3 contrôleurs) : fait du CAN classique aujourd'hui, garde le CAN-FD ouvert (trames 64 o, plus de débit) sans rejouer le choix matériel.
 - **CORDIC + FMAC** : accélérateurs trigonométrie/filtrage → utiles pour l'EKF (sin/cos/atan2) et le filtrage encodeurs/IMU.
-- **Timers moteur** (3 advanced + HRTIM 184 ps + GP) : génération propre des pas steppers, décodage quadrature hardware.
-- Cortex-M4F @170 MHz, 512 Ko flash / 128 Ko SRAM. Même boîtier LQFP64 que le F446RET6 (migration PCB peu coûteuse ; **pas** drop-in firmware).
+- **Timers** (3 advanced + GP, dont 2 en 32 bits) : décodage quadrature hardware avec capture de l'index.
+- Cortex-M4F @170 MHz, 256 Ko flash / 128 Ko SRAM.
 
 **G0B1** pour actionneurs / match I/O : petit, pas cher, **FDCAN** → bus homogène FD-ready.
 
 **Note bus mixte.** CAN classique et CAN-FD **ne cohabitent pas** sur un même bus. Pour exploiter le FD un jour, **tous** les nœuds doivent être FDCAN (Pi compris : HAT/USB-CAN-FD). En attendant, configurer les G4/G0 en mode classique.
 
-**Alternative conservée.** Le **F446** resterait viable pour le modèle SocketCAN en CAN classique ; le G474 est choisi pour le future-proof (FDCAN) + accélérateurs, profitant du fait qu'on repart sur une base propre.
+**Alternatives.** Le **F446** resterait viable pour le modèle SocketCAN en CAN
+classique ; le G4 est choisi pour le future-proof (FDCAN) + accélérateurs. Le
+**G431** (1 seul FDCAN) ne porte pas les deux bus ; le **G0B1** (2 FDCAN) n'a ni
+FPU ni CORDIC pour l'EKF ; le **H523** (2 FDCAN, M33) imposerait une autre
+famille et un autre outillage firmware.
 
 ---
 
@@ -153,11 +166,11 @@ publie la chaîne standard `map → odom → base_footprint → base_link` :
 En simulation, `/sim/odom_raw` reste privé et **n'est jamais republié tel quel** :
 le HAL en intègre les incréments à travers un modèle d'erreur, ancre l'estimation
 à l'origine de `odom` et porte la pose de départ configurée dans `map → odom`
-(cf. ADR-019). Sur le robot, le G474 doit exposer à la fois son estimation
+(cf. ADR-019). Sur le robot, le G473 doit exposer à la fois son estimation
 continue et sa correction table (ou les deux poses permettant au HAL de calculer
 cette correction).
 
-**Raisons.** Ce modèle conserve l'EKF et le recalage sur le G474, sans créer une
+**Raisons.** Ce modèle conserve l'EKF et le recalage sur le G473, sans créer une
 seconde estimation sur le Pi, tout en respectant REP-105. Un contrôleur local
 peut utiliser l'odométrie continue même lorsqu'une correction globale saute ; les
 outils ROS standards s'intègrent sans adaptateur spécifique.
@@ -200,9 +213,9 @@ entrypoints garde une frontière de déploiement aussi propre que la frontière 
 
 ---
 
-## ADR-015 — Asservissement et fusion sur le STM32G474
+## ADR-015 — Asservissement et fusion sur le STM32G473
 
-**Décision.** Le G474 possède les boucles PID, la machine de mouvement en trois
+**Décision.** Le G473 possède les boucles PID, la machine de mouvement en trois
 phases, la génération des pas, l'acquisition encodeurs/IMU, l'EKF, la détection
 de blocage et le watchdog moteur. Le Pi envoie des objectifs transactionnels et
 traduit les états firmware en actions ROS ; il ne ferme aucune boucle moteur et
@@ -263,11 +276,11 @@ n'affecte aucun contrat public ni l'image robot.
 
 **Décision.** Le goal `Recalibrate` ne porte que le **bord visé**. La vitesse
 d'approche, le seuil de détection de contact et le profil de décélération sont
-possédés par le STM32G474 ; ils ne traversent pas le bus CAN.
+possédés par le STM32G473 ; ils ne traversent pas le bus CAN.
 
 **Contexte.** Le goal contenait un champ `approach_speed` hérité du premier jet
 du contrat, alors qu'ADR-015 place « les boucles PID, la machine de mouvement, la
-génération des pas » sur le G474 et interdit au Pi de fermer une boucle moteur.
+génération des pas » sur le G473 et interdit au Pi de fermer une boucle moteur.
 
 **Raisons.**
 - Le Pi ne dispose d'aucune information que le firmware n'a pas déjà : ni le
@@ -412,7 +425,7 @@ backend simulation aurait alors une capacité que le backend CAN devra imiter
 sans l'avoir, ce qu'ADR-008 interdit précisément.
 
 **Conséquence.** Le profil d'accostage vit dans `hal_sim.yaml`
-(`recalibrate.*`), pas dans le goal (ADR-018). Le firmware G474 devra
+(`recalibrate.*`), pas dans le goal (ADR-018). Le firmware G473 devra
 documenter le sien dans `can_catalog/` et satisfaire le **même** test de
 contrat.
 
@@ -609,7 +622,7 @@ aucune séquence n'était relançable.
 - **La déclaration est une primitive HAL, pas une estimation parallèle.** Elle
   réécrit `map → odom` comme un recalage (ADR-012) ; le HAL reste l'unique
   propriétaire de la pose. Sur le robot réel, elle deviendra une commande de
-  réinitialisation de l'état du G474.
+  réinitialisation de l'état du G473.
 - **Une déclaration n'est pas une mesure.** L'enveloppe publiée devient
   exactement celle déclarée, et aucun contact n'est mémorisé. La séquence doit
   donc encore accoster.
@@ -845,7 +858,7 @@ toujours dans le même sens. Une enveloppe aussi large n'informe plus personne.
 **On reviendrait dessus si** un capteur de contact réel (micro-rupteurs de
 pare-chocs) était ajouté : un contact confirmé pourrait alors réduire
 l'enveloppe à tout moment du match. Le futur HAL CAN publiera la borne issue de
-l'EKF du G474, pas ce modèle.
+l'EKF du G473, pas ce modèle.
 
 ---
 

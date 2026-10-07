@@ -35,7 +35,7 @@
       heading_drift_rate: 0.0005
     # Profil d'accostage du recalage mur (ADR-020). Il appartient au backend,
     # jamais au goal (ADR-018) : c'est l'équivalent simulation de ce que le
-    # firmware G474 possédera. contact_margin est ce qui rend la primitive
+    # firmware G473 possédera. contact_margin est ce qui rend la primitive
     # utilisable : le robot commande la distance qu'il CROIT le séparer du mur,
     # et c'est précisément cette croyance qui a dérivé.
     recalibrate:
