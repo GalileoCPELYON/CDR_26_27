@@ -33,6 +33,25 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   statut, actionneurs) ; `galileo_hal_sim` n'émule que les cartes (odométrie
   qui dérive, contrôleur trois temps, accostage, mécanismes). Le cœur est
   testé en processus sur une fausse carte moteurs, sans simulateur.
+- **Catalogue CAN v0** (ADR-048) : `galileo_can_catalog/config/catalog.yaml`
+  décrit les 20 trames de la carte moteurs (lien et empreinte, droit de rouler,
+  mouvements, déclaration de pose, estimation cohérente, vie, profil, santé),
+  7,0 % du bus. Le paquet le vérifie au chargement, l'encode et le décode en
+  Python, et génère le codec C des firmwares ; un test compile ce C sous les
+  options du firmware et le compare octet par octet au Python dans la CI, et
+  il compile sans avertissement pour le STM32. `can_catalog decode` lit une
+  capture `candump`. Le firmware ne s'en sert pas encore.
+- **Backend CAN** `galileo_hal_can` (ADR-049) : la carte moteurs sous
+  `galileo_hal_core`, sur SocketCAN par la bibliothèque standard. Lien ouvert
+  au démarrage (sinon le HAL refuse de démarrer), pose de départ déclarée à la
+  carte, profil et tolérances lus sur elle, estimation assemblée de cinq trames
+  cohérentes, mouvements suivis par transaction et renvoyés sans double
+  exécution, droit de rouler en durée, redémarrage de la carte et silence
+  latchés en défauts. `Recalibrate` est refusé tant que le catalogue n'a pas
+  ses trames. Testé : `HalNode` complet face à une fausse carte qui parle le
+  catalogue (translation, `GoToPose` en trois phases, déclaration, arrêt
+  d'urgence, redémarrage de la carte, carte absente), et sur une interface
+  `vcan` du noyau.
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.
@@ -302,12 +321,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte et sur `vcan` ; ni `Mechanisms`, ni tirette, ni recalage ; bringup robot en échec explicite tant que le firmware ne parle pas le catalogue | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
 | Détection des PAMI adverses | Le LiDAR haut voit les mâts des robots principaux ; aucun moyen complémentaire validé pour les PAMI bas | Avant homologation |
-| Firmware et e-stop matériel | Carte moteurs : bring-up, EKF, mouvement 3 temps et boucle de vitesse testés sur PC et sous Renode, jamais exécutés sur une vraie carte ; réglages provisoires ; recalage, enveloppe table, catalogue CAN, autres cartes et e-stop non implémentés | Phase 4 |
+| Firmware et e-stop matériel | Carte moteurs : bring-up, EKF, mouvement 3 temps et boucle de vitesse testés sur PC et sous Renode, jamais exécutés sur une vraie carte ; réglages provisoires ; recalage, enveloppe table, autres cartes et e-stop non implémentés ; catalogue CAN écrit (carte moteurs, sans recalage) mais pas encore compilé dans le firmware | Phase 4 |
 
 Les anciens scaffolds générés et vides ont été retirés : ils ne gonflent pas
 artificiellement un build vert avant de contenir une vraie implémentation. Aucun

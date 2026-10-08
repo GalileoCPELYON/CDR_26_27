@@ -214,6 +214,22 @@ contrôleur trois temps, profil d'accostage), le watchdog indépendant, les
 mécanismes d'actionneurs simulés et la tirette tenue par l'opérateur. Il est le
 seul backend fonctionnel pendant la phase software-only.
 
+### `galileo_can_catalog`
+
+Le catalogue CAN (ADR-048) : `config/catalog.yaml` décrit chaque trame entre le
+Pi et les cartes. Le paquet le vérifie, l'encode et le décode en Python pour
+`galileo_hal_can`, et génère le codec C que les firmwares compilent. Il ne
+dépend d'aucun autre paquet Galileo.
+
+### `galileo_hal_can`
+
+Backend réel (ADR-049) : la carte moteurs sur SocketCAN, à travers le
+catalogue. Il ouvre le lien au démarrage, ou refuse de démarrer ; assemble
+l'estimation à partir de ses cinq trames ; suit chaque mouvement par sa
+transaction ; transmet le droit de rouler comme une durée. Ses tests font
+tourner `HalNode` face à une fausse carte qui parle le catalogue. Pas encore de
+`Mechanisms` ni de tirette : les cartes G0B1 n'existent pas.
+
 ### `galileo_navigation`
 
 Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state` et
@@ -384,9 +400,10 @@ flowchart LR
 Le Pi choisit où aller. Le STM32 décide précisément comment déplacer les
 moteurs. Le Pi ne ferme aucune boucle moteur et ne publie aucun `cmd_vel` public.
 
-Le futur HAL CAN sera un adaptateur transactionnel, pas un second contrôleur. Il
-devra gérer identifiants de goal, acquittements, annulation, timeouts, identité
-de boot/session et rejet des réponses obsolètes.
+Le HAL CAN est un adaptateur transactionnel, pas un second contrôleur. Il gère
+identifiants de transaction, réponses, renvois, droit de rouler expirant,
+identité de boot et rejet des mesures obsolètes. Les trames de ce dialogue sont
+celles du [catalogue CAN](../reference/can-catalog.md).
 
 ## 7. Pose et repères
 
@@ -479,7 +496,8 @@ flowchart LR
 
 `field.yaml` et `robot.yaml` sont les sources de vérité du domaine. `hal_sim.yaml`
 contient uniquement les réglages du backend de simulation. Ses gains ne sont pas
-ceux du futur PID STM32.
+ceux du futur PID STM32. Le firmware lit aussi `robot.yaml` pour sa géométrie, et
+`galileo_can_catalog/config/catalog.yaml` pour son protocole (ADR-048).
 
 ## 10. Démarrage et supervision
 

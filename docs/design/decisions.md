@@ -300,7 +300,7 @@ n'est apparu dans aucun scénario. À rouvrir si un thème 2027 impose des
 accostages de raideurs franchement différentes.
 
 **Conséquence.** `Recalibrate.action` expose `wall` seul. Le firmware devra
-documenter son profil d'accostage dans `can_catalog/` au moment de l'implémenter.
+documenter son profil d'accostage dans le catalogue CAN au moment de l'implémenter.
 
 ---
 
@@ -426,7 +426,7 @@ sans l'avoir, ce qu'ADR-008 interdit précisément.
 
 **Conséquence.** Le profil d'accostage vit dans `hal_sim.yaml`
 (`recalibrate.*`), pas dans le goal (ADR-018). Le firmware G473 devra
-documenter le sien dans `can_catalog/` et satisfaire le **même** test de
+documenter le sien dans le catalogue CAN et satisfaire le **même** test de
 contrat.
 
 ---
@@ -1897,3 +1897,151 @@ resterait aveugle. Des niveaux par nombre de pierres : rien ne les justifie
 encore ; les consommateurs lisant des valeurs résolues, il suffira de les
 ajouter dans `robot.yaml`. Un lien URDF de la charge : utile en 3D, inutile
 pour planifier en 2D, et Gazebo porte déjà les pierres.
+
+## ADR-048 — Catalogue CAN : un fichier YAML, lu par le Pi, compilé dans les firmwares
+
+**Contexte.** ADR-001 remplace micro-ROS par un pont SocketCAN et un catalogue
+de trames, source unique du protocole. ADR-034 fixe ce que la frontière doit
+transporter. Le firmware de la carte moteurs tourne (ADR-045, ADR-046) mais ne
+parle au Pi que par deux trames de bring-up, et les exigences transactionnelles
+du [catalogue](../reference/can-catalog.md) n'avaient pas encore de forme.
+
+**Décision.**
+- **Une source, deux codecs.** `galileo_can_catalog/config/catalog.yaml` décrit
+  chaque trame. Le paquet le charge et le vérifie, puis encode et décode en
+  Python à l'exécution : aucun code Python n'est généré. Pour les cartes,
+  `can_catalog generate-c` écrit `can_catalog.h` et `can_catalog.c` au moment
+  de la compilation du firmware, comme `robot_params.h` depuis `robot.yaml`,
+  sans jamais les commiter. Les deux arrondissent de la même façon. Un test
+  compile le C sous les options du firmware et le compare octet par octet au
+  Python, dans la CI colcon.
+- **Un paquet ROS, pas `software/firmware/can_catalog/`.** Ses tests passent
+  ainsi dans la CI, `galileo_hal_can` en dépendra par son manifeste, et le
+  firmware le lit par chemin relatif, comme `robot.yaml`.
+- **Format fil.** CAN classique, identifiant 11 bits = classe << 8 | nœud << 4
+  | index. Classes : `grant` 0, `command` 1, `reply` 2, `state` 3,
+  `heartbeat` 6 ; l'arbitrage donne donc la même priorité aux mêmes rôles sur
+  toutes les cartes. Nœud 0 réservé à une diffusion future, `0x7F0`-`0x7FF` aux
+  diagnostics de bring-up. Little-endian, champs entiers alignés sur l'octet,
+  valeur physique = entier × échelle. L'arrondi est déclaré par champ : une
+  limite arrondit vers le bas, une borne d'erreur vers le haut. Zéro est
+  réservé dans toute énumération et dans tout champ `nonzero` : l'émetteur ne
+  l'écrit jamais, le récepteur refuse la trame (ADR-023).
+- **Empreinte au lieu d'un numéro de version.** Un CRC-32 du contenu fil
+  (identifiants, champs, échelles, arrondis, énumérations ; pas les
+  descriptions) devient `CC_FINGERPRINT`. Le Pi l'envoie dans `link_open` ; la
+  carte refuse un Pi construit sur un autre catalogue (`catalog_mismatch`) et
+  publie la sienne dans `motors_identity`.
+- **Lien.** `link_open(nonce)` → `link_ack(nonce, boot_id, verdict)` : la carte
+  oublie tout mouvement et toute déclaration en cours. `boot_id`, tiré à
+  chaque démarrage et répété par le heartbeat, rend un redémarrage visible.
+- **Mouvement = `begin` + `grant`.** Cible et plafonds ne tiennent pas dans
+  8 octets : `motion_caps` puis `motion_goto`, `motion_rotate` ou
+  `motion_translate`, joints par `txn`. La première trame a l'identifiant le
+  plus bas, pour gagner l'arbitrage si les deux attendent ensemble. Un `txn`
+  répété est répondu à nouveau, jamais exécuté deux fois. `drive_grant(txn,
+  allowed, duration)` porte `grant()` : une **durée** comptée à la réception,
+  pas une échéance, car le Pi et la carte n'ont pas d'horloge commune. La carte
+  s'arrête seule à l'expiration ; `allowed=false` arrête et oublie le
+  mouvement. Il n'y a pas d'autre annulation : le cœur arrête toujours par
+  `grant(allowed=false)`. `motion_status` part à chaque changement et à
+  10 Hz : un résultat perdu se relit.
+- **Déclaration.** `pose_bounds` puis `pose_declare`, joints par `req`,
+  répondus par `pose_declared(req, verdict, revision)`.
+- **Estimation cohérente.** Quatre trames à 50 Hz portent le même `stamp_ms`
+  (pose continue, vitesses et révision, enveloppe, sigma). `correction`
+  (révision, `map → odom`) part à chaque changement, avant les estimations
+  qui la portent, puis à 2 Hz. Le Pi n'assemble une estimation qu'une fois
+  les quatre trames et la correction de sa révision reçues (ADR-022).
+  `stamp_ms` est l'horloge de la carte sur 16 bits, déroulée par `uptime_ms`
+  du heartbeat ; le Pi la convertit en temps ROS, jamais l'inverse.
+- **Ce que la carte sait d'elle-même.** Son profil nominal et ses tolérances
+  d'arrivée arrivent dans `motors_profile` : `nominal_limits`,
+  `distance_tolerance` et `angle_tolerance` ne sont pas recopiés côté Pi.
+  Heartbeat à 10 Hz, identité et profil à 1 Hz, santé (autotest, batterie) à
+  2 Hz.
+- **Charge.** La carte moteurs prend 7,0 % du bus à 500 kbit/s, bourrage au
+  pire ; un test garde ce chiffre sous 10 %.
+- **Outil.** `ros2 run galileo_can_catalog can_catalog list | decode |
+  generate-c` ; `decode` lit la sortie de `candump`, pour suivre une carte
+  avec un adaptateur USB-CAN avant que le pont existe.
+
+**Limites.** v0 ne couvre que la carte moteurs. Le recalage n'a pas de trames :
+il faut d'abord décider, avec le firmware, qui calcule la correction de
+contact, de la carte ou du Pi ; `last_contact_*` restent vides en attendant.
+Les cartes actionneurs et match I/O, et l'arrêt diffusé de fin de match,
+viendront avec elles. L'empreinte de configuration (`robot.yaml` compilé dans
+le firmware) n'est pas encore échangée, et `firmware_build` reste à fournir
+par le build. Ni le firmware ni `galileo_hal_can` n'utilisent encore le
+catalogue : les trames `0x7F0`/`0x7F1` restent jusqu'à ce que le firmware y
+passe. Les résolutions (1 mm, 0,1 mrad, 1 mm/s) et le débit sont provisoires.
+
+**Alternatives écartées.** Un fichier DBC lu par `cantools` : format standard
+et outils existants, mais il n'exprime ni le zéro réservé, ni l'arrondi
+dirigé, ni les trames jointes, qu'il aurait fallu décrire à côté, donc dans
+une seconde source. Un code Python généré : un second artefact à garder à
+jour, alors que le chargeur fait déjà référence. Commiter le C généré : il
+dériverait du YAML. Un numéro de version manuel : on oublie de l'incrémenter,
+pas une empreinte. Une trame d'annulation : elle doublerait
+`grant(allowed=false)`. Une horloge synchronisée entre le Pi et la carte :
+inutile, une durée relative suffit au droit de rouler, et le Pi date les
+mesures.
+
+## ADR-049 — Backend CAN : SocketCAN sans dépendance, un HAL qui refuse de démarrer sans sa carte
+
+**Contexte.** Le catalogue v0 (ADR-048) définit les trames de la carte moteurs.
+Il restait à écrire le côté Pi, `galileo_hal_can`, sous `galileo_hal_core`
+(ADR-034), avant que le firmware parle le catalogue.
+
+**Décision.**
+- **SocketCAN par la bibliothèque standard.** Le module `socket` de Python
+  parle SocketCAN nativement. Le pont n'a besoin que de trames 11 bits : ni
+  `python-can`, ni paquet de plus dans l'image. Un filtre noyau ne laisse
+  passer que les classes émises par la carte moteurs.
+- **Trois couches.** `transport` (le bus, remplaçable en test), `board`
+  (l'état du protocole, sans ROS : lien, estimation, transactions,
+  déclarations) et `backend` (`MotionBackend`, paramètres, supervision). La
+  réception ne rappelle jamais le HAL : les défauts attendent dans une file
+  que le backend vide sur le fil de l'exécuteur, si bien qu'une réception ne
+  bloque jamais sur les verrous du HAL.
+- **Le lien s'ouvre au démarrage, ou le HAL ne démarre pas.** `attach` envoie
+  `link_open` jusqu'à `link_ack`, attend l'identité et le profil, puis déclare
+  la pose de départ du bringup à la carte, comme le fait la simulation. Une
+  carte muette, un autre catalogue ou une déclaration refusée arrêtent le
+  processus avec une raison explicite, au lieu d'un HAL qui servirait un robot
+  mort. Carte moteurs obligatoire, comme le veut le démarrage selon criticité.
+- **Ce qui vient de la carte n'est pas recopié.** `nominal_limits` et les
+  tolérances d'arrivée sont ceux de `motors_profile`. `hal_can.yaml` ne règle
+  que la liaison : interface, délais, nombre d'envois, silence toléré, marge
+  retirée du droit de rouler.
+- **Défauts.** Un nouveau `boot_id`, un profil qui change ou une horloge carte
+  qui recule exigent un redémarrage. Un silence de la carte au-delà de
+  `heartbeat_timeout` est un défaut acquittable : la carte s'est déjà arrêtée
+  seule, faute de droit de rouler.
+- **Mouvements.** Un mouvement sans réponse est renvoyé sous le même `txn`,
+  puis finit `TRANSPORT_LOST`. Un droit de rouler expiré sur la carte donne
+  `TRANSPORT_LOST`, un refus ou une panne de la carte `INTERNAL_ERROR` avec sa
+  cause. `Recalibrate` est refusé à l'admission tant que le catalogue n'a pas
+  ses trames, et tout mouvement l'est quand le heartbeat signale un moteur
+  hors ligne.
+
+**Vérification.** Une fausse carte moteurs (`test/fake_board.py`) applique la
+sémantique du catalogue comme le firmware doit le faire. Les tests font
+tourner `HalNode` sur le backend CAN face à elle, sur un bus en mémoire. Le
+transport est testé sur une interface `vcan` quand elle existe, et le HAL
+complet a tourné sur `vcan0` face à la même fausse carte.
+
+**Limites.** Pas encore de `Mechanisms` ni de tirette : aucune carte G0B1
+n'existe. Le recalage attend ses trames. `galileo_robot_bringup` échoue
+toujours, puisque le firmware ne parle pas encore le catalogue. La marge du
+droit de rouler et les délais sont provisoires, à mesurer sur le robot. Les
+horodatages s'appuient sur l'heure de réception en Python, pas sur
+l'horodatage du noyau.
+
+**Alternatives écartées.** `python-can` : une dépendance et un paquet de plus
+pour des trames qu'un `socket` sait lire. Un HAL qui démarre sans carte et
+attend qu'elle réponde : il annoncerait un état sans profil ni tolérances,
+et `READY` ne voudrait plus rien dire. Recopier le profil de la carte dans
+`hal_can.yaml` : deux sources du même profil. Bloquer la réception sur les
+rappels du HAL : un défaut arrivant pendant une déclaration la ferait
+attendre sur le verrou que la déclaration tient.
