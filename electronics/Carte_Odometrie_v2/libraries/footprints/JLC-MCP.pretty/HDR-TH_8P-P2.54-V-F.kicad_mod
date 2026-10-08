@@ -1,0 +1,136 @@
+(footprint "HDR-TH_8P-P2.54-V-F"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "PM254V-11-08-H85")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -3.33 0)
+		(layer "F.SilkS")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Value" "C46595973"
+		(at 0 3.33 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Description" "PM254V-11-08-H85"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "LCSC" "C46595973"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(attr through_hole)
+	(pad "8" thru_hole circle
+		(at 8.8587 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "7" thru_hole circle
+		(at 6.3187 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "6" thru_hole circle
+		(at 3.7787 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "5" thru_hole circle
+		(at 1.2387 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "4" thru_hole circle
+		(at -1.3013 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "3" thru_hole circle
+		(at -3.8413 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "2" thru_hole circle
+		(at -6.3813 0)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "1" thru_hole rect
+		(at -8.9213 0)
+		(size 1.5748 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(fp_line
+		(start -7.6513 -1.143)
+		(end -7.6513 1.143)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.4313 -1.1999)
+		(end 10.3687 -1.1999)
+		(stroke (width 0.762) (type solid))
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 10.3687 -1.1999)
+		(end 10.3687 1.2001)
+		(stroke (width 0.762) (type solid))
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 10.3687 1.2001)
+		(end -10.4313 1.2001)
+		(stroke (width 0.762) (type solid))
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -10.4313 1.2001)
+		(end -10.4313 -1.1999)
+		(stroke (width 0.762) (type solid))
+		(layer "Dwgs.User")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 0.5 0.5) (thickness 0.08))
+		)
+	)
+	(fp_rect
+		(start -10.6913 -1.77)
+		(end 10.6287 1.77)
+		(stroke (width 0.05) (type solid))
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/PM254V-11-08-H85.step"
+		(offset (xyz -0.032 -1.25 4.255))
+		(scale (xyz 1 1 1))
+		(rotate (xyz 0 0 0))
+	)
+)

@@ -1,0 +1,326 @@
+(footprint "HDR-SMD_10P-P1.27-V-M-R2-C5-S1.27-LS5.5"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "1.27mm 1.27mm 10P 1A 1mm 2 2x5P 4mm Black Copper alloy Gold Pin Header Surface Mount,Vertical SMD,P=1.27mm Pin Headers ROHS")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -4.9 0)
+		(layer "F.SilkS")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Value" "A127M05-0B10P51-H10A40"
+		(at 0 4.9 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Description" "1.27mm 1.27mm 10P 1A 1mm 2 2x5P 4mm Black Copper alloy Gold Pin Header Surface Mount,Vertical SMD,P=1.27mm Pin Headers ROHS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "LCSC" "C41427095"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Manufacturer" "JXTCONN(聚兴泰)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Operating Temperature" "-40℃~+105℃"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Voltage Rating (Max)" "1kV"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Number of Rows" "2"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Insulation Height" "1mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Color" "Black"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Current Rating" "1A"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Row Spacing" "1.27mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Mounting Type" "Surface Mount,Vertical"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Contact Plating" "Gold"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Number of Pins" "10P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Pitch" "1.27mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Contact Material" "Brass"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Pin Structure" "2x5P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Length of Mating Pin" "4mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Circluar Pins/Square Pins" "Square pin"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(attr smd)
+	(pad "10" smd rect
+		(at 2.54 -1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "9" smd rect
+		(at 2.54 1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "8" smd rect
+		(at 1.27 -1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "7" smd rect
+		(at 1.27 1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "6" smd rect
+		(at 0 -1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "5" smd rect
+		(at 0 1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "4" smd rect
+		(at -1.27 -1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "3" smd rect
+		(at -1.27 1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "2" smd rect
+		(at -2.54 -1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "1" smd rect
+		(at -2.54 1.95)
+		(size 0.76 2.4)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(fp_line
+		(start -3.302 -1.778)
+		(end -3.1511 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.9289 -1.778)
+		(end -1.8811 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.6589 -1.778)
+		(end -0.6111 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.6111 -1.778)
+		(end 0.6589 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.8811 -1.778)
+		(end 1.9289 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 3.1511 -1.778)
+		(end 3.302 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 3.302 -1.778)
+		(end 3.302 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 3.302 1.778)
+		(end 3.1511 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.9289 1.778)
+		(end 1.8811 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.6589 1.778)
+		(end 0.6111 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.6111 1.778)
+		(end -0.6589 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.8811 1.778)
+		(end -1.9289 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -3.1511 1.778)
+		(end -3.302 1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -3.302 1.778)
+		(end -3.302 -1.778)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -3.302 2.286)
+		(end -3.175 2.286)
+		(stroke (width 0.254) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 0.5 0.5) (thickness 0.08))
+		)
+	)
+	(fp_rect
+		(start -3.68 -4.29)
+		(end 3.68 4.29)
+		(stroke (width 0.05) (type solid))
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/A127M05-0B10P51-H10A40.step"
+		(offset (xyz 0 0 0.415))
+		(scale (xyz 1 1 1))
+		(rotate (xyz 0 0 0))
+	)
+)

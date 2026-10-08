@@ -1,0 +1,376 @@
+(footprint "HDR-TH_10P-P2.54-V-M-R2-C5-S2.54"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "10P 2 2.54mm 2.54mm 2.5mm 2x5P 3mm 6mm Black Brass Pin Header Through Hole 插件,P=2.54mm Pin Headers ROHS")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -4.42 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "PZ254V-12-10P"
+		(at 0 4.42 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "10P 2 2.54mm 2.54mm 2.5mm 2x5P 3mm 6mm Black Brass Pin Header Through Hole 插件,P=2.54mm Pin Headers ROHS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C492422"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Manufacturer" "XFCN(兴飞)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Operating Temperature" "-40℃~+105℃"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Number of Rows" "2"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Insulation Height" "2.5mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Length of End Connection Pin" "3mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Color" "Black"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Row Spacing" "2.54mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Mounting Type" "Through Hole"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Number of Pins" "10P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Pitch" "2.54mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Contact Material" "Brass"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Pin Structure" "2x5P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Length of Mating Pin" "6mm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Circluar Pins/Square Pins" "Square pin"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(pad "1" thru_hole rect
+		(at -5.08 1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "2" thru_hole circle
+		(at -5.08 -1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "3" thru_hole circle
+		(at -2.54 1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "4" thru_hole circle
+		(at -2.54 -1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "5" thru_hole circle
+		(at 0 1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "6" thru_hole circle
+		(at 0 -1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "7" thru_hole circle
+		(at 2.54 1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "8" thru_hole circle
+		(at 2.54 -1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "9" thru_hole circle
+		(at 5.08 1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "10" thru_hole circle
+		(at 5.08 -1.27)
+		(size 1.7 1.7)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(fp_line
+		(start -6.35 2.54)
+		(end 6.35 2.54)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -6.35 0)
+		(end -3.81 -0.0071)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -3.81 -0.0071)
+		(end -3.81 2.54)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -6.35 -2.54)
+		(end 6.35 -2.54)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -6.35 -2.54)
+		(end -6.35 2.54)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 6.35 -2.54)
+		(end 6.35 2.54)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(fp_line
+		(start -6.73 -2.92)
+		(end 6.73 -2.92)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 6.73 -2.92)
+		(end 6.73 2.92)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 6.73 2.92)
+		(end -6.73 2.92)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -6.73 2.92)
+		(end -6.73 -2.92)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/PZ254V-12-10P.step"
+		(offset
+			(xyz 0 0 3)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

@@ -3068,7 +3068,7 @@
 		)
 		(uuid "25ba822e-372e-5db6-bc91-79ba865e05a5")
 	)
-	(text "Q1 : P-MOS en tete, coupe si batterie inversee.\nD1 limite Vgs a -15 V.\nEntree : 24 V regule en amont (buck), = tension nominale des MKS SERVO42D (24 V max).\nCarte seule : 28 V max (TVS D2). VBAT_SENSE detecte la coupure par l'arret d'urgence.\n+BATT alimente aussi les MKS SERVO42D (feuille CAN).\nL'arret d'urgence coupe +BATT en amont de J1."
+	(text "Q1 : P-MOS en tete, coupe si batterie inversee.\nD1 limite Vgs a -15 V. C44 (G-S) empeche la mise en conduction\nde Q1 par couplage Miller lors d'un branchement inverse (cf. simulation).\nEntree : 24 V regule en amont (buck), = tension nominale des MKS SERVO42D (24 V max).\nCarte seule : 28 V max (TVS D2). VBAT_SENSE detecte la coupure par l'arret d'urgence.\n+BATT alimente aussi les MKS SERVO42D (feuille CAN).\nL'arret d'urgence coupe +BATT en amont de J1."
 		(exclude_from_sim no)
 		(at 20 90 0)
 		(effects
@@ -4059,7 +4059,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Bourns_SRN6045TA"
+		(property "Footprint" "JLC-MCP:IND-SMD_L6.0-W6.0"
 			(at 124.46 175.26 0)
 			(hide yes)
 			(show_name no)
@@ -4369,7 +4369,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "JLC-MCP:C0805"
 			(at 162.56 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -4571,82 +4571,15 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:+BATT")
-		(at 30.48 158.75 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "0fa37bf2-1b6c-5c58-b87b-275952ceb55e")
-		(property "Reference" "#PWR2016"
-			(at 30.48 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
+	(label "BUCK_VIN"
+		(at 30.48 158.75 90)
+		(effects
+			(font
+				(size 1.27 1.27)
 			)
+			(justify left bottom)
 		)
-		(property "Value" "+BATT"
-			(at 30.48 153.67 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 30.48 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 30.48 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 30.48 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "c62ccf8c-b56f-50dc-aeaa-118582a9a953")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2016")
-					(unit 1)
-				)
-			)
-		)
+		(uuid "08afb176-90ac-4931-bfc5-a9994aa72bca")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
@@ -4679,7 +4612,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TerminalBlock_Phoenix:TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal"
+		(property "Footprint" "JLC-MCP:CONN-TH_2P-P3.50_L7.4-W7.0"
 			(at 40.64 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -4769,7 +4702,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "JLC-MCP:C0805"
 			(at 149.86 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -5298,7 +5231,7 @@
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:LED-SMD_L1.0-W0.5_FC-F1005UGK"
 			(at 330.2 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -5981,7 +5914,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
+		(property "Footprint" "JLC-MCP:C1206"
 			(at 30.48 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6214,7 +6147,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "JLC-MCP:C0805"
 			(at 236.22 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -6570,82 +6503,15 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:+BATT")
-		(at 43.18 158.75 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "3a12a045-eb9c-56fd-8f20-ad4fbcb8ebc3")
-		(property "Reference" "#PWR2018"
-			(at 43.18 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
+	(label "BUCK_VIN"
+		(at 43.18 158.75 90)
+		(effects
+			(font
+				(size 1.27 1.27)
 			)
+			(justify left bottom)
 		)
-		(property "Value" "+BATT"
-			(at 43.18 153.67 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 43.18 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 43.18 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 43.18 158.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "1e1ae616-6500-59a9-9834-b63b66fe4836")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2018")
-					(unit 1)
-				)
-			)
-		)
+		(uuid "f6425c10-c5cb-48c8-afcf-28104f3f6d0e")
 	)
 	(symbol
 		(lib_id "power:+BATT")
@@ -6755,7 +6621,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:TSOT-23-6"
+		(property "Footprint" "JLC-MCP:TSOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL"
 			(at 83.82 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -7154,7 +7020,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 114.3 149.86 0)
 			(hide yes)
 			(show_name no)
@@ -7356,82 +7222,15 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:+BATT")
-		(at 71.12 162.56 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "4a928401-2c9b-5073-828a-0c1556f74b2d")
-		(property "Reference" "#PWR2022"
-			(at 71.12 162.56 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
+	(label "BUCK_VIN"
+		(at 71.12 162.56 180)
+		(effects
+			(font
+				(size 1.27 1.27)
 			)
+			(justify right bottom)
 		)
-		(property "Value" "+BATT"
-			(at 64.92 162.56 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 71.12 162.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 71.12 162.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 71.12 162.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "84bbcfd1-c4b6-592a-9120-40e478b43f22")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2022")
-					(unit 1)
-				)
-			)
-		)
+		(uuid "eed38da3-969e-4ee7-acfa-315c8d989b3f")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -8126,82 +7925,15 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:+BATT")
-		(at 71.12 167.64 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "65c46882-3ae4-5442-b70e-c3c6017f8f0a")
-		(property "Reference" "#PWR2021"
-			(at 71.12 167.64 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
+	(label "BUCK_VIN"
+		(at 71.12 167.64 180)
+		(effects
+			(font
+				(size 1.27 1.27)
 			)
+			(justify right bottom)
 		)
-		(property "Value" "+BATT"
-			(at 64.92 167.64 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 71.12 167.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 71.12 167.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 71.12 167.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "7b4ed457-08c3-5f12-a355-b53ae81babf4")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2021")
-					(unit 1)
-				)
-			)
-		)
+		(uuid "5816ce88-9ccc-4fd1-aa9d-5b0cad05d383")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -8234,7 +7966,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 175.26 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8544,7 +8276,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:TO-252-2"
+		(property "Footprint" "JLC-MCP:TO-252-2_L6.6-W6.1-P4.57-LS9.9-BR-CW"
 			(at 66.04 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -8934,7 +8666,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
+		(property "Footprint" "JLC-MCP:C1206"
 			(at 129.54 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -9167,7 +8899,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Diode_SMD:D_SMB"
+		(property "Footprint" "JLC-MCP:SMB_L4.6-W3.6-LS5.4-BI"
 			(at 93.98 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -9696,7 +9428,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 309.88 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -10006,7 +9738,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Diode_SMD:D_SOD-123"
+		(property "Footprint" "JLC-MCP:SOD-123_L2.7-W1.6-LS3.7-RD-1"
 			(at 60.96 248.92 0)
 			(hide yes)
 			(show_name no)
@@ -10316,7 +10048,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-223-3_TabPin2"
+		(property "Footprint" "JLC-MCP:SOT-223-3_L6.5-W3.4-P2.30-LS7.0-BR"
 			(at 264.16 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -10629,7 +10361,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Diode_SMD:D_SOD-123"
+		(property "Footprint" "JLC-MCP:SOD-123_L2.7-W1.6-LS3.7-RD"
 			(at 78.74 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -10939,7 +10671,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:CP_Elec_8x10"
+		(property "Footprint" "JLC-MCP:CAP-SMD_BD8.0-L8.3-W8.3-FD"
 			(at 111.76 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -11326,7 +11058,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "JLC-MCP:C0603"
 			(at 43.18 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -11713,7 +11445,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 190.5 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -12023,7 +11755,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 205.74 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -12333,7 +12065,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "JLC-MCP:C0805"
 			(at 289.56 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -13401,7 +13133,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 60.96 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -13834,4 +13566,740 @@
 			)
 		)
 	)
+	(symbol
+		(lib_id "Device:D_Schottky")
+		(at 55.88 147.32 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "a467d723-35e2-4082-9676-e2448f9404e8")
+		(property "Reference" "D6"
+			(at 55.88 144.01999999999998 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "B5819WS"
+			(at 55.88 150.62 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "JLC-MCP:SOD-323_L1.8-W1.3-LS2.5-RD"
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C305446"
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Availability" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Check_prices" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description_1" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MANUFACTURER" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MF" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MP" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "PARTREV" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Package" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Price" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "SNAPEDA_PN" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "STANDARD" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "SnapEDA_Link" ""
+			(at 55.88 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d0bad84e-e3fa-4bd9-a7c2-5d62723b1d1a")
+		)
+		(pin "2"
+			(uuid "33e92418-0f5a-41e8-b8dd-d6bac3ca2ab9")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "D6")
+					(unit 1)
+				)
+			)
+		)
+	)
+
+	(symbol
+		(lib_id "power:+BATT")
+		(at 59.69 147.32 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "7e711011-0740-4d18-963d-6e7b94526e1a")
+		(property "Reference" "#PWR2046"
+			(at 59.69 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+BATT"
+			(at 59.69 142.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 59.69 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 59.69 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 59.69 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ca9cc749-9816-4981-b0b7-d339f9d7761c")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#PWR2046")
+					(unit 1)
+				)
+			)
+		)
+	)
+
+	(label "BUCK_VIN"
+		(at 52.07 147.32 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a054a3da-8249-4bde-aef0-bf78bce5b1f7")
+	)
+
+	(text "D6 (Schottky serie) : empeche +5V (USB seul) de remonter vers +BATT\npar la diode de corps du MOS haut d'U1 (cf. simulation/README.md)."
+		(exclude_from_sim no)
+		(at 30.48 139.7 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "abbe79cf-abb5-44f4-8b15-5e9445a7eed1")
+	)
+
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 52.07 147.32 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "1c4483f6-9465-4d84-b5bc-c30c696597d3")
+		(property "Reference" "#FLG06"
+			(at 56.37 142.98 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "PWR_FLAG"
+			(at 48.26 142.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 52.07 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 52.07 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 52.07 147.32 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8bdd8611-c41c-4c20-b443-21173636e896")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#FLG06")
+					(unit 1)
+				)
+			)
+		)
+	)
+
+	(symbol
+		(lib_id "Device:C")
+		(at 143.51 78.74 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "93d318c1-53ab-43da-9ee7-ebf27e9069ab")
+		(property "Reference" "C44"
+			(at 146.81 77.47 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "10n 50V"
+			(at 147.91 80.01 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "JLC-MCP:C0402"
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15195"
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Availability" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Check_prices" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description_1" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MANUFACTURER" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MF" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MP" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "PARTREV" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Package" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Price" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "SNAPEDA_PN" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "STANDARD" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Sim.Pins" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "SnapEDA_Link" ""
+			(at 143.51 78.74 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "144abc68-9d72-4479-8aed-73ebff61bbc1")
+		)
+		(pin "2"
+			(uuid "553a667d-d353-48da-a6cd-7729701d35ea")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "C44")
+					(unit 1)
+				)
+			)
+		)
+	)
+
+	(symbol
+		(lib_id "power:+BATT")
+		(at 143.51 74.93 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "9d8b05c4-b452-4644-ae33-45b0cf229e10")
+		(property "Reference" "#PWR2047"
+			(at 143.51 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+BATT"
+			(at 143.51 69.85 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 143.51 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 143.51 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 143.51 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d32b3db9-a648-46e5-b6d1-f668ed15cd8e")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#PWR2047")
+					(unit 1)
+				)
+			)
+		)
+	)
+
+	(label "Q1_G"
+		(at 143.51 82.55 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a4de6312-08be-49e4-9ca1-8adce02f0a7b")
+	)
+
 )

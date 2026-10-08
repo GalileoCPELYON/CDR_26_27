@@ -1,0 +1,270 @@
+(footprint "CONN-TH_6P-P2.50_B6B-XH-A-LF-SN"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "B6B-XH-A(LF)(SN)")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -4.63 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "C144397"
+		(at 0 5.63 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "B6B-XH-A(LF)(SN)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C144397"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(pad "1" thru_hole rect
+		(at -6.2511 -0.0008 180)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "2" thru_hole circle
+		(at -3.7489 0.0008 180)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "3" thru_hole circle
+		(at -1.249 0.0008 180)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "4" thru_hole circle
+		(at 1.2511 0.0008 180)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "5" thru_hole circle
+		(at 3.7509 0.0008 180)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "6" thru_hole circle
+		(at 6.2511 0.0008 180)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(fp_line
+		(start -5.5 -2.25)
+		(end -7 -2.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -7 -2)
+		(end -7 -2.5)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -5.5 -2)
+		(end -5.5 -2.5)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5.501 -2.25)
+		(end 7.001 -2.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5.501 -2)
+		(end 5.501 -2.5)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 7.001 -2)
+		(end 7.001 -2.5)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -8.25 -2)
+		(end 8.2511 -2)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 8.2511 -2)
+		(end 8.2511 3)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 8.2511 3)
+		(end -8.25 3)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -8.25 3)
+		(end -8.25 -2)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -8.7502 -2.5001)
+		(end 8.7499 -2.5001)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 8.7499 -2.5001)
+		(end 8.7499 3.4999)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 8.7499 3.4999)
+		(end -8.7502 3.4999)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -8.7502 3.4999)
+		(end -8.7502 -2.5001)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(fp_line
+		(start -9.39 -3.14)
+		(end 9.39 -3.14)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 9.39 -3.14)
+		(end 9.39 4.14)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 9.39 4.14)
+		(end -9.39 4.14)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -9.39 4.14)
+		(end -9.39 -3.14)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/B6B-XH-A_LF__SN_.step"
+		(offset
+			(xyz 0 -0.5 3.5)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

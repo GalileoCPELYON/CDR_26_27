@@ -1,0 +1,498 @@
+(footprint "CONN-TH_DB125-2.54-8P-GN"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "DB125-2.54-8P-GN")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -5.18 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "C918126"
+		(at 0 5.08 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "DB125-2.54-8P-GN"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C918126"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(pad "8" thru_hole circle
+		(at 8.89 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "7" thru_hole circle
+		(at 6.35 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "6" thru_hole circle
+		(at 3.81 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "5" thru_hole circle
+		(at 1.27 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "4" thru_hole circle
+		(at -1.27 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "3" thru_hole circle
+		(at -3.81 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "2" thru_hole circle
+		(at -6.35 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(pad "1" thru_hole rect
+		(at -8.89 0)
+		(size 1.8 1.8)
+		(layers "*.Cu" "*.Mask")
+		(drill 1.1)
+	)
+	(fp_line
+		(start 10.4 -3.1394)
+		(end 10.4 3.14)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.4 -3.1394)
+		(end -10.4 -3.1394)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.4 1.4425)
+		(end -10.4 1.4425)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.4 -1.3951)
+		(end -10.4 -1.3951)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -10.4 -3.1394)
+		(end -10.4 3.14)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 10.4 3.14)
+		(end -10.4 3.14)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -9.4615 -3.048)
+		(end -8.255 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -8.255 -3.048)
+		(end -8.255 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -8.255 -2.413)
+		(end -9.4615 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -9.4615 -2.413)
+		(end -9.4615 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -7.0485 -3.048)
+		(end -5.842 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -5.842 -3.048)
+		(end -5.842 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -5.842 -2.413)
+		(end -7.0485 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -7.0485 -2.413)
+		(end -7.0485 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -4.5085 -3.048)
+		(end -3.302 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -3.302 -3.048)
+		(end -3.302 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -3.302 -2.413)
+		(end -4.5085 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -4.5085 -2.413)
+		(end -4.5085 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -1.9685 -3.048)
+		(end -0.762 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -0.762 -3.048)
+		(end -0.762 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -0.762 -2.413)
+		(end -1.9685 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -1.9685 -2.413)
+		(end -1.9685 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 0.5715 -3.048)
+		(end 1.778 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 1.778 -3.048)
+		(end 1.778 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 1.778 -2.413)
+		(end 0.5715 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 0.5715 -2.413)
+		(end 0.5715 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 3.1115 -3.048)
+		(end 4.318 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 4.318 -3.048)
+		(end 4.318 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 4.318 -2.413)
+		(end 3.1115 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 3.1115 -2.413)
+		(end 3.1115 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 5.6515 -3.048)
+		(end 6.858 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 6.858 -3.048)
+		(end 6.858 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 6.858 -2.413)
+		(end 5.6515 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 5.6515 -2.413)
+		(end 5.6515 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 8.1915 -3.048)
+		(end 9.398 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 9.398 -3.048)
+		(end 9.398 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 9.398 -2.413)
+		(end 8.1915 -2.413)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 8.1915 -2.413)
+		(end 8.1915 -3.048)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(fp_line
+		(start -10.84 -3.68)
+		(end 10.79 -3.68)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 10.79 -3.68)
+		(end 10.79 3.58)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 10.79 3.58)
+		(end -10.84 3.58)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -10.84 3.58)
+		(end -10.84 -3.68)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/DB125-2_54-8P-GN.step"
+		(offset
+			(xyz 0 0 3.5)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 180)
+		)
+	)
+)

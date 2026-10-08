@@ -8363,7 +8363,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 99.06 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -8673,7 +8673,7 @@
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:LED-SMD_L1.0-W0.5_FC-F1005UGK"
 			(at 200.66 248.92 0)
 			(hide yes)
 			(show_name no)
@@ -8906,7 +8906,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm"
+		(property "Footprint" "JLC-MCP:CRYSTAL-SMD_4P-L3.2-W2.5-BL"
 			(at 45.72 226.06 0)
 			(hide yes)
 			(show_name no)
@@ -9299,7 +9299,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_QFP:LQFP-64_10x10mm_P0.5mm"
+		(property "Footprint" "JLC-MCP:LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL"
 			(at 205.74 144.78 0)
 			(hide yes)
 			(show_name no)
@@ -9675,7 +9675,18 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
+		(property "Footprint" "JLC-MCP:HDR-TH_4P-P2.54-V-M"
+			(at 309.88 210.82 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C492403"
 			(at 309.88 210.82 0)
 			(hide yes)
 			(show_name no)
@@ -9980,7 +9991,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_SPST_TL3342"
+		(property "Footprint" "JLC-MCP:SW-SMD_4P-L5.2-W5.2-P3.70-LS6.4-BL"
 			(at 149.86 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -10444,7 +10455,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 66.04 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -10677,7 +10688,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 129.54 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -11064,7 +11075,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 55.88 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -11297,7 +11308,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+		(property "Footprint" "JLC-MCP:SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL"
 			(at 350.52 160.02 0)
 			(hide yes)
 			(show_name no)
@@ -11696,7 +11707,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 355.6 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -11929,7 +11940,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 60.96 238.76 0)
 			(hide yes)
 			(show_name no)
@@ -12162,7 +12173,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 25.4 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -12395,7 +12406,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 345.44 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -12628,7 +12639,18 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_1.27mm:PinHeader_2x05_P1.27mm_Vertical_SMD"
+		(property "Footprint" "JLC-MCP:HDR-SMD_10P-P1.27-V-M-R2-C5-S1.27-LS5.5"
+			(at 289.56 55.88 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C41427095"
 			(at 289.56 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -12951,7 +12973,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 180.34 248.92 0)
 			(hide yes)
 			(show_name no)
@@ -13338,7 +13360,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 35.56 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -13648,7 +13670,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 134.62 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -13881,7 +13903,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:L0402"
 			(at 93.98 33.02 0)
 			(hide yes)
 			(show_name no)
@@ -14423,7 +14445,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:SW_SPST_TL3342"
+		(property "Footprint" "JLC-MCP:SW-SMD_4P-L5.2-W5.2-P3.70-LS6.4-BL"
 			(at 114.3 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -14810,7 +14832,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 119.38 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -15274,7 +15296,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "JLC-MCP:C0805"
 			(at 76.2 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -15584,7 +15606,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
+		(property "Footprint" "JLC-MCP:TYPE-C-SMD_SBC-160S1A-20-S412"
 			(at 294.64 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -16016,7 +16038,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 109.22 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -16634,7 +16656,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 30.48 238.76 0)
 			(hide yes)
 			(show_name no)
@@ -17406,7 +17428,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 45.72 40.64 0)
 			(hide yes)
 			(show_name no)

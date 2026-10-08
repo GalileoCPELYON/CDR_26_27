@@ -2813,7 +2813,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 139.7 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -3345,7 +3345,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 50.8 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -3655,7 +3655,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 40.64 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -4495,7 +4495,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
+		(property "Footprint" "JLC-MCP:CONN-TH_6P-P2.50_B6B-XH-A-LF-SN"
 			(at 238.76 198.12 0)
 			(hide yes)
 			(show_name no)
@@ -4751,7 +4751,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 40.64 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -5138,7 +5138,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 50.8 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -5525,7 +5525,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "JLC-MCP:SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL"
 			(at 99.06 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -5776,7 +5776,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical"
+		(property "Footprint" "JLC-MCP:CONN-TH_3P-P2.50_A2501WV2-3P"
 			(at 238.76 78.74 0)
 			(hide yes)
 			(show_name no)
@@ -6320,7 +6320,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+		(property "Footprint" "JLC-MCP:CONN-TH_B5B-XH-A-LF-SN"
 			(at 304.8 198.12 0)
 			(hide yes)
 			(show_name no)
@@ -6496,7 +6496,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:R0402"
 			(at 139.7 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -6729,7 +6729,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+		(property "Footprint" "JLC-MCP:SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL"
 			(at 99.06 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -7211,7 +7211,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical"
+		(property "Footprint" "JLC-MCP:CONN-TH_3P-P2.50_A2501WV2-3P"
 			(at 238.76 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -7524,7 +7524,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
+		(property "Footprint" "JLC-MCP:CONN-TH_B5B-XH-A-LF-SN"
 			(at 304.8 218.44 0)
 			(hide yes)
 			(show_name no)
@@ -7700,7 +7700,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical"
+		(property "Footprint" "JLC-MCP:CONN-TH_6P-P2.50_B6B-XH-A-LF-SN"
 			(at 238.76 218.44 0)
 			(hide yes)
 			(show_name no)

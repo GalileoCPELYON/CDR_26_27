@@ -3595,7 +3595,18 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_2x05_P2.54mm_Vertical"
+		(property "Footprint" "JLC-MCP:HDR-TH_10P-P2.54-V-M-R2-C5-S2.54"
+			(at 149.86 71.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C492422"
 			(at 149.86 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -3853,7 +3864,18 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_2x10_P2.54mm_Vertical"
+		(property "Footprint" "JLC-MCP:HDR-TH_20P-P2.54-V-M-R2-C10-S2.54"
+			(at 60.96 71.12 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C492427"
 			(at 60.96 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -4129,7 +4151,18 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x08_P2.54mm_Vertical"
+		(property "Footprint" "JLC-MCP:HDR-TH_8P-P2.54-V-F"
+			(at 50.8 149.86 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C46595973"
 			(at 50.8 149.86 0)
 			(hide yes)
 			(show_name no)

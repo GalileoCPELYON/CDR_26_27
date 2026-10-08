@@ -1,0 +1,238 @@
+(footprint "SMB_L4.6-W3.6-LS5.4-BI"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "1 13.22A@10/1000us 28V 34.4V 45.4V 5uA 600W@10/1000us Bidirectional IEC 61000-4-2 TVS DO-214AA(SMB) ESD and Surge Protection (TVS/ESD) ROHS")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -3.73 0)
+		(layer "F.SilkS")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Value" "SMBJ28CA_C19077583"
+		(at 0 3.73 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Description" "1 13.22A@10/1000us 28V 34.4V 45.4V 5uA 600W@10/1000us Bidirectional IEC 61000-4-2 TVS DO-214AA(SMB) ESD and Surge Protection (TVS/ESD) ROHS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "LCSC" "C19077583"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Manufacturer" "R+O(宏嘉诚)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Operating Temperature" "-55℃~+150℃"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Type" "TVS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Peak Pulse Power Dissipation (Ppp)" "600W@10/1000us"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Number of Channels" "1"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "level of protection" "IEC 61000-4-2"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Clamping Voltage" "45.4V"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Polarity" "Bidirectional"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Peak Pulse Current (Ipp)" "13.22A@10/1000us"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Voltage - Breakdown" "34.4V"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Reverse Stand-Off Voltage (Vrwm)" "28V"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Reverse Leakage Current (Ir)" "5uA"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(attr smd)
+	(pad "2" smd rect
+		(at 2.5913 0)
+		(size 2.0475 2.241)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "1" smd rect
+		(at -2.5913 0)
+		(size 2.0475 2.241)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(fp_line
+		(start 2.667 1.905)
+		(end -2.5993 1.8904)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 2.6627 -1.905)
+		(end -2.5908 -1.8872)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy -2.667 1.905)
+			(xy -2.667 1.2155)
+			(xy -2.2098 1.2155)
+			(xy -2.2098 1.905)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy -2.667 -1.905)
+			(xy -2.667 -1.2155)
+			(xy -2.2098 -1.2155)
+			(xy -2.2098 -1.905)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy 2.286 -1.905)
+			(xy 2.286 -1.2155)
+			(xy 2.7432 -1.2155)
+			(xy 2.7432 -1.905)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy 2.286 1.905)
+			(xy 2.286 1.2155)
+			(xy 2.7432 1.2155)
+			(xy 2.7432 1.905)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy 0.889 0.762)
+			(xy 0.889 0.762)
+			(xy 0.889 0.889)
+			(xy 0.254 0.254)
+			(xy 0 0)
+			(xy -0.889 0.889)
+			(xy -0.889 0.762)
+			(xy -0.889 0.762)
+			(xy -0.889 -0.889)
+			(xy 0 0)
+			(xy 0.889 -0.889)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 0.5 0.5) (thickness 0.08))
+		)
+	)
+	(fp_rect
+		(start -3.7651 -2.25)
+		(end 3.7651 2.25)
+		(stroke (width 0.05) (type solid))
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/SMBJ28CA_C19077583.step"
+		(offset (xyz 0 0 1.18))
+		(scale (xyz 1 1 1))
+		(rotate (xyz 0 0 0))
+	)
+)

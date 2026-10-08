@@ -1,0 +1,723 @@
+(footprint "LQFP-64_L10.0-W10.0-P0.50-LS12.0-BL"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "1.71V~3.6V 128KB 12bit 12bit 170MHz 256KB 32 Bit 52 ARM Cortex-M4 Built-in FLASH LQFP-64(10x10) Microcontrollers (MCU/MPU/SOC) ROHS")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -8.2 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "STM32G473RCT6"
+		(at 0 8.36 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "1.71V~3.6V 128KB 12bit 12bit 170MHz 256KB 32 Bit 52 ARM Cortex-M4 Built-in FLASH LQFP-64(10x10) Microcontrollers (MCU/MPU/SOC) ROHS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C529361"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Manufacturer" "ST(意法半导体)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Operating Temperature" "-40℃~+85℃"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "CPU Maximum Speed" "170MHz"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "DAC (Bit)" "12bit"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Program Memory Type" "FLASH"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Program Storage Size" "256KB"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Voltage - Supply" "1.71V~3.6V"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Core Size" "32 Bit"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "RAM Size" "128KB"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "CPU Core" "ARM Cortex-M4"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Number of I/O" "52"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "ADC (Bit)" "12bit"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Oscillator Type" "Built-in"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(pad "1" smd oval
+		(at -3.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "2" smd oval
+		(at -3.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "3" smd oval
+		(at -2.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "4" smd oval
+		(at -2.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "5" smd oval
+		(at -1.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "6" smd oval
+		(at -1.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "7" smd oval
+		(at -0.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "8" smd oval
+		(at -0.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "9" smd oval
+		(at 0.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "10" smd oval
+		(at 0.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "11" smd oval
+		(at 1.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "12" smd oval
+		(at 1.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "13" smd oval
+		(at 2.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "14" smd oval
+		(at 2.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "15" smd oval
+		(at 3.2499 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "16" smd oval
+		(at 3.7501 5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "17" smd oval
+		(at 5.7 3.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "18" smd oval
+		(at 5.7 3.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "19" smd oval
+		(at 5.7 2.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "20" smd oval
+		(at 5.7 2.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "21" smd oval
+		(at 5.7 1.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "22" smd oval
+		(at 5.7 1.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "23" smd oval
+		(at 5.7 0.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "24" smd oval
+		(at 5.7 0.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "25" smd oval
+		(at 5.7 -0.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "26" smd oval
+		(at 5.7 -0.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "27" smd oval
+		(at 5.7 -1.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "28" smd oval
+		(at 5.7 -1.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "29" smd oval
+		(at 5.7 -2.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "30" smd oval
+		(at 5.7 -2.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "31" smd oval
+		(at 5.7 -3.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "32" smd oval
+		(at 5.7 -3.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "33" smd oval
+		(at 3.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "34" smd oval
+		(at 3.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "35" smd oval
+		(at 2.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "36" smd oval
+		(at 2.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "37" smd oval
+		(at 1.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "38" smd oval
+		(at 1.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "39" smd oval
+		(at 0.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "40" smd oval
+		(at 0.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "41" smd oval
+		(at -0.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "42" smd oval
+		(at -0.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "43" smd oval
+		(at -1.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "44" smd oval
+		(at -1.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "45" smd oval
+		(at -2.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "46" smd oval
+		(at -2.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "47" smd oval
+		(at -3.2499 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "48" smd oval
+		(at -3.7501 -5.6999)
+		(size 0.3 1.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "49" smd oval
+		(at -5.7 -3.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "50" smd oval
+		(at -5.7 -3.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "51" smd oval
+		(at -5.7 -2.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "52" smd oval
+		(at -5.7 -2.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "53" smd oval
+		(at -5.7 -1.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "54" smd oval
+		(at -5.7 -1.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "55" smd oval
+		(at -5.7 -0.7499)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "56" smd oval
+		(at -5.7 -0.2498)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "57" smd oval
+		(at -5.7 0.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "58" smd oval
+		(at -5.7 0.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "59" smd oval
+		(at -5.7 1.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "60" smd oval
+		(at -5.7 1.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "61" smd oval
+		(at -5.7 2.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "62" smd oval
+		(at -5.7 2.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "63" smd oval
+		(at -5.7 3.2501)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "64" smd oval
+		(at -5.7 3.7502)
+		(size 1.5 0.3)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(fp_line
+		(start -5 4.1194)
+		(end -4.1312 4.9882)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5 -5.0118)
+		(end 4.1312 -5.0118)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5 -5.0118)
+		(end 5 -4.143)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -5 -4.143)
+		(end -5 -5.0118)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -5 -5.0118)
+		(end -4.1312 -5.0118)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.1312 4.9882)
+		(end -5 4.9882)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -5 4.9882)
+		(end -5 4.1194)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5 4.1194)
+		(end 5 4.9882)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5 4.9882)
+		(end 4.1312 4.9882)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.25 -4.2618)
+		(end -4.25 4.2382)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.25 4.2382)
+		(end 4.25 4.2382)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 4.25 4.2382)
+		(end 4.25 -4.2618)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 4.25 -4.2618)
+		(end -4.25 -4.2618)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_circle
+		(center -3.76 6.3082)
+		(end -3.6099 6.3082)
+		(stroke
+			(width 0.3)
+			(type solid)
+		)
+		(layer "Cmts.User")
+	)
+	(fp_arc
+		(start -3.2995 3.0133)
+		(mid -3.2969 3.6133)
+		(end -3.2944 3.0133)
+		(stroke
+			(width 0.6)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_arc
+		(start -4.3613 5.4782)
+		(mid -4.36 5.7782)
+		(end -4.3587 5.4782)
+		(stroke
+			(width 0.3)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts (xy -4.1312 4.9882) (xy -4.1312 4.9882) (xy -5 4.1194) (xy -5 4.9882))
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(fp_line
+		(start -6.71 -6.7)
+		(end 6.71 -6.7)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 6.71 -6.7)
+		(end 6.71 6.86)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 6.71 6.86)
+		(end -6.71 6.86)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -6.71 6.86)
+		(end -6.71 -6.7)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/STM32G473RCT6.step"
+		(offset
+			(xyz 0 0.012 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

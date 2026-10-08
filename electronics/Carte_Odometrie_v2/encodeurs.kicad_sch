@@ -2258,7 +2258,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
+		(property "Footprint" "JLC-MCP:SOIC-16_L9.9-W3.9-P1.27-LS6.0-BL"
 			(at 190.5 220.98 0)
 			(hide yes)
 			(show_name no)
@@ -2995,7 +2995,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
+		(property "Footprint" "JLC-MCP:SOIC-16_L9.9-W3.9-P1.27-LS6.0-BL"
 			(at 190.5 83.82 0)
 			(hide yes)
 			(show_name no)
@@ -3347,7 +3347,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 99.06 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -3580,7 +3580,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MPT-0,5-8-2.54_1x08_P2.54mm_Horizontal"
+		(property "Footprint" "JLC-MCP:CONN-TH_DB125-2.54-8P-GN"
 			(at 50.8 205.74 0)
 			(hide yes)
 			(show_name no)
@@ -3842,7 +3842,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 99.06 187.96 0)
 			(hide yes)
 			(show_name no)
@@ -4075,7 +4075,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MPT-0,5-8-2.54_1x08_P2.54mm_Horizontal"
+		(property "Footprint" "JLC-MCP:CONN-TH_DB125-2.54-8P-GN"
 			(at 50.8 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -4337,7 +4337,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 215.9 190.5 0)
 			(hide yes)
 			(show_name no)
@@ -4724,7 +4724,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "JLC-MCP:C0402"
 			(at 215.9 55.88 0)
 			(hide yes)
 			(show_name no)
