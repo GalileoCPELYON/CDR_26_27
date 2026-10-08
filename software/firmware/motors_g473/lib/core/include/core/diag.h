@@ -1,7 +1,7 @@
 /*
  * Bring-up diagnostic frames on the robot bus (FDCAN3). They are NOT the Pi
- * protocol: the catalogue (software/firmware/can_catalog/) is designed in
- * Phase 4. They sit at the bottom of the arbitration order (0x7F0, 0x7F1) so
+ * protocol: the catalogue (galileo_can_catalog, ADR-048) is not wired in
+ * yet. They sit at the bottom of the arbitration order (0x7F0, 0x7F1) so
  * they never delay a future catalogue frame, and let a USB-CAN adapter
  * (candump) watch the board before the bridge exists.
  *
