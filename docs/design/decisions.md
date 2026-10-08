@@ -1798,6 +1798,11 @@ doit en garder les sémantiques. Côté estimation, le MPU6050 a une tolérance 
 - **Repère table.** La pose table est une déclaration composée avec l'odométrie continue,
   comme dans le HAL simulé (ADR-012) ; la déclaration ne réécrit jamais l'odométrie.
 
+**Écart assumé avec le HAL simulé.** Dans le firmware, la vitesse minimale borne aussi la vitesse
+de freinage. Les SERVO42D ne prennent que des rpm entiers : sans ce plancher, la fin d'une
+rotation passait sous 1 rpm, le robot s'arrêtait à un centième de radian de la tolérance et la
+fenêtre de blocage concluait à un blocage. L'EKF tourne à 500 Hz, au rythme de l'IMU.
+
 **Limites.** Les codeuses ne distinguent pas l'erreur d'échelle du gyro de l'erreur d'entraxe :
 le gyro est appris à la précision de l'entraxe, pas mieux. Les erreurs systématiques sont
 approchées : en Monte-Carlo, la covariance est un peu optimiste (NEES ≈ 1,3 sur le cap). Le

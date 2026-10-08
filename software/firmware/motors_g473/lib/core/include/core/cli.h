@@ -15,6 +15,8 @@
  *   tr <m>                    straight translation, negative = backwards
  *   pose <x> <y> <deg>        declare the current table pose
  *   zero                      declare pose (0, 0, 0)
+ *   alive                     renew an active lease, silently (dead-man of a
+ *                             bench tool that keeps a motion going)
  *   cal                       recalibrate the gyro bias (robot at rest)
  */
 #ifndef CORE_CLI_H
@@ -39,6 +41,7 @@ typedef enum {
     CLI_ROTATE,
     CLI_TRANSLATE,
     CLI_POSE,
+    CLI_ALIVE,
 } cli_kind_t;
 
 #define CLI_MOTOR_LEFT 0x1u

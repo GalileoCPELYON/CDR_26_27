@@ -131,5 +131,15 @@ int main(void)
             app_tick(&app, last, bsp_enc1_raw(), bsp_enc2_raw());
         }
         bsp_iwdg_kick();
+
+        /* Nothing left for this millisecond: sleep until the next interrupt
+         * (SysTick at the latest). Interrupts are masked around the test so
+         * one arriving in between still wakes WFI instead of being missed;
+         * the handler runs right after __enable_irq. */
+        __disable_irq();
+        if (bsp_millis() == last) {
+            __WFI();
+        }
+        __enable_irq();
     }
 }

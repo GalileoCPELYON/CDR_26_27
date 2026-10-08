@@ -383,9 +383,18 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
             out(app, "IMU lost, heading falls back to the encoders\r\n");
         }
     }
-    /* Without the IMU the encoders carry the heading (ADR-005 fallback). */
-    const float gyro_rad_s = app->imu_sample.gyro_dps[2] * DEG2RAD;
-    odometry_step(&app->odo, dl, dr, gyro_rad_s, app->imu_ok, 0.001f, 1u);
+    /* The estimator runs at the IMU rate: the encoder counts of both
+     * milliseconds go into one step with the fresh gyro sample. Without the
+     * IMU the encoders carry the heading (ADR-005 fallback). */
+    app->odo_dl += dl;
+    app->odo_dr += dr;
+    if (now_ms % IMU_PERIOD_MS == 0) {
+        const float gyro_rad_s = app->imu_sample.gyro_dps[2] * DEG2RAD;
+        odometry_step(&app->odo, app->odo_dl, app->odo_dr, gyro_rad_s, app->imu_ok,
+                      (float)IMU_PERIOD_MS * 1e-3f, IMU_PERIOD_MS);
+        app->odo_dl = 0;
+        app->odo_dr = 0;
+    }
 
     if (!lease_check(&app->lease, now_ms)) {
         if (motion_active(&app->motion)) {
@@ -538,6 +547,13 @@ void app_execute(app_t *app, const char *line)
         out(app, "ok\r\n");
         return;
     }
+    case CLI_ALIVE:
+        /* Silent on purpose: a tool sends it every second. Never starts
+         * anything, only extends what is already running. */
+        if (app->lease.active) {
+            lease_grant(&app->lease, app->now_ms, app->lease_ms);
+        }
+        return;
     case CLI_GOTO:
     case CLI_ROTATE:
     case CLI_TRANSLATE:

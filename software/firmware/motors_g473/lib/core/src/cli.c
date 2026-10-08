@@ -11,7 +11,7 @@
 const char cli_help_text[] =
     "help | status | selftest | en <l|r|all> <0|1> | spd <l|r|all> <rpm> [acc]\r\n"
     "stop | lease <ms> | zero | cal | goto <x> <y> <deg> | rot <deg> | tr <m>\r\n"
-    "pose <x> <y> <deg>\r\n";
+    "pose <x> <y> <deg> | alive\r\n";
 
 static bool parse_int(const char *s, long lo, long hi, int32_t *out)
 {
@@ -92,6 +92,7 @@ cli_command_t cli_parse(const char *line)
     } simple[] = {
         {"help", CLI_HELP}, {"status", CLI_STATUS}, {"selftest", CLI_SELFTEST},
         {"stop", CLI_STOP}, {"zero", CLI_ZERO},     {"cal", CLI_CALIBRATE},
+        {"alive", CLI_ALIVE},
     };
     for (size_t i = 0; i < sizeof simple / sizeof simple[0]; i++) {
         if (strcmp(tok[0], simple[i].name) == 0) {

@@ -134,6 +134,28 @@ TEST(MotionScenario, LeaseExpiryCancelsAMotion)
     EXPECT_NEAR(t.r.x, x, 1e-9);
 }
 
+TEST(MotionScenario, AliveKeepsALongMotionGoingAndNeverStartsOne)
+{
+    Table t;
+    t.start();
+    t.r.command("lease 500");
+    t.r.command("alive");  // nothing running: no lease, nothing moves
+    EXPECT_FALSE(t.r.app.lease.active);
+    t.r.command("tr 2.0");  // about 5.5 s at 0.4 m/s
+    const size_t before = t.r.uart.size();
+    for (int i = 0; i < 12; i++) {  // 3 s of motion, renewed every 250 ms
+        t.r.run_ms(250);
+        t.r.command("alive");
+    }
+    EXPECT_EQ(t.r.uart.find("lease expired", before), std::string::npos) << t.r.uart.substr(before);
+    // Silent: no reply line (the encoder self-test may report its index).
+    const std::string during = t.r.uart.substr(before);
+    EXPECT_EQ(during.find("\nok"), std::string::npos) << during;
+    EXPECT_EQ(during.find("error"), std::string::npos) << during;
+    // The operator lets go: the motion stops within the lease.
+    ASSERT_EQ(t.await(1500), "motion cancelled") << t.r.uart.substr(before);
+}
+
 TEST(MotionScenario, MotionRefusedWithAMotorOffline)
 {
     Table t;

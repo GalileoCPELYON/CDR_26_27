@@ -79,6 +79,7 @@ typedef struct {
     encoder_t enc[2];          /* [0] ENC1, [1] ENC2 */
     bool enc_started;
     odometry_t odo;
+    int32_t odo_dl, odo_dr;    /* encoder counts since the last estimator step */
     pose2d_t map_from_odom;    /* table correction: declarations (ADR-012) */
     motion_t motion;
     drive_t drive;

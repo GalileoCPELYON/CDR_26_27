@@ -48,7 +48,7 @@
       <span><i class="dot" style="background:var(--truth)"></i>robot réel (simulé)</span>
       <span><i class="dot" style="background:var(--est)"></i>pose estimée par le firmware (trame 0x7F1)</span>
     </div>
-    <div class="hint">Clic sur la table : prépare un <code>goto</code> vers ce point.</div>
+    <div class="hint">Clic sur la table : prépare un <code>goto</code> vers ce point. Tant que la page est ouverte, elle renouvelle le lease ; fermée, le robot s'arrête.</div>
   </section>
   <div class="side">
     <section>
@@ -95,6 +95,7 @@ const cv = document.getElementById('table'), ctx = cv.getContext('2d');
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const px = x => x / W * cv.width, py = y => cv.height - y / H * cv.height;
 let state = null;
+let lastSample = null, speed = null;
 
 function drawRobot(pose, color, dashed) {
   const [x, y, th] = pose;
@@ -140,7 +141,14 @@ const fmtPose = p => isFinite(p[0]) ? `${p[0].toFixed(3)} m, ${p[1].toFixed(3)} 
 function panel() {
   if (!state || !state.truth) return;
   document.getElementById('t').textContent = state.t.toFixed(2) + ' s';
-  document.getElementById('rt').textContent = state.realtime ? '×' + Math.min(state.realtime, 1).toFixed(2) + ' temps réel' : '–';
+  // Achieved speed: simulated seconds per wall-clock second, smoothed.
+  const wall = performance.now() / 1000;
+  if (lastSample && state.t > lastSample.t) {
+    const r = (state.t - lastSample.t) / (wall - lastSample.wall);
+    speed = speed === null ? r : 0.9 * speed + 0.1 * r;
+    document.getElementById('rt').textContent = '×' + speed.toFixed(2) + ' temps réel';
+  }
+  lastSample = { t: state.t, wall };
   document.getElementById('truth').textContent = fmtPose(state.truth);
   document.getElementById('est').textContent = fmtPose(state.est);
   if (isFinite(state.est[0])) {
@@ -187,6 +195,9 @@ cv.addEventListener('click', e => {
   input.value = `goto ${x.toFixed(2)} ${y.toFixed(2)} ${Math.round(th)}`;
   input.focus();
 });
+// Dead-man: while this page is open it renews the motion lease every
+// second; close it and the robot stops within the lease (lease <ms>).
+setInterval(() => send('alive'), 1000);
 poll();
 </script>
 </body>

@@ -116,6 +116,27 @@ TEST(Motion, BlockedRotationReportsTheAngleLeft)
     EXPECT_NEAR(s.angle_remaining, 1.0f, 1e-6);
 }
 
+TEST(Motion, MinimumSpeedHoldsUntilTheTolerance)
+{
+    // Just outside the tolerance the braking speed tends to zero; the
+    // command must stay at the minimum speed or the motors (1 rpm steps)
+    // would stop short and the stall window would call it blocked.
+    const motion_config_t c = motion_default_config();
+    auto m = make(c);
+    motion_start_rotate(&m, P(0, 0, 0), c.angle_tolerance + 0.0005f, 0);
+    const motion_step_t s = motion_step(&m, P(0, 0, 0), 20);
+    EXPECT_EQ(s.state, MOTION_RUNNING);
+    EXPECT_GE(s.angular, c.w_min - 1e-6f);
+    // Linear: the acceleration limit needs two periods to reach v_min.
+    motion_start_translate(&m, P(0, 0, 0), c.dist_tolerance + 0.0005f, 100);
+    motion_step_t t{};
+    for (uint32_t now = 120; now <= 160; now += 20) {
+        t = motion_step(&m, P(0, 0, 0), now);
+    }
+    EXPECT_EQ(t.state, MOTION_RUNNING);
+    EXPECT_GE(t.linear, c.v_min - 1e-6f);
+}
+
 TEST(Motion, GotoGoesFromInitialRotationToTranslation)
 {
     auto m = make();

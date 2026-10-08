@@ -9,8 +9,8 @@
   "workspaceFolder": "/workspace/software/firmware/motors_g473",
   "remoteUser": "ubuntu",
   "updateRemoteUserUID": true,
-  // Bench console of the simulated board (renode/motor_board.resc).
-  "forwardPorts": [3456],
+  // Bench console of the simulated board, and the robot viewer.
+  "forwardPorts": [3456, 8080],
   // A stale extraction makes Renode fail with "Could not unpack resource".
   "postStartCommand": "rm -rf ~/tmp/renode-* /tmp/renode-*",
   "customizations": {

@@ -98,16 +98,6 @@ float odometry_rate(const odometry_t *odo, float gyro_z_rad_s)
     return (g - odo->x[ODO_B]) / (1.0f + odo->x[ODO_S]);
 }
 
-/* P += var * g g^T for a noise entering through the column g. */
-static void add_noise(float P[ODO_N][ODO_N], const float g[ODO_N], float var)
-{
-    for (unsigned i = 0; i < ODO_N; i++) {
-        for (unsigned j = 0; j < ODO_N; j++) {
-            P[i][j] += var * g[i] * g[j];
-        }
-    }
-}
-
 /* Rounding makes F P F^T and P - K H P drift from symmetry. */
 static void symmetrize(float P[ODO_N][ODO_N])
 {
@@ -163,53 +153,66 @@ static void predict(odometry_t *odo, float ds_meas, float dtheta, const float G[
     const float cm = cosf(mid);
     const float sm = sinf(mid);
 
-    /* F = I + d(x, y, theta)/d(theta and error states). */
-    float F[ODO_N][ODO_N] = {{0}};
-    for (unsigned i = 0; i < ODO_N; i++) {
-        F[i][i] = 1.0f;
-    }
-    F[ODO_X][ODO_TH] = -ds * sm;
-    F[ODO_Y][ODO_TH] = ds * cm;
-    F[ODO_X][ODO_K] = ds_meas * cm;
-    F[ODO_Y][ODO_K] = ds_meas * sm;
+    /* F = I + E, E non-zero only on the rows of x, y and theta: P' = F P F^T
+     * is computed on those rows and columns only (the M4 runs this every
+     * 2 ms; a dense 8 x 8 product would cost three times as much). */
+    float E[3][ODO_N] = {{0}};
+    E[ODO_X][ODO_TH] = -ds * sm;
+    E[ODO_Y][ODO_TH] = ds * cm;
+    E[ODO_X][ODO_K] = ds_meas * cm;
+    E[ODO_Y][ODO_K] = ds_meas * sm;
     for (unsigned j = ODO_B; j < ODO_N; j++) {
-        F[ODO_TH][j] += G[j];
-        F[ODO_X][j] += -0.5f * ds * sm * G[j];
-        F[ODO_Y][j] += 0.5f * ds * cm * G[j];
+        E[ODO_TH][j] += G[j];
+        E[ODO_X][j] += -0.5f * ds * sm * G[j];
+        E[ODO_Y][j] += 0.5f * ds * cm * G[j];
     }
 
     x[ODO_X] += ds * cm;
     x[ODO_Y] += ds * sm;
     x[ODO_TH] = odometry_wrap_angle(x[ODO_TH] + dtheta);
 
-    float FP[ODO_N][ODO_N];
-    for (unsigned i = 0; i < ODO_N; i++) {
+    /* A = F P: only rows 0..2 change. */
+    float A[3][ODO_N];
+    for (unsigned i = 0; i < 3; i++) {
         for (unsigned j = 0; j < ODO_N; j++) {
-            float acc = 0.0f;
+            float acc = odo->P[i][j];
             for (unsigned k = 0; k < ODO_N; k++) {
-                acc += F[i][k] * odo->P[k][j];
+                acc += E[i][k] * odo->P[k][j];
             }
-            FP[i][j] = acc;
+            A[i][j] = acc;
         }
     }
-    for (unsigned i = 0; i < ODO_N; i++) {
+    for (unsigned i = 0; i < 3; i++) {
         for (unsigned j = 0; j < ODO_N; j++) {
-            float acc = 0.0f;
+            odo->P[i][j] = A[i][j];
+        }
+    }
+    /* P' = A F^T: only columns 0..2 change. */
+    for (unsigned i = 0; i < ODO_N; i++) {
+        float col[3];
+        for (unsigned j = 0; j < 3; j++) {
+            float acc = odo->P[i][j];
             for (unsigned k = 0; k < ODO_N; k++) {
-                acc += FP[i][k] * F[j][k];
+                acc += odo->P[i][k] * E[j][k];
             }
-            odo->P[i][j] = acc;
+            col[j] = acc;
+        }
+        for (unsigned j = 0; j < 3; j++) {
+            odo->P[i][j] = col[j];
         }
     }
 
-    const float along[ODO_N] = {cm, sm};
-    const float across[ODO_N] = {-sm, cm};
-    const float heading[ODO_N] = {0.0f, 0.0f, 1.0f};
+    /* Process noise: along and across the path on x, y; white heading noise. */
     const float tick_var = c->meters_per_tick_left * c->meters_per_tick_right / 6.0f;
     const float slip = c->slip_sigma_rel * ds;
-    add_noise(odo->P, along, slip * slip + (ds_meas != 0.0f ? tick_var : 0.0f));
-    add_noise(odo->P, across, c->lateral_sigma_rel * c->lateral_sigma_rel * ds * ds);
-    add_noise(odo->P, heading, heading_var);
+    const float var_along = slip * slip + (ds_meas != 0.0f ? tick_var : 0.0f);
+    const float var_across = c->lateral_sigma_rel * c->lateral_sigma_rel * ds * ds;
+    odo->P[ODO_X][ODO_X] += var_along * cm * cm + var_across * sm * sm;
+    odo->P[ODO_Y][ODO_Y] += var_along * sm * sm + var_across * cm * cm;
+    const float xy = (var_along - var_across) * cm * sm;
+    odo->P[ODO_X][ODO_Y] += xy;
+    odo->P[ODO_Y][ODO_X] += xy;
+    odo->P[ODO_TH][ODO_TH] += heading_var;
     odo->P[ODO_B][ODO_B] += c->bias_rw * c->bias_rw * dt_s;
     odo->P[ODO_S][ODO_S] += c->scale_rw * c->scale_rw * dt_s;
     symmetrize(odo->P);

@@ -105,9 +105,14 @@ python3 renode/viewer.py --check --renode renode   # même boucle, sans page : g
 (tâches « renode: robot viewer » et « renode: closed-loop check »). La page montre la table, le
 robot réel et la pose estimée par le firmware (trame `0x7F1`), leur écart, les rpm des MKS et la
 console J4 ; un clic sur la table prépare un `goto`. On peut bloquer le robot, faire patiner la
-roue folle gauche, ajouter un biais ou une erreur d'échelle au gyro. Renode tourne à environ
-0,5 × le temps réel (mesuré sur une machine de développement) : les mouvements paraissent ralentis,
-le temps simulé reste exact.
+roue folle gauche, ajouter un biais ou une erreur d'échelle au gyro. Tant que la page est ouverte,
+elle envoie `alive` chaque seconde pour renouveler le lease ; fermée, le robot s'arrête.
+
+Vitesse : la vue est calée sur l'horloge murale (× 1,00 mesuré). Renode a de la marge, environ
+3 × le temps réel sur la machine de développement, parce que le firmware dort en `WFI` entre deux
+millisecondes, que la machine ne se synchronise que toutes les 1 ms et que l'EKF ne calcule que
+les termes non nuls. Sur une machine trop lente, la vue descend sous × 1 (affiché sous « Vitesse
+sim. ») ; le temps simulé reste exact.
 
 Limites du modèle : moteurs sans inertie (la vitesse MKS est appliquée telle quelle), pas de
 glissement des roues motrices, pas d'impulsion d'index, robot rectangulaire sans obstacle autre que
@@ -123,10 +128,11 @@ les bords.
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
 | Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, 60 trames diag/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression, absence de HardFault | `renode/run_renode_tests.py` (33 vérifications) |
 
-État au moment de l'écriture : 146 tests PC verts, ASan/UBSan propres, couverture de `lib/core`
-96,7 % des lignes (86 % des branches), 33/33 vérifications Renode, FLASH 98 Ko en Debug (69 Ko en
-MinSizeRel), RAM 15 Ko. L'EKF coûte environ 1 300 multiplications-additions par milliseconde,
-soit quelques pour cent du M4F à 170 MHz (estimation, non mesurée).
+État au moment de l'écriture : 148 tests PC verts, ASan/UBSan propres, couverture de `lib/core`
+96,7 % des lignes (87 % des branches), 33/33 vérifications Renode et la boucle fermée du
+viewer, FLASH 75 Ko en Debug (`-Og`, 70 Ko en MinSizeRel), RAM 15 Ko. Charge CPU mesurée sous
+Renode en régime établi : environ 4 millions d'instructions par seconde, soit quelques pour cent du
+M4F à 170 MHz ; l'EKF tourne à 500 Hz, au rythme de l'IMU.
 
 ## Premier allumage (banc)
 
@@ -156,6 +162,7 @@ Commandes console :
 | `tr <m>` | translation droite, négative = marche arrière |
 | `pose <x> <y> <deg>` | déclare la pose table actuelle (refusé pendant un mouvement) |
 | `zero` | déclare la pose (0, 0, 0) |
+| `alive` | renouvelle le lease en cours, sans réponse ; ne démarre jamais rien (homme mort d'un outil) |
 | `cal` | recalibre le biais gyro (refusé si le robot bouge) |
 
 Codes LED : allumée fixe = self-test en cours ; flash 1 s = OK au repos ; 4 Hz = lease actif ;

@@ -143,15 +143,22 @@ class Simulation:
 
 
 def run_loop(sim, stop):
-    """Advance 20 ms of virtual time per frame, never faster than real time."""
-    frame = 0.02
+    """Keep virtual time on the wall clock: each frame advances the emulation
+    by the wall time elapsed since the start minus the virtual time already
+    run, between 20 ms and 200 ms. Overheads never accumulate; on a machine
+    too slow for real time the frames simply stay at 200 ms."""
+    wall0 = time.monotonic()
+    virt0 = sim.state.get("t", 0.0)
     while not stop.is_set():
-        t0 = time.monotonic()
-        sim.step(frame)
-        elapsed = time.monotonic() - t0
-        sim.state["realtime"] = frame / max(elapsed, 1e-6)
-        if elapsed < frame:
-            time.sleep(frame - elapsed)
+        behind = (time.monotonic() - wall0) - (sim.state.get("t", virt0) - virt0)
+        if behind < 0.02:
+            time.sleep(0.02 - behind)
+            continue
+        step = min(behind, 0.2)
+        sim.step(round(step, 3))
+        if behind > 1.0:
+            # Too slow for real time: stop owing the lost seconds.
+            wall0 += behind - 0.2
 
 
 def make_handler(sim):
@@ -221,6 +228,7 @@ def check(sim):
         start = len(sim.log)
         end = sim.state.get("t", 0) + seconds
         while sim.state.get("t", 0) < end:
+            sim.send("alive")  # what the page does every second
             sim.step(0.1)
             if marker in sim.log[start:]:
                 return True
@@ -228,6 +236,10 @@ def check(sim):
 
     sim.send("goto 1.0 0.6 90")
     expect(wait("motion done", 15), "goto finishes on the real binary", sim.log[-300:])
+    sim.send("goto 2.6 1.6 -90")  # long move: lasts longer than the 10 s lease, renewed by alive
+    expect(wait("motion done", 25), "long goto kept alive to its end", sim.log[-300:])
+    sim.send("goto 1.0 0.6 90")
+    expect(wait("motion done", 25), "and back", sim.log[-300:])
     x, y, th = sim.state["truth"]
     expect(abs(x - 1.0) < 0.03 and abs(y - 0.6) < 0.03, "robot really at (1.0, 0.6)", f"{x:.3f} {y:.3f}")
     expect(abs(math.remainder(th - math.pi / 2, 2 * math.pi)) < math.radians(3), "heading 90 deg",

@@ -11,6 +11,11 @@
  * not shrunk by a minimum progress within a window. A terminal step always
  * commands zero: safety never depends on a ramp.
  *
+ * One deliberate difference: here the minimum speed also bounds the braking
+ * speed. The SERVO42D take whole rpm; below about 1 rpm the wheels stop and
+ * the end of a rotation was reported BLOCKED a hundredth of a radian before
+ * the tolerance.
+ *
  * Pure: poses in, body velocity commands out.
  */
 #ifndef CORE_MOTION_H

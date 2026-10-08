@@ -168,7 +168,10 @@ static motion_step_t step_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
         return terminal(m, MOTION_BLOCKED, 0.0f, error);
     }
     const float braking = sqrtf(2.0f * c->angular_accel_max * fmaxf(0.0f, remaining - c->angle_tolerance));
-    const float magnitude = fminf(clampf(c->k_ang * remaining, c->w_min, c->w_max), braking);
+    /* The minimum speed also bounds the braking: under it the SERVO42D (1 rpm
+     * steps) no longer turn and the stall window would read the last few
+     * hundredths of a radian as a blocked robot. */
+    const float magnitude = fmaxf(fminf(clampf(c->k_ang * remaining, c->w_min, c->w_max), braking), c->w_min);
     motion_step_t s = {
         .state = MOTION_RUNNING,
         .phase = m->phase,
@@ -210,7 +213,7 @@ static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_m
         return terminal(m, MOTION_BLOCKED, direction * remaining, heading_error);
     }
     const float braking = sqrtf(2.0f * c->linear_accel_max * fmaxf(0.0f, remaining - c->dist_tolerance));
-    const float magnitude = fminf(clampf(c->k_lin * remaining, c->v_min, c->v_max), braking);
+    const float magnitude = fmaxf(fminf(clampf(c->k_lin * remaining, c->v_min, c->v_max), braking), c->v_min);
     motion_step_t s = {
         .state = MOTION_RUNNING,
         .phase = m->phase,

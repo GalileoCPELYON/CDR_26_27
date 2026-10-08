@@ -13,6 +13,7 @@ TEST(Cli, SimpleCommands)
     EXPECT_EQ(cli_parse("  stop  ").kind, CLI_STOP);
     EXPECT_EQ(cli_parse("").kind, CLI_NONE);
     EXPECT_EQ(cli_parse("zero now").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("alive").kind, CLI_ALIVE);
 }
 
 TEST(Cli, Enable)

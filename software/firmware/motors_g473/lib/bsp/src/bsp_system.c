@@ -15,8 +15,10 @@ void bsp_iwdg_init(uint32_t timeout_ms)
     hiwdg.Init.Window = IWDG_WINDOW_DISABLE;
     hiwdg.Init.Reload = timeout_ms > 4095u ? 4095u : timeout_ms;
     (void)HAL_IWDG_Init(&hiwdg);
-    /* Halt the watchdog while the debugger stops the core. */
+    /* Halt the watchdog while the debugger stops the core, and keep the
+     * debug port alive while the main loop sleeps in WFI. */
     __HAL_DBGMCU_FREEZE_IWDG();
+    HAL_DBGMCU_EnableDBGSleepMode();
 }
 
 void bsp_iwdg_kick(void)
