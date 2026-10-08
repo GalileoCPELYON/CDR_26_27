@@ -35,6 +35,8 @@ from galileo_strategy_editor.theme import (
     Motion,
     parse_tree,
     Plan,
+    plan_carried,
+    plan_route,
     problems,
     render_tree,
     Step,
@@ -268,3 +270,39 @@ def test_a_leg_through_a_quarry_is_timed_around_it() -> None:
     clear = Pose(2.70, 1.0, 0.0)
     assert leg_duration(start, clear, replace(MOTION, roads=roads)) == pytest.approx(
         leg_duration(start, clear, MOTION))
+
+
+def test_carrying_drives_slower_and_turns_wider() -> None:
+    """ADR-047: a pump on caps the pace and widens the room routes keep."""
+    config = load_project_config(*installed_config_paths())
+    motion = MOTION.on(config)
+    gripper = config.robot.gripper
+    assert gripper is not None and motion.carrying is not None
+    assert motion.pumps == gripper.vacuums
+    assert motion.under({'vacuum_low': 0.0}) is motion
+    loaded = motion.under({'vacuum_high': 1.0})
+    assert (loaded.v_max, loaded.w_max, loaded.linear_accel, loaded.angular_accel) == (
+        gripper.carrying.values)
+    assert motion.roads is not None and loaded.roads is not None
+    assert loaded.roads.turning == pytest.approx(config.loaded_footprint.radius)
+    assert motion.roads.turning == pytest.approx(config.robot.footprint_radius)
+    start, there = Pose(0.5, 1.0, 0.0), Pose(1.5, 1.0, 0.0)
+    assert leg_duration(start, there, loaded) > leg_duration(start, there, motion)
+
+
+def test_the_walls_plan_drives_to_its_walls_carrying() -> None:
+    """Between a pump switched on and released, places are reached carrying."""
+    config = load_project_config(*installed_config_paths())
+    plan = parse_tree((WALLS_THEME / 'tree.xml').read_text(encoding='utf-8'))
+    assert plan is not None
+    sequences = {
+        sequence.name: sequence for path in sorted((WALLS_THEME / 'sequences').glob('*.xml'))
+        for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name)
+    }
+    pumps = {name: config.robot.actuators[name] for name in MOTION.on(config).pumps}
+    places = plan_route(plan, sequences)
+    loads = plan_carried(plan, sequences, pumps)
+    assert len(loads) == len(places)
+    reached = {place for place, loaded in zip(places, loads) if loaded}
+    assert reached and all(place.startswith('wall_') for place in reached)
+    assert not loads[0] and not loads[-1]

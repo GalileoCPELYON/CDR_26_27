@@ -23,13 +23,15 @@ from types import SimpleNamespace
 from typing import Any, Coroutine, Optional
 
 from action_msgs.msg import GoalStatus
+from galileo_config.body import Footprint, rectangle
 from galileo_config.field_map import Rectangle
 from galileo_config.geometry import Pose
 from galileo_config.walls import Wall
 from galileo_interfaces.action import NavigateRotate, NavigateTo, NavigateTranslate
-from galileo_interfaces.msg import LocalizationState, MotionOutcome
+from galileo_interfaces.msg import LoadState, LocalizationState, MotionOutcome
 from galileo_navigation.navigation_node import Navigation, RouteStopped, RouteTransaction
 from galileo_navigation.planner import RouteConfig
+from geometry_msgs.msg import Point32
 import pytest
 from rclpy.action import GoalResponse
 
@@ -48,8 +50,10 @@ async def _wait(future: Optional[Any], timeout: float) -> None:
 
 def _node(**members: Any) -> Any:
     """Build a partial node whose waits run on asyncio."""
-    node: Any = SimpleNamespace(_wait=_wait, **{'_obstacles': [], '_passing': PASSING, **members})
+    node: Any = SimpleNamespace(_wait=_wait, **{
+        '_obstacles': [], '_passing': PASSING, '_footprint': CHASSIS, **members})
     node._await = lambda *args: Navigation._await(node, *args)
+    node._final_turn_problem = lambda *args: Navigation._final_turn_problem(node, *args)
     return node
 
 
@@ -295,6 +299,8 @@ def test_duplicate_state_does_not_renew_freshness() -> None:
 STONES = Rectangle((1.5, 0.9), (0.32, 0.11), math.pi / 2.0)
 # Half the robot's width and the margin navigation.yaml adds.
 PASSING = 0.13
+# A chassis turning on 0.1665 m, as _footprint_radius says.
+CHASSIS = Footprint(rectangle(0.125, 0.125, 0.11))
 
 
 def _admission_node(state: LocalizationState) -> Any:
@@ -302,7 +308,7 @@ def _admission_node(state: LocalizationState) -> Any:
         _snapshot=lambda: state, _field_length=3., _field_width=2.,
         _footprint_radius=0.1665, _route_lock=threading.Lock(),
         _route_active=False, _faulted=False, _obstacles=[STONES], _passing=PASSING,
-        _contact_reach=0.1,
+        _contact_reach=0.1, _footprint=CHASSIS,
     )
     node._claim = lambda: Navigation._claim(node)
     return node
@@ -525,3 +531,43 @@ def test_another_session_is_refused_without_waiting() -> None:
             RouteTransaction('session', 0, time.monotonic() + 1.0),
         ))
     assert time.monotonic() - started < 0.05
+
+
+def _load(state: int, front: float) -> LoadState:
+    message = LoadState()
+    message.state = state
+    message.footprint.points = [
+        Point32(x=x, y=y) for x, y in ((front, 0.16), (-0.125, 0.15), (-0.125, -0.15),
+                                       (front, -0.16))]
+    return message
+
+
+def test_a_held_stack_widens_the_room_routes_keep() -> None:
+    """ADR-047: the turning circle, the band and the final turn follow robot/load."""
+    state = LocalizationState()
+    state.session_id = 'current'
+    node = _admission_node(state)
+    node._passing_margin = 0.02
+    node.get_logger = lambda: SimpleNamespace(error=lambda _: None)
+    node._final_turn_problem = lambda *args: Navigation._final_turn_problem(node, *args)
+    goal = NavigateTo.Goal()
+    goal.target.x, goal.target.y, goal.target.theta = 0.24, 0.63, -math.pi / 2.0
+    target = Pose(0.24, 0.63, -math.pi / 2.0)
+    from_east, from_north = Pose(0.75, 0.36, 0.0), Pose(0.32, 1.08, 0.0)
+    Navigation._on_load(node, _load(LoadState.EMPTY, 0.125))
+    assert node._footprint_radius == pytest.approx(math.hypot(0.125, 0.16))
+    assert node._passing == pytest.approx(0.18)
+    assert Navigation._admit_route(node, goal) == GoalResponse.ACCEPT
+    assert Navigation._final_turn_problem(node, from_east, [target]) == ''
+    node._route_active = False
+    Navigation._on_load(node, _load(LoadState.CARRYING, 0.245))
+    assert node._footprint_radius == pytest.approx(math.hypot(0.245, 0.16))
+    # The stack fits there, facing south...
+    assert Navigation._admit_route(node, goal) == GoalResponse.ACCEPT
+    # ...but turning there from the east would swing it through the west edge,
+    # while arriving from the north, nearly aligned, it never meets it.
+    assert 'final turn' in Navigation._final_turn_problem(node, from_east, [target])
+    assert Navigation._final_turn_problem(node, from_north, [target]) == ''
+    # An unset load is never read as a body.
+    Navigation._on_load(node, _load(LoadState.UNKNOWN, 0.125))
+    assert node._footprint_radius == pytest.approx(math.hypot(0.245, 0.16))

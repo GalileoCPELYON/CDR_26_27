@@ -1,9 +1,10 @@
 <?xml version="1.0"?>
 <!--
-  Take the whole stack of a quarry with the gripper: plate down, the three
-  suction rows running, then a short approach until the face meets the
-  stack. Against the table border the stack does not give way and the drive
-  ends blocked: that is the contact sought. The lift then raises the stack,
+  Take the whole stack of a quarry with the gripper: plate down, a short
+  approach until the face meets the stack, then the three suction rows run,
+  the base at rest (ADR-047). Against the table border the stack does not
+  give way and the drive ends blocked: that is the contact sought. The lift
+  then raises the stack,
   the believed table records the three stones, and the robot backs away
   before it turns. Parameter: `place`, the approach of a quarry, 75 mm from
   its stack.
@@ -16,15 +17,15 @@
         <NavigateTo target="{place}"/>
         <MoveActuator actuator="lift" position="down"/>
       </Parallel>
+      <Fallback>
+        <Translate distance="0.11" contact="true"/>
+        <FailedBecause reason="blocked"/>
+      </Fallback>
       <Parallel success_count="3" failure_count="1">
         <MoveActuator actuator="vacuum_low" position="suction"/>
         <MoveActuator actuator="vacuum_middle" position="suction"/>
         <MoveActuator actuator="vacuum_high" position="suction"/>
       </Parallel>
-      <Fallback>
-        <Translate distance="0.11" contact="true"/>
-        <FailedBecause reason="blocked"/>
-      </Fallback>
       <Wait seconds="0.3"/>
       <MoveActuator actuator="lift" position="carry"/>
       <TakeStones place="{place}" count="3"/>

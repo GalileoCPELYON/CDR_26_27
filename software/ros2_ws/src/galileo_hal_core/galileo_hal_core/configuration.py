@@ -18,17 +18,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Any, Callable, Mapping, Tuple
+from typing import Any, Callable, Mapping, Optional, Tuple
 
+from galileo_config.body import Footprint, MotionLimits
 from galileo_config.geometry import is_pose_within_field, Pose
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 
 
 WALL_NAMES = ('north', 'south', 'east', 'west')
+FOOTPRINT_PARAMETERS = (
+    'footprint.empty.x', 'footprint.empty.y', 'footprint.loaded.x', 'footprint.loaded.y',
+)
+CARRYING_LIMITS = (
+    'carrying.linear_speed', 'carrying.angular_speed',
+    'carrying.linear_acceleration', 'carrying.angular_acceleration',
+)
 FLOAT_PARAMETERS = (
-    'field.length_x', 'field.width_y', 'robot.footprint_radius',
-    'robot.bumper_offset', 'start_pose.x', 'start_pose.y', 'start_pose.theta',
+    'field.length_x', 'field.width_y', 'robot.bumper_offset',
+    'start_pose.x', 'start_pose.y', 'start_pose.theta',
     'start_pose.position_bound', 'start_pose.heading_bound',
     'control.period', 'control.feedback_period', 'safety.odom_stale_timeout',
     'command_timeout', 'timeout.rotate', 'timeout.translate',
@@ -49,7 +57,13 @@ class HalConfiguration:
     base_frame: str
     field_length: float
     field_width: float
-    footprint_radius: float
+    # The robot alone, and holding a stack on its gripper (ADR-047).
+    empty_footprint: Footprint
+    loaded_footprint: Footprint
+    # Pumps whose command tells whether a stone may hang on the gripper, and
+    # the caps on the drive meanwhile; none without a gripper.
+    vacuums: Tuple[str, ...]
+    carrying: Optional[MotionLimits]
     bumper_offset: float
     start_pose: Pose
     # Envelope the HAL boots with around start_pose: only whoever put the
@@ -65,6 +79,11 @@ class HalConfiguration:
     translate_timeout: float
     goto_timeout: float
     recalibrate_timeout: float
+
+    @property
+    def footprint_radius(self) -> float:
+        """Return the turning radius of the robot alone, its smallest."""
+        return self.empty_footprint.radius
 
 
 def read_only_descriptor() -> ParameterDescriptor:
@@ -87,8 +106,11 @@ def declare_parameters(node: Any) -> None:
         ('frames.base', 'base_footprint'),
     ):
         node.declare_parameter(name, default, descriptor)
-    for name in FLOAT_PARAMETERS:
+    for name in FLOAT_PARAMETERS + CARRYING_LIMITS:
         node.declare_parameter(name, 0.0, descriptor)
+    for name in FOOTPRINT_PARAMETERS:
+        node.declare_parameter(name, rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
+    node.declare_parameter('load.vacuums', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
     for wall in WALL_NAMES:
         node.declare_parameter(f'docking.{wall}.min', 0.0, descriptor)
         node.declare_parameter(f'docking.{wall}.max', 0.0, descriptor)
@@ -96,6 +118,7 @@ def declare_parameters(node: Any) -> None:
 
 def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
     """Assemble and validate one immutable configuration snapshot."""
+    vacuums = tuple(value('load.vacuums') or ())
     config = HalConfiguration(
         docking={
             index: (
@@ -110,7 +133,11 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         base_frame=str(value('frames.base')),
         field_length=float(value('field.length_x')),
         field_width=float(value('field.width_y')),
-        footprint_radius=float(value('robot.footprint_radius')),
+        empty_footprint=_footprint(value, 'empty'),
+        loaded_footprint=_footprint(value, 'loaded'),
+        vacuums=vacuums,
+        carrying=MotionLimits(*(float(value(name)) for name in CARRYING_LIMITS))
+        if vacuums else None,
         bumper_offset=float(value('robot.bumper_offset')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
         start_position_bound=float(value('start_pose.position_bound')),
@@ -128,12 +155,19 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
     return config
 
 
+def _footprint(value: Callable[[str], Any], name: str) -> Footprint:
+    xs = list(value(f'footprint.{name}.x') or ())
+    ys = list(value(f'footprint.{name}.y') or ())
+    if len(xs) != len(ys):
+        raise ValueError(f'footprint.{name}.x and .y must list as many vertices')
+    return Footprint(tuple(zip((float(x) for x in xs), (float(y) for y in ys))))
+
+
 def validate_configuration(config: HalConfiguration) -> None:
     """Reject cross-parameter combinations that would weaken the contract."""
     positive = {
         'field.length_x': config.field_length,
         'field.width_y': config.field_width,
-        'robot footprint radius': config.footprint_radius,
         'robot.bumper_offset': config.bumper_offset,
         'start_pose.position_bound': config.start_position_bound,
         'start_pose.heading_bound': config.start_heading_bound,
@@ -152,8 +186,10 @@ def validate_configuration(config: HalConfiguration) -> None:
         raise ValueError(f"parameters must be positive: {', '.join(invalid)}")
     if config.control_period >= config.command_timeout:
         raise ValueError('control.period must be shorter than command_timeout')
-    if 2.0 * config.footprint_radius >= min(config.field_length, config.field_width):
+    if 2.0 * config.loaded_footprint.radius >= min(config.field_length, config.field_width):
         raise ValueError('robot footprint does not fit inside the field')
+    if not config.loaded_footprint.contains(config.empty_footprint):
+        raise ValueError('the loaded footprint must contain the empty one')
     if not is_pose_within_field(
         config.start_pose, config.field_length, config.field_width,
         config.footprint_radius,

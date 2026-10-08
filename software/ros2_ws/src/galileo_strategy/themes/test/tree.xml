@@ -13,7 +13,7 @@
           <Sequence name="tour">
             <ForceSuccess><NavigateTo target="quarry_south_outer"/></ForceSuccess>
             <ForceSuccess><SubTree ID="TakeStone" place="quarry_south_outer"/></ForceSuccess>
-            <ForceSuccess><NavigateTo target="wall_south"/></ForceSuccess>
+            <ForceSuccess><NavigateTo target="wall_south_approach"/></ForceSuccess>
             <ForceSuccess><SubTree ID="PlaceStone" place="wall_south"/></ForceSuccess>
           </Sequence>
         </ReactiveSequence>

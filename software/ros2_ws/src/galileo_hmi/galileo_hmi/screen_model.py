@@ -206,6 +206,9 @@ class RobotState:
     pose: Optional[Tuple[float, float, float]] = None
     bounds: Optional[Tuple[float, float, float]] = None
     pose_valid: bool = False
+    # What the HAL says the robot occupies, a held stack included (ADR-047);
+    # None until it speaks, then robot.yaml's chassis is drawn.
+    footprint: Optional[Tuple[Tuple[float, float], ...]] = None
     calibration_available: bool = False
     # Latest scan, only while fresh: a stale one would show obstacles gone.
     scan: Optional[ScanSnapshot] = None
@@ -278,6 +281,7 @@ class ScreenView:
     estimate: Optional[Tuple[float, float, float]] = None
     estimate_bounds: Optional[Tuple[float, float, float]] = None
     estimate_valid: bool = False
+    estimate_footprint: Optional[Tuple[Tuple[float, float], ...]] = None
     # Placed on the table from the estimate, so only drawn when there is one.
     scan: Optional[ScanSnapshot] = None
     # Side held by galileo_match, the only authority; None without it.
@@ -366,6 +370,7 @@ def present(
         estimate=robot.pose,
         estimate_bounds=robot.bounds,
         estimate_valid=robot.pose_valid,
+        estimate_footprint=robot.footprint,
         scan=robot.scan if robot.pose is not None else None,
         side=match.side if match is not None else None,
         can_reset=preparing,

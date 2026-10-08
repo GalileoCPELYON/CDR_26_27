@@ -20,9 +20,10 @@ from types import SimpleNamespace
 from typing import Any, List, Tuple
 
 from galileo_config.geometry import Pose
-from galileo_interfaces.msg import LocalizationState
+from galileo_interfaces.msg import LoadState, LocalizationState
 from galileo_perception.guard import Body, Guard
 from galileo_perception.perception_node import Perception
+from geometry_msgs.msg import Point32
 from sensor_msgs.msg import LaserScan
 
 BODY = Body(front=0.125, rear=0.125, half_width=0.11, radius=0.17)
@@ -37,7 +38,7 @@ def _node(**state: Any) -> Any:
     node: Any = SimpleNamespace(
         _odom=(Pose(1.0, 1.0, 0.0), 0.0, 0.0), _odom_received=now, _odom_max_age=0.25,
         _points=[], _scan_received=now, _scan_max_age=0.35, _allowed=None,
-        _body=BODY, _guard=GUARD, _mount=Pose(0.0, 0.0, 0.0),
+        _body=BODY, _guard=GUARD, _nominal_guard=GUARD, _mount=Pose(0.0, 0.0, 0.0),
         _length=3.0, _width=2.0, _margin=0.03, _max_bound=0.10, _gap=0.10,
         _localization=None,
     )
@@ -93,3 +94,32 @@ def test_an_uncertain_pose_keeps_everything_it_sees() -> None:
     filtered, table = _scan_through(node, 0.5, [0.5, 1.5, math.inf, math.inf])
     assert not filtered
     assert len(table) == 2 and len(node._points) == 2
+
+
+def _load(front: float, deceleration: float) -> LoadState:
+    message = LoadState(state=LoadState.CARRYING)
+    message.footprint.points = [
+        Point32(x=x, y=y) for x, y in ((front, 0.16), (-0.125, 0.15), (-0.125, -0.15),
+                                       (front, -0.16))]
+    message.limits.linear_speed, message.limits.angular_speed = 0.2, 1.0
+    message.limits.linear_acceleration, message.limits.angular_acceleration = deceleration, 2.0
+    return message
+
+
+def test_nothing_is_granted_before_the_robot_knows_what_it_occupies() -> None:
+    assert 'robot/load' in Perception._hazard(_node(_body=None))
+
+
+def test_a_held_stack_stops_the_robot_further_from_an_opponent() -> None:
+    """ADR-047: the stack is the front, and the drive brakes gently with it."""
+    node = _node(_evaluate=lambda: None)
+    # An opponent 0.40 m ahead of the wheel axis, the robot at 0.2 m/s.
+    node._points, node._odom = [(1.40, 1.0)], (Pose(1.0, 1.0, 0.0), 0.2, 0.0)
+    assert Perception._hazard(node) == ''
+    Perception._on_load(node, _load(0.245, 0.4))
+    assert node._body.front == 0.245 and node._body.half_width == 0.16
+    assert node._guard.deceleration == 0.4
+    assert 'ahead' in Perception._hazard(node)
+    # An unset load is never read as a body.
+    Perception._on_load(node, LoadState())
+    assert node._body.front == 0.245

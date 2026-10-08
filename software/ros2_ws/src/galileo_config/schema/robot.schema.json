@@ -273,6 +273,7 @@
         "cup_diameter",
         "cup_reach",
         "lift",
+        "carrying",
         "rows"
       ],
       "properties": {
@@ -297,6 +298,30 @@
         },
         "lift": {
           "$ref": "#/definitions/name"
+        },
+        "carrying": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "linear_speed",
+            "angular_speed",
+            "linear_acceleration",
+            "angular_acceleration"
+          ],
+          "properties": {
+            "linear_speed": {
+              "$ref": "#/definitions/positive"
+            },
+            "angular_speed": {
+              "$ref": "#/definitions/positive"
+            },
+            "linear_acceleration": {
+              "$ref": "#/definitions/positive"
+            },
+            "angular_acceleration": {
+              "$ref": "#/definitions/positive"
+            }
+          }
         },
         "rows": {
           "type": "array",

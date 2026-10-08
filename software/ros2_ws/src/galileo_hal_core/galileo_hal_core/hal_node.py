@@ -26,7 +26,7 @@ from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_core.admission import (
     declaration_error,
-    first_rotation,
+    goto_has_clearance,
     rotation_has_clearance,
     translation_target,
 )
@@ -44,6 +44,7 @@ from galileo_hal_core.backend import (
     TranslateMotion,
 )
 from galileo_hal_core.configuration import declare_parameters, load_configuration
+from galileo_hal_core.load import Body, LoadTracker
 from galileo_hal_core.motion_state import MotionState
 from galileo_hal_core.supervision import (
     evaluate_motion_safety,
@@ -52,14 +53,20 @@ from galileo_hal_core.supervision import (
     terminal_state,
 )
 from galileo_interfaces.action import GoToPose, Recalibrate, Rotate, Translate
-from galileo_interfaces.msg import HalStatus, LocalizationState, MotionOutcome
+from galileo_interfaces.msg import (
+    ActuatorStates,
+    HalStatus,
+    LoadState,
+    LocalizationState,
+    MotionOutcome,
+)
 from galileo_interfaces.srv import (
     EmergencyStop,
     InitializePose,
     MotionLease,
     SetMotionPermit,
 )
-from geometry_msgs.msg import TransformStamped
+from geometry_msgs.msg import Point32, PolygonStamped, TransformStamped
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -86,6 +93,15 @@ class HalNode(Node):
             self._config.permit_sources, MotionLease.Request.MAX_DURATION,
         )
         self._motion = MotionState()
+        # What the robot carries, from its pumps: the footprint every
+        # admission checks and the caps every motion runs under (ADR-047).
+        self._load = LoadTracker(
+            self._config.vacuums, self._config.empty_footprint,
+            self._config.loaded_footprint, self._config.carrying,
+        )
+        # The load an admitted motion was checked against: it must still hold
+        # when the motion starts, and all along it.
+        self._admitted_load = -1
         # Latched by a backend fault no acknowledgement may clear, such as a
         # measurement clock that went backwards: only a restart recovers.
         self._source_reset = False
@@ -112,6 +128,9 @@ class HalNode(Node):
         )
         self._estop_pub = self.create_publisher(Bool, 'emergency_stop/active', state_qos)
         self._status_pub = self.create_publisher(HalStatus, 'hal/status', state_qos)
+        self._load_pub = self.create_publisher(LoadState, 'robot/load', state_qos)
+        # The same footprint for RViz and standard tools; no Galileo node reads it.
+        self._footprint_pub = self.create_publisher(PolygonStamped, 'robot/footprint', state_qos)
         self._diagnostics_pub = self.create_publisher(
             DiagnosticArray,
             'diagnostics',
@@ -131,6 +150,11 @@ class HalNode(Node):
         # live motor command indefinitely.
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         backend.attach(self, self._config, self)
+        self.create_subscription(
+            ActuatorStates, 'actuators/state', self._on_actuators,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+        )
+        self._publish_load()
         self._stop()
         self._publish_estop_state()
         self.create_timer(
@@ -288,6 +312,10 @@ class HalNode(Node):
         estimate, age = self._estimate_snapshot()
         if estimate is None or age > self._config.odom_stale_timeout:
             return
+        # Nothing may be admitted before the HAL knows what the robot carries.
+        with self._state_lock:
+            if self._load.state == LoadState.UNKNOWN:
+                return
         self._ensure_action_servers()
         if self._actions_ready:
             self._readiness_timer.cancel()
@@ -320,14 +348,17 @@ class HalNode(Node):
     def _admit_goto(self, request: GoToPose.Goal) -> GoalResponse:
         motion = self._goto_motion(request)
         estimate, _ = self._estimate_snapshot()
+        # What each phase really sweeps, not a whole turning circle: a robot
+        # carrying a stack may finish a short turn near an edge (ADR-047).
         valid = is_pose_within_field(
-            motion.target, self._config.field_length, self._config.field_width,
-            self._config.footprint_radius,
+            motion.target, self._config.field_length, self._config.field_width, 0.0,
         )
         if valid and estimate is not None:
-            valid = self._rotation_has_clearance(
-                estimate.pose,
-                first_rotation(estimate.pose, motion.target, self._backend.distance_tolerance),
+            valid = goto_has_clearance(
+                estimate.pose, motion.target,
+                (self._backend.distance_tolerance, self._backend.angle_tolerance),
+                (self._config.field_length, self._config.field_width),
+                self._body().footprint,
             )
         return self._admit(
             motion if valid else None,
@@ -356,7 +387,7 @@ class HalNode(Node):
             and is_pose_within_field(
                 translation_target(estimate.pose, motion.distance),
                 self._config.field_length, self._config.field_width,
-                self._config.footprint_radius,
+                self._body().footprint.radius,
             )
         )
         return self._admit(
@@ -370,6 +401,12 @@ class HalNode(Node):
             motion = self._recalibrate_motion(request)
         except ValueError:
             return self._admit(None, 'Recalibrate wall constant is unknown', request.lease_id)
+        if self._body().state != LoadState.EMPTY:
+            # A held stack, not the plate, would meet the edge: the pose the
+            # contact infers would be off by the stack's depth (ADR-047).
+            return self._admit(
+                None, 'Recalibrate refused: the gripper may hold stones', request.lease_id,
+            )
         estimate, _ = self._estimate_snapshot()
         valid = False
         if estimate is not None:
@@ -390,7 +427,7 @@ class HalNode(Node):
         return rotation_has_clearance(
             pose, angle, self._backend.angle_tolerance,
             (self._config.field_length, self._config.field_width),
-            self._config.footprint_radius,
+            self._body().footprint,
         )
 
     def _admit(
@@ -427,6 +464,7 @@ class HalNode(Node):
                 self.get_logger().warning('Motion rejected: another goal is active')
                 return GoalResponse.REJECT
             self._motion.reserve(self._authority.generation)
+            self._admitted_load = self._load.revision
         self._publish_health()
         return GoalResponse.ACCEPT
 
@@ -532,7 +570,14 @@ class HalNode(Node):
         try:
             with self._state_lock:
                 self._motion.start(timeout, time.monotonic())
-            outcome = await self._supervise(goal_handle, self._backend.begin(motion), feedback)
+                body = self._load.body(self._backend.nominal_limits)
+                changed = self._load.revision != self._admitted_load
+            if changed:
+                outcome = self._load_changed()
+            else:
+                outcome = await self._supervise(
+                    goal_handle, self._backend.begin(motion, body.limits), feedback,
+                )
             if outcome.revision is not None and not await self._await_published_correction(
                 outcome.revision,
             ):
@@ -578,6 +623,9 @@ class HalNode(Node):
                 estop_generation_changed = (
                     self._motion.estop_generation != self._motion.reserved_estop_generation
                 )
+                load_changed = self._load.revision != self._admitted_load
+            if load_changed:
+                return self._load_changed()
             if authority_lost and preempted:
                 return Outcome(
                     MotionOutcome.PREEMPTED, 'an obstacle ahead: perception withheld motion',
@@ -619,6 +667,15 @@ class HalNode(Node):
                 last_feedback = now
             await self._sleep(self._config.control_period)
         return Outcome(MotionOutcome.INTERNAL_ERROR, 'ROS context stopped')
+
+    @staticmethod
+    def _load_changed() -> Outcome:
+        # Caps and footprint hold for a whole motion; the actuators refuse to
+        # switch the pumps while the base moves, so only a race lands here.
+        return Outcome(
+            MotionOutcome.INTERNAL_ERROR,
+            'the load changed during the motion: its footprint and caps no longer hold',
+        )
 
     async def _sleep(self, duration: float) -> None:
         """Yield to every other callback for ``duration`` of steady time."""
@@ -771,6 +828,53 @@ class HalNode(Node):
         self._publish_health()
         return response
 
+    # Load -------------------------------------------------------------------
+
+    def _body(self) -> Body:
+        with self._state_lock:
+            return self._load.body(self._backend.nominal_limits)
+
+    def _on_actuators(self, message: ActuatorStates) -> None:
+        reports = [(state.name, float(state.value), bool(state.moving))
+                   for state in message.actuators]
+        with self._state_lock:
+            changed = self._load.observe(reports)
+            state = self._load.state
+        if not changed:
+            return
+        self.get_logger().info(
+            'Carrying: footprint and caps of a held load apply' if state == LoadState.CARRYING
+            else 'Empty: the robot footprint and drive profile apply again'
+        )
+        self._publish_load()
+        self._publish_health()
+
+    def _publish_load(self) -> None:
+        with self._state_lock:
+            body = self._load.body(self._backend.nominal_limits)
+            revision = self._load.revision
+        stamp = self.get_clock().now().to_msg()
+        points = []
+        for x, y in body.footprint.vertices:
+            point = Point32()
+            point.x, point.y = float(x), float(y)
+            points.append(point)
+        message = LoadState()
+        message.stamp = stamp
+        message.revision = revision
+        message.state = body.state
+        message.measured = False
+        message.footprint.points = points
+        limits = message.limits
+        (limits.linear_speed, limits.angular_speed, limits.linear_acceleration,
+         limits.angular_acceleration) = body.limits.values
+        self._load_pub.publish(message)
+        footprint = PolygonStamped()
+        footprint.header.stamp = stamp
+        footprint.header.frame_id = self._config.base_frame
+        footprint.polygon.points = points
+        self._footprint_pub.publish(footprint)
+
     # Status -----------------------------------------------------------------
 
     def _publish_estop_state(self) -> None:
@@ -823,12 +927,14 @@ class HalNode(Node):
             session = self._authority.session
             causes = list(self._authority.causes(time.monotonic()))
             lease = self._authority.lease
+            load = self._load.state
         actions_available = self._actions_ready
 
         message = HalStatus()
         message.backend = self._backend.name
         message.session_id = session
         message.inhibit_causes = causes
+        message.load = load
         message.lease_id = lease
         message.motion_permitted = not (causes or estopped or fault_detail)
         message.motion_active = motion_active
@@ -852,7 +958,10 @@ class HalNode(Node):
                 message.detail = 'odometry is stale or invalid'
         elif not actions_available:
             message.state = HalStatus.INITIALIZING
-            message.detail = 'creating motion action servers'
+            message.detail = (
+                'waiting for the actuators to tell what the robot carries'
+                if load == LoadState.UNKNOWN else 'creating motion action servers'
+            )
         elif motion_active:
             message.state = HalStatus.BUSY
             message.detail = 'motion active'

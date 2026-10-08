@@ -26,11 +26,12 @@ from galileo_config import installed_config_paths, load_project_config
 from galileo_config.field_map import Rectangle
 from galileo_hal_contract_tests import wait_goal
 from galileo_interfaces.action import MoveActuator, NavigateTo, RunSequence
-from galileo_interfaces.msg import ActuatorStates, MatchState
+from galileo_interfaces.msg import ActuatorStates, LoadState, MatchState
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 import launch_testing.actions
+from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.action import ActionClient
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -102,6 +103,28 @@ def run_actuators() -> None:
         QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
     )
 
+    # What the HAL says the robot carries, and how fast it really goes then.
+    loads: list[LoadState] = []
+    probe.create_subscription(
+        LoadState, 'robot/load', loads.append,
+        QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                   durability=DurabilityPolicy.TRANSIENT_LOCAL),
+    )
+    carrying_pace = [0.0, 0.0]
+
+    def on_odom(message: Odometry) -> None:
+        if loads and loads[-1].state == LoadState.CARRYING:
+            twist = message.twist.twist
+            carrying_pace[0] = max(carrying_pace[0], abs(twist.linear.x))
+            carrying_pace[1] = max(carrying_pace[1], abs(twist.angular.z))
+
+    probe.create_subscription(
+        Odometry, 'odom', on_odom, QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE),
+    )
+
+    def front() -> float:
+        return max(point.x for point in loads[-1].footprint.points)
+
     def published(name: str) -> Any:
         message = states[0]
         return next((s for s in message.actuators if s.name == name), None) if message else None
@@ -126,10 +149,21 @@ def run_actuators() -> None:
         )
         assert published('lift').measured and not published('vacuum_low').measured
         # Open loop: only the command is known, and said so.
+        probe.wait_for(lambda: bool(loads) and loads[-1].state == LoadState.EMPTY, 5.0,
+                       'the robot empty-handed')
+        empty_front = front()
         pumped = _move(probe, actuators, 'vacuum_low', 'suction')
         assert pumped.code == Result.COMMANDED, pumped.detail
         assert pumped.value == 1.0
+        # ADR-047: a pump on answers once the HAL applies the carrying body.
+        assert probe.status is not None and probe.status.load == LoadState.CARRYING
+        probe.wait_for(lambda: loads[-1].state == LoadState.CARRYING, 2.0, 'robot/load')
+        gripper = config.robot.gripper
+        assert gripper is not None
+        assert front() > empty_front
+        assert loads[-1].limits.linear_speed <= gripper.carrying.linear_speed
         assert _move(probe, actuators, 'vacuum_low', 'release').code == Result.COMMANDED
+        probe.wait_for(lambda: loads[-1].state == LoadState.EMPTY, 2.0, 'empty again')
         # A raw value within bounds, as the screen will jog; anything else is refused.
         assert _move(probe, actuators, 'lift', '', 0.01).code == Result.REACHED
         for args in (('lift', '', 0.05), ('lift', 'middle'), ('gripper', 'down')):
@@ -174,16 +208,29 @@ def run_actuators() -> None:
             assert rise >= 0.5 * lift.positions['carry'], (stone.name, rise)
         # Set down on the front wall: resting on the table, one on another,
         # inside the zone, and let go, since the robot backed away without them.
-        built = _play(probe, sequences, 'BuildWall', 'wall_front')
+        assert loads[-1].state == LoadState.CARRYING
+        goal = RunSequence.Goal()
+        goal.sequence, goal.parameters, goal.places = 'BuildWall', ['place'], ['wall_front']
+        building = wait_goal(probe, sequences.send_goal_async(goal), timeout=5.0)
+        # On the way, carrying: the pumps hold, whoever asks (ADR-047).
+        probe.wait_for(lambda: probe.status is not None and probe.status.motion_active,
+                       10.0, 'the robot on its way to the wall')
+        dropped = _move(probe, actuators, 'vacuum_low', 'release')
+        assert dropped.code == Result.REFUSED and 'still' in dropped.detail, dropped.detail
+        built = wait_goal(probe, building.get_result_async(), timeout=90.0).result
         assert built.code == RunSequence.Result.SUCCEEDED, built.detail
+        # The base never went past the carrying caps while it held the stack.
+        assert 0.0 < carrying_pace[0] <= gripper.carrying.linear_speed + 0.01, carrying_pace
+        assert carrying_pace[1] <= gripper.carrying.angular_speed + 0.05, carrying_pace
+        probe.wait_for(lambda: loads[-1].state == LoadState.EMPTY, 2.0, 'empty after the wall')
         zone = config.field.game_map.element('wall_front', 'yellow')
         assert zone is not None and isinstance(zone.shape, Rectangle)
         time.sleep(1.0)
         wall = gazebo_positions(stone.name for stone in stack)
         for stone in stack:
             x, y, z = wall[stone.name]
-            assert within(zone.shape, x, y), (stone.name, x, y)
-            assert abs(z - before[stone.name][2]) <= 0.01, (stone.name, z)
+            assert within(zone.shape, x, y), (stone.name, x, y, wall)
+            assert abs(z - before[stone.name][2]) <= 0.01, (stone.name, z, before[stone.name])
     finally:
         probe.destroy_node()
         if rclpy.ok():

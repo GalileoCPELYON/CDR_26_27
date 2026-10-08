@@ -16,10 +16,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Sequence
 
+from galileo_config.body import Footprint, MotionLimits
 from galileo_perception.scene import Point
 
 
@@ -33,6 +34,11 @@ class Body:
     half_width: float
     # Radius of the circle the chassis sweeps when it turns in place.
     radius: float
+
+
+def body_of(footprint: Footprint) -> Body:
+    """Return the body a footprint gives the guard: a held stack is its front (ADR-047)."""
+    return Body(footprint.front, footprint.rear, footprint.half_width, footprint.radius)
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,12 @@ class Guard:
     # How far an opponent's body may reach beyond what the scan sees of it:
     # at mast height, only the mast, while the body spreads around it below.
     opponent_reach: float = 0.0
+
+    def braking_within(self, limits: MotionLimits) -> 'Guard':
+        """Return this guard for a drive that brakes no harder than ``limits`` (ADR-047)."""
+        # Carrying, the drive brakes gently not to shed its stones: it takes
+        # longer to stop, so the robot must stop further from an opponent.
+        return replace(self, deceleration=min(self.deceleration, limits.linear_acceleration))
 
     def stopping_distance(self, speed: float) -> float:
         """Return the room needed ahead of the face moving at ``speed``."""

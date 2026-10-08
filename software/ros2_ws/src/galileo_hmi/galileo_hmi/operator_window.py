@@ -603,6 +603,7 @@ class OperatorWindow(QWidget):
         if self.table is not None:
             self.table.show_estimate(
                 view.estimate, view.estimate_bounds, view.estimate_valid, view.scan,
+                view.estimate_footprint,
             )
             self.table.show_strategy(view.overlay_places, view.overlay_route)
         self._render_colour(view)

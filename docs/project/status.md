@@ -113,6 +113,25 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   atteint, commandé, état publié, refus, préemption, arrêt d'urgence en route,
   refus armé, puis `TakeStack` qui lève réellement la pile centrale sud, et
   `BuildWall` qui la pose et la lâche dans la zone du mur avant.
+- **Charge portée** (ADR-047) : dès qu'une pompe aspire, ou relâche encore,
+  le HAL publie sur `robot/load` une empreinte élargie à la pile (avant à
+  0,245 m, demi-largeur 0,16 m, rayon de pivotement 0,293 m au lieu de
+  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
+  0,4 m/s², 2 rad/s², hypothèses), appliqués par son admission et par la
+  carte moteurs simulée ; `robot/footprint` les montre dans RViz. La
+  navigation garde le rayon et la bande de l'empreinte publiée, la
+  perception s'arrête plus loin (pile en avant, freinage plafonné), l'écran
+  dessine la pile, l'éditeur trace et chronomètre les trajets chargés, et un
+  lieu `at:` d'un mur ou d'une tour est vérifié au chargement avec le rayon
+  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage refusé en charge.
+  Rotations jugées sur l'arc réellement balayé (HAL et rotation finale de la
+  navigation). `TakeStack` accoste avant d'aspirer ; `wall_north` (walls)
+  passe à x = 0,32 m ; le thème `test` pose son mur à x = 0,24 m en y
+  arrivant presque aligné depuis `wall_south_approach`. Acceptation Gazebo :
+  charge publiée à l'aspiration, relâche refusée en route, vitesses mesurées
+  sous les plafonds pendant tout le trajet chargé, match `walls` complet, et
+  match `test` dont l'empreinte, pile comprise, ne passe jamais un bord
+  (vérité terrain) et dont la pile finit dans la zone du mur sud.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en
@@ -280,7 +299,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement ; préhenseur simulé dans Gazebo, ascenseur et ventouses encore à construire et mesurer (`cup_reach`, masse, servo) | Phase 4–5, avec la carte G0B1 |
-| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la navigation ignore la pile portée, 110 mm devant la plaque | Avec la carte G0B1, puis la navigation |
+| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
+| Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
 | HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |

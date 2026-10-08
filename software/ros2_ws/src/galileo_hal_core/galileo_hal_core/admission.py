@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from typing import Optional, Tuple
 
+from galileo_config.body import Footprint
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 
 
@@ -27,12 +28,36 @@ def rotation_has_clearance(
     angle: float,
     angle_tolerance: float,
     field: Tuple[float, float],
-    footprint_radius: float,
+    footprint: Footprint,
 ) -> bool:
-    """Require the conservative turning circle for a meaningful rotation."""
+    """Require what a meaningful rotation really sweeps to stay on the table (ADR-047)."""
     if abs(normalize_angle(angle)) <= angle_tolerance:
         return True
-    return is_pose_within_field(pose, field[0], field[1], footprint_radius)
+    return footprint.turn_fits(pose, normalize_angle(angle), field[0], field[1])
+
+
+def goto_has_clearance(
+    pose: Pose,
+    target: Pose,
+    tolerances: Tuple[float, float],
+    field: Tuple[float, float],
+    footprint: Footprint,
+) -> bool:
+    """
+    Require the three phases of a GoToPose to stay on the table.
+
+    The turn toward the target, the drive (a convex footprint moved straight
+    across a convex table: both ends suffice), and the final turn at the
+    target from the heading it arrives with.
+    """
+    distance_tolerance, angle_tolerance = tolerances
+    first = first_rotation(pose, target, distance_tolerance)
+    if not rotation_has_clearance(pose, first, angle_tolerance, field, footprint):
+        return False
+    arrival = Pose(target.x, target.y, normalize_angle(pose.theta + first))
+    return footprint.turn_fits(arrival, 0.0, field[0], field[1]) and rotation_has_clearance(
+        arrival, normalize_angle(target.theta - arrival.theta), angle_tolerance, field,
+        footprint)
 
 
 def first_rotation(pose: Pose, target: Pose, distance_tolerance: float) -> float:

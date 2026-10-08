@@ -23,8 +23,14 @@ import time
 from typing import Any, Awaitable, Callable, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
+from galileo_config.body import Footprint
 from galileo_config.field_map import Circle, Obstacle, Rectangle
-from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
+from galileo_config.geometry import (
+    is_finite_pose,
+    is_pose_within_field,
+    normalize_angle,
+    Pose,
+)
 from galileo_config.routes import leg_keeps_clear, NoRoute, plan_route
 from galileo_interfaces.action import (
     GoToPose,
@@ -34,7 +40,13 @@ from galileo_interfaces.action import (
     Rotate,
     Translate,
 )
-from galileo_interfaces.msg import GameElement, GameState, LocalizationState, MotionOutcome
+from galileo_interfaces.msg import (
+    GameElement,
+    GameState,
+    LoadState,
+    LocalizationState,
+    MotionOutcome,
+)
 from galileo_interfaces.srv import MotionLease
 from galileo_navigation.planner import (
     plan_wall_departure,
@@ -110,6 +122,12 @@ class Navigation(Node):
         self._pose_received = 0.0
         # Stones believed on the table: None until galileo_game has spoken.
         self._obstacles: Optional[List[Obstacle]] = None
+        # What the robot occupies, from robot/load: None until the HAL has
+        # spoken. Turning sweeps the footprint's circle, driving its band.
+        self._load: Optional[LoadState] = None
+        self._footprint: Optional[Footprint] = None
+        self._footprint_radius = math.inf
+        self._passing = math.inf
         self._servers: List[ActionServer] = []
         self._goto = ActionClient(self, GoToPose, 'motion/go_to_pose')
         self._translate = ActionClient(self, Translate, 'motion/translate')
@@ -122,6 +140,7 @@ class Navigation(Node):
             LocalizationState, 'localization/state', self._on_localization, latched,
         )
         self.create_subscription(GameState, 'game/state', self._on_game, latched)
+        self.create_subscription(LoadState, 'robot/load', self._on_load, latched)
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self._readiness_timer = self.create_timer(
             0.2, self._advertise_when_ready, clock=self._steady_clock,
@@ -132,8 +151,7 @@ class Navigation(Node):
             read_only=True,
             description='Loaded at startup; restart the node to apply a new value.',
         )
-        for name in ('field.length_x', 'field.width_y', 'robot.footprint_radius',
-                     'robot.half_width', 'route.passing_margin',
+        for name in ('field.length_x', 'field.width_y', 'route.passing_margin',
                      'route.contact_reach', 'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
@@ -146,7 +164,7 @@ class Navigation(Node):
 
         self._field_length = value('field.length_x')
         self._field_width = value('field.width_y')
-        self._footprint_radius = value('robot.footprint_radius')
+        self._passing_margin = value('route.passing_margin')
         self._waypoint_timeout = value('waypoint_timeout')
         self._route_timeout = value('route.timeout')
         self._pose_timeout = value('pose_timeout')
@@ -159,7 +177,7 @@ class Navigation(Node):
             value('route.max_departure_length'),
         )
         for name, item in vars(self).copy().items():
-            if name in ('_field_length', '_field_width', '_footprint_radius',
+            if name in ('_field_length', '_field_width', '_passing_margin',
                         '_waypoint_timeout', '_route_timeout', '_pose_timeout',
                         '_transport_timeout', '_lease_duration', '_admission_wait',
                         '_contact_reach'):
@@ -168,15 +186,25 @@ class Navigation(Node):
         if self._lease_duration > MotionLease.Request.MAX_DURATION:
             raise ValueError('lease_duration exceeds MotionLease.MAX_DURATION')
         validate_route_config(self._route_config)
-        # Translating sweeps the robot's width, plus a margin for heading
-        # error; turning sweeps its whole footprint (ADR-042).
-        self._passing = value('robot.half_width') + value('route.passing_margin')
-        if not 0.0 < self._passing <= self._footprint_radius:
-            raise ValueError('robot.half_width + route.passing_margin must be positive '
-                             'and at most robot.footprint_radius')
 
     def _on_game(self, message: GameState) -> None:
         self._obstacles = obstacles_of(message)
+
+    def _on_load(self, message: LoadState) -> None:
+        if message.state not in (LoadState.EMPTY, LoadState.CARRYING):
+            return
+        try:
+            footprint = Footprint(tuple((point.x, point.y) for point in message.footprint.points))
+        except ValueError as error:
+            self.get_logger().error(f'robot/load ignored: {error}')
+            return
+        # Translating sweeps the robot's width, plus a margin for heading
+        # error; turning sweeps its whole footprint (ADR-042), a held stack
+        # included (ADR-047).
+        self._footprint = footprint
+        self._footprint_radius = footprint.radius
+        self._passing = min(footprint.half_width + self._passing_margin, footprint.radius)
+        self._load = message
 
     @staticmethod
     def _seconds(message: LocalizationState) -> float:
@@ -224,8 +252,10 @@ class Navigation(Node):
         return message, ''
 
     def _advertise_when_ready(self) -> None:
-        # Without the believed table, no route could avoid its stones.
-        if self._servers or self._snapshot() is None or self._obstacles is None:
+        # Without the believed table, no route could avoid its stones; without
+        # the load, no route would know how much room the robot needs.
+        if (self._servers or self._snapshot() is None or self._obstacles is None
+                or self._load is None):
             return
         if (not self._goto.server_is_ready()
                 or not self._translate.server_is_ready()
@@ -250,9 +280,12 @@ class Navigation(Node):
 
     def _admit_route(self, request: NavigateTo.Goal) -> GoalResponse:
         target = Pose(request.target.x, request.target.y, request.target.theta)
-        if not is_pose_within_field(
-            target, self._field_length, self._field_width, self._footprint_radius,
-        ) or not math.isfinite(request.timeout) or request.timeout < 0.0:
+        # The robot must fit there; whether it can turn there depends on the
+        # heading it arrives with, judged once the route is planned (ADR-047).
+        if (not is_finite_pose(target) or self._footprint is None
+                or not self._footprint.turn_fits(
+                    target, 0.0, self._field_length, self._field_width)
+                or not math.isfinite(request.timeout) or request.timeout < 0.0):
             return GoalResponse.REJECT
         state = self._snapshot()
         if state is None or state.correction_revision < request.min_correction_revision:
@@ -515,6 +548,9 @@ class Navigation(Node):
             )
         except NoRoute as error:
             return MotionOutcome.NO_ROUTE, str(error)
+        problem = self._final_turn_problem(start, route)
+        if problem:
+            return MotionOutcome.NO_ROUTE, problem
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
             self._tick(tx, goal)
@@ -523,6 +559,25 @@ class Navigation(Node):
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
         return MotionOutcome.SUCCEEDED, 'route completed'
+
+    def _final_turn_problem(self, start: Pose, route: List[Pose]) -> str:
+        """Return why the turn at the target would sweep a table edge, or nothing."""
+        # Every corner keeps the whole turning circle; the target may not, so
+        # only the arc it really turns through counts: a robot carrying a
+        # stack can set it down near an edge by arriving nearly aligned.
+        assert self._footprint is not None
+        target = route[-1]
+        here = route[-2] if len(route) > 1 else start
+        if math.hypot(target.x - here.x, target.y - here.y) < 1e-6:
+            heading = here.theta
+        else:
+            heading = math.atan2(target.y - here.y, target.x - here.x)
+        arrival = Pose(target.x, target.y, heading)
+        if self._footprint.turn_fits(arrival, normalize_angle(target.theta - heading),
+                                     self._field_length, self._field_width):
+            return ''
+        return (f'arriving from ({here.x:.2f}, {here.y:.2f}), the final turn at the target '
+                'would sweep a table edge: approach it closer to its heading')
 
     async def _drive_translation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)

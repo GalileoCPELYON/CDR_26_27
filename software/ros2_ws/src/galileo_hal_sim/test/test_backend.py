@@ -20,11 +20,13 @@ from types import SimpleNamespace
 from typing import Any, List, Optional, Tuple
 
 from builtin_interfaces.msg import Time
+from galileo_config.body import MotionLimits
 from galileo_config.geometry import Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_core.backend import (
     Outcome,
     RecalibrateMotion,
+    RotateMotion,
     TranslateMotion,
 )
 from galileo_hal_sim.backend import SimBackend
@@ -113,12 +115,17 @@ def _setup(start: Pose, obstacle_x: float = -math.inf, scale: float = 1.0) -> Tu
     return backend, Plant(backend, start, obstacle_x)
 
 
-def _run(backend: SimBackend, plant: Plant, motion: Any, limit: float = 20.0) -> Outcome:
-    run = backend.begin(motion)
+def _run(
+    backend: SimBackend, plant: Plant, motion: Any, limit: float = 20.0,
+    limits: Optional[MotionLimits] = None, commands: Optional[List[Any]] = None,
+) -> Outcome:
+    run = backend.begin(motion, limits or backend.nominal_limits)
     while plant.seconds < limit:
         result = run.step()
         if isinstance(result, Outcome):
             return result
+        if commands is not None:
+            commands.append(backend._command)
         plant.advance()
     raise AssertionError('the motion never ended')
 
@@ -128,6 +135,31 @@ def test_a_free_translation_completes_near_its_target() -> None:
     outcome = _run(backend, plant, TranslateMotion(0.3))
     assert outcome.code == MotionOutcome.SUCCEEDED and outcome.revision is None
     assert plant.pose.x == pytest.approx(0.7, abs=CONTROLLER.dist_tolerance)
+
+
+def test_a_carrying_cap_slows_a_translation_and_its_ramps() -> None:
+    caps = MotionLimits(0.2, 1.0, 0.4, 2.0)
+    commands: List[Any] = []
+    backend, plant = _setup(Pose(0.4, 1.0, 0.0))
+    outcome = _run(backend, plant, TranslateMotion(0.6), limits=caps, commands=commands)
+    assert outcome.code == MotionOutcome.SUCCEEDED, outcome.detail
+    assert plant.pose.x == pytest.approx(1.0, abs=CONTROLLER.dist_tolerance)
+    speeds = [command.linear for command in commands]
+    assert max(speeds) == pytest.approx(caps.linear_speed)
+    steps = [abs(b - a) / PERIOD for a, b in zip([0.0, *speeds], speeds)]
+    assert max(steps) <= caps.linear_acceleration + 1e-9
+
+
+def test_a_carrying_cap_slows_a_turn() -> None:
+    caps = MotionLimits(0.2, 1.0, 0.4, 2.0)
+    commands: List[Any] = []
+    backend, plant = _setup(Pose(0.4, 1.0, 0.0))
+    outcome = _run(backend, plant, RotateMotion(math.pi), limits=caps, commands=commands)
+    assert outcome.code == MotionOutcome.SUCCEEDED, outcome.detail
+    turns = [command.angular for command in commands]
+    assert max(abs(turn) for turn in turns) == pytest.approx(caps.angular_speed)
+    steps = [abs(b - a) / PERIOD for a, b in zip([0.0, *turns], turns)]
+    assert max(steps) <= caps.angular_acceleration + 1e-9
 
 
 def test_a_translation_against_an_obstacle_is_blocked() -> None:
@@ -177,14 +209,14 @@ def test_a_wall_beyond_the_approach_budget_is_refused_at_admission() -> None:
 
 def test_nothing_is_driven_before_the_first_measurement() -> None:
     with pytest.raises(RuntimeError):
-        _backend().begin(TranslateMotion(0.1))
+        _backend().begin(TranslateMotion(0.1), MotionLimits(0.4, 2.0, 0.8, 4.0))
 
 
 def test_a_withdrawn_grant_sends_zero_and_forgets_the_command() -> None:
     backend, plant = _setup(Pose(0.4, 1.0, 0.0))
     sent: List[Any] = []
     backend._command_pub = SimpleNamespace(publish=sent.append)
-    run = backend.begin(TranslateMotion(0.3))
+    run = backend.begin(TranslateMotion(0.3), backend.nominal_limits)
     for _ in range(10):
         run.step()
         backend.grant('session', 12.5, True)

@@ -16,10 +16,12 @@
 
 import math
 
+from galileo_config.body import convex_hull, Footprint, rectangle
 from galileo_config.geometry import Pose
 from galileo_hal_core.admission import (
     declaration_error,
     first_rotation,
+    goto_has_clearance,
     rotation_has_clearance,
     translation_target,
 )
@@ -56,11 +58,26 @@ def test_unusable_error_bounds_are_rejected(bounds: tuple) -> None:
     assert declaration_error(Pose(1.0, 1.0, 0.0), bounds, LENGTH, WIDTH) is not None
 
 
-def test_meaningful_rotation_requires_the_full_turning_envelope() -> None:
+CHASSIS = Footprint(rectangle(0.12, 0.12, 0.15))
+LOADED = Footprint(convex_hull(CHASSIS.vertices + rectangle(0.245, -0.135, 0.16)))
+
+
+def test_a_meaningful_rotation_must_keep_what_it_sweeps_on_the_table() -> None:
     field = (LENGTH, WIDTH)
-    assert not rotation_has_clearance(Pose(0.1, 1.0, 0.0), 0.5, 0.02, field, 0.2)
-    assert rotation_has_clearance(Pose(0.1, 1.0, 0.0), 0.01, 0.02, field, 0.2)
-    assert rotation_has_clearance(Pose(1.0, 1.0, 0.0), 0.5, 0.02, field, 0.2)
+    assert not rotation_has_clearance(Pose(0.1, 1.0, 0.0), 0.5, 0.02, field, CHASSIS)
+    assert rotation_has_clearance(Pose(0.1, 1.0, 0.0), 0.01, 0.02, field, CHASSIS)
+    assert rotation_has_clearance(Pose(1.0, 1.0, 0.0), 0.5, 0.02, field, CHASSIS)
+
+
+def test_a_loaded_goto_may_end_near_an_edge_through_a_short_final_turn() -> None:
+    """ADR-047: from the north, nearly facing south, the stack never meets the west edge."""
+    field, tolerances = (LENGTH, WIDTH), (0.015, 0.02)
+    wall = Pose(0.24, 0.63, -math.pi / 2.0)
+    assert goto_has_clearance(Pose(0.32, 1.08, -1.75), wall, tolerances, field, LOADED)
+    # From the east, the last turn swings the stack through due west.
+    assert not goto_has_clearance(Pose(0.75, 0.36, 2.6), wall, tolerances, field, LOADED)
+    # The robot alone turns there from anywhere.
+    assert goto_has_clearance(Pose(0.75, 0.36, 2.6), wall, tolerances, field, CHASSIS)
 
 
 def test_goto_turns_toward_the_target_then_only_to_its_heading() -> None:

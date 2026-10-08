@@ -22,7 +22,7 @@ import html
 import math
 import re
 import textwrap
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional, Set
 import xml.etree.ElementTree as ElementTree
 
 from galileo_config.configuration import ActuatorConfig
@@ -443,6 +443,25 @@ def route(actions: List[Action]) -> List[str]:
     return [action.target for action in actions if action.kind in (Kind.GO, Kind.RECALIBRATE)]
 
 
+def carried(
+    actions: List[Action], pumps: Mapping[str, ActuatorConfig], on: Set[str],
+) -> List[bool]:
+    """
+    Return whether each place of ``route(actions)`` is reached carrying (ADR-047).
+
+    ``on`` holds the pumps switched on so far; it is left as the actions leave it.
+    """
+    found = []
+    for action in actions:
+        if action.kind is Kind.ACTUATOR and action.actuator in pumps:
+            value = pumps[action.actuator].positions.get(action.position)
+            if value is not None:
+                (on.add if value > 0.0 else on.discard)(action.actuator)
+        elif action.kind in (Kind.GO, Kind.RECALIBRATE):
+            found.append(bool(on))
+    return found
+
+
 @dataclass
 class Robot:
     """Where the timeline believes the robot and its actuators are."""
@@ -467,6 +486,8 @@ def _perform(
     if action.kind in STONE_ROLES:
         # A record on the believed table: no time on the robot's side.
         return 0.0
+    # A pump on may hold a stone: slower, and wider to turn (ADR-047).
+    motion = motion.under(robot.actuators)
     if action.kind in (Kind.GO, Kind.RECALIBRATE):
         target = places.get(action.target)
         if target is None:

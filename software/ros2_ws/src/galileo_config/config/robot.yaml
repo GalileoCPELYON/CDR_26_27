@@ -78,7 +78,8 @@ robot:
   # rows of two, one row per stone of a quarry stack (game_map: three stones
   # lying on one another, which is also what a wall is). The plate is the
   # front of the footprint: its face is the contact face, flush with the cup
-  # lips, so docking and the pivot radius hold as they are. Each row is one
+  # lips, so docking holds as it is. A held stack lies against it: the HAL
+  # then publishes a larger footprint and slower caps (ADR-047). Each row is one
   # circuit of the robot-maker 605 kit: a 5 V pump (50-80 kPa), a vent valve
   # and two 20 mm cups on a T. A cup off the stone leaks its whole row, never
   # the other two; no circuit has a pressure sensor.
@@ -95,6 +96,16 @@ robot:
     # the play of a bellows cup. To measure on the kit.
     cup_reach: 0.01
     lift: lift
+    # Caps on the base while a row sucks, or still vents (ADR-047): each stone
+    # hangs on its two cups, which a hard start, stop or turn shears off; the
+    # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
+    # HYPOTHESIS: half the simulated drive profile, to be measured on the real
+    # gripper by braking harder until a stack of three slips.
+    carrying:
+      linear_speed: 0.2
+      angular_speed: 1.0
+      linear_acceleration: 0.4
+      angular_acceleration: 2.0
     # Cup centres above the table with the lift down, bottom to top: the
     # middle of each stone of a stack.
     rows:
