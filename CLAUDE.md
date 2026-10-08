@@ -117,7 +117,7 @@
     │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
     │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
     ├── firmware/                   # projets STM32 (hors colcon)
-    │   ├── motors_g474/  actuators_g0b1/  match_io_g0b1/
+    │   ├── motors_g473/  actuators_g0b1/  match_io_g0b1/
     │   └── can_catalog/            # source unique → génère structs firmware + mapping pont
     └── tools/                      # docker, sim, futurs route_editor + calibration odo/gyro
 ```

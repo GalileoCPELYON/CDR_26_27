@@ -1,0 +1,76 @@
+// Whole-board simulation on the PC: the real application (core/app.c) runs
+// against a differential robot model. Motor speeds come from the simulated
+// SERVO42D, the robot moves, the odometry casters turn the simulated encoder
+// counters (TIM2 32-bit, TIM4 16-bit, with index pulses), the IMU sees the
+// true yaw rate plus a bias. The test then compares the firmware's pose with
+// the ground truth.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "fake_mks.h"
+#include "fake_mpu6050.h"
+
+extern "C" {
+#include "core/app.h"
+}
+
+struct SimGeometry {
+    double drive_wheel_radius_m;
+    double drive_separation_m;
+    double odo_wheel_diameter_m;
+    double odo_separation_m;
+    int ticks_per_rev;
+};
+
+class SimRobot {
+public:
+    SimRobot();
+
+    // Configuration before boot().
+    app_config_t cfg;
+    SimGeometry geo;
+    double gyro_bias_dps = 0.4;     // physical bias, unknown to the firmware
+    bool hse_ok = true;
+    bool can_loop_ok[2] = {true, true};
+    double vbat_v = 24.0;
+    double vdda_v = 3.29;
+    double left_slip = 0.0;          // fraction of the left caster travel lost
+    // Wiring as on the robot: which counter the left caster drives and the
+    // direction each one counts when the robot moves forward.
+    int left_counter = 1;
+    int left_counter_sign = 1;
+    int right_counter_sign = 1;
+
+    FakeMksBus mks;
+    FakeMpu6050 mpu;
+
+    void boot();                              // app_init + self-test
+    void run_ms(uint32_t ms);                 // advance the simulation
+    void command(const std::string &line);    // type on the bench console
+
+    // Ground truth.
+    double x = 0, y = 0, theta = 0;
+
+    app_t app{};
+    uint32_t now_ms = 0;
+    std::string uart;                        // everything printed
+    std::vector<can_frame_t> sys_frames;     // diagnostic frames sent
+    bool led = false;
+    uint32_t enc_raw[2] = {0, 0};            // TIM2, TIM4 hardware counters
+
+private:
+    static int sys_send(void *ctx, const can_frame_t *f);
+    static void uart_write(void *ctx, const char *s, size_t len);
+    static void set_led(void *ctx, bool on);
+    static bool check_hse(void *ctx);
+    static bool check_loop(void *ctx, unsigned bus);
+    static bool check_supply(void *ctx, float *vdda, float *vbat);
+
+    double caster_pos_[2] = {0, 0};          // left, right ticks (fractional)
+    double counter_pos_[2] = {0, 0};
+    can_port_t sys_port_{};
+    app_io_t io_{};
+};

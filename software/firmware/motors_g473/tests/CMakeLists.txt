@@ -1,0 +1,56 @@
+include(FetchContent)
+
+find_package(GTest 1.12 QUIET)
+if(NOT GTest_FOUND)
+    FetchContent_Declare(googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG v1.15.2
+        GIT_SHALLOW TRUE)
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+if(MOTORS_COVERAGE)
+    target_compile_options(core PRIVATE --coverage -O0)
+    target_link_options(core PUBLIC --coverage)
+endif()
+if(MOTORS_SANITIZE)
+    set(SAN_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    target_compile_options(core PRIVATE ${SAN_FLAGS})
+    target_link_options(core PUBLIC ${SAN_FLAGS})
+endif()
+
+add_executable(core_tests
+    support/fake_mpu6050.cpp
+    support/fake_mks.cpp
+    support/sim_robot.cpp
+    test_app_scenarios.cpp
+    test_can_timing.cpp
+    test_cli.cpp
+    test_diag.cpp
+    test_encoder.cpp
+    test_i2c_timing.cpp
+    test_lease.cpp
+    test_mks_client.cpp
+    test_mks_servo42d.cpp
+    test_mpu6050.cpp
+    test_odometry.cpp
+    test_ring.cpp
+    test_robot_params.cpp
+    test_selftest.cpp
+    test_status_led.cpp
+    test_vbat.cpp
+)
+target_include_directories(core_tests PRIVATE support)
+target_link_libraries(core_tests PRIVATE core GTest::gtest_main)
+target_compile_options(core_tests PRIVATE -Wall -Wextra -Werror)
+if(MOTORS_SANITIZE)
+    target_compile_options(core_tests PRIVATE ${SAN_FLAGS})
+endif()
+
+include(GoogleTest)
+gtest_discover_tests(core_tests)

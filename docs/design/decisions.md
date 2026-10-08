@@ -1737,3 +1737,36 @@ pile. Lever plus haut pour empiler : impossible sous 350 mm avec une pile
 entière. Une approche jusqu'au lieu seul : l'erreur de pose après navigation
 (plusieurs centimètres) dépasse de loin la tolérance d'une ventouse.
 
+## ADR-045 — Firmware carte moteurs : un cœur sans matériel, testé avant la carte
+
+**Contexte.** La carte moteurs G473 (ADR-002, ADR-015) part en fabrication
+avant qu'aucun firmware n'ait tourné dessus. Tout ce qui peut être faux sans
+la carte doit l'être sur PC, et le binaire réel doit avoir démarré au moins
+une fois, même simulé.
+
+**Décision.** `software/firmware/motors_g473/` sépare deux couches. `lib/core`
+est du C11 pur : odométrie au cap gyro, client MKS SERVO42D, MPU6050 derrière
+une interface I2C, lease de commande, self-test, console, trames diag. Il ne
+voit aucun registre et se compile à l'identique sur PC et sur cible.
+`lib/bsp` est le seul code qui appelle le HAL ST (STM32Cube HAL/LL, CMake,
+versions figées). La géométrie odométrique est générée depuis `robot.yaml` à
+la compilation. Trois niveaux de tests : GoogleTest sur PC (unitaires et
+scénarios carte complète en boucle fermée, sous ASan/UBSan), et l'ELF réel
+sous Renode avec des modèles du projet (RCC, ADC, TIM, FDCAN avec deux MKS
+émulés, MPU6050). Toute consigne moteur est tenue par un **lease** : sans
+renouvellement, la carte arrête les deux MKS. Tant que le catalogue CAN de la
+Phase 4 n'existe pas, la carte publie seulement deux trames de bring-up au
+fond de l'arbitrage, `0x7F0` (heartbeat 10 Hz) et `0x7F1` (pose 50 Hz).
+Elles disparaîtront ou seront reprises par le catalogue.
+
+**Limites.** Les modèles Renode sont écrits pour ce projet. Ils ne valident
+ni l'électrique, ni les temps de bus, ni le sens réel des moteurs et des
+codeuses : ces points restent au premier allumage (procédure dans le README
+du firmware). Le PID 3 temps et l'EKF ne sont pas écrits. Les tests firmware
+ne passent pas encore par la CI du dépôt.
+
+**Alternatives écartées.** Code généré par CubeMX : régénération destructive,
+logique mêlée au HAL, intestable sur PC. Zephyr : pas de gain pour une carte
+mono-tâche à 1 kHz, et un portage G473 de plus à maintenir. Tests seulement sur
+la carte : rien de vérifiable avant la fabrication. QEMU : aucune machine
+STM32G4.

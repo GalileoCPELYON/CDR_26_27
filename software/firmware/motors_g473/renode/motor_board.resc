@@ -1,0 +1,33 @@
+:name: Galileo motor board (STM32G473)
+:description: Runs the firmware ELF on the simulated board.
+:usage:
+:   renode renode/motor_board.resc
+:   then type in the console window, or connect to the UART server on
+:   port 3456 (the bench console of J4).
+
+$elf ?= $ORIGIN/../build/fw/app/motors_g473.elf
+$uart_port ?= 3456
+
+path add $ORIGIN/..
+include $ORIGIN/models/MPU6050.cs
+include $ORIGIN/models/STM32G4_FDCAN.cs
+
+mach create "motor_board"
+machine LoadPlatformDescription $ORIGIN/stm32g473.repl
+machine PyDevFromFile @renode/python/stm32g4_rcc.py 0x40021000 0x400 True "rcc"
+machine PyDevFromFile @renode/python/register_store.py 0x40007000 0x400 True "pwr"
+machine PyDevFromFile @renode/python/register_store.py 0x40022000 0x400 True "flash_ctrl"
+machine PyDevFromFile @renode/python/encoder_timer.py 0x40000000 0x400 True "tim2"
+machine PyDevFromFile @renode/python/encoder_timer.py 0x40000800 0x400 True "tim4"
+machine PyDevFromFile @renode/python/stm32g4_adc.py 0x50000000 0x400 True "adc12"
+
+# Factory VREFINT calibration (a typical value, taken at VDDA = 3.0 V).
+sysbus WriteWord 0x1FFF75AA 1655
+
+emulation CreateServerSocketTerminal $uart_port "console" false
+connector Connect sysbus.usart1 console
+
+logLevel 1 fdcan2
+logLevel 1 fdcan3
+
+sysbus LoadELF $elf

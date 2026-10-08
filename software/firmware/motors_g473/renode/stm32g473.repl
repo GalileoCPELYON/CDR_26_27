@@ -1,0 +1,79 @@
+// STM32G473RCT6 for Renode, limited to what the motor board firmware uses.
+// Renode ships no STM32G4: the core, NVIC, GPIO, USART, I2C and IWDG reuse
+// the generic STM32 models whose register maps match the G4; RCC, PWR,
+// FLASH, ADC and the encoder timers are small Python register models added
+// by motor_board.resc (renode/python/); the FDCAN and the MPU6050 are the C#
+// models in renode/models/.
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m4f"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    priorityMask: 0xF0
+    systickFrequency: 170000000
+    IRQ -> cpu@0
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x40000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x20000
+
+// System memory: factory calibration values (VREFINT_CAL at 0x1FFF75AA).
+system_memory: Memory.MappedMemory @ sysbus 0x1FFF7000
+    size: 0x1000
+
+can_message_ram: Memory.ArrayMemory @ sysbus 0x4000A400
+    size: 0xA00
+
+gpioPortA: GPIOPort.STM32_GPIOPort @ sysbus <0x48000000, +0x400>
+    modeResetValue: 0xABFFFFFF
+    pullUpPullDownResetValue: 0x64000000
+    numberOfAFs: 16
+
+gpioPortB: GPIOPort.STM32_GPIOPort @ sysbus <0x48000400, +0x400>
+    modeResetValue: 0xFFFFFEBF
+    pullUpPullDownResetValue: 0x00000100
+    numberOfAFs: 16
+
+gpioPortC: GPIOPort.STM32_GPIOPort @ sysbus <0x48000800, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+
+gpioPortD: GPIOPort.STM32_GPIOPort @ sysbus <0x48000C00, +0x400>
+    modeResetValue: 0xFFFFFFFF
+    numberOfAFs: 16
+
+usart1: UART.STM32F7_USART @ sysbus 0x40013800
+    frequency: 170000000
+    IRQ -> nvic@37
+
+i2c3: I2C.STM32F7_I2C @ sysbus 0x40007800
+
+mpu6050: Sensors.MPU6050 @ i2c3 0x68
+
+fdcan2: CAN.STM32G4_FDCAN @ sysbus 0x40006800
+    messageRam: 0x4000A750
+    emulateMks: true
+    IRQ0 -> nvic@86
+
+fdcan3: CAN.STM32G4_FDCAN @ sysbus 0x40006C00
+    messageRam: 0x4000AAA0
+    IRQ0 -> nvic@88
+
+iwdg: Timers.STM32_IndependentWatchdog @ sysbus 0x40003000
+    frequency: 32000
+
+
+
+
+
+
+
+sysbus:
+    init:
+        Tag <0x40010000, 0x400103FF> "SYSCFG"
+        Tag <0x40010400, 0x400107FF> "EXTI"
+        Tag <0x40006400, 0x400067FF> "FDCAN1"
+        Tag <0xE0042000, 0xE00423FF> "DBGMCU"

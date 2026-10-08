@@ -17,8 +17,9 @@ robot:
     wheel_separation: 0.22
     wheel_radius: 0.035
     wheel_width: 0.02
-  # Roues folles d'odométrie. Consommé par galileo_hal_can (conversion tics ->
-  # mètres) et l'outil de calibration en Phase 4 ; aucun runtime ne le lit encore.
+  # Roues folles d'odométrie. Compilé dans le firmware motors_g473
+  # (robot_params.h) ; consommé aussi par galileo_hal_can et l'outil de
+  # calibration en Phase 4.
   odometry:
     wheel_separation: 0.200
     wheel_diameter: 0.060

@@ -1,0 +1,458 @@
+#include "core/app.h"
+
+#include <math.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "core/diag.h"
+#include "robot_params.h"
+#include "core/vbat.h"
+
+#define DEG2RAD 0.017453292519943f
+#define IMU_PERIOD_MS 2u
+#define IMU_MAX_ERRORS 50u
+#define LIVE_CHECK_PERIOD_MS 100u
+#define MKS_VERDICT_DELAY_MS 500u
+#define HEARTBEAT_PERIOD_MS 100u
+#define POSE_PERIOD_MS 20u
+#define VDDA_NOMINAL_V 3.3f
+#define VDDA_TOLERANCE 0.05f
+
+static void out(app_t *app, const char *fmt, ...)
+{
+    char buf[160];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    if (n <= 0 || app->io.uart_write == NULL) {
+        return;
+    }
+    size_t len = (size_t)n < sizeof buf ? (size_t)n : sizeof buf - 1u;
+    app->io.uart_write(app->io.ctx, buf, len);
+}
+
+app_config_t app_default_config(void)
+{
+    app_config_t c = {
+        .wheel_diameter_m = ROBOT_ODOM_WHEEL_DIAMETER_M,
+        .wheel_separation_m = ROBOT_ODOM_WHEEL_SEPARATION_M,
+        .ticks_per_rev = ROBOT_ODOM_TICKS_PER_REV,
+        .left_encoder = 1,
+        .left_encoder_sign = 1,
+        .right_encoder_sign = 1,
+        .gyro_sign = 1.0f,
+        .mks_address = {1, 2},
+        .mks_inverted = {false, true},
+        .stop_acc = 200,
+        .default_lease_ms = 2000,
+        .vbat_low_v = 20.0f,
+        .vbat_high_v = 30.0f,
+    };
+    return c;
+}
+
+void app_init(app_t *app, const app_config_t *cfg, const app_io_t *io)
+{
+    memset(app, 0, sizeof *app);
+    app->cfg = *cfg;
+    app->io = *io;
+    app->led_mode = LED_BOOT;
+    app->lease_ms = cfg->default_lease_ms;
+    selftest_init(&app->selftest);
+    odometry_config_t oc =
+        odometry_config_from_geometry(cfg->wheel_diameter_m, cfg->wheel_separation_m, cfg->ticks_per_rev);
+    oc.gyro_sign = cfg->gyro_sign;
+    odometry_init(&app->odo, &oc);
+    mks_client_init(&app->mks, io->mot_bus, cfg->mks_address, cfg->mks_inverted);
+    lease_init(&app->lease);
+    if (io->imu_bus != NULL) {
+        mpu6050_bind(&app->imu, io->imu_bus, MPU6050_ADDR_AD0_LOW);
+    }
+}
+
+static void print_report(app_t *app)
+{
+    char buf[ST_COUNT * 48];
+    size_t n = selftest_format(&app->selftest, buf, sizeof buf);
+    if (app->io.uart_write != NULL) {
+        app->io.uart_write(app->io.ctx, buf, n);
+    }
+}
+
+static void check_supply(app_t *app)
+{
+    const app_board_checks_t *ck = &app->io.checks;
+    float vdda = 0.0f, vbat = 0.0f;
+    if (ck->read_vdda_vbat == NULL || !ck->read_vdda_vbat(ck->ctx, &vdda, &vbat)) {
+        selftest_set(&app->selftest, ST_VDDA, ck->read_vdda_vbat ? ST_FAIL : ST_SKIP, "adc");
+        selftest_set(&app->selftest, ST_VBAT, ck->read_vdda_vbat ? ST_FAIL : ST_SKIP, "adc");
+        return;
+    }
+    app->vdda_v = vdda;
+    app->vbat_v = vbat;
+    const bool vdda_ok = fabsf(vdda - VDDA_NOMINAL_V) <= VDDA_NOMINAL_V * VDDA_TOLERANCE;
+    selftest_set(&app->selftest, ST_VDDA, vdda_ok ? ST_PASS : ST_FAIL, "%.3f V", (double)vdda);
+    switch (vbat_classify(vbat, app->cfg.vbat_low_v, app->cfg.vbat_high_v)) {
+    case VBAT_ABSENT:
+        selftest_set(&app->selftest, ST_VBAT, ST_SKIP, "absent (USB) %.1f V", (double)vbat);
+        break;
+    case VBAT_LOW:
+        selftest_set(&app->selftest, ST_VBAT, ST_WARN, "low %.1f V", (double)vbat);
+        break;
+    case VBAT_HIGH:
+        selftest_set(&app->selftest, ST_VBAT, ST_FAIL, "high %.1f V", (double)vbat);
+        break;
+    case VBAT_NOMINAL:
+        selftest_set(&app->selftest, ST_VBAT, ST_PASS, "%.1f V", (double)vbat);
+        break;
+    }
+}
+
+static void check_imu(app_t *app)
+{
+    if (app->io.imu_bus == NULL) {
+        selftest_set(&app->selftest, ST_IMU_ID, ST_SKIP, "no bus");
+        selftest_set(&app->selftest, ST_IMU_DATA, ST_SKIP, "");
+        selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_SKIP, "");
+        return;
+    }
+    mpu6050_status_t st = mpu6050_init(&app->imu);
+    if (st == MPU6050_ERR_BUS) {
+        selftest_set(&app->selftest, ST_IMU_ID, ST_FAIL, "no answer at 0x%02X", app->imu.addr);
+    } else if (st == MPU6050_ERR_WHO_AM_I) {
+        selftest_set(&app->selftest, ST_IMU_ID, ST_FAIL, "who=0x%02X", app->imu.who_am_i);
+    } else {
+        selftest_set(&app->selftest, ST_IMU_ID, ST_PASS, "who=0x%02X", app->imu.who_am_i);
+    }
+    if (st != MPU6050_OK) {
+        selftest_set(&app->selftest, ST_IMU_DATA, ST_SKIP, "");
+        selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_SKIP, "");
+        app->imu_ok = false;
+        return;
+    }
+    mpu6050_sample_t s;
+    if (mpu6050_read(&app->imu, &s) != MPU6050_OK) {
+        selftest_set(&app->selftest, ST_IMU_DATA, ST_FAIL, "read");
+        app->imu_ok = false;
+        return;
+    }
+    const float g = sqrtf(s.accel_g[0] * s.accel_g[0] + s.accel_g[1] * s.accel_g[1] +
+                          s.accel_g[2] * s.accel_g[2]);
+    const bool plausible = g > 0.85f && g < 1.15f && s.temp_c > -20.0f && s.temp_c < 85.0f;
+    selftest_set(&app->selftest, ST_IMU_DATA, plausible ? ST_PASS : ST_FAIL, "|a|=%.2fg %.0fC",
+                 (double)g, (double)s.temp_c);
+    st = mpu6050_calibrate_gyro(&app->imu, 200, 2, 1.0f);
+    if (st == MPU6050_OK) {
+        selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_PASS, "z=%.2f dps",
+                     (double)app->imu.gyro_bias_dps[2]);
+    } else {
+        selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_WARN,
+                     st == MPU6050_ERR_MOVING ? "moving, retry cal" : "read error");
+    }
+    app->imu_ok = plausible;
+}
+
+uint32_t app_selftest(app_t *app, uint32_t now_ms)
+{
+    const app_board_checks_t *ck = &app->io.checks;
+    app->led_mode = LED_BOOT;
+    if (app->io.set_led != NULL) {
+        app->io.set_led(app->io.ctx, true);
+    }
+    if (ck->hse_ok != NULL) {
+        const bool ok = ck->hse_ok(ck->ctx);
+        selftest_set(&app->selftest, ST_CLOCK_HSE, ok ? ST_PASS : ST_FAIL,
+                     ok ? "8 MHz, 170 MHz" : "HSE dead, HSI fallback");
+    } else {
+        selftest_set(&app->selftest, ST_CLOCK_HSE, ST_SKIP, "");
+    }
+    check_supply(app);
+    check_imu(app);
+    static const struct {
+        selftest_item_t item;
+        unsigned bus;
+    } loops[] = {{ST_CAN_MOT_LOOP, 2}, {ST_CAN_SYS_LOOP, 3}};
+    for (size_t i = 0; i < 2; i++) {
+        if (ck->can_loopback == NULL) {
+            selftest_set(&app->selftest, loops[i].item, ST_SKIP, "");
+        } else {
+            const bool ok = ck->can_loopback(ck->ctx, loops[i].bus);
+            selftest_set(&app->selftest, loops[i].item, ok ? ST_PASS : ST_FAIL, "FDCAN%u", loops[i].bus);
+        }
+    }
+    selftest_set(&app->selftest, ST_ENC_LEFT, ST_WARN, "turn wheel for index");
+    selftest_set(&app->selftest, ST_ENC_RIGHT, ST_WARN, "turn wheel for index");
+    selftest_set(&app->selftest, ST_MKS_LEFT, ST_NOT_RUN, "waiting");
+    selftest_set(&app->selftest, ST_MKS_RIGHT, ST_NOT_RUN, "waiting");
+    app->now_ms = now_ms;
+    out(app, "\r\n--- self-test ---\r\n");
+    print_report(app);
+    return selftest_fail_mask(&app->selftest);
+}
+
+static unsigned side_channel(const app_t *app, unsigned side)
+{
+    /* side 0 = left, 1 = right; returns the encoder index 0 (ENC1) or 1 (ENC2) */
+    const unsigned left = app->cfg.left_encoder == 2 ? 1u : 0u;
+    return side == 0 ? left : 1u - left;
+}
+
+static void update_live_checks(app_t *app)
+{
+    static const selftest_item_t enc_item[2] = {ST_ENC_LEFT, ST_ENC_RIGHT};
+    static const selftest_item_t mks_item[2] = {ST_MKS_LEFT, ST_MKS_RIGHT};
+    for (unsigned side = 0; side < 2; side++) {
+        const encoder_t *e = &app->enc[side_channel(app, side)];
+        selftest_verdict_t before = app->selftest.verdict[enc_item[side]];
+        if (e->index_errors > 0) {
+            selftest_set(&app->selftest, enc_item[side], ST_FAIL, "%lu bad turns (%ld)",
+                         (unsigned long)e->index_errors, (long)e->last_index_error);
+        } else if (e->index_count >= 2) {
+            selftest_set(&app->selftest, enc_item[side], ST_PASS, "%lu index ok",
+                         (unsigned long)e->index_count);
+        }
+        if (app->selftest.verdict[enc_item[side]] != before) {
+            out(app, "%-14s %s  %s\r\n", selftest_item_name(enc_item[side]),
+                selftest_verdict_name(app->selftest.verdict[enc_item[side]]),
+                app->selftest.detail[enc_item[side]]);
+        }
+
+        const mks_motor_t *m = &app->mks.motor[side];
+        before = app->selftest.verdict[mks_item[side]];
+        if (m->link == MKS_LINK_ONLINE) {
+            selftest_set(&app->selftest, mks_item[side], ST_PASS, "addr %u", m->address);
+        } else if (app->now_ms >= MKS_VERDICT_DELAY_MS) {
+            const bool unpowered = app->selftest.verdict[ST_VBAT] == ST_SKIP;
+            selftest_set(&app->selftest, mks_item[side], unpowered ? ST_SKIP : ST_FAIL,
+                         unpowered ? "no +BATT" : "addr %u silent", m->address);
+        }
+        if (app->selftest.verdict[mks_item[side]] != before) {
+            out(app, "%-14s %s  %s\r\n", selftest_item_name(mks_item[side]),
+                selftest_verdict_name(app->selftest.verdict[mks_item[side]]),
+                app->selftest.detail[mks_item[side]]);
+        }
+    }
+}
+
+static void send_diag(app_t *app)
+{
+    if (app->io.sys_bus == NULL) {
+        return;
+    }
+    can_frame_t f;
+    if (app->now_ms % HEARTBEAT_PERIOD_MS == 0) {
+        diag_heartbeat_t h = {
+            .mode = (uint8_t)app->led_mode,
+            .fail_mask = (uint16_t)selftest_fail_mask(&app->selftest),
+            .vbat_v = app->vbat_v,
+            .mks_left_online = app->mks.motor[0].link == MKS_LINK_ONLINE,
+            .mks_right_online = app->mks.motor[1].link == MKS_LINK_ONLINE,
+            .lease_active = app->lease.active,
+            .divergence = app->odo.divergence,
+            .imu_temp_c = app->imu_sample.temp_c,
+            .counter = app->diag_counter++,
+        };
+        diag_encode_heartbeat(&f, &h);
+        (void)can_port_send(app->io.sys_bus, &f);
+    }
+    if (app->now_ms % POSE_PERIOD_MS == 0) {
+        diag_encode_pose(&f, app->odo.x_m, app->odo.y_m, app->odo.theta_rad,
+                         app->imu_sample.gyro_dps[2]);
+        (void)can_port_send(app->io.sys_bus, &f);
+    }
+}
+
+void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
+{
+    const uint32_t raw[2] = {enc1_raw, enc2_raw};
+    app->now_ms = now_ms;
+    if (!app->enc_started) {
+        encoder_init(&app->enc[0], 32, raw[0], app->cfg.ticks_per_rev, 2);
+        encoder_init(&app->enc[1], 16, raw[1], app->cfg.ticks_per_rev, 2);
+        app->enc_started = true;
+    }
+    int32_t d[2];
+    for (unsigned i = 0; i < 2; i++) {
+        d[i] = encoder_update(&app->enc[i], raw[i]);
+    }
+    const int32_t dl = app->cfg.left_encoder_sign * d[side_channel(app, 0)];
+    const int32_t dr = app->cfg.right_encoder_sign * d[side_channel(app, 1)];
+
+    if (app->imu_ok && now_ms % IMU_PERIOD_MS == 0) {
+        if (mpu6050_read(&app->imu, &app->imu_sample) == MPU6050_OK) {
+            app->imu_errors = 0;
+        } else if (++app->imu_errors >= IMU_MAX_ERRORS) {
+            app->imu_ok = false;
+            selftest_set(&app->selftest, ST_IMU_DATA, ST_FAIL, "lost after %u errors", IMU_MAX_ERRORS);
+            out(app, "IMU lost, heading falls back to the encoders\r\n");
+        }
+    }
+    float gyro_rad_s;
+    if (app->imu_ok) {
+        /* The bias learned by the odometry is on top of the calibration. */
+        gyro_rad_s = app->imu_sample.gyro_dps[2] * DEG2RAD;
+    } else {
+        const odometry_config_t *c = &app->odo.cfg;
+        const float dtheta = ((float)dr * c->meters_per_tick_right - (float)dl * c->meters_per_tick_left) /
+                             c->wheel_separation_m;
+        /* Fed back through the gyro path: sign and learned bias cancel out. */
+        gyro_rad_s = c->gyro_sign * (dtheta / 0.001f + app->odo.gyro_bias_rad_s);
+    }
+    odometry_step(&app->odo, dl, dr, gyro_rad_s, 0.001f, 1u);
+
+    if (!lease_check(&app->lease, now_ms)) {
+        for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
+            if (app->mks.motor[i].want_rpm != 0) {
+                mks_client_stop_all(&app->mks, app->cfg.stop_acc);
+                out(app, "lease expired: motors stopped\r\n");
+                break;
+            }
+        }
+    }
+    if (app->io.mot_bus != NULL) {
+        mks_client_tick(&app->mks, now_ms);
+    }
+
+    if (now_ms % LIVE_CHECK_PERIOD_MS == 0) {
+        update_live_checks(app);
+    }
+    if (selftest_fail_mask(&app->selftest) != 0) {
+        app->led_mode = LED_FAULT;
+    } else if (app->lease.active) {
+        app->led_mode = LED_DRIVING;
+    } else {
+        app->led_mode = LED_IDLE;
+    }
+    if (app->io.set_led != NULL) {
+        app->io.set_led(app->io.ctx,
+                        status_led_on(app->led_mode, selftest_first_failure(&app->selftest), now_ms));
+    }
+    send_diag(app);
+}
+
+void app_on_index(app_t *app, unsigned enc_channel, uint32_t captured_raw)
+{
+    if (app->enc_started && (enc_channel == 1 || enc_channel == 2)) {
+        encoder_on_index(&app->enc[enc_channel - 1u], captured_raw);
+    }
+}
+
+void app_on_mot_frame(app_t *app, const can_frame_t *f)
+{
+    mks_client_on_frame(&app->mks, f, app->now_ms);
+}
+
+void app_on_sys_frame(app_t *app, const can_frame_t *f)
+{
+    (void)f; /* the Pi protocol arrives with the catalogue (Phase 4) */
+    app->sys_rx_frames++;
+}
+
+static void print_status(app_t *app)
+{
+    out(app, "pose x=%.3f y=%.3f th=%.2fdeg (enc %.2fdeg) dist=%.3fm%s\r\n", (double)app->odo.x_m,
+        (double)app->odo.y_m, (double)(app->odo.theta_rad / DEG2RAD),
+        (double)(app->odo.theta_enc_rad / DEG2RAD), (double)app->odo.distance_m,
+        app->odo.divergence ? " DIVERGENCE" : "");
+    out(app, "vbat=%.2fV vdda=%.3fV imu=%s gz=%.2fdps bias=%.3fdps T=%.1fC\r\n", (double)app->vbat_v,
+        (double)app->vdda_v, app->imu_ok ? "ok" : "off", (double)app->imu_sample.gyro_dps[2],
+        (double)(app->odo.gyro_bias_rad_s / DEG2RAD), (double)app->imu_sample.temp_c);
+    for (unsigned ch = 0; ch < 2; ch++) {
+        const encoder_t *e = &app->enc[ch];
+        out(app, "enc%u pos=%ld index=%lu bad=%lu\r\n", ch + 1u, (long)e->position,
+            (unsigned long)e->index_count, (unsigned long)e->index_errors);
+    }
+    static const char *const links[] = {"unknown", "online", "offline"};
+    for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
+        const mks_motor_t *m = &app->mks.motor[i];
+        out(app, "mks%c addr=%u %s en=%d want=%ldrpm meas=%drpm enc=%ld txerr=%lu rej=%lu\r\n",
+            i == 0 ? 'L' : 'R', m->address, links[m->link], m->acked_enable ? 1 : 0, (long)m->want_rpm,
+            m->speed_rpm, (long)m->encoder_addition, (unsigned long)m->tx_errors,
+            (unsigned long)m->rx_rejected);
+    }
+    out(app, "lease %s, %lu ms, %lu expirations\r\n", app->lease.active ? "active" : "off",
+        (unsigned long)app->lease_ms, (unsigned long)app->lease.expirations);
+}
+
+void app_execute(app_t *app, const char *line)
+{
+    const cli_command_t c = cli_parse(line);
+    switch (c.kind) {
+    case CLI_NONE:
+        return;
+    case CLI_ERROR:
+        out(app, "error: %s\r\n", c.error);
+        return;
+    case CLI_HELP:
+        out(app, "%s", cli_help_text);
+        return;
+    case CLI_STATUS:
+        print_status(app);
+        return;
+    case CLI_SELFTEST:
+        app_selftest(app, app->now_ms);
+        return;
+    case CLI_ENABLE:
+        for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
+            if (c.motors & (1u << i)) {
+                mks_client_set_enable(&app->mks, i, c.value != 0);
+            }
+        }
+        out(app, "ok\r\n");
+        return;
+    case CLI_SPEED:
+        for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
+            if (c.motors & (1u << i)) {
+                mks_client_set_speed(&app->mks, i, c.value, c.acc);
+            }
+        }
+        lease_grant(&app->lease, app->now_ms, app->lease_ms);
+        out(app, "ok, for %lu ms\r\n", (unsigned long)app->lease_ms);
+        return;
+    case CLI_STOP:
+        mks_client_stop_all(&app->mks, app->cfg.stop_acc);
+        lease_revoke(&app->lease);
+        out(app, "ok\r\n");
+        return;
+    case CLI_LEASE:
+        app->lease_ms = (uint32_t)c.value;
+        out(app, "ok\r\n");
+        return;
+    case CLI_ZERO:
+        odometry_reset(&app->odo, 0.0f, 0.0f, 0.0f);
+        out(app, "ok\r\n");
+        return;
+    case CLI_CALIBRATE: {
+        if (!app->imu_ok) {
+            out(app, "error: IMU not available\r\n");
+            return;
+        }
+        /* A steady rotation has no spread and would pass as bias: the
+         * encoders must confirm the robot is at rest. */
+        if (app->odo.still_ms < app->odo.cfg.still_time_ms) {
+            out(app, "error: robot moving\r\n");
+            return;
+        }
+        mpu6050_status_t st = mpu6050_calibrate_gyro(&app->imu, 200, 2, 1.0f);
+        if (st == MPU6050_OK) {
+            app->odo.gyro_bias_rad_s = 0.0f;
+            selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_PASS, "z=%.2f dps",
+                         (double)app->imu.gyro_bias_dps[2]);
+            out(app, "ok, bias z=%.3f dps\r\n", (double)app->imu.gyro_bias_dps[2]);
+        } else {
+            out(app, "error: %s\r\n", st == MPU6050_ERR_MOVING ? "robot moving" : "IMU read");
+        }
+        return;
+    }
+    }
+}
+
+void app_on_uart_char(app_t *app, char c)
+{
+    const char *line = cli_feed(&app->cli, c);
+    if (line != NULL) {
+        app_execute(app, line);
+    }
+}
