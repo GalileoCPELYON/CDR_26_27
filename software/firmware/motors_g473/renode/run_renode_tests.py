@@ -191,7 +191,7 @@ def main():
         con.send("status")
         mon.run_for("0.05")
         text = con.drain()
-        m = re.findall(r"pose x=([-\d.]+) y=([-\d.]+) th=([-\d.]+)deg", text)
+        m = re.findall(r"table x=([-\d.]+) y=([-\d.]+) th=([-\d.]+)deg", text)
         ck.check(bool(m), "status prints the pose")
         if m:
             x, y, th = map(float, m[-1])
@@ -208,6 +208,23 @@ def main():
         m = re.findall(r"gz=([-\d.]+)dps", text)
         ck.check(bool(m) and abs(float(m[-1]) - 20.0) < 0.2, "MPU6050 rate read over I2C3", m[-1] if m else "")
         mon.cmd("sysbus.i2c3.mpu6050 GyroZ 0.0")
+
+        # Motion machine + velocity loop on the real binary. Renode has no
+        # robot: the casters never turn, so the translation must start the
+        # wheels, then stop them as BLOCKED after the stall window.
+        con.drain()
+        con.send("tr 0.5")
+        mon.run_for("0.3")
+        left = mon.value("sysbus.fdcan2 MksSpeed 1")
+        right = mon.value("sysbus.fdcan2 MksSpeed 2")
+        # The right motor is mirrored; the heading loop may trim a wheel by 1 rpm.
+        ck.check(left > 0 and right < 0 and abs(left + right) <= 3, "translation drives both wheels forward",
+                 f"{left} {right}")
+        mon.run_for("0.6")
+        text = con.drain()
+        ck.check("motion blocked" in text, "no caster progress reported as BLOCKED", text[-200:])
+        ck.check(mon.value("sysbus.fdcan2 MksSpeed 1") == 0 and mon.value("sysbus.fdcan2 MksSpeed 2") == 0,
+                 "wheels stopped after BLOCKED")
 
         # Robot bus reception is counted (catalogue not yet decoded).
         mon.cmd('sysbus.fdcan3 InjectFrame 0x123 "0102"')

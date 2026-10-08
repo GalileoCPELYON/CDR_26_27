@@ -1739,6 +1739,8 @@ entière. Une approche jusqu'au lieu seul : l'erreur de pose après navigation
 
 ## ADR-045 — Firmware carte moteurs : un cœur sans matériel, testé avant la carte
 
+> Complété par ADR-046 : le mouvement en trois temps, la boucle de vitesse et l'EKF sont écrits.
+
 **Contexte.** La carte moteurs G473 (ADR-002, ADR-015) part en fabrication
 avant qu'aucun firmware n'ait tourné dessus. Tout ce qui peut être faux sans
 la carte doit l'être sur PC, et le binaire réel doit avoir démarré au moins
@@ -1770,3 +1772,40 @@ logique mêlée au HAL, intestable sur PC. Zephyr : pas de gain pour une carte
 mono-tâche à 1 kHz, et un portage G473 de plus à maintenir. Tests seulement sur
 la carte : rien de vérifiable avant la fabrication. QEMU : aucune machine
 STM32G4.
+
+## ADR-046 — Mouvement et estimation sur la G473 : la loi du HAL simulé, un EKF qui ne corrige que le gyro
+
+**Contexte.** ADR-015 place le mouvement en trois temps, les boucles et l'EKF sur la carte
+moteurs. Le HAL simulé a été accepté avec une loi de mouvement précise (ADR-027) ; le firmware
+doit en garder les sémantiques. Côté estimation, le MPU6050 a une tolérance de sensibilité de
+±3 % : sur un match, une erreur d'échelle non corrigée coûte plusieurs dizaines de degrés.
+
+**Décision.**
+- **Mouvement.** `motion.c` est le portage en C de `galileo_hal_sim/controller.py` : rotation,
+  translation qui garde son cap initial, `goto` en trois temps avec cap recorrigé vers la cible,
+  vitesse proportionnelle bornée par la vitesse de freinage, variations bornées, `BLOCKED` quand
+  la distance restante ne diminue plus pendant la fenêtre, arrêt sans rampe. Ses tests portent
+  ceux du HAL simulé. Les valeurs de départ sont celles de la simulation ; elles seront mesurées.
+- **Boucle de vitesse.** `drive.c` convertit (v, ω) en vitesses de roues par la cinématique, et
+  corrige par un PI sur v mesurée par les roues folles et ω mesurée par le gyro, avec
+  intégration conditionnelle et saturation qui garde la courbure. Les SERVO42D ferment leur
+  propre boucle de position : le PI ne rattrape que le contact au sol (rayon, glissement).
+- **Estimation.** `odometry.c` est un EKF à 8 états : pose, biais et échelle du gyro, et trois
+  erreurs d'étalonnage des roues folles (échelle commune, écart gauche/droite, entraxe). Le gyro
+  reste la seule source du cap (ADR-005). Les codeuses n'observent que les erreurs du gyro : à
+  l'arrêt (le gyro ne mesure que son biais), et en roulant par comparaison des incréments de cap
+  sur 200 ms, rejetée par un test χ² si elle est incohérente (patinage, robot soulevé).
+- **Repère table.** La pose table est une déclaration composée avec l'odométrie continue,
+  comme dans le HAL simulé (ADR-012) ; la déclaration ne réécrit jamais l'odométrie.
+
+**Limites.** Les codeuses ne distinguent pas l'erreur d'échelle du gyro de l'erreur d'entraxe :
+le gyro est appris à la précision de l'entraxe, pas mieux. Les erreurs systématiques sont
+approchées : en Monte-Carlo, la covariance est un peu optimiste (NEES ≈ 1,3 sur le cap). Le
+recalage contre un bord, l'enveloppe en repère table et le dialogue avec le Pi ne sont pas
+écrits ; les mouvements se commandent depuis la console, sous lease.
+
+**Alternatives écartées.** Corriger le cap directement par les codeuses (filtre complémentaire) :
+un patinage passerait dans le cap, ce qu'ADR-005 refuse. Un EKF à 5 états (pose, biais,
+échelle) : il traite les erreurs d'étalonnage des codeuses comme du bruit blanc, les moyenne et
+devient nettement trop confiant (NEES ≈ 12 en Monte-Carlo). Une boucle de vitesse sans
+feedforward : le PI porterait toute la commande et la réponse dépendrait de ses gains.

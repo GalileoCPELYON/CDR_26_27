@@ -46,10 +46,13 @@ app_config_t app_default_config(void)
         .mks_address = {1, 2},
         .mks_inverted = {false, true},
         .stop_acc = 200,
+        .drive_acc = 240, /* 1 rpm per 0.8 ms: smooths the 20 ms steps, never limits the profile */
         .default_lease_ms = 2000,
         .vbat_low_v = 20.0f,
         .vbat_high_v = 30.0f,
     };
+    c.motion = motion_default_config();
+    c.drive = drive_default_config(ROBOT_DRIVE_WHEEL_RADIUS_M, ROBOT_DRIVE_WHEEL_SEPARATION_M);
     return c;
 }
 
@@ -65,6 +68,8 @@ void app_init(app_t *app, const app_config_t *cfg, const app_io_t *io)
         odometry_config_from_geometry(cfg->wheel_diameter_m, cfg->wheel_separation_m, cfg->ticks_per_rev);
     oc.gyro_sign = cfg->gyro_sign;
     odometry_init(&app->odo, &oc);
+    motion_init(&app->motion, &cfg->motion);
+    drive_init(&app->drive, &cfg->drive);
     mks_client_init(&app->mks, io->mot_bus, cfg->mks_address, cfg->mks_inverted);
     lease_init(&app->lease);
     if (io->imu_bus != NULL) {
@@ -258,10 +263,99 @@ static void send_diag(app_t *app)
         (void)can_port_send(app->io.sys_bus, &f);
     }
     if (app->now_ms % POSE_PERIOD_MS == 0) {
-        diag_encode_pose(&f, app->odo.x_m, app->odo.y_m, app->odo.theta_rad,
-                         app->imu_sample.gyro_dps[2]);
+        const pose2d_t p = app_table_pose(app);
+        diag_encode_pose(&f, p.x, p.y, p.theta, app->imu_sample.gyro_dps[2]);
         (void)can_port_send(app->io.sys_bus, &f);
     }
+}
+
+pose2d_t app_table_pose(const app_t *app)
+{
+    const pose2d_t odom = {odometry_x(&app->odo), odometry_y(&app->odo), odometry_theta(&app->odo)};
+    return pose2d_compose(app->map_from_odom, odom);
+}
+
+static void declare_pose(app_t *app, pose2d_t table)
+{
+    /* The whole correction lands in map -> odom; the continuous odometry
+     * is never rewritten (ADR-012). */
+    const pose2d_t odom = {odometry_x(&app->odo), odometry_y(&app->odo), odometry_theta(&app->odo)};
+    app->map_from_odom = pose2d_compose(table, pose2d_inverse(odom));
+}
+
+/* Stop the motion and the wheels at once: no ramp (ADR-027). */
+static void end_motion(app_t *app, uint8_t acc)
+{
+    motion_cancel(&app->motion);
+    drive_reset(&app->drive);
+    mks_client_stop_all(&app->mks, acc);
+}
+
+static bool motors_online(const app_t *app)
+{
+    for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
+        if (app->mks.motor[i].link != MKS_LINK_ONLINE) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Motion machine and velocity loop, every APP_CONTROL_PERIOD_MS. */
+static void control(app_t *app, uint32_t now_ms)
+{
+    const float dt = (float)APP_CONTROL_PERIOD_MS * 1e-3f;
+    const float v_meas = (app->odo.distance_m - app->ctl_last_distance) / dt;
+    const float w_meas = odometry_wrap_angle(odometry_theta(&app->odo) - app->ctl_last_theta) / dt;
+    app->ctl_last_distance = app->odo.distance_m;
+    app->ctl_last_theta = odometry_theta(&app->odo);
+    if (!motion_active(&app->motion)) {
+        return;
+    }
+    if (!motors_online(app)) {
+        end_motion(app, 0);
+        out(app, "motion aborted: motor offline\r\n");
+        return;
+    }
+    const motion_step_t s = motion_step(&app->motion, app_table_pose(app), now_ms);
+    app->last_step = s;
+    if (s.state == MOTION_RUNNING) {
+        const drive_output_t d = drive_step(&app->drive, s.linear, s.angular, v_meas, w_meas, dt);
+        mks_client_set_speed(&app->mks, 0, d.left_rpm, app->cfg.drive_acc);
+        mks_client_set_speed(&app->mks, 1, d.right_rpm, app->cfg.drive_acc);
+        return;
+    }
+    end_motion(app, 0);
+    lease_revoke(&app->lease);
+    if (s.state == MOTION_SUCCEEDED) {
+        out(app, "motion done\r\n");
+    } else {
+        out(app, "motion blocked: %.3f m, %.1f deg left\r\n", (double)s.distance_remaining,
+            (double)(s.angle_remaining / DEG2RAD));
+    }
+}
+
+static void start_motion(app_t *app, const cli_command_t *c)
+{
+    if (!motors_online(app)) {
+        out(app, "error: motors offline\r\n");
+        return;
+    }
+    const pose2d_t pose = app_table_pose(app);
+    for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
+        mks_client_set_enable(&app->mks, i, true);
+    }
+    drive_reset(&app->drive);
+    if (c->kind == CLI_GOTO) {
+        const pose2d_t target = {c->arg[0], c->arg[1], odometry_wrap_angle(c->arg[2] * DEG2RAD)};
+        motion_start_goto(&app->motion, pose, target, app->now_ms);
+    } else if (c->kind == CLI_ROTATE) {
+        motion_start_rotate(&app->motion, pose, c->arg[0] * DEG2RAD, app->now_ms);
+    } else {
+        motion_start_translate(&app->motion, pose, c->arg[0], app->now_ms);
+    }
+    lease_grant(&app->lease, app->now_ms, app->lease_ms);
+    out(app, "ok, lease %lu ms\r\n", (unsigned long)app->lease_ms);
 }
 
 void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
@@ -289,20 +383,15 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
             out(app, "IMU lost, heading falls back to the encoders\r\n");
         }
     }
-    float gyro_rad_s;
-    if (app->imu_ok) {
-        /* The bias learned by the odometry is on top of the calibration. */
-        gyro_rad_s = app->imu_sample.gyro_dps[2] * DEG2RAD;
-    } else {
-        const odometry_config_t *c = &app->odo.cfg;
-        const float dtheta = ((float)dr * c->meters_per_tick_right - (float)dl * c->meters_per_tick_left) /
-                             c->wheel_separation_m;
-        /* Fed back through the gyro path: sign and learned bias cancel out. */
-        gyro_rad_s = c->gyro_sign * (dtheta / 0.001f + app->odo.gyro_bias_rad_s);
-    }
-    odometry_step(&app->odo, dl, dr, gyro_rad_s, 0.001f, 1u);
+    /* Without the IMU the encoders carry the heading (ADR-005 fallback). */
+    const float gyro_rad_s = app->imu_sample.gyro_dps[2] * DEG2RAD;
+    odometry_step(&app->odo, dl, dr, gyro_rad_s, app->imu_ok, 0.001f, 1u);
 
     if (!lease_check(&app->lease, now_ms)) {
+        if (motion_active(&app->motion)) {
+            end_motion(app, 0);
+            out(app, "lease expired: motion cancelled\r\n");
+        }
         for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
             if (app->mks.motor[i].want_rpm != 0) {
                 mks_client_stop_all(&app->mks, app->cfg.stop_acc);
@@ -310,6 +399,9 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
                 break;
             }
         }
+    }
+    if (now_ms % APP_CONTROL_PERIOD_MS == 0) {
+        control(app, now_ms);
     }
     if (app->io.mot_bus != NULL) {
         mks_client_tick(&app->mks, now_ms);
@@ -352,13 +444,20 @@ void app_on_sys_frame(app_t *app, const can_frame_t *f)
 
 static void print_status(app_t *app)
 {
-    out(app, "pose x=%.3f y=%.3f th=%.2fdeg (enc %.2fdeg) dist=%.3fm%s\r\n", (double)app->odo.x_m,
-        (double)app->odo.y_m, (double)(app->odo.theta_rad / DEG2RAD),
-        (double)(app->odo.theta_enc_rad / DEG2RAD), (double)app->odo.distance_m,
-        app->odo.divergence ? " DIVERGENCE" : "");
+    const odometry_t *o = &app->odo;
+    const pose2d_t t = app_table_pose(app);
+    out(app, "table x=%.3f y=%.3f th=%.2fdeg motion=%s\r\n", (double)t.x, (double)t.y,
+        (double)(t.theta / DEG2RAD), motion_active(&app->motion) ? "running" : "idle");
+    out(app, "odom x=%.3f y=%.3f th=%.2fdeg (enc %.2fdeg) dist=%.3fm%s\r\n", (double)odometry_x(o),
+        (double)odometry_y(o), (double)(odometry_theta(o) / DEG2RAD), (double)(o->theta_enc_rad / DEG2RAD),
+        (double)o->distance_m, o->divergence ? " DIVERGENCE" : "");
+    out(app, "sigma x=%.1fmm y=%.1fmm th=%.2fdeg gyro scale=%+.2f%% fused=%lu rejected=%lu\r\n",
+        (double)(sqrtf(o->P[ODO_X][ODO_X]) * 1e3f), (double)(sqrtf(o->P[ODO_Y][ODO_Y]) * 1e3f),
+        (double)(sqrtf(o->P[ODO_TH][ODO_TH]) / DEG2RAD), (double)(odometry_scale(o) * 100.0f),
+        (unsigned long)o->updates, (unsigned long)o->rejections);
     out(app, "vbat=%.2fV vdda=%.3fV imu=%s gz=%.2fdps bias=%.3fdps T=%.1fC\r\n", (double)app->vbat_v,
         (double)app->vdda_v, app->imu_ok ? "ok" : "off", (double)app->imu_sample.gyro_dps[2],
-        (double)(app->odo.gyro_bias_rad_s / DEG2RAD), (double)app->imu_sample.temp_c);
+        (double)(odometry_bias(o) / DEG2RAD), (double)app->imu_sample.temp_c);
     for (unsigned ch = 0; ch < 2; ch++) {
         const encoder_t *e = &app->enc[ch];
         out(app, "enc%u pos=%ld index=%lu bad=%lu\r\n", ch + 1u, (long)e->position,
@@ -403,6 +502,10 @@ void app_execute(app_t *app, const char *line)
         out(app, "ok\r\n");
         return;
     case CLI_SPEED:
+        if (motion_active(&app->motion)) {
+            end_motion(app, 0);
+            out(app, "motion cancelled\r\n");
+        }
         for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
             if (c.motors & (1u << i)) {
                 mks_client_set_speed(&app->mks, i, c.value, c.acc);
@@ -412,7 +515,11 @@ void app_execute(app_t *app, const char *line)
         out(app, "ok, for %lu ms\r\n", (unsigned long)app->lease_ms);
         return;
     case CLI_STOP:
-        mks_client_stop_all(&app->mks, app->cfg.stop_acc);
+        if (motion_active(&app->motion)) {
+            end_motion(app, 0); /* no ramp on a moving robot */
+        } else {
+            mks_client_stop_all(&app->mks, app->cfg.stop_acc);
+        }
         lease_revoke(&app->lease);
         out(app, "ok\r\n");
         return;
@@ -421,8 +528,20 @@ void app_execute(app_t *app, const char *line)
         out(app, "ok\r\n");
         return;
     case CLI_ZERO:
-        odometry_reset(&app->odo, 0.0f, 0.0f, 0.0f);
+    case CLI_POSE: {
+        if (motion_active(&app->motion)) {
+            out(app, "error: motion in progress\r\n");
+            return;
+        }
+        const pose2d_t p = {c.arg[0], c.arg[1], odometry_wrap_angle(c.arg[2] * DEG2RAD)};
+        declare_pose(app, p); /* zero: arguments are all 0 */
         out(app, "ok\r\n");
+        return;
+    }
+    case CLI_GOTO:
+    case CLI_ROTATE:
+    case CLI_TRANSLATE:
+        start_motion(app, &c);
         return;
     case CLI_CALIBRATE: {
         if (!app->imu_ok) {
@@ -437,7 +556,7 @@ void app_execute(app_t *app, const char *line)
         }
         mpu6050_status_t st = mpu6050_calibrate_gyro(&app->imu, 200, 2, 1.0f);
         if (st == MPU6050_OK) {
-            app->odo.gyro_bias_rad_s = 0.0f;
+            odometry_restart_bias(&app->odo);
             selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_PASS, "z=%.2f dps",
                          (double)app->imu.gyro_bias_dps[2]);
             out(app, "ok, bias z=%.3f dps\r\n", (double)app->imu.gyro_bias_dps[2]);

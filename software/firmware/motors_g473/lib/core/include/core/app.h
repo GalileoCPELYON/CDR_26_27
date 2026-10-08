@@ -3,7 +3,8 @@
  * to the STM32 peripherals, the host tests wire it to simulated ones (motors,
  * IMU, encoders, buses) and run whole scenarios on a PC.
  *
- * Time base: app_tick() is called once per millisecond.
+ * Time base: app_tick() is called once per millisecond. The motion machine
+ * and the velocity loop run every CONTROL_PERIOD_MS.
  */
 #ifndef CORE_APP_H
 #define CORE_APP_H
@@ -14,14 +15,18 @@
 
 #include "core/can_frame.h"
 #include "core/cli.h"
+#include "core/drive.h"
 #include "core/encoder.h"
 #include "core/i2c_bus.h"
 #include "core/lease.h"
 #include "core/mks_client.h"
+#include "core/motion.h"
 #include "core/mpu6050.h"
 #include "core/odometry.h"
 #include "core/selftest.h"
 #include "core/status_led.h"
+
+#define APP_CONTROL_PERIOD_MS 20u
 
 typedef struct {
     float wheel_diameter_m;
@@ -33,7 +38,10 @@ typedef struct {
     float gyro_sign;
     uint8_t mks_address[MKS_CLIENT_MOTORS]; /* left, right */
     bool mks_inverted[MKS_CLIENT_MOTORS];
-    uint8_t stop_acc;          /* deceleration ramp when a lease ends */
+    uint8_t stop_acc;          /* deceleration ramp when a spd lease ends */
+    uint8_t drive_acc;         /* SERVO42D ramp between two control periods */
+    motion_config_t motion;
+    drive_config_t drive;
     uint32_t default_lease_ms;
     float vbat_low_v;
     float vbat_high_v;
@@ -71,6 +79,12 @@ typedef struct {
     encoder_t enc[2];          /* [0] ENC1, [1] ENC2 */
     bool enc_started;
     odometry_t odo;
+    pose2d_t map_from_odom;    /* table correction: declarations (ADR-012) */
+    motion_t motion;
+    drive_t drive;
+    motion_step_t last_step;
+    float ctl_last_distance;   /* odometry at the previous control period */
+    float ctl_last_theta;
     mks_client_t mks;
     lease_t lease;
     uint32_t lease_ms;
@@ -97,6 +111,9 @@ void app_on_index(app_t *app, unsigned enc_channel, uint32_t captured_raw);
 void app_on_mot_frame(app_t *app, const can_frame_t *f);
 void app_on_sys_frame(app_t *app, const can_frame_t *f);
 void app_on_uart_char(app_t *app, char c);
+
+/* Current pose on the table: the declaration composed with the odometry. */
+pose2d_t app_table_pose(const app_t *app);
 
 /* Execute one console line (also used by tests). */
 void app_execute(app_t *app, const char *line);

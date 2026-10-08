@@ -12,6 +12,7 @@
 // Monitor helpers:
 //   fdcan3 InjectFrame 0x123 "0102AABB"     queue a received frame
 //   fdcan2 MksSpeed 1                        current rpm of motor 1
+//   fdcan3 LastFrame 0x7F1                   data of the last frame sent with that id
 //
 using System;
 using System.Collections.Generic;
@@ -44,6 +45,7 @@ namespace Antmicro.Renode.Peripherals.CAN
             rxPut = 0;
             txPut = 0;
             TxFrames = 0;
+            lastTx.Clear();
             motors.Clear();
             motors[1] = new Motor();
             motors[2] = new Motor();
@@ -118,6 +120,11 @@ namespace Antmicro.Renode.Peripherals.CAN
             Receive(id, data);
         }
 
+        public string LastFrame(uint id)
+        {
+            return lastTx.TryGetValue(id, out var hex) ? hex : "";
+        }
+
         public int MksSpeed(int address)
         {
             return motors.TryGetValue(address, out var m) ? m.Rpm : 0;
@@ -142,7 +149,9 @@ namespace Antmicro.Renode.Peripherals.CAN
                 data[i] = (byte)(word >> (8 * (i % 4)));
             }
             TxFrames++;
-            this.Log(LogLevel.Info, "TX id=0x{0:X3} data={1}", id, BitConverter.ToString(data).Replace("-", ""));
+            var hex = BitConverter.ToString(data).Replace("-", "");
+            lastTx[id] = hex;
+            this.Log(LogLevel.Info, "TX id=0x{0:X3} data={1}", id, hex);
 
             if((Get(CCCR) & CCCR_INIT) != 0)
             {
@@ -285,6 +294,7 @@ namespace Antmicro.Renode.Peripherals.CAN
         private readonly IMachine machine;
         private readonly ulong messageRam;
         private readonly Dictionary<long, uint> regs = new Dictionary<long, uint>();
+        private readonly Dictionary<uint, string> lastTx = new Dictionary<uint, string>();
         private readonly Dictionary<int, Motor> motors = new Dictionary<int, Motor>();
         private int rxFill, rxGet, rxPut, txPut;
 

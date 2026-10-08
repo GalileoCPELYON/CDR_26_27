@@ -32,11 +32,14 @@ add_executable(core_tests
     test_can_timing.cpp
     test_cli.cpp
     test_diag.cpp
+    test_drive.cpp
     test_encoder.cpp
     test_i2c_timing.cpp
     test_lease.cpp
     test_mks_client.cpp
     test_mks_servo42d.cpp
+    test_motion.cpp
+    test_motion_scenarios.cpp
     test_mpu6050.cpp
     test_odometry.cpp
     test_ring.cpp

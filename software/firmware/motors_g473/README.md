@@ -1,9 +1,11 @@
 # Firmware carte moteurs — STM32G473
 
 Firmware de la carte odométrie/moteurs (`electronics/Carte_Odometrie_v2`) : lecture des deux
-codeuses passives (J20/J21) et du MPU6050, odométrie au cap gyro (ADR-015), pilotage des deux
-MKS SERVO42D sur le bus CAN privé, diagnostic sur le bus robot. Périmètre actuel : **bring-up +
-cœur testé**. Le PID 3 temps, l'EKF et le catalogue CAN Pi (Phase 4) viendront ensuite.
+codeuses passives (J20/J21) et du MPU6050, estimation de pose par EKF au cap gyro (ADR-015,
+ADR-046), mouvement en trois temps avec boucle de vitesse, pilotage des deux MKS SERVO42D sur le
+bus CAN privé, diagnostic sur le bus robot. Reste à écrire : le recalage contre un bord
+(`Recalibrate`), l'enveloppe d'incertitude en repère table et le catalogue CAN Pi (Phase 4) ;
+d'ici là, les mouvements se commandent depuis la console.
 
 ## Architecture
 
@@ -15,6 +17,14 @@ tests/              GoogleTest : tests unitaires + scénarios carte complète (s
 renode/             plateforme STM32G473 simulée + tests du binaire ARM réel
 tools/              génération de robot_params.h depuis robot.yaml
 ```
+
+Chaîne de commande, toutes les 20 ms : `motion.c` (rotation, translation, `goto` en trois temps,
+même loi et mêmes sémantiques que le HAL simulé) → `drive.c` (feedforward cinématique + PI sur
+v mesurée par les codeuses et ω mesurée par le gyro) → vitesses des SERVO42D. Estimation, à
+1 kHz : `odometry.c`, EKF à 8 états `[x, y, θ, biais gyro, échelle gyro, échelle codeuses,
+écart gauche/droite, entraxe codeuses]`. Le gyro donne le cap ; les codeuses ne corrigent que
+les erreurs du gyro (à l'arrêt, puis par fenêtres de 200 ms avec rejet χ² du patinage). La pose
+table est la déclaration (`pose`) composée avec l'odométrie continue (ADR-012).
 
 `lib/core` reçoit le matériel par des interfaces (`i2c_bus_t`, trames `can_frame_t`, compteurs
 bruts) : c'est ce qui permet de tester sur PC tout ce qui n'est pas un registre. La géométrie
@@ -44,6 +54,17 @@ compilation : pas de seconde source de vérité.
 - VS Code : extensions recommandées dans `.vscode/extensions.json` (CMake Tools, cpptools,
   Cortex-Debug, TestMate).
 
+## Devcontainer (recommandé)
+
+`.devcontainer/firmware/` (à la racine du dépôt) contient tout l'outillage : GCC, CMake, Ninja,
+`arm-none-eabi-gcc` 13.2, gcovr, gdb-multiarch et Renode 1.15.3 (version et somme de contrôle
+figées). Ouvrir **la racine du dépôt** dans VS Code, puis « Dev Containers: Reopen in Container »
+et choisir « Galileo firmware (STM32G473) » (l'autre configuration est celle de ROS). Le dépôt
+entier est monté, car la compilation lit `robot.yaml`. Toutes les tâches de `.vscode/tasks.json`
+y fonctionnent, sauf le flash : Docker Desktop ne transmet pas l'USB au conteneur. On flashe
+donc depuis Windows avec STM32CubeProgrammer (le `.hex` est dans `build/fw/app/`, visible des
+deux côtés).
+
 ## Compiler, tester, flasher
 
 Tout passe par les presets (`CMakePresets.json`), utilisables en ligne de commande ou depuis
@@ -68,17 +89,44 @@ Flasher :
   ST-LINK GDB de CubeCLT). Renseigner `motors.svd` dans `.vscode/settings.json` pour voir les
   registres (SVD `STM32G473.svd` livré avec CubeCLT).
 
+## Voir le robot rouler : firmware réel + robot simulé
+
+`renode/motor_board_robot.resc` ajoute à la carte simulée un robot sur la table
+(`renode/models/RobotPlant.cs`) : les vitesses des SERVO42D font avancer une base différentielle
+(géométrie lue dans `robot.yaml`), ses roues folles font tourner TIM2/TIM4, sa vitesse de lacet
+arrive au MPU6050, et les bords de la table l'arrêtent. C'est le **binaire ARM réel** qui pilote,
+en boucle fermée.
+
+```sh
+python3 renode/viewer.py --renode renode        # puis http://localhost:8080
+python3 renode/viewer.py --check --renode renode   # même boucle, sans page : goto + bord
+```
+
+(tâches « renode: robot viewer » et « renode: closed-loop check »). La page montre la table, le
+robot réel et la pose estimée par le firmware (trame `0x7F1`), leur écart, les rpm des MKS et la
+console J4 ; un clic sur la table prépare un `goto`. On peut bloquer le robot, faire patiner la
+roue folle gauche, ajouter un biais ou une erreur d'échelle au gyro. Renode tourne à environ
+0,5 × le temps réel (mesuré sur une machine de développement) : les mouvements paraissent ralentis,
+le temps simulé reste exact.
+
+Limites du modèle : moteurs sans inertie (la vitesse MKS est appliquée telle quelle), pas de
+glissement des roues motrices, pas d'impulsion d'index, robot rectangulaire sans obstacle autre que
+les bords.
+
 ## Ce que couvrent les tests
 
 | Niveau | Quoi | Où |
 |---|---|---|
-| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), odométrie (cap gyro, biais à l'arrêt, divergence), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, trames diag, ring buffer | `tests/test_*.cpp` |
+| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (portage des tests du HAL simulé : rampes, freinage, blocage, plus court chemin), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, trames diag, ring buffer | `tests/test_*.cpp` |
 | Scénarios PC | carte complète en boucle fermée (`sim_robot`) : démarrage, self-test, conduite, perte d'un MKS, panne IMU → repli codeuses, expiration du lease, calibration refusée en mouvement… | `tests/test_app_scenarios.cpp` |
+| Mouvements PC | `goto`/`rot`/`tr` jusqu'à la pose vraie, roues motrices usées de 5 %, mur → BLOCKED en < 0,7 s, lease perdu → arrêt sans rampe, moteur perdu en route, `stop`, gyro faux de 3 % sur quatre tours de table | `tests/test_motion_scenarios.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
-| Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, 60 trames diag/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, absence de HardFault | `renode/run_renode_tests.py` (30 vérifications) |
+| Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, 60 trames diag/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression, absence de HardFault | `renode/run_renode_tests.py` (33 vérifications) |
 
-État au moment de l'écriture : 108 tests PC verts, ASan/UBSan propres, couverture de `lib/core`
-≈ 93 %, 30/30 vérifications Renode, FLASH 79 Ko en Debug (55 Ko en MinSizeRel), RAM 15 Ko.
+État au moment de l'écriture : 146 tests PC verts, ASan/UBSan propres, couverture de `lib/core`
+96,7 % des lignes (86 % des branches), 33/33 vérifications Renode, FLASH 98 Ko en Debug (69 Ko en
+MinSizeRel), RAM 15 Ko. L'EKF coûte environ 1 300 multiplications-additions par milliseconde,
+soit quelques pour cent du M4F à 170 MHz (estimation, non mesurée).
 
 ## Premier allumage (banc)
 
@@ -88,19 +136,26 @@ Flasher :
    `MKS_LEFT`/`MKS_RIGHT` en PASS.
 3. Roues levées : `lease 2000`, `en all 1`, `spd all 60`. Vérifier le sens de chaque roue.
 4. Pousser le robot à la main : `status` montre les compteurs `enc1`/`enc2` et la pose.
+5. Au sol, `lease 10000`, `pose 0 0 0`, puis `tr 0.3`, `rot 90`, `goto 0.5 0.5 0` en mesurant
+   la pose réelle. Faire dix tours sur place dans les deux sens : `status` montre l'échelle
+   gyro apprise.
 
 Commandes console :
 
 | Commande | Effet |
 |---|---|
 | `help` | liste des commandes |
-| `status` | pose, vitesses, compteurs codeuses, gyro, VBAT, état MKS |
+| `status` | pose table et odométrie, incertitude (σ), erreurs gyro estimées, compteurs codeuses, VBAT, état MKS |
 | `selftest` | relance et affiche le self-test |
 | `en <l\|r\|all> <0\|1>` | active/désactive un moteur |
 | `spd <l\|r\|all> <rpm> [acc]` | consigne de vitesse (−3000..3000 rpm), tenue par le lease |
 | `stop` | arrêt d'urgence des deux moteurs |
-| `lease <ms>` | durée du lease (100..10000 ms) ; à expiration, arrêt et message |
-| `zero` | remet la pose à zéro |
+| `lease <ms>` | durée du lease de `spd` et des mouvements (100..10000 ms) ; à expiration, arrêt et message |
+| `goto <x> <y> <deg>` | mouvement en trois temps vers une pose table ; finit par `motion done` ou `motion blocked` |
+| `rot <deg>` | rotation relative |
+| `tr <m>` | translation droite, négative = marche arrière |
+| `pose <x> <y> <deg>` | déclare la pose table actuelle (refusé pendant un mouvement) |
+| `zero` | déclare la pose (0, 0, 0) |
 | `cal` | recalibre le biais gyro (refusé si le robot bouge) |
 
 Codes LED : allumée fixe = self-test en cours ; flash 1 s = OK au repos ; 4 Hz = lease actif ;
@@ -114,6 +169,18 @@ température IMU, compteur) et `0x7F1` pose 50 Hz (x, y en mm, θ en mrad, gyro 
 int16 little-endian). Détail dans `lib/core/include/core/diag.h`.
 
 ## Limites connues — à vérifier sur la carte réelle
+
+- **Réglages provisoires** : la loi de mouvement reprend les valeurs du HAL simulé (v_max
+  0,4 m/s, 0,8 m/s², tolérances 15 mm / 0,02 rad, fenêtre de blocage 0,6 s) ; les gains du PI et
+  le modèle de bruit de l'EKF sont des estimations. Tout est à mesurer sur le robot.
+- **Échelle du gyro** : les codeuses n'observent que la différence entre l'erreur d'échelle du
+  gyro et l'erreur d'entraxe des codeuses. Le gyro est donc appris à la précision de l'entraxe
+  (0,5 % supposé), soit environ 2° de cap après 1 440° de rotations. Étalonner l'entraxe
+  (dix tours contre un repère) améliore directement le cap.
+- **Covariance** : légèrement optimiste en Monte-Carlo (NEES ≈ 1,3 sur le cap, ≈ 2,7 pour
+  x, y au lieu de 1 et 2) : les erreurs systématiques sont approchées.
+- **Résolution des SERVO42D** : 1 rpm, soit 3,7 mm/s par roue ; aux vitesses minimales (3 cm/s),
+  la consigne est quantifiée à environ 12 %.
 
 - **Sens de rotation MKS** : le bit 7 de la commande F6 et l'inversion du moteur droit
   (`mks_inverted = {false, true}`) sont des hypothèses ; à confirmer roues levées (étape 3).

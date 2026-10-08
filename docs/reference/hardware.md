@@ -71,7 +71,7 @@ Pourquoi G473 (vs ancien ESP32/F446) : 3 FDCAN, accélérateurs **CORDIC/FMAC**,
 ## Firmware
 
 - Projets STM32 dans `software/firmware/` (hors colcon), un par carte.
-- Carte moteurs : `software/firmware/motors_g473/` — bring-up et cœur testé (pilotes, self-test, odométrie au cap gyro, client MKS, lease) ; PID 3 temps et EKF pas encore écrits. Construction, tests et premier allumage : son `README.md`.
+- Carte moteurs : `software/firmware/motors_g473/` — pilotes, self-test, client MKS, lease, EKF au cap gyro, mouvement en trois temps et boucle de vitesse (ADR-046), commandés pour l'instant depuis la console ; recalage, enveloppe table et catalogue CAN pas encore écrits. Construction, tests et premier allumage : son `README.md`.
 - La carte moteurs exécute en local : consignes aux MKS SERVO42D (bus CAN privé FDCAN2), lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Pendant la translation de `GoToPose`, elle corrige le cap vers la cible à partir de la pose courante et applique des limites d'accélération et de freinage calibrées. Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
 - **Source unique** du protocole : `software/firmware/can_catalog/` → génère structs firmware **et** mapping du pont (`galileo_hal_can`).
 

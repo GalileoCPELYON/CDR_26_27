@@ -1,0 +1,11 @@
+:name: Galileo motor board (STM32G473) on its robot
+:description: The board of motor_board.resc in closed loop with a simulated robot on the table.
+:usage:
+:   renode renode/motor_board_robot.resc     then: start
+:   or  python3 renode/viewer.py             live view in a browser
+
+include $ORIGIN/motor_board.resc
+include $ORIGIN/models/RobotPlant.cs
+machine LoadPlatformDescription $ORIGIN/robot_plant.repl
+logLevel 3 fdcan2
+logLevel 3 fdcan3

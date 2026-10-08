@@ -9,7 +9,11 @@
  *   en <l|r|all> <0|1>        enable or disable the SERVO42D
  *   spd <l|r|all> <rpm> [acc] speed command, valid for the lease time
  *   stop                      ramp every motor to 0
- *   lease <ms>                lease length for spd (100..10000, default 2000)
+ *   lease <ms>                lease length for spd and motions (100..10000, default 2000)
+ *   goto <x> <y> <deg>        three-phase move to a table pose (m, m, degrees)
+ *   rot <deg>                 relative rotation
+ *   tr <m>                    straight translation, negative = backwards
+ *   pose <x> <y> <deg>        declare the current table pose
  *   zero                      declare pose (0, 0, 0)
  *   cal                       recalibrate the gyro bias (robot at rest)
  */
@@ -31,6 +35,10 @@ typedef enum {
     CLI_LEASE,
     CLI_ZERO,
     CLI_CALIBRATE,
+    CLI_GOTO,
+    CLI_ROTATE,
+    CLI_TRANSLATE,
+    CLI_POSE,
 } cli_kind_t;
 
 #define CLI_MOTOR_LEFT 0x1u
@@ -41,6 +49,7 @@ typedef struct {
     uint8_t motors;  /* CLI_MOTOR_* mask */
     int32_t value;   /* enable flag, rpm or lease ms */
     uint8_t acc;
+    float arg[3];    /* goto/pose: x m, y m, theta deg; rot: deg; tr: m */
     const char *error;
 } cli_command_t;
 

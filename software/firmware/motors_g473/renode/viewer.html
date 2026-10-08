@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte moteurs simulée</title>
+<style>
+  :root { --bg:#f6f6f4; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#d9d9d4;
+          --truth:#1f6feb; --est:#d9480f; --table:#e9efe6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --panel:#1f1f1e; --ink:#ececea; --muted:#9a9a95; --line:#3a3a37;
+            --truth:#58a6ff; --est:#ff8c42; --table:#22302a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 360px; gap:16px; padding:16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 8px; }
+  canvas { width:100%; height:auto; display:block; cursor:crosshair; }
+  .legend span { margin-right:16px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-variant-numeric:tabular-nums; }
+  dt { color:var(--muted); }
+  dd { margin:0; }
+  pre { height:220px; overflow:auto; margin:0; font:12px/1.35 ui-monospace, monospace;
+        background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px; white-space:pre-wrap; }
+  form { display:flex; gap:6px; margin-top:8px; }
+  input[type=text] { flex:1; font:13px ui-monospace, monospace; padding:6px; border:1px solid var(--line);
+        border-radius:6px; background:var(--bg); color:var(--ink); min-width:0; }
+  button { font:13px system-ui; padding:6px 10px; border:1px solid var(--line); border-radius:6px;
+        background:var(--bg); color:var(--ink); cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  .quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .dist label { display:grid; grid-template-columns: 1fr 90px; align-items:center; gap:8px; margin:4px 0; }
+  .dist input[type=number] { width:90px; padding:4px; border:1px solid var(--line); border-radius:6px;
+        background:var(--bg); color:var(--ink); }
+  .side { display:grid; gap:16px; align-content:start; }
+  .hint { color:var(--muted); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h2>Table 3 × 2 m</h2>
+    <canvas id="table" width="1200" height="800"></canvas>
+    <div class="legend hint">
+      <span><i class="dot" style="background:var(--truth)"></i>robot réel (simulé)</span>
+      <span><i class="dot" style="background:var(--est)"></i>pose estimée par le firmware (trame 0x7F1)</span>
+    </div>
+    <div class="hint">Clic sur la table : prépare un <code>goto</code> vers ce point.</div>
+  </section>
+  <div class="side">
+    <section>
+      <h2>État</h2>
+      <dl>
+        <dt>Temps simulé</dt><dd id="t">–</dd>
+        <dt>Vitesse sim.</dt><dd id="rt">–</dd>
+        <dt>Pose réelle</dt><dd id="truth">–</dd>
+        <dt>Pose firmware</dt><dd id="est">–</dd>
+        <dt>Erreur</dt><dd id="err">–</dd>
+        <dt>MKS g / d</dt><dd id="rpm">–</dd>
+        <dt>v / ω</dt><dd id="vw">–</dd>
+      </dl>
+    </section>
+    <section>
+      <h2>Console J4</h2>
+      <pre id="log"></pre>
+      <form id="cmdform">
+        <input id="cmd" type="text" autocomplete="off" placeholder="goto 1.5 1.0 90">
+        <button>Envoyer</button>
+      </form>
+      <div class="quick">
+        <button data-cmd="status">status</button>
+        <button data-cmd="stop">stop</button>
+        <button data-cmd="rot 90">rot 90</button>
+        <button data-cmd="tr 0.3">tr 0.3</button>
+        <button data-cmd="tr -0.3">tr -0.3</button>
+        <button data-cmd="selftest">selftest</button>
+      </div>
+    </section>
+    <section class="dist">
+      <h2>Perturbations</h2>
+      <label>Robot bloqué <input type="checkbox" data-dist="blocked"></label>
+      <label>Patinage roue folle gauche (%) <input type="number" step="0.5" value="0" data-dist="left_slip" data-scale="0.01"></label>
+      <label>Biais gyro (°/s) <input type="number" step="0.1" value="0" data-dist="gyro_bias_dps"></label>
+      <label>Erreur d'échelle gyro (%) <input type="number" step="0.5" value="0" data-dist="gyro_scale" data-scale="0.01"></label>
+      <div class="hint">Les bords de la table arrêtent le robot : le firmware doit répondre <code>motion blocked</code>.</div>
+    </section>
+  </div>
+</main>
+<script>
+const W = 3.0, H = 2.0, LEN = 0.25, WID = 0.30;
+const cv = document.getElementById('table'), ctx = cv.getContext('2d');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const px = x => x / W * cv.width, py = y => cv.height - y / H * cv.height;
+let state = null;
+
+function drawRobot(pose, color, dashed) {
+  const [x, y, th] = pose;
+  if (!isFinite(x)) return;
+  ctx.save();
+  ctx.translate(px(x), py(y));
+  ctx.rotate(-th);
+  const l = LEN / W * cv.width, w = WID / H * cv.height;
+  ctx.strokeStyle = color; ctx.lineWidth = 3;
+  ctx.setLineDash(dashed ? [8, 6] : []);
+  if (!dashed) { ctx.globalAlpha = 0.2; ctx.fillStyle = color; ctx.fillRect(-l / 2, -w / 2, l, w); ctx.globalAlpha = 1; }
+  ctx.strokeRect(-l / 2, -w / 2, l, w);
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(l / 2 + 12, 0); ctx.stroke();
+  ctx.restore();
+}
+
+function drawTrail(points, color) {
+  if (points.length < 2) return;
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)));
+  ctx.stroke(); ctx.globalAlpha = 1;
+}
+
+function draw() {
+  ctx.fillStyle = css('--table'); ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = css('--line'); ctx.lineWidth = 1;
+  for (let x = 0.5; x < W; x += 0.5) { ctx.beginPath(); ctx.moveTo(px(x), 0); ctx.lineTo(px(x), cv.height); ctx.stroke(); }
+  for (let y = 0.5; y < H; y += 0.5) { ctx.beginPath(); ctx.moveTo(0, py(y)); ctx.lineTo(cv.width, py(y)); ctx.stroke(); }
+  ctx.fillStyle = css('--muted'); ctx.font = '20px system-ui';
+  ctx.fillText('0,0', 6, cv.height - 8);
+  if (!state || !state.truth) return;
+  drawTrail(state.trail_truth, css('--truth'));
+  drawTrail(state.trail_est, css('--est'));
+  drawRobot(state.truth, css('--truth'), false);
+  drawRobot(state.est, css('--est'), true);
+}
+
+const deg = r => (r * 180 / Math.PI).toFixed(1);
+const fmtPose = p => isFinite(p[0]) ? `${p[0].toFixed(3)} m, ${p[1].toFixed(3)} m, ${deg(p[2])}°` : '–';
+
+function panel() {
+  if (!state || !state.truth) return;
+  document.getElementById('t').textContent = state.t.toFixed(2) + ' s';
+  document.getElementById('rt').textContent = state.realtime ? '×' + Math.min(state.realtime, 1).toFixed(2) + ' temps réel' : '–';
+  document.getElementById('truth').textContent = fmtPose(state.truth);
+  document.getElementById('est').textContent = fmtPose(state.est);
+  if (isFinite(state.est[0])) {
+    const d = Math.hypot(state.est[0] - state.truth[0], state.est[1] - state.truth[1]) * 1000;
+    let a = state.est[2] - state.truth[2]; a = Math.atan2(Math.sin(a), Math.cos(a));
+    document.getElementById('err').textContent = `${d.toFixed(1)} mm, ${deg(a)}°`;
+  }
+  document.getElementById('rpm').textContent = `${state.rpm[0]} / ${state.rpm[1]} rpm`;
+  document.getElementById('vw').textContent = `${state.v.toFixed(3)} m/s, ${state.w.toFixed(2)} rad/s`;
+  const log = document.getElementById('log');
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.textContent = state.log;
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+async function poll() {
+  try {
+    state = await (await fetch('/state')).json();
+    draw(); panel();
+  } catch (e) { /* the simulation may be restarting */ }
+  setTimeout(poll, 100);
+}
+
+async function send(line) {
+  await fetch('/cmd', { method: 'POST', body: JSON.stringify({ line }) });
+}
+
+document.getElementById('cmdform').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = document.getElementById('cmd');
+  if (input.value.trim()) send(input.value.trim());
+  input.value = '';
+});
+document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => send(b.dataset.cmd)));
+document.querySelectorAll('[data-dist]').forEach(el => el.addEventListener('change', () => {
+  const value = el.type === 'checkbox' ? el.checked : Number(el.value) * Number(el.dataset.scale || 1);
+  fetch('/disturb', { method: 'POST', body: JSON.stringify({ name: el.dataset.dist, value }) });
+}));
+cv.addEventListener('click', e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = H - (e.clientY - r.top) / r.height * H;
+  const th = state && state.truth ? deg(state.truth[2]) : '0';
+  const input = document.getElementById('cmd');
+  input.value = `goto ${x.toFixed(2)} ${y.toFixed(2)} ${Math.round(th)}`;
+  input.focus();
+});
+poll();
+</script>
+</body>
+</html>

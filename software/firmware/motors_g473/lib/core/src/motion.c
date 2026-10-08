@@ -1,0 +1,246 @@
+#include "core/motion.h"
+
+#include <math.h>
+
+#include "core/odometry.h"
+
+motion_config_t motion_default_config(void)
+{
+    motion_config_t c = {
+        .v_max = 0.4f,
+        .w_max = 2.0f,
+        .v_min = 0.03f,
+        .w_min = 0.06f,
+        .k_lin = 1.5f,
+        .k_ang = 3.0f,
+        .linear_accel_max = 0.8f,
+        .angular_accel_max = 4.0f,
+        .translation_heading_w_max = 0.5f,
+        .dist_tolerance = 0.015f,
+        .angle_tolerance = 0.02f,
+        .stall_window_ms = 600u,
+        .min_linear_progress = 0.005f,
+        .min_angular_progress = 0.02f,
+    };
+    return c;
+}
+
+pose2d_t pose2d_compose(pose2d_t a, pose2d_t b)
+{
+    const float c = cosf(a.theta);
+    const float s = sinf(a.theta);
+    pose2d_t r = {
+        .x = a.x + c * b.x - s * b.y,
+        .y = a.y + s * b.x + c * b.y,
+        .theta = odometry_wrap_angle(a.theta + b.theta),
+    };
+    return r;
+}
+
+pose2d_t pose2d_inverse(pose2d_t p)
+{
+    const float c = cosf(p.theta);
+    const float s = sinf(p.theta);
+    pose2d_t r = {
+        .x = -(c * p.x + s * p.y),
+        .y = s * p.x - c * p.y,
+        .theta = odometry_wrap_angle(-p.theta),
+    };
+    return r;
+}
+
+static float clampf(float v, float lo, float hi)
+{
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+void motion_init(motion_t *m, const motion_config_t *cfg)
+{
+    m->cfg = *cfg;
+    motion_cancel(m);
+}
+
+void motion_cancel(motion_t *m)
+{
+    m->kind = MOTION_KIND_NONE;
+    m->phase = MOTION_ROTATE_INIT;
+    m->last_linear = 0.0f;
+    m->last_angular = 0.0f;
+}
+
+bool motion_active(const motion_t *m)
+{
+    return m->kind != MOTION_KIND_NONE;
+}
+
+static void reset_command(motion_t *m, uint32_t now_ms)
+{
+    m->last_linear = 0.0f;
+    m->last_angular = 0.0f;
+    m->last_command_ms = now_ms;
+}
+
+static void reset_progress(motion_t *m, uint32_t now_ms, float remaining)
+{
+    m->progress_anchor_ms = now_ms;
+    m->progress_anchor_remaining = remaining;
+}
+
+static bool stalled(motion_t *m, uint32_t now_ms, float remaining, float required)
+{
+    if (m->progress_anchor_remaining - remaining >= required) {
+        reset_progress(m, now_ms, remaining);
+        return false;
+    }
+    return now_ms - m->progress_anchor_ms >= m->cfg.stall_window_ms;
+}
+
+void motion_start_rotate(motion_t *m, pose2d_t pose, float relative_angle, uint32_t now_ms)
+{
+    reset_command(m, now_ms);
+    m->kind = MOTION_KIND_ROTATE;
+    m->phase = MOTION_ROTATE_FINAL;
+    m->rotation_target = odometry_wrap_angle(pose.theta + relative_angle);
+    reset_progress(m, now_ms, fabsf(odometry_wrap_angle(m->rotation_target - pose.theta)));
+}
+
+void motion_start_translate(motion_t *m, pose2d_t pose, float distance, uint32_t now_ms)
+{
+    reset_command(m, now_ms);
+    m->kind = MOTION_KIND_TRANSLATE;
+    m->phase = MOTION_TRANSLATE;
+    m->translation_start = pose;
+    m->translation_distance = distance;
+    reset_progress(m, now_ms, fabsf(distance));
+}
+
+static void begin_final_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
+{
+    m->phase = MOTION_ROTATE_FINAL;
+    m->rotation_target = odometry_wrap_angle(m->target.theta);
+    reset_progress(m, now_ms, fabsf(odometry_wrap_angle(m->rotation_target - pose.theta)));
+}
+
+void motion_start_goto(motion_t *m, pose2d_t pose, pose2d_t target, uint32_t now_ms)
+{
+    reset_command(m, now_ms);
+    m->kind = MOTION_KIND_GOTO;
+    m->target = target;
+    const float distance = hypotf(target.x - pose.x, target.y - pose.y);
+    if (distance <= m->cfg.dist_tolerance) {
+        begin_final_rotation(m, pose, now_ms);
+        return;
+    }
+    m->phase = MOTION_ROTATE_INIT;
+    m->rotation_target = atan2f(target.y - pose.y, target.x - pose.x);
+    reset_progress(m, now_ms, fabsf(odometry_wrap_angle(m->rotation_target - pose.theta)));
+}
+
+static motion_step_t terminal(motion_t *m, motion_state_t state, float distance_remaining,
+                              float angle_remaining)
+{
+    /* A stop always commands zero; the residuals only say where it happened. */
+    motion_step_t s = {
+        .state = state,
+        .phase = m->phase,
+        .distance_remaining = distance_remaining,
+        .angle_remaining = angle_remaining,
+    };
+    return s;
+}
+
+static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_ms);
+
+static motion_step_t step_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
+{
+    const motion_config_t *c = &m->cfg;
+    const float error = odometry_wrap_angle(m->rotation_target - pose.theta);
+    const float remaining = fabsf(error);
+    if (remaining <= c->angle_tolerance) {
+        if (m->kind == MOTION_KIND_GOTO && m->phase == MOTION_ROTATE_INIT) {
+            m->phase = MOTION_TRANSLATE;
+            reset_progress(m, now_ms, hypotf(m->target.x - pose.x, m->target.y - pose.y));
+            return step_translation(m, pose, now_ms);
+        }
+        return terminal(m, MOTION_SUCCEEDED, 0.0f, 0.0f);
+    }
+    if (stalled(m, now_ms, remaining, c->min_angular_progress)) {
+        return terminal(m, MOTION_BLOCKED, 0.0f, error);
+    }
+    const float braking = sqrtf(2.0f * c->angular_accel_max * fmaxf(0.0f, remaining - c->angle_tolerance));
+    const float magnitude = fminf(clampf(c->k_ang * remaining, c->w_min, c->w_max), braking);
+    motion_step_t s = {
+        .state = MOTION_RUNNING,
+        .phase = m->phase,
+        .angular = copysignf(magnitude, error),
+        .angle_remaining = error,
+    };
+    return s;
+}
+
+static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_ms)
+{
+    const motion_config_t *c = &m->cfg;
+    float remaining;
+    float desired_heading;
+    float direction = 1.0f;
+    if (m->kind == MOTION_KIND_GOTO) {
+        const float dx = m->target.x - pose.x;
+        const float dy = m->target.y - pose.y;
+        remaining = hypotf(dx, dy);
+        desired_heading = atan2f(dy, dx);
+    } else {
+        const pose2d_t *s0 = &m->translation_start;
+        const float projected =
+            (pose.x - s0->x) * cosf(s0->theta) + (pose.y - s0->y) * sinf(s0->theta);
+        direction = m->translation_distance >= 0.0f ? 1.0f : -1.0f;
+        remaining = fmaxf(0.0f, fabsf(m->translation_distance) - direction * projected);
+        desired_heading = s0->theta;
+    }
+
+    if (remaining <= c->dist_tolerance) {
+        if (m->kind == MOTION_KIND_GOTO) {
+            begin_final_rotation(m, pose, now_ms);
+            return step_rotation(m, pose, now_ms);
+        }
+        return terminal(m, MOTION_SUCCEEDED, 0.0f, 0.0f);
+    }
+    const float heading_error = odometry_wrap_angle(desired_heading - pose.theta);
+    if (stalled(m, now_ms, remaining, c->min_linear_progress)) {
+        return terminal(m, MOTION_BLOCKED, direction * remaining, heading_error);
+    }
+    const float braking = sqrtf(2.0f * c->linear_accel_max * fmaxf(0.0f, remaining - c->dist_tolerance));
+    const float magnitude = fminf(clampf(c->k_lin * remaining, c->v_min, c->v_max), braking);
+    motion_step_t s = {
+        .state = MOTION_RUNNING,
+        .phase = m->phase,
+        .linear = direction * magnitude,
+        .angular = clampf(c->k_ang * heading_error, -c->translation_heading_w_max, c->translation_heading_w_max),
+        .distance_remaining = direction * remaining,
+        .angle_remaining = heading_error,
+    };
+    return s;
+}
+
+motion_step_t motion_step(motion_t *m, pose2d_t pose, uint32_t now_ms)
+{
+    if (m->kind == MOTION_KIND_NONE) {
+        motion_step_t idle = {.state = MOTION_IDLE, .phase = m->phase};
+        return idle;
+    }
+    motion_step_t s = m->phase == MOTION_TRANSLATE ? step_translation(m, pose, now_ms)
+                                                   : step_rotation(m, pose, now_ms);
+    if (s.state != MOTION_RUNNING) {
+        motion_cancel(m);
+        return s;
+    }
+    const float elapsed = (float)(now_ms - m->last_command_ms) * 1e-3f;
+    const float dv = m->cfg.linear_accel_max * elapsed;
+    const float dw = m->cfg.angular_accel_max * elapsed;
+    s.linear = clampf(s.linear, m->last_linear - dv, m->last_linear + dv);
+    s.angular = clampf(s.angular, m->last_angular - dw, m->last_angular + dw);
+    m->last_linear = s.linear;
+    m->last_angular = s.angular;
+    m->last_command_ms = now_ms;
+    return s;
+}

@@ -65,9 +65,9 @@ TEST(Scenario, StraightRunOdometryMatchesGroundTruth)
     r.command("stop");
     r.run_ms(800);
     ASSERT_GT(r.x, 1.0) << r.uart;
-    EXPECT_NEAR(r.app.odo.x_m, r.x, 0.002 * r.x + 1e-3);
-    EXPECT_NEAR(r.app.odo.y_m, r.y, 2e-3);
-    EXPECT_NEAR(r.app.odo.theta_rad, r.theta, 2e-3);
+    EXPECT_NEAR(odometry_x(&r.app.odo), r.x, 0.002 * r.x + 1e-3);
+    EXPECT_NEAR(odometry_y(&r.app.odo), r.y, 2e-3);
+    EXPECT_NEAR(odometry_theta(&r.app.odo), r.theta, 2e-3);
     EXPECT_FALSE(r.app.odo.divergence);
 }
 
@@ -87,9 +87,9 @@ TEST(Scenario, PivotWithGyroBiasKeepsHeading)
     r.command("stop");
     r.run_ms(1000);
     ASSERT_GT(std::fabs(r.theta), 1.0);
-    const double err = std::remainder(r.app.odo.theta_rad - r.theta, 2 * kPi);
+    const double err = std::remainder(odometry_theta(&r.app.odo) - r.theta, 2 * kPi);
     EXPECT_NEAR(err, 0.0, 0.01) << "heading error in rad";
-    EXPECT_NEAR(r.app.odo.x_m, r.x, 0.005);
+    EXPECT_NEAR(odometry_x(&r.app.odo), r.x, 0.005);
 }
 
 TEST(Scenario, LeaseExpiryStopsTheMotors)
@@ -148,8 +148,8 @@ TEST(Scenario, MissingImuIsReportedAndEncodersTakeTheHeading)
     r.command("spd l 40 230");
     r.command("spd r 80 230");
     r.run_ms(3000);
-    EXPECT_NEAR(r.app.odo.theta_rad, r.theta, 0.01);
-    EXPECT_NEAR(r.app.odo.x_m, r.x, 0.01);
+    EXPECT_NEAR(odometry_theta(&r.app.odo), r.theta, 0.01);
+    EXPECT_NEAR(odometry_x(&r.app.odo), r.x, 0.01);
 }
 
 TEST(Scenario, ImuLostDuringARunFallsBackWithoutAJump)
@@ -167,7 +167,7 @@ TEST(Scenario, ImuLostDuringARunFallsBackWithoutAJump)
     r.run_ms(1500);
     EXPECT_FALSE(r.app.imu_ok);
     EXPECT_NE(r.uart.find("IMU lost"), std::string::npos);
-    EXPECT_NEAR(r.app.odo.theta_rad, r.theta, 0.02);
+    EXPECT_NEAR(odometry_theta(&r.app.odo), r.theta, 0.02);
 }
 
 TEST(Scenario, CasterSlipRaisesTheDivergenceFlag)
@@ -183,7 +183,7 @@ TEST(Scenario, CasterSlipRaisesTheDivergenceFlag)
     r.run_ms(6000);
     EXPECT_TRUE(r.app.odo.divergence);
     // The gyro heading stays right.
-    EXPECT_NEAR(r.app.odo.theta_rad, r.theta, 0.005);
+    EXPECT_NEAR(odometry_theta(&r.app.odo), r.theta, 0.005);
 }
 
 TEST(Scenario, IndexPulsesValidateBothEncoders)
@@ -220,9 +220,9 @@ TEST(Scenario, WiringConfigurationMatchesTheRobot)
     r.command("spd l 60 230");
     r.command("spd r 90 230");
     r.run_ms(2000);
-    EXPECT_NEAR(r.app.odo.x_m, r.x, 0.005);
-    EXPECT_NEAR(r.app.odo.y_m, r.y, 0.005);
-    EXPECT_NEAR(r.app.odo.theta_rad, r.theta, 0.005);
+    EXPECT_NEAR(odometry_x(&r.app.odo), r.x, 0.005);
+    EXPECT_NEAR(odometry_y(&r.app.odo), r.y, 0.005);
+    EXPECT_NEAR(odometry_theta(&r.app.odo), r.theta, 0.005);
 }
 
 TEST(Scenario, ConsoleErrorsAreReported)
@@ -234,7 +234,7 @@ TEST(Scenario, ConsoleErrorsAreReported)
     r.command("frobnicate");
     EXPECT_NE(r.uart.find("unknown command"), std::string::npos);
     r.command("status");
-    EXPECT_NE(r.uart.find("pose x="), std::string::npos);
+    EXPECT_NE(r.uart.find("table x="), std::string::npos);
 }
 
 TEST(Scenario, GyroRecalibrationRefusedWhileMoving)
@@ -306,5 +306,5 @@ TEST(Scenario, SelftestCanBeRerunFromTheConsole)
     r.command("help");
     EXPECT_NE(r.uart.find("spd <l|r|all>"), std::string::npos);
     r.command("zero");
-    EXPECT_FLOAT_EQ(r.app.odo.x_m, 0.0f);
+    EXPECT_FLOAT_EQ(odometry_x(&r.app.odo), 0.0f);
 }

@@ -47,6 +47,31 @@ TEST(Cli, LeaseBounds)
     EXPECT_EQ(cli_parse("lease 20000").kind, CLI_ERROR);
 }
 
+TEST(Cli, MotionCommands)
+{
+    auto c = cli_parse("goto 1.2 -0.6 90");
+    EXPECT_EQ(c.kind, CLI_GOTO);
+    EXPECT_FLOAT_EQ(c.arg[0], 1.2f);
+    EXPECT_FLOAT_EQ(c.arg[1], -0.6f);
+    EXPECT_FLOAT_EQ(c.arg[2], 90.0f);
+    c = cli_parse("pose 0.25 0.25 -45.5");
+    EXPECT_EQ(c.kind, CLI_POSE);
+    EXPECT_FLOAT_EQ(c.arg[2], -45.5f);
+    c = cli_parse("rot -180");
+    EXPECT_EQ(c.kind, CLI_ROTATE);
+    EXPECT_FLOAT_EQ(c.arg[0], -180.0f);
+    c = cli_parse("tr -0.35");
+    EXPECT_EQ(c.kind, CLI_TRANSLATE);
+    EXPECT_FLOAT_EQ(c.arg[0], -0.35f);
+    EXPECT_EQ(cli_parse("goto 1 2").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("goto 1 2 x").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("goto 9 0 0").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("pose nan 0 0").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("rot 1000").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("tr 3.5").kind, CLI_ERROR);
+    EXPECT_EQ(cli_parse("tr 0.1m").kind, CLI_ERROR);
+}
+
 TEST(Cli, UnknownAndTooLong)
 {
     EXPECT_EQ(cli_parse("reboot").kind, CLI_ERROR);

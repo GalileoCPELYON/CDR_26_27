@@ -90,10 +90,11 @@ void SimRobot::run_ms(uint32_t ms)
         }
         const double w_l = mks.servos[0].rpm / 60.0 * 2 * kPi;
         const double w_r = -mks.servos[1].rpm / 60.0 * 2 * kPi;
-        const double v_l = w_l * geo.drive_wheel_radius_m;
-        const double v_r = w_r * geo.drive_wheel_radius_m;
-        const double v = 0.5 * (v_l + v_r);
-        const double w = (v_r - v_l) / geo.drive_separation_m;
+        const double radius = geo.drive_wheel_radius_m * drive_radius_scale;
+        const double v_l = w_l * radius;
+        const double v_r = w_r * radius;
+        const double v = blocked ? 0.0 : 0.5 * (v_l + v_r);
+        const double w = blocked ? 0.0 : (v_r - v_l) / geo.drive_separation_m;
 
         // Ground truth (exact arc integration).
         const double mid = theta + 0.5 * w * dt;
@@ -130,7 +131,7 @@ void SimRobot::run_ms(uint32_t ms)
             }
         }
 
-        mpu.gyro_dps = {0.0, 0.0, w * 180.0 / kPi + gyro_bias_dps};
+        mpu.gyro_dps = {0.0, 0.0, w * (1.0 + gyro_scale) * 180.0 / kPi + gyro_bias_dps};
         app_tick(&app, now_ms, enc_raw[0], enc_raw[1]);
     }
 }

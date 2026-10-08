@@ -38,6 +38,9 @@ public:
     double vbat_v = 24.0;
     double vdda_v = 3.29;
     double left_slip = 0.0;          // fraction of the left caster travel lost
+    double gyro_scale = 0.0;         // sensitivity error of the simulated MPU6050
+    double drive_radius_scale = 1.0; // real drive wheel radius / robot.yaml's
+    bool blocked = false;            // pushing against a wall: wheels slip, robot stays
     // Wiring as on the robot: which counter the left caster drives and the
     // direction each one counts when the robot moves forward.
     int left_counter = 1;

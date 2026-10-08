@@ -119,6 +119,8 @@ sym-lib-table-bak
 #  Éditeurs / IDE
 # --------------------------------------------------------------------------
 .vscode/
+# Shared project config: tasks, presets and debug launch of the firmware.
+!software/firmware/motors_g473/.vscode/
 .idea/
 *.swp
 *.swo

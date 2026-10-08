@@ -1,0 +1,55 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "fw: build",
+      "type": "shell",
+      "command": "cmake --preset fw-debug && cmake --build --preset fw-debug",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "tests: unit + scenarios",
+      "type": "shell",
+      "command": "cmake --preset host && cmake --build --preset host && ctest --preset host",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "tests: ASan + UBSan",
+      "type": "shell",
+      "command": "cmake --preset host-asan && cmake --build --preset host-asan && ctest --preset host-asan",
+      "group": "test",
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "tests: coverage",
+      "type": "shell",
+      "command": "cmake --preset host-coverage && cmake --build --preset host-coverage && ctest --preset host-coverage && gcovr -r . --filter lib/core/src build/cov --print-summary --html-details build/cov/coverage.html",
+      "group": "test",
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "renode: firmware tests",
+      "type": "shell",
+      "command": "python3 renode/run_renode_tests.py --renode ${config:motors.renode}",
+      "dependsOn": "fw: build",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "flash: ST-LINK (SWD)",
+      "type": "shell",
+      "command": "STM32_Programmer_CLI -c port=SWD mode=UR -w build/fw/app/motors_g473.elf -v -rst",
+      "dependsOn": "fw: build",
+      "problemMatcher": []
+    },
+    {
+      "label": "flash: USB DFU (BOOT)",
+      "type": "shell",
+      "command": "STM32_Programmer_CLI -c port=usb1 -w build/fw/app/motors_g473.hex -v -go",
+      "dependsOn": "fw: build",
+      "problemMatcher": []
+    }
+  ]
+}

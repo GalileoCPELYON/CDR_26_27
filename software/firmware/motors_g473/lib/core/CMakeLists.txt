@@ -4,11 +4,13 @@ add_library(core STATIC
     src/can_timing.c
     src/cli.c
     src/diag.c
+    src/drive.c
     src/encoder.c
     src/i2c_timing.c
     src/lease.c
     src/mks_client.c
     src/mks_servo42d.c
+    src/motion.c
     src/mpu6050.c
     src/odometry.c
     src/selftest.c

@@ -287,7 +287,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
 | Détection des PAMI adverses | Le LiDAR haut voit les mâts des robots principaux ; aucun moyen complémentaire validé pour les PAMI bas | Avant homologation |
-| Firmware et e-stop matériel | Carte moteurs : bring-up + cœur testé (PC et Renode), jamais exécuté sur une vraie carte ; PID, EKF, catalogue CAN, autres cartes et e-stop non implémentés | Phase 4 |
+| Firmware et e-stop matériel | Carte moteurs : bring-up, EKF, mouvement 3 temps et boucle de vitesse testés sur PC et sous Renode, jamais exécutés sur une vraie carte ; réglages provisoires ; recalage, enveloppe table, catalogue CAN, autres cartes et e-stop non implémentés | Phase 4 |
 
 Les anciens scaffolds générés et vides ont été retirés : ils ne gonflent pas
 artificiellement un build vert avant de contenir une vraie implémentation. Aucun
