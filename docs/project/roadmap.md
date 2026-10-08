@@ -64,6 +64,16 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - `galileo_hal_can` : backend SocketCAN implémentant `MotionBackend` et
   `Mechanisms` sous le même `galileo_hal_core` (ADR-034) ; le contrat n'est
   pas réécrit.
+- **Firmware dans la simulation** (à décider par ADR) : `lib/core` de la carte
+  moteurs compilé pour le PC, avec un BSP simulé branché sur Gazebo (roues
+  motrices commandées, roues folles et gyro lus), et le bus robot exposé sur un
+  CAN virtuel (`vcan`). `galileo_hal_can` le pilote comme la vraie carte : le
+  catalogue CAN, le pont, le mouvement trois temps et l'EKF sont testés
+  ensemble avant la fabrication, et `galileo_hal_contract_tests` vérifie que le
+  firmware et `galileo_hal_sim` tiennent le même contrat. S'ajoute à
+  `galileo_hal_sim` sans le remplacer ; Renode reste le banc du binaire ARM et
+  du BSP réel. Actionneurs et tirette encore émulés tant que les cartes G0B1
+  n'ont pas de firmware.
 - *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
 - Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `software/tools/`).
 - Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.
