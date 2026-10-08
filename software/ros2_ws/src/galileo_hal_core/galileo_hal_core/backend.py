@@ -20,7 +20,7 @@ stop, deadlines, public pose, status) is served once by ``HalNode``. A backend
 only stands for the motor board: it estimates the pose, carries out one motion
 at a time, and stops the moment it is no longer allowed to drive (ADR-015).
 In simulation that board is emulated over Gazebo; on the robot it is the
-STM32G474 behind SocketCAN. What crosses this boundary is therefore what the
+STM32G473 behind SocketCAN. What crosses this boundary is therefore what the
 CAN catalog will have to carry, and nothing more (ADR-034).
 """
 

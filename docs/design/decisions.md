@@ -1232,7 +1232,7 @@ implémentation, une seule » interdit.
 **Alternatives rejetées.**
 - *Écrire `galileo_hal_can` en copiant `HalSim`* : rapide, puis deux contrats.
 - *Une frontière au niveau vitesse (`cmd_vel` privé)* : contredit ADR-015,
-  le PID trois temps et la détection de blocage vivent sur le G474.
+  le PID trois temps et la détection de blocage vivent sur le G473.
 - *Mettre tout l'accostage dans le cœur* : le profil appartient à la carte
   (ADR-018) ; le cœur ne vérifie que ce que la table configure (zone
   d'accostage, dégagement de rotation).
@@ -1853,7 +1853,7 @@ une empreinte dynamique, que RViz affiche telle quelle.
   bord). `MotionBackend` expose `nominal_limits` et reçoit
   `begin(motion, limits)` : le profil de la carte abaissé aux plafonds, jamais
   élevé (ADR-018 tient : le profil reste au firmware, le Pi ne pose que des
-  plafonds). La carte simulée plafonne son contrôleur ; le G474 devra faire
+  plafonds). La carte simulée plafonne son contrôleur ; le G473 devra faire
   de même.
 - **Un mouvement, un profil.** Les pompes ne basculent qu'à l'arrêt : une
   pompe attend au plus 0,5 s que la base s'arrête, puis est refusée. Une
@@ -1883,7 +1883,7 @@ prouve que les plafonds sont tenus, pas qu'ils suffisent ; les valeurs se
 mesurent sur le vrai préhenseur, en freinant de plus en plus fort jusqu'au
 glissement d'une pile de trois. En simulation, un arrêt sur retrait de
 permission reste celui de Gazebo (2 m/s²) ; le freinage plafonné est une
-exigence du G474. La vérification des lieux chargés ne suit pas l'arbre :
+exigence du G473. La vérification des lieux chargés ne suit pas l'arbre :
 elle suppose qu'on arrive chargé sur un mur ou une tour, et à vide ailleurs ;
 la rotation finale n'est jugée qu'à l'exécution, et l'éditeur ne la signale
 pas encore.

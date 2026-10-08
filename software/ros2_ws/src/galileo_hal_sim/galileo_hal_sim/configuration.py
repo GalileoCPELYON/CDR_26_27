@@ -46,7 +46,7 @@ FLOAT_PARAMETERS = (
 
 @dataclass(frozen=True)
 class SimConfiguration:
-    """What the G474 firmware will own on the robot, emulated here."""
+    """What the G473 firmware will own on the robot, emulated here."""
 
     error_model: OdometryErrorModel
     controller: ControllerConfig

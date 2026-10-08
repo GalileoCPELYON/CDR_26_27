@@ -67,7 +67,7 @@ SOURCE_RESET_JUMP = 0.5
 
 class SimBackend(MotionBackend):
     """
-    Stand in for the G474: drifting odometry, three-phase motion and docking.
+    Stand in for the G473: drifting odometry, three-phase motion and docking.
 
     Ground truth arrives on the private ``sim/odom_raw`` and is never
     republished (ADR-019); velocities leave on the private ``sim/cmd_vel_raw``

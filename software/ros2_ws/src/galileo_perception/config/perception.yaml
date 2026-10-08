@@ -2,7 +2,7 @@
   ros__parameters:
     # Distance d'arrêt devant la face qui avance, à la vitesse v :
     # base_distance + v × reaction_time + v² / (2 × deceleration).
-    # PROVISOIRE : à mesurer sur le robot réel (freinage du G474, latence du
+    # PROVISOIRE : à mesurer sur le robot réel (freinage du G473, latence du
     # pilote LiDAR). À 0,4 m/s, cela laisse 0,27 m.
     guard:
       base_distance: 0.10

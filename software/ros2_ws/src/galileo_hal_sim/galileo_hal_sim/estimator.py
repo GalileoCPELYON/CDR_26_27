@@ -42,7 +42,7 @@ def declared_map_from_odom(pose: Pose, odom_from_base: Pose) -> Pose:
 
 class SimEstimator:
     """
-    Hold what the G474 will: continuous estimate, correction, revision, envelope.
+    Hold what the G473 will: continuous estimate, correction, revision, envelope.
 
     The whole table correction lives in ``map_from_odom``. It starts as the
     configured starting pose and only ever moves through a wall contact or a

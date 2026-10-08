@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Pure motion machine the simulation backend runs in place of the G474 firmware."""
+"""Pure motion machine the simulation backend runs in place of the G473 firmware."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ def nominal_limits(config: ControllerConfig) -> MotionLimits:
 
 
 def capped(config: ControllerConfig, limits: MotionLimits) -> ControllerConfig:
-    """Return ``config`` lowered to ``limits``, as the G474 caps its profile (ADR-047)."""
+    """Return ``config`` lowered to ``limits``, as the G473 caps its profile (ADR-047)."""
     w_max = min(config.w_max, limits.angular_speed)
     return replace(
         config,
