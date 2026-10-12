@@ -66,14 +66,14 @@ Pourquoi G473 (vs ancien ESP32/F446) : 3 FDCAN, accélérateurs **CORDIC/FMAC**,
 - **CAN classique** aujourd'hui ; matériel **FDCAN-ready** (G4/G0).
 - La carte moteurs porte un **second bus, privé**, vers les deux MKS SERVO42D : il ne transite pas par le Pi et ne fait pas partie du catalogue `software/firmware/can_catalog/`.
 - **Attention bus mixte** : classique et FD ne cohabitent pas. Pour passer au FD : **tous** les nœuds FDCAN (Pi compris). Sinon, configurer les G4/G0 en mode classique.
-- Les cartes parlent un **catalogue de trames** défini dans `software/firmware/can_catalog/` (cf. [`can-catalog.md`](can-catalog.md)) — **pas** de micro-ROS sur les MCU.
+- Les cartes parlent un **catalogue de trames** défini dans `galileo_can_catalog/config/catalog.yaml` (cf. [`can-catalog.md`](can-catalog.md), ADR-048) — **pas** de micro-ROS sur les MCU.
 
 ## Firmware
 
 - Projets STM32 dans `software/firmware/` (hors colcon), un par carte.
-- Carte moteurs : `software/firmware/motors_g473/` — pilotes, self-test, client MKS, lease, EKF au cap gyro, mouvement en trois temps et boucle de vitesse (ADR-046), commandés pour l'instant depuis la console ; recalage, enveloppe table et catalogue CAN pas encore écrits. Construction, tests et premier allumage : son `README.md`.
+- Carte moteurs : `software/firmware/motors_g473/` — pilotes, self-test, client MKS, lease, EKF au cap gyro, mouvement en trois temps et boucle de vitesse (ADR-046), commandés pour l'instant depuis la console ; recalage et enveloppe table pas encore écrits, catalogue CAN (ADR-048) pas encore branché. Construction, tests et premier allumage : son `README.md`.
 - La carte moteurs exécute en local : consignes aux MKS SERVO42D (bus CAN privé FDCAN2), lecture quadrature, **PID 3 temps**, **EKF** (pose corrigée en repère table). Pendant la translation de `GoToPose`, elle corrige le cap vers la cible à partir de la pose courante et applique des limites d'accélération et de freinage calibrées. Elle ne dialogue avec le Pi qu'en « objectif / pose / atteint / bloqué ».
-- **Source unique** du protocole : `software/firmware/can_catalog/` → génère structs firmware **et** mapping du pont (`galileo_hal_can`).
+- **Source unique** du protocole : `galileo_can_catalog/config/catalog.yaml` → codec C généré pour les firmwares **et** codec Python du pont (`galileo_hal_can`).
 
 ## Sécurité / homologation (à intégrer tôt)
 

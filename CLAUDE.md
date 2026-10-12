@@ -21,8 +21,10 @@
 - `galileo_match` sert le cycle de match (ADR-029) ; `galileo_strategy` joue un
   arbre BehaviorTree.CPP par thème pendant le match (ADR-030) ;
   `galileo_perception` arrête le robot devant un adversaire (ADR-038) ;
-  `galileo_game` tient la table crue par le robot (ADR-042). Le
-  paquet CAN n'est pas encore créé.
+  `galileo_game` tient la table crue par le robot (ADR-042).
+  `galileo_can_catalog` définit le protocole CAN de la carte moteurs (ADR-048) et
+  `galileo_hal_can` le sert côté Pi (ADR-049), testé contre une fausse carte : le
+  firmware ne parle pas encore le catalogue.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
@@ -78,6 +80,8 @@
 | ADR-043 | Robot conforme au règlement général (`robot.yaml` v3, section `rules` vérifiée au chargement) : châssis 350 mm, BAU à 375 mm, **mât de balise** 80 mm à 430 mm ; **LiDAR dans une fente du mât, plan à 380 mm** (au-dessus des piles de 330 mm) ; il ne voit que les mâts adverses, la perception garde `opponent_reach` pour leur corps. |
 | ADR-044 | **Préhenseur** : plaque avant sur ascenseur (`lift`, 20 mm), **6 ventouses en 3 rangées de 2**, une par pierre d'une pile ; un circuit pompe + vanne par rangée (kit robot-maker 605, boucle ouverte) ; la plaque est la face de contact (empreinte 250 × 300 mm) ; prend une carrière entière = un **mur** ; approche bornée `NavigateTranslate.contact` ; thème `walls` (remplace `towers`) ; prise physique Gazebo par le système `galileo_simulation::Suction`. |
 | ADR-047 | **Charge portée** : le HAL déduit des pompes (une rangée allumée ou qui relâche = porte) l'**empreinte** et les **plafonds d'allure**, publiés ensemble sur `robot/load` (`LoadState`, + `robot/footprint` pour RViz) ; source unique `galileo_config.body` ; admission au rayon courant, `begin(motion, limits)`, recalage refusé en charge ; pompes basculées **à l'arrêt** seulement ; navigation, perception, écran et éditeur suivent ; lieux `at:` d'un mur/tour vérifiés chargés. |
+| ADR-048 | **Catalogue CAN** : source unique `galileo_can_catalog/config/catalog.yaml` ; le Pi le lit à l'exécution, les firmwares compilent un codec C **généré** au build (jamais commité) ; ID = classe<<8 \| nœud<<4 \| index ; limites arrondies vers le bas, bornes d'erreur vers le haut ; **zéro réservé** (énumérations, `txn`, `req`…) ; **empreinte CRC-32** échangée à `link_open` (catalogues différents → pas de mouvement) ; mouvement = `motion_caps` + cible joints par `txn`, `drive_grant` = droit de rouler à **durée** relative ; estimation = 4 trames de même `stamp_ms` + `correction`. v0 : carte moteurs, sans recalage. |
+| ADR-049 | **Backend CAN** `galileo_hal_can` : SocketCAN par la **bibliothèque standard** (pas de python-can) ; couches transport / board (protocole, sans ROS) / backend ; **le HAL refuse de démarrer** si la carte ne répond pas, tourne un autre catalogue ou refuse la pose de départ ; profil et tolérances **lus sur la carte** ; nouveau `boot_id` → défaut à redémarrage ; `Recalibrate` refusé tant que le catalogue n'a pas ses trames. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -101,9 +105,10 @@
     │   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
     │   ├── galileo_description/    # URDF/xacro + meshes
     │   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
-    │   ├── galileo_hal_can/        # futur backend SocketCAN (réel)┐ cartes seulement
+    │   ├── galileo_hal_can/        # backend SocketCAN (réel)      ┐ cartes seulement
     │   ├── galileo_hal_sim/        # backend Gazebo (sim)          ┘ un seul actif
     │   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
+    │   ├── galileo_can_catalog/    # catalogue CAN : source unique du protocole Pi↔cartes
     │   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
     │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
     │   ├── galileo_navigation/     # pose cible → waypoints
@@ -118,8 +123,7 @@
     │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
     │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
     ├── firmware/                   # projets STM32 (hors colcon)
-    │   ├── motors_g473/  actuators_g0b1/  match_io_g0b1/
-    │   └── can_catalog/            # source unique → génère structs firmware + mapping pont
+    │   └── motors_g473/  actuators_g0b1/  match_io_g0b1/   # codec CAN à générer au build (ADR-048)
     └── tools/                      # docker, sim, futurs route_editor + calibration odo/gyro
 ```
 

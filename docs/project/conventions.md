@@ -19,7 +19,7 @@ refuser de les contourner sans discussion explicite.
   jamais recopiées dans un launch ou un test.
 - Les gains et timings du contrôleur simulé restent dans `hal_sim.yaml` : ils ne
   sont ni la configuration mécanique, ni les gains du PID réel sur STM32.
-- **Protocole CAN** → un seul fichier source (`software/firmware/can_catalog/`) générant firmware + pont.
+- **Protocole CAN** → un seul fichier source (`galileo_can_catalog/config/catalog.yaml`), lu par le pont et compilé dans les firmwares (ADR-048).
 - Les topics `/sim/*` sont privés au backend simulation. Aucun paquet métier ne
   doit les consommer ; le remplacement réel reste limité au HAL.
 

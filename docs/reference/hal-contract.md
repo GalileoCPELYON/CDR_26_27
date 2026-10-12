@@ -327,7 +327,9 @@ et `Mechanisms` (carte actionneurs), définis dans
 
 Tout le reste (propriété, permissions, e-stop, fraîcheur, échéances, statut,
 verdicts des actionneurs) appartient au cœur et n'est jamais réécrit par un
-backend.
+backend. `galileo_hal_can` implémente `MotionBackend` sur le catalogue CAN
+(ADR-049) ; il refuse `Recalibrate` tant que le catalogue n'en a pas les
+trames, et n'a pas encore de `Mechanisms`.
 Les exigences de protocole et les extensions futures sont dans le
 [catalogue CAN](can-catalog.md) et la [roadmap](../project/roadmap.md).
 `SetLeds` est généré mais non servi ; le bringup robot échoue explicitement tant que CAN et firmware

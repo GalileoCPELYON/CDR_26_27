@@ -1,96 +1,143 @@
-# Catalogue CAN (principe + gabarit)
+# Catalogue CAN
 
-> **Statut : gabarit.** Les IDs et layouts exacts seront définis avec l'électronique. Ce document fige le **principe** et donne une trame de départ.
+Le catalogue CAN est **le HAL au niveau fil** : la liste des trames que le Pi
+et les cartes s'échangent, et la façon de lire chacune. Décision et
+alternatives : ADR-048.
 
-> **Important POC :** aucun tableau ci-dessous n'est un protocole implémentable
-> ou figé. La conception fil est différée à la Phase 4 ; le bringup robot reste
-> indisponible jusque-là.
+> **Statut : v0, carte moteurs seulement.** Le catalogue est écrit, vérifié et
+> testé ; `galileo_hal_can` le sert côté Pi (ADR-049), mais le firmware ne le
+> parle pas encore. Le recalage, les cartes actionneurs et match I/O restent à
+> ajouter (voir [Hors v0](#hors-v0)).
 
-## Principe : une source unique
+## Une source, deux codecs
 
-Le catalogue CAN est **le HAL au niveau fil**. Pour éviter la dérive entre firmware et pont (un défaut classique), on le décrit dans **un seul fichier** (`software/firmware/can_catalog/`, au format DBC ou YAML) qui **génère** :
-- les structs/parseurs côté **firmware** (G473, G0B1) ;
-- le **mapping** côté pont `galileo_hal_can` (trame CAN ↔ action/topic ROS2).
+L'unique définition est
+[`galileo_can_catalog/config/catalog.yaml`](../../software/ros2_ws/src/galileo_can_catalog/config/catalog.yaml).
+Chaque trame y porte son nœud, sa classe, ses champs (type, échelle, unité,
+arrondi) et la description de sa sémantique. Pour changer une trame, on
+modifie ce fichier et rien d'autre.
 
-Ainsi, modifier une trame = modifier un seul endroit. C'est ce qui restitue l'avantage « source unique de vérité » qu'aurait offert micro-ROS (cf. [`design/decisions.md`](../design/decisions.md), ADR-001).
+| Côté | Comment il obtient le protocole |
+|---|---|
+| Pi (`galileo_hal_can`, outils) | `galileo_can_catalog` charge et vérifie le YAML, puis encode et décode à l'exécution : `load_catalog().message('drive_grant').encode({...})`, `catalog.decode(can_id, data)` |
+| Firmwares STM32 | La compilation lance `can_catalog generate-c <dossier>`, qui écrit `can_catalog.h` et `can_catalog.c` (jamais commités) : une struct, un `encode` et un `decode` par trame |
 
-## Contraintes CAN classique (8 octets)
+Les deux codecs quantifient avec la même arithmétique. Un test de la CI compile
+le C généré avec les options du firmware (`-Wconversion -Wdouble-promotion
+-Werror`) et vérifie qu'il produit et lit les mêmes octets que Python, et qu'il
+refuse les mêmes trames.
 
-- Charge utile **8 octets/trame**. Les valeurs multi-octets (pose) s'encodent en **fixed-point compact** : ex. position en **mm (int16)** et cap en **milliradians (int16)** → une pose (x, y, θ) tient dans ~6 octets, soit **une seule trame**.
-- Prévoir l'**arbitrage** : IDs faibles = priorité haute. Donner les IDs prioritaires aux messages critiques (e-stop, commande/état moteur).
-- FDCAN-ready : si passage au FD, les mêmes signaux tiennent dans des trames plus grandes sans refonte (cf. note bus mixte dans `hardware.md`).
+Pour ajouter le codec à un firmware, on fait comme pour `robot_params.h` : une
+commande CMake lance le générateur avec le catalogue du dépôt, par exemple
+`python3 -m galileo_can_catalog.cli --catalog <dépôt>/software/ros2_ws/src/galileo_can_catalog/config/catalog.yaml generate-c <build>/generated`,
+avec `PYTHONPATH` pointé sur `software/ros2_ws/src/galileo_can_catalog`. Seul
+PyYAML est requis.
 
-## Gabarit (à compléter)
+Outil en ligne de commande :
 
-| ID (hex) | Émetteur | Récepteur | Nom | Charge utile | Périodicité |
-|---|---|---|---|---|---|
-| `0x010` | Pont (Pi) | Moteurs | `CMD_ESTOP` | flags (1 o) | sur event |
-| `0x020` | Pont (Pi) | Moteurs | `CMD_GOTO` | x int16 mm, y int16 mm, θ int16 mrad | sur event |
-| `0x021` | Pont (Pi) | Moteurs | `CMD_ROTATE` / `CMD_TRANSLATE` | val int32 | sur event |
-| `0x022` | Pont (Pi) | Moteurs | `CMD_RECAL` | wall (1 o), speed | sur event |
-| `0x030` | Moteurs | Pont (Pi) | `STATE_ODOM` | pose locale continue x, y, θ | ~50–100 Hz |
-| `0x032` | Moteurs | Pont (Pi) | `STATE_MAP_CORRECTION` | correction table ou pose corrigée | sur changement + périodique |
-| `0x031` | Moteurs | Pont (Pi) | `STATE_MOTION` | phase (1 o), flags atteint/bloqué | sur changement |
-| `0x040` | Pont (Pi) | Actionneurs | `CMD_ACTUATOR` | id (2 o), value (4 o) | sur event |
-| `0x050` | Match I/O | Pont (Pi) | `STATE_TIRETTE` | état (1 o) | sur changement + 1 Hz |
-| `0x052` | Pont (Pi) | Match I/O | `CMD_LEDS` | pattern (1 o) | sur event |
+```sh
+ros2 run galileo_can_catalog can_catalog list              # toutes les trames, par identifiant
+candump can0 | ros2 run galileo_can_catalog can_catalog decode   # une capture, décodée
+```
 
-> La couleur n'a pas d'interrupteur : `galileo_match` en est la seule autorité,
-> réglée depuis l'écran (ADR-029).
+## Règles du fil
 
-> Ces IDs/noms sont **indicatifs**. À arbitrer avec l'électronique, puis à figer dans le fichier source unique et à régénérer firmware + pont.
+Le chargement refuse un fichier qui enfreint l'une de ces règles :
+
+- **CAN classique**, identifiants 11 bits, 8 octets de données au plus,
+  little-endian, champs alignés sur l'octet (`u8`, `i8`, `u16`, `i16`, `u32`,
+  `i32`, `bool`, `enum`, `flags8`, `flags16`).
+- **Identifiant = classe << 8 | nœud << 4 | index.** L'identifiant le plus bas
+  gagne l'arbitrage. La classe donne donc la même priorité aux mêmes rôles sur
+  toutes les cartes :
+
+  | Classe | Code | Émetteur | Rôle |
+  |---|---|---|---|
+  | `grant` | 0 | Pi | droit de rouler |
+  | `command` | 1 | Pi | ordres et ouverture du lien |
+  | `reply` | 2 | carte | réponses et statut de mouvement |
+  | `state` | 3 | carte | estimation de pose |
+  | `heartbeat` | 6 | carte | vie, identité, profil, santé |
+
+  Nœuds : `motors` = 1. Le nœud 0 est réservé à une diffusion future vers
+  toutes les cartes, et `0x7F0`-`0x7FF` aux trames de diagnostic de bring-up.
+- **Valeur physique = entier × échelle**, arrondie comme le déclare le champ :
+  `nearest` par défaut, ex æquo loin de zéro. Une **limite** arrondit `down`
+  (plafonds, durée du droit de rouler, profil) et une **borne d'erreur**
+  arrondit `up` (enveloppes, sigma) : la quantification ne relève jamais une
+  limite et ne resserre jamais une incertitude. Une valeur hors plage ou non
+  finie est refusée, jamais écrêtée.
+- **Zéro réservé** dans chaque énumération (`unknown`) et dans chaque champ
+  `nonzero` (`txn`, `req`, `nonce`, `boot_id`). L'émetteur ne l'écrit jamais
+  et le récepteur refuse la trame : une charge utile à zéro ne se lit jamais
+  comme un verdict ou un identifiant (ADR-023). Une valeur d'énumération non
+  déclarée, un `bool` différent de 0 et 1, un bit de drapeau non déclaré et
+  une longueur inattendue sont refusés de même.
+- **Trames jointes** (`completes`) : quand une commande ne tient pas dans
+  8 octets, sa première trame porte la même clé et un identifiant plus bas.
+- **Empreinte.** Un CRC-32 du contenu fil (pas des descriptions) identifie le
+  catalogue : `CC_FINGERPRINT` en C, `catalog.fingerprint` en Python.
 
 ## Ce que la frontière backend impose
 
-`galileo_hal_can` implémentera `MotionBackend` et `Mechanisms` de
-`galileo_hal_core` (ADR-034, tableau dans le [contrat HAL](hal-contract.md#frontière-matérielle)).
-Chaque ligne de ce tableau doit avoir ses trames : estimation cohérente et
-révisée, lancement d'un mouvement et son issue, autorisation de rouler avec
-échéance appliquée par le G473, déclaration de pose, cible et mesure
-d'actionneur. Chaque mouvement porte aussi ses plafonds d'allure (vitesses et
-accélérations, freinage compris, ADR-047), que le G473 applique sous son
-propre profil sans jamais l'élever. Le catalogue n'a rien d'autre à transporter pour le contrat ;
-lease, permissions et statut restent sur le Pi.
+`galileo_hal_can` implémente `MotionBackend` de `galileo_hal_core`
+(ADR-034, ADR-049). Chaque élément de la frontière a ses trames :
 
-## Robustesse
+| Frontière | Trames |
+|---|---|
+| démarrage du backend | `link_open` → `link_ack`, puis `motors_identity` et `motors_profile` |
+| `estimate()` | `estimate_pose`, `estimate_twist`, `estimate_bounds`, `estimate_sigma` (même `stamp_ms`), plus `correction` de la révision portée par `estimate_twist` |
+| `nominal_limits`, `distance_tolerance`, `angle_tolerance` | `motors_profile`, envoyé par la carte |
+| `begin(motion, limits)` | `motion_caps` puis `motion_goto`, `motion_rotate` ou `motion_translate`, même `txn` |
+| `step()` | `motion_status` du `txn` : `running` (phase, restes), puis `succeeded`, `blocked`, `stopped`, `rejected` ou `failed`, avec la cause |
+| `grant(session, valid_until, allowed)` | `drive_grant(txn, allowed, duration)` ; `allowed=false` arrête et oublie |
+| `declare_pose(pose, bounds)` | `pose_bounds` puis `pose_declare`, même `req` → `pose_declared(revision)` |
+| défauts et santé | `motors_heartbeat` (vie, `boot_id`, moteurs, IMU), `motors_health` (autotest, batterie) |
 
-- **Heartbeat** par carte (trame périodique) → le pont/watchdog détecte une carte muette.
-- **Démarrage selon criticité** : carte moteurs, chaîne d'e-stop et watchdog sont
-  obligatoires et bloquent l'activation s'ils manquent. Une carte optionnelle
-  (actionneur non utilisé par la stratégie, LEDs) peut dégrader sa fonction sans
-  empêcher le démarrage.
-- Watchdog commande moteur (arrêt si flux interrompu) — à garder.
+La lease, les permissions, l'e-stop logiciel et le statut restent sur le Pi.
 
-Avant de figer ou générer le catalogue Phase 4, ajouter obligatoirement :
+## Exigences de protocole
 
-- identifiant de transaction/goal pour corréler commandes et réponses ;
-- acquittement explicite et politique retry/timeout ;
-- commande d'annulation distincte de l'e-stop ;
-- identifiant de boot/session pour rejeter un état ancien après redémarrage ;
-- version de protocole et négociation de capacités ;
-- corrélation des réponses de services actionneurs/LEDs ;
-- tests encode/decode, doublons, ordre inversé et réponses obsolètes.
+| Exigence | Où elle est tenue |
+|---|---|
+| Version, identifiant de boot, négociation avant d'autoriser les moteurs | Catalogue : empreinte dans `link_open`, refus `catalog_mismatch` ; `boot_id` dans `link_ack` et le heartbeat |
+| Corrélation admission, feedback, résultat | Catalogue : `txn` de `motion_caps` à `motion_status`, `req` de `pose_bounds` à `pose_declared` |
+| Commande répétée sans double effet | Catalogue (sémantique) et firmware : un `txn` ou un `req` déjà reçu est répondu, pas réexécuté |
+| Annulation distincte de l'e-stop | `drive_grant(allowed=false)` ; l'arrêt matériel reste le BAU |
+| Propriété expirante appliquée sur le MCU | `drive_grant.duration`, comptée à la réception ; le firmware arrête seul (lease, ADR-045) |
+| Pose, correction et révision cohérentes | Catalogue : quatre trames de même `stamp_ms` et `correction` envoyée avant ; `galileo_hal_can` assemble |
+| Conversion d'horloge, dates de mesure, wrap | Catalogue : `stamp_ms` (16 bits) et `uptime_ms` (32 bits) en ms carte ; `galileo_hal_can` convertit en temps ROS, jamais l'inverse |
+| Résultat terminal consultable après une perte | Catalogue : `motion_status` répété à 10 Hz |
+| Reconnexion sans replay | `link_open` fait tout oublier à la carte ; `galileo_hal_can` ne renvoie aucun ancien goal |
+| Watchdog et cartes muettes | Heartbeat à 10 Hz ; `galileo_hal_can` déclare la carte perdue |
+| Tests encode/decode, doublons, ordre, obsolescence | Codec : tests du paquet. Doublons, réordonnancement, perte, reboot, silence : tests de `galileo_hal_can` contre une fausse carte. Saturation du bus et firmware : à tester |
 
-## Exigences transactionnelles v0.2 pour la Phase 4
+## Charge du bus
 
-Les nouveaux services ROS sont exécutables en simulation ; les convertir en
-trames reste un travail firmware/Pi à réaliser avant activation matérielle :
+La carte moteurs occupe **7,0 %** du bus à 500 kbit/s, en comptant le pire cas
+de bourrage et en supposant le droit de rouler renouvelé en permanence. Il
+reste donc largement de quoi accueillir les deux autres cartes. Un test garde
+cette charge sous 10 %. La valeur courante est affichée par
+`can_catalog list`.
 
-- négocier version, identifiant de boot, capacités et empreinte de configuration
-  avant d'autoriser les moteurs ; un changement de boot invalide goals et leases ;
-- corréler admission, feedback, annulation et résultat par session + transaction ;
-  dédupliquer une commande répétée sans exécuter deux fois son effet ;
-- associer chaque mouvement à une propriété expirante appliquée **sur le MCU** ;
-  les pertes de Pi, de bus et de renouvellement arrêtent sans dépendre de ROS ;
-- transporter pose, correction et révision comme un état cohérent (assemblage
-  atomique si plusieurs trames), dater à la mesure et détecter pertes/retards ;
-- documenter conversion d'horloge, incertitude de synchronisation, wrap des
-  compteurs et ordre de priorité arrêt/annulation/commande ; ne pas copier un
-  timestamp monotone Python dans une horloge MCU indépendante ;
-- servir `InitializePose` : réinitialiser l'état du G473 sur la pose déclarée
-  (correction et enveloppe, révision incrémentée), refuser pendant un mouvement
-  ou sans la propriété courante, et ne répondre qu'une fois l'état publié ;
-- rendre les résultats terminaux consultables après une réponse perdue ;
-  une reconnexion réconcilie puis reste arrêtée, sans replay automatique ;
-- tester ces propriétés avec pertes, doublons, réordonnancement, reboot et
-  saturation du bus avant de déclarer le backend compatible v0.2.
+- **Attention bus mixte** : CAN classique et FD ne cohabitent pas sur un même
+  bus. Passer au FD imposerait que tous les nœuds soient FDCAN, Pi compris
+  ([matériel](hardware.md)).
+- Le débit de 500 kbit/s est provisoire, comme celui du bus robot du firmware.
+
+## Hors v0
+
+- **Recalage contre un bord.** Il faut d'abord décider, avec le firmware, qui
+  calcule la correction de contact : la carte, à partir d'une géométrie de
+  contact envoyée par le Pi, ou le Pi, à partir d'un arrêt sur blocage
+  rapporté par la carte. Le profil d'accostage sera documenté ici à ce
+  moment-là (ADR-018). D'ici là, `last_contact_*` reste vide côté CAN.
+- **Cartes actionneurs et match I/O** (tirette, LEDs), et un arrêt diffusé
+  à toutes les cartes pour couper les actionneurs à la fin du match. La
+  couleur n'aura pas de trame : `galileo_match` en est la seule autorité,
+  réglée depuis l'écran (ADR-029).
+- **Empreinte de configuration** : vérifier que le firmware a été compilé avec
+  le même `robot.yaml` que le Pi.
+- **Démarrage selon criticité** : la carte moteurs est obligatoire ; une carte
+  réellement optionnelle pourra dégrader sa fonction sans empêcher
+  l'activation.

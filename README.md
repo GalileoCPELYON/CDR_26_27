@@ -231,8 +231,9 @@ jamais de Gazebo :
 ros2 launch galileo_robot_bringup robot.launch.py
 ```
 
-Il échoue volontairement et explicitement tant que le firmware et le HAL CAN ne
-sont pas implémentés et validés.
+Il échoue volontairement et explicitement tant que le firmware ne parle pas le
+catalogue CAN et que la chaîne n'est pas validée sur le robot. Le backend
+`galileo_hal_can` existe (ADR-049) ; ses tests tournent contre une fausse carte.
 
 ## Piloter le robot à la main
 
@@ -328,8 +329,8 @@ force jamais la rotation. Ce mécanisme ne détecte pas les obstacles mobiles.
 Séquence annexe, à lancer pendant les trois minutes de préparation (ou à tout
 moment pour se recaler) : le robot, posé à la main près du coin de table, se
 recale sur deux murs puis se gare au centre de sa salle du trône. Aujourd'hui
-elle ne tourne qu'en simulation ; le bringup robot échoue tant que le HAL CAN
-n'existe pas.
+elle ne tourne qu'en simulation ; le bringup robot échoue tant que le firmware
+ne parle pas le catalogue CAN.
 
 **1. Poser le robot.** Près du coin de table **sud** de sa couleur (jaune :
 coin x = 0, y = 0 ; bleu : coin x = 3 m, y = 0), **face à la table**, à l'œil,

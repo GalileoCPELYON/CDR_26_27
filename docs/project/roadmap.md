@@ -60,10 +60,15 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel
-- `software/firmware/` : firmware G473 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
-- `galileo_hal_can` : backend SocketCAN implémentant `MotionBackend` et
-  `Mechanisms` sous le même `galileo_hal_core` (ADR-034) ; le contrat n'est
-  pas réécrit.
+- `software/firmware/` : firmware G473 (PID 3 temps + EKF + steppers + encodeurs + IMU).
+- **Catalogue CAN — v0 écrit** (ADR-048) : `galileo_can_catalog`, source unique
+  du protocole de la carte moteurs, codec Python et codec C généré. Reste : le
+  brancher dans le firmware à la place des trames de bring-up, y ajouter le
+  recalage, puis les cartes actionneurs et match I/O.
+- **`galileo_hal_can` — carte moteurs écrite** (ADR-049) : backend SocketCAN
+  implémentant `MotionBackend` sous le même `galileo_hal_core` (ADR-034), testé
+  contre une fausse carte qui parle le catalogue. Reste `Mechanisms` et la
+  tirette, avec les cartes G0B1, et le recalage avec ses trames.
 - **Firmware dans la simulation** (à décider par ADR) : `lib/core` de la carte
   moteurs compilé pour le PC, avec un BSP simulé branché sur Gazebo (roues
   motrices commandées, roues folles et gyro lus), et le bus robot exposé sur un

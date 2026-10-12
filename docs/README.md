@@ -28,7 +28,7 @@ les commandes de lancement.
 - [Carte géométrique](reference/field-map.md) — implantation initiale, sources, symétrie et surimpression.
 - [Frames](reference/frames.md) — repères, propriété de pose et namespaces.
 - [Matériel](reference/hardware.md) — calcul, base, capteurs, cartes et bus.
-- [Catalogue CAN](reference/can-catalog.md) — exigences du futur protocole filaire.
+- [Catalogue CAN](reference/can-catalog.md) — protocole filaire entre le Pi et les cartes : règles, trames, exigences.
 - [Règlement 2027 et impact](reference/reglement-2027.md) — sources PDF, exigences du thème et travaux à prévoir pour le robot principal.
 - [Tests de la séquence de départ](reference/tests-sequence-depart.md) — commandes
   pour vérifier chaque cas, automatique et manuel.

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Future hardware bringup which fails honestly until the CAN backend exists."""
+"""Future hardware bringup which fails honestly until the motor firmware speaks the catalogue."""
 
 from launch import LaunchDescription
 
@@ -20,6 +20,7 @@ from launch import LaunchDescription
 def generate_launch_description() -> LaunchDescription:
     """Reject hardware bringup until its required safety contract is complete."""
     raise RuntimeError(
-        'galileo_robot_bringup is unavailable: the CAN backend and firmware '
-        'safety contract have not been implemented and validated'
+        'galileo_robot_bringup is unavailable: the motor firmware does not speak the '
+        'CAN catalogue yet, and the CAN backend and hardware safety contract have not '
+        'been validated on the robot'
     )
