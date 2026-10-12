@@ -17,8 +17,8 @@ The HAL over the CAN backend, against the motor board firmware on a vcan interfa
 
 On the other end of the bus is no imitation: lib/core of the G473 firmware,
 compiled for the PC (motors_host) and driving the simulated robot of its own
-scenario tests in real time. Skipped when the interface or the executable is
-missing:
+scenario tests in real time, on a table whose edges stop it. Skipped when the
+interface or the executable is missing:
 
     sudo modprobe vcan
     sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0
@@ -37,11 +37,12 @@ import threading
 import time
 from typing import Any, Callable, Iterator, List, Optional, Tuple
 
-from galileo_can_catalog import Catalog
+from galileo_can_catalog import Catalog, load_catalog
+from galileo_config import installed_config_paths, load_project_config
 from galileo_hal_can.backend import CanBackend, socketcan
 from galileo_hal_can.configuration import CanSettings
 from galileo_hal_can.transport import Transport
-from galileo_hal_contract_tests import ContractProbe, run_motion_contract
+from galileo_hal_contract_tests import ContractProbe, run_hal_contract
 from galileo_interfaces.action import GoToPose, Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
 from hal_harness import arguments, Harness, START
@@ -55,16 +56,17 @@ FIRMWARE = Path(os.environ.get(
     Path(__file__).resolve().parents[4]
     / 'firmware' / 'motors_g473' / 'build' / 'host' / 'host' / 'motors_host',
 ))
-# The board's motion law brakes towards the edge of its tolerances, and the
-# robot settles a little beyond once stopped; how much depends on where in the
-# 20 ms control period the first grant landed.
-SETTLING = 0.002
-ANGLE_SETTLING = 0.005
-# The firmware's table pose may differ from the simulated robot's by its
-# odometry error over one motion (gyro bias, caster geometry).
-TRUTH_TOLERANCE = 0.02
-# A start with room ahead for the contract's runs (one metre along +x).
-CONTRACT_START = (0.4, 1.0, 0.0)
+# The board's motion law aims at the target, its tolerances only judge the
+# arrival (ADR-052): it ends within a few millimetres, the estimate's
+# quantization included, far inside the 15 mm it accepts.
+ARRIVAL = 0.003
+ANGLE_ARRIVAL = 0.005
+# The simulated robot's true pose may differ from the firmware's estimate by
+# its odometry error over one motion (gyro bias, caster geometry).
+TRUTH_TOLERANCE = 0.005
+# The contract's casters, 2 % larger than robot.yaml says: like the simulated
+# HAL's stress profile, a drift for the wall contact to correct (ADR-019).
+CONTRACT_CASTER_SCALE = 1.02
 
 
 def _missing() -> Optional[str]:
@@ -84,13 +86,35 @@ def _verdict(item: str, verdict: str) -> Callable[[str], bool]:
     return lambda line: line.startswith(item) and verdict in line
 
 
+def _resolution() -> Tuple[float, float]:
+    """Return how finely a pose composed of the catalogue's frames is published."""
+    catalog = load_catalog()
+    steps = [(catalog.message(name).field('x').scale, catalog.message(name).field('theta').scale)
+             for name in ('estimate_pose', 'correction')]
+    # Each rounds to nearest; the contract compares two such poses.
+    return (sum(step[0] or 0.0 for step in steps), sum(step[1] or 0.0 for step in steps))
+
+
+def _table(start: Tuple[float, float, float], caster_scale: float = 1.0) -> List[str]:
+    """Return the arguments that put the robot at ``start`` on the project's table."""
+    config = load_project_config(*installed_config_paths())
+    robot = config.robot
+    return [
+        '--table', ','.join(str(value) for value in start),
+        '--field', f'{config.field.length_x},{config.field.width_y}',
+        '--footprint',
+        f"{robot.bumper_offset},{robot.rear_reach},{0.5 * robot.footprint['width_y']}",
+        '--caster-scale', str(caster_scale),
+    ]
+
+
 class Firmware:
     """The board firmware on the PC: its console is the process's stdin and stdout."""
 
-    def __init__(self, boot_id: int) -> None:
+    def __init__(self, boot_id: int, table: List[str]) -> None:
         self.boot_id = boot_id
         self.process = subprocess.Popen(
-            [str(FIRMWARE), '--channel', CHANNEL, '--boot-id', hex(boot_id)],
+            [str(FIRMWARE), '--channel', CHANNEL, '--boot-id', hex(boot_id), *table],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1,
         )
@@ -128,7 +152,7 @@ class Firmware:
         raise AssertionError(f'the firmware never printed {label}: {self.lines[-20:]}')
 
     def truth(self) -> Tuple[float, float, float]:
-        """Return where the simulated robot really is, on the table of the declared START."""
+        """Return where the simulated robot really stands on the table."""
         with self._lock:
             start = len(self.lines)
         assert self.process.stdin is not None
@@ -136,9 +160,7 @@ class Firmware:
         self.process.stdin.flush()
         line = self.wait_printed(lambda text: text.startswith('truth '), 'the truth', start)
         x, y, theta = (float(item.split('=')[1]) for item in line.split()[1:])
-        # The robot boots at the origin of its odometry, which the HAL declared at START.
-        cos, sin = math.cos(START[2]), math.sin(START[2])
-        return (START[0] + cos * x - sin * y, START[1] + sin * x + cos * y, START[2] + theta)
+        return x, y, theta
 
     def stop(self) -> None:
         """Stop the board as a power cut would: nothing more on the bus."""
@@ -150,8 +172,10 @@ class Firmware:
 class Rig:
     """The firmware on the bus, and the HAL linked to it over SocketCAN."""
 
-    def __init__(self) -> None:
-        self.firmware = Firmware(0x1111)
+    def __init__(self, table: List[str]) -> None:
+        # Where the HAL declares the start, the robot really stands.
+        self.table = table
+        self.firmware = Firmware(0x1111, table)
         self._transports: List[Transport] = []
         self.harness = Harness(CanBackend(self._socketcan))
 
@@ -172,7 +196,7 @@ def rig() -> Iterator[Rig]:
     rclpy.init(args=arguments(**{'can.channel': CHANNEL}))
     subject: Optional[Rig] = None
     try:
-        subject = Rig()
+        subject = Rig(_table(START))
         subject.harness.ready()
         yield subject
     finally:
@@ -229,14 +253,13 @@ def test_a_goto_runs_its_three_phases_on_the_firmware(rig: Rig) -> None:
     assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
     assert phases == [GoToPose.Feedback.PHASE_ROTATE_INIT, GoToPose.Feedback.PHASE_TRANSLATE,
                       GoToPose.Feedback.PHASE_ROTATE_FINAL]
-    # Arrived within the tolerances the board announced in its profile.
-    distance, angle = rig.harness.backend.distance_tolerance, rig.harness.backend.angle_tolerance
+    # On the target, not at the edge of the tolerances the board announced.
     state = rig.harness.states[-1]
-    assert math.hypot(state.pose.x - 0.8, state.pose.y - 1.2) <= distance + SETTLING
-    assert abs(_angle(state.pose.theta)) <= angle + ANGLE_SETTLING
+    assert math.hypot(state.pose.x - 0.8, state.pose.y - 1.2) <= ARRIVAL
+    assert abs(_angle(state.pose.theta)) <= ANGLE_ARRIVAL
     x, y, theta = rig.firmware.truth()
-    assert math.hypot(x - 0.8, y - 1.2) <= distance + SETTLING + TRUTH_TOLERANCE
-    assert abs(_angle(theta)) <= angle + ANGLE_SETTLING + TRUTH_TOLERANCE
+    assert math.hypot(x - 0.8, y - 1.2) <= ARRIVAL + TRUTH_TOLERANCE
+    assert abs(_angle(theta)) <= ANGLE_ARRIVAL + TRUTH_TOLERANCE
 
 
 def test_the_right_to_drive_expires_when_the_hal_falls_silent(rig: Rig) -> None:
@@ -270,7 +293,7 @@ def test_an_emergency_stop_stops_the_firmware(rig: Rig) -> None:
 def test_a_restarted_board_is_detected_by_its_boot_id(rig: Rig) -> None:
     """A board that comes back has forgotten everything: the HAL faults until restarted."""
     rig.firmware.stop()
-    rig.firmware = Firmware(0x2222)
+    rig.firmware = Firmware(0x2222, rig.table)
     rig.harness.wait_for(
         lambda: rig.harness.in_state(HalStatus.FAULT) and rig.harness.status is not None
         and 'restarted' in rig.harness.status.detail,
@@ -283,18 +306,30 @@ def test_a_restarted_board_is_detected_by_its_boot_id(rig: Rig) -> None:
 
 
 def test_the_shared_hal_contract_holds_on_the_firmware() -> None:
-    """The contract hal_sim passes, up to the wall contact the catalogue v0 cannot carry."""
-    x, y, theta = CONTRACT_START
-    rclpy.init(args=arguments(**{
-        'can.channel': CHANNEL,
-        'start_pose.x': x, 'start_pose.y': y, 'start_pose.theta': theta,
-    }))
+    """The contract hal_sim passes, wall contact included, from the yellow start."""
+    config = load_project_config(*installed_config_paths())
+    parameters = config.hal_parameters('yellow')
+    start = (parameters['start_pose.x'], parameters['start_pose.y'],
+             parameters['start_pose.theta'])
+    rclpy.init(args=arguments(**{'can.channel': CHANNEL, **parameters}))
     rig: Optional[Rig] = None
     probe: Optional[ContractProbe] = None
     try:
-        rig = Rig()
+        rig = Rig(_table(start, CONTRACT_CASTER_SCALE))
         probe = ContractProbe()
-        run_motion_contract(probe, {'x': x, 'y': y, 'theta': theta})
+        measurement = run_hal_contract(
+            probe,
+            dict(zip(('x', 'y', 'theta'), start)),
+            {
+                'length_x': config.field.length_x,
+                'width_y': config.field.width_y,
+                'bumper_offset': config.robot.bumper_offset,
+            },
+            _resolution(),
+        )
+        # The contact corrected a drift the casters really made.
+        assert measurement.position_before > 2.0 * _resolution()[0], measurement
+        assert rig.firmware.printed('dock: contact inferred')
     finally:
         if probe is not None:
             probe.destroy_node()

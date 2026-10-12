@@ -17,6 +17,7 @@
 #include "core/can_frame.h"
 #include "core/can_queue.h"
 #include "core/cli.h"
+#include "core/dock.h"
 #include "core/drive.h"
 #include "core/encoder.h"
 #include "core/envelope.h"
@@ -44,6 +45,7 @@ typedef struct {
     uint8_t stop_acc;          /* deceleration ramp when a spd lease ends */
     uint8_t drive_acc;         /* SERVO42D ramp between two control periods */
     motion_config_t motion;    /* the board's profile: the Pi may only lower it */
+    dock_config_t dock;        /* the board's docking profile (ADR-018) */
     drive_config_t drive;
     envelope_config_t envelope;
     uint32_t firmware_build;   /* sent in motors_identity, zero when unknown */
@@ -88,6 +90,9 @@ typedef struct {
     float angle_remaining;
     motion_kind_t kind;          /* what starts at the first grant */
     float arg[3];                /* goto x, y, theta; rotate angle; translate distance */
+    bool dock;                   /* the motion is a docking against contact */
+    dock_contact_t contact;
+    cc_dock_result_t result;     /* verdict of the last docking, once concluded */
     bool started;                /* the motion machine runs from the first grant on */
     uint32_t begun_ms;
     cc_motion_status_t sent;     /* last status sent: a change goes out at once */
@@ -107,6 +112,14 @@ typedef struct {
     uint32_t tx_refused;         /* frames the codec refused to encode (not sent) */
 } app_link_t;
 
+/* A docking in progress: facing the edge, then pushing towards it. */
+typedef struct {
+    bool active;
+    bool approaching;
+    dock_contact_t contact;
+    motion_config_t approach;    /* the approach profile, under the motion's caps */
+} app_dock_t;
+
 typedef struct {
     app_config_t cfg;
     app_io_t io;
@@ -123,6 +136,7 @@ typedef struct {
     int32_t odo_dl, odo_dr;    /* encoder counts since the last estimator step */
     pose2d_t map_from_odom;    /* table correction: declarations (ADR-012) */
     motion_t motion;
+    app_dock_t dock;
     drive_t drive;
     motion_step_t last_step;
     float ctl_last_distance;   /* odometry at the previous control period */

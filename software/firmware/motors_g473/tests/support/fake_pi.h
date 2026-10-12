@@ -131,6 +131,23 @@ inline void declare(SimRobot &r, uint8_t req, float x, float y, float theta, flo
     r.pi_send(frame(CC_POSE_DECLARE_ID, CC_POSE_DECLARE_SIZE, cc_pose_declare_encode, d));
 }
 
+inline void dock(SimRobot &r, uint8_t txn, cc_dock_direction_t direction, float coordinate, float span_min,
+                 float span_max)
+{
+    cc_motion_dock_t m{};
+    m.txn = txn;
+    m.direction = direction;
+    m.coordinate = coordinate;
+    m.span_min = span_min;
+    m.span_max = span_max;
+    r.pi_send(frame(CC_MOTION_DOCK_ID, CC_MOTION_DOCK_SIZE, cc_motion_dock_encode, m));
+}
+
+inline std::vector<cc_dock_result_t> dock_results(const SimRobot &r, size_t from = 0)
+{
+    return sent(r, CC_DOCK_RESULT_ID, cc_dock_result_decode, from);
+}
+
 // Run while renewing the grant of txn every 20 ms, as the HAL supervision
 // does, until the board reports a final state for txn or ms ran out.
 inline cc_motion_state_t drive(SimRobot &r, uint8_t txn, uint32_t ms, float duration = 0.1f)

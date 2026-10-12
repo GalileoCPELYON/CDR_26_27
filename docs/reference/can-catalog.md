@@ -4,12 +4,12 @@ Le catalogue CAN est **le HAL au niveau fil** : la liste des trames que le Pi
 et les cartes s'échangent, et la façon de lire chacune. Décision et
 alternatives : ADR-048.
 
-> **Statut : v0, carte moteurs seulement.** Le catalogue est écrit, vérifié et
-> testé ; `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la
-> carte moteurs le parle (ADR-050). Les deux côtés tournent ensemble sur une
-> interface `vcan`, le firmware compilé pour le PC (ADR-051), jamais encore sur
-> un vrai bus. Le recalage, les cartes actionneurs et match I/O restent à
-> ajouter (voir [Hors v0](#hors-v0)).
+> **Statut : v0, carte moteurs seulement, recalage compris.** Le catalogue est
+> écrit, vérifié et testé ; `galileo_hal_can` le sert côté Pi (ADR-049) et le
+> firmware de la carte moteurs le parle (ADR-050, ADR-053). Les deux côtés
+> tournent ensemble sur une interface `vcan`, le firmware compilé pour le PC
+> (ADR-051), jamais encore sur un vrai bus. Les cartes actionneurs et match I/O
+> restent à ajouter (voir [Hors v0](#hors-v0)).
 
 ## Une source, deux codecs
 
@@ -91,8 +91,9 @@ Le chargement refuse un fichier qui enfreint l'une de ces règles :
 | démarrage du backend | `link_open` → `link_ack`, puis `motors_identity` et `motors_profile` |
 | `estimate()` | `estimate_pose`, `estimate_twist`, `estimate_bounds`, `estimate_sigma` (même `stamp_ms`), plus `correction` de la révision portée par `estimate_twist` |
 | `nominal_limits`, `distance_tolerance`, `angle_tolerance` | `motors_profile`, envoyé par la carte |
-| `begin(motion, limits)` | `motion_caps` puis `motion_goto`, `motion_rotate` ou `motion_translate`, même `txn` |
-| `step()` | `motion_status` du `txn` : `running` (phase, restes), puis `succeeded`, `blocked`, `stopped`, `rejected` ou `failed`, avec la cause |
+| `begin(motion, limits)` | `motion_caps` puis `motion_goto`, `motion_rotate`, `motion_translate` ou `motion_dock`, même `txn` |
+| `step()` | `motion_status` du `txn` : `running` (phase, restes), puis `succeeded`, `blocked`, `stopped`, `rejected` ou `failed`, avec la cause ; un recalage finit `concluded`, son verdict dans `dock_result` |
+| `admission_error` d'un recalage | `motors_docking` : le budget d'approche de la carte |
 | `grant(session, valid_until, allowed)` | `drive_grant(txn, allowed, duration)` ; `allowed=false` arrête et oublie |
 | `declare_pose(pose, bounds)` | `pose_bounds` puis `pose_declare`, même `req` → `pose_declared(revision)` |
 | défauts et santé | `motors_heartbeat` (vie, `boot_id`, moteurs, IMU), `motors_health` (autotest, batterie) |
@@ -104,7 +105,7 @@ La lease, les permissions, l'e-stop logiciel et le statut restent sur le Pi.
 | Exigence | Où elle est tenue |
 |---|---|
 | Version, identifiant de boot, négociation avant d'autoriser les moteurs | Catalogue : empreinte dans `link_open`, refus `catalog_mismatch` ; `boot_id` dans `link_ack` et le heartbeat |
-| Corrélation admission, feedback, résultat | Catalogue : `txn` de `motion_caps` à `motion_status`, `req` de `pose_bounds` à `pose_declared` |
+| Corrélation admission, feedback, résultat | Catalogue : `txn` de `motion_caps` à `motion_status` et `dock_result`, `req` de `pose_bounds` à `pose_declared` |
 | Commande répétée sans double effet | Catalogue (sémantique) et firmware : un `txn` ou un `req` déjà reçu est répondu, pas réexécuté |
 | Annulation distincte de l'e-stop | `drive_grant(allowed=false)` ; l'arrêt matériel reste le BAU |
 | Propriété expirante appliquée sur le MCU | `drive_grant.duration`, comptée à la réception ; le firmware arrête seul (lease, ADR-045) |
@@ -115,9 +116,39 @@ La lease, les permissions, l'e-stop logiciel et le statut restent sur le Pi.
 | Watchdog et cartes muettes | Heartbeat à 10 Hz ; `galileo_hal_can` déclare la carte perdue |
 | Tests encode/decode, doublons, ordre, obsolescence | Codec : tests du paquet. Doublons, réordonnancement, perte, reboot, silence : tests de `galileo_hal_can` contre une fausse carte. Firmware : tests PC face à un faux Pi et binaire ARM sous Renode (ADR-050). Ensemble : `HalNode` face au firmware sur `vcan` (ADR-051), lien, déclaration, `GoToPose`, droit de rouler expiré, arrêt d'urgence, redémarrage. Saturation du bus et temps à 500 kbit/s : à tester sur un vrai bus |
 
+## Recalage
+
+La carte juge le contact et corrige elle-même sa pose (ADR-053). Le Pi envoie
+`motion_caps` puis `motion_dock` : la direction de poussée (`x_negative`…,
+c'est-à-dire le cap au contact), la coordonnée du point de référence en contact,
+et la zone libre le long du bord, arrondie vers l'intérieur. La carte :
+
+1. se tourne vers le bord (phase `face_wall`) ;
+2. pousse vers lui (phase `approach`) sur la distance qu'elle croit l'en séparer,
+   plus une marge, à sa vitesse d'accostage et avec une fenêtre de blocage
+   courte ;
+3. juge l'arrêt : un blocage dans la zone, près de la coordonnée et du cap, est
+   `inferred` ; ailleurs `unconfirmed` ; le budget parcouru est `no_contact` ;
+4. si `inferred`, place coordonnée normale et cap dans la correction (jamais la
+   tangentielle), élargit l'enveloppe du décalage et incrémente la révision ;
+5. envoie `correction`, puis `dock_result` (verdict, révision, résidus), puis
+   `motion_status` `concluded`, et répète le verdict avec le statut.
+
+Profil d'accostage de la carte, provisoire (les valeurs de la simulation,
+ADR-018) :
+
+| Valeur | | Rôle |
+|---|---|---|
+| vitesse d'approche | 0,12 m/s | poussée lente contre le bord |
+| fenêtre de contact | 400 ms | un blocage aussi long est le contact |
+| progression | 4 mm | à parcourir dans la fenêtre pour ne pas être bloqué |
+| marge | 0,20 m | poussée au-delà de la distance crue, qui a dérivé |
+| budget | 0,50 m | distance crue au-delà de laquelle l'accostage est refusé ; seule valeur sur le bus (`motors_docking`) |
+| plausibilité | 0,18 m, 0,15 rad | écart à la coordonnée et au cap au-delà duquel le blocage n'est pas le bord |
+
 ## Charge du bus
 
-La carte moteurs occupe **7,0 %** du bus à 500 kbit/s, en comptant le pire cas
+La carte moteurs occupe **7,3 %** du bus à 500 kbit/s, en comptant le pire cas
 de bourrage et en supposant le droit de rouler renouvelé en permanence. Il
 reste donc largement de quoi accueillir les deux autres cartes. Un test garde
 cette charge sous 10 %. La valeur courante est affichée par
@@ -130,11 +161,6 @@ cette charge sous 10 %. La valeur courante est affichée par
 
 ## Hors v0
 
-- **Recalage contre un bord.** Il faut d'abord décider, avec le firmware, qui
-  calcule la correction de contact : la carte, à partir d'une géométrie de
-  contact envoyée par le Pi, ou le Pi, à partir d'un arrêt sur blocage
-  rapporté par la carte. Le profil d'accostage sera documenté ici à ce
-  moment-là (ADR-018). D'ici là, `last_contact_*` reste vide côté CAN.
 - **Cartes actionneurs et match I/O** (tirette, LEDs), et un arrêt diffusé
   à toutes les cartes pour couper les actionneurs à la fin du match. La
   couleur n'aura pas de trame : `galileo_match` en est la seule autorité,

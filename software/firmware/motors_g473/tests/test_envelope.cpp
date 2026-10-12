@@ -109,3 +109,21 @@ TEST(Envelope, AnOutAndBackLargelyCancels)
     const double path_bound = 4.0 * (cfg.distance_fraction + e.theta * (1 + cfg.distance_fraction));
     EXPECT_LT(e.x - 0.01, 0.5 * path_bound) << "systematic errors are bounded by where the robot went";
 }
+
+TEST(Envelope, ARecentringKeepsEveryPositionAdmittedBefore)
+{
+    // A sensorless contact moved the pose: the bounds widen by the shift, and
+    // grow from there as before (ADR-022).
+    const envelope_config_t cfg = envelope_default_config();
+    envelope_t e;
+    envelope_set(&e, &cfg, 0.02f, 0.02f, 0.03f);
+    envelope_advance(&e, 0.5f, 0.0f, 0.0f, 2.0f);
+    const float x = e.x, y = e.y, theta = e.theta;
+    envelope_recenter(&e, -0.03f, 0.0f, 0.05f);
+    EXPECT_FLOAT_EQ(e.x, x + 0.03f);
+    EXPECT_FLOAT_EQ(e.y, y);
+    EXPECT_FLOAT_EQ(e.theta, theta + 0.05f);
+    envelope_advance(&e, 0.1f, 0.0f, 0.0f, 0.5f);
+    EXPECT_GT(e.x, x + 0.03f);
+    EXPECT_EQ(e.cfg.distance_fraction, cfg.distance_fraction);
+}

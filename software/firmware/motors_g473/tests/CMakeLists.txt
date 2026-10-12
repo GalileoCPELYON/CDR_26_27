@@ -27,6 +27,7 @@ add_executable(core_tests
     test_can_queue.cpp
     test_can_timing.cpp
     test_cli.cpp
+    test_dock.cpp
     test_drive.cpp
     test_encoder.cpp
     test_envelope.cpp

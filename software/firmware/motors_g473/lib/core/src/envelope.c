@@ -33,6 +33,12 @@ void envelope_unknown(envelope_t *e, const envelope_config_t *cfg)
     envelope_set(e, cfg, ENVELOPE_UNKNOWN_M, ENVELOPE_UNKNOWN_M, PI_F);
 }
 
+void envelope_recenter(envelope_t *e, float shift_x, float shift_y, float shift_theta)
+{
+    const envelope_config_t cfg = e->cfg;
+    envelope_set(e, &cfg, e->x + fabsf(shift_x), e->y + fabsf(shift_y), e->theta + fabsf(shift_theta));
+}
+
 void envelope_advance(envelope_t *e, float dx, float dy, float dtheta, float elapsed_s)
 {
     const envelope_config_t *c = &e->cfg;

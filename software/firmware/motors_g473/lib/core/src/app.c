@@ -50,6 +50,7 @@ app_config_t app_default_config(void)
         .vbat_high_v = 30.0f,
     };
     c.motion = motion_default_config();
+    c.dock = dock_default_config();
     c.envelope = envelope_default_config();
     c.drive = drive_default_config(ROBOT_DRIVE_WHEEL_RADIUS_M, ROBOT_DRIVE_WHEEL_SEPARATION_M);
     return c;
@@ -258,6 +259,7 @@ void app_declare_pose(app_t *app, pose2d_t table)
 void app_end_motion(app_t *app, uint8_t acc)
 {
     motion_cancel(&app->motion);
+    app->dock.active = false;
     drive_reset(&app->drive);
     mks_client_stop_all(&app->mks, acc);
 }
@@ -304,8 +306,32 @@ static void control(app_t *app, uint32_t now_ms)
         mks_client_set_speed(&app->mks, 1, d.right_rpm, app->cfg.drive_acc);
         return;
     }
+    if (app->dock.active && !app->dock.approaching && s.state == MOTION_SUCCEEDED) {
+        /* Facing the edge: push towards it, for the believed distance and
+         * the margin, under the approach profile. */
+        const pose2d_t pose = app_table_pose(app);
+        app->dock.approaching = true;
+        drive_reset(&app->drive);
+        app->motion.cfg = app->dock.approach;
+        motion_start_translate(&app->motion, pose, dock_budget(&app->cfg.dock, &app->dock.contact, pose), now_ms);
+        return;
+    }
+    const bool concluded = app->dock.active && app->dock.approaching;
+    const dock_contact_t contact = app->dock.contact;
+    const pose2d_t at = app_table_pose(app);
     app_end_motion(app, 0);
     lease_revoke(&app->lease);
+    if (concluded) {
+        /* A stall pushing towards the edge is the contact, if anything. */
+        const dock_verdict_t verdict = dock_judge(&app->cfg.dock, &contact, at, s.state == MOTION_BLOCKED);
+        static const char *const verdicts[] = {"contact inferred", "contact unconfirmed", "no contact"};
+        app_out(app, "dock: %s at x=%.3f y=%.3f th=%.2fdeg\r\n", verdicts[verdict], (double)at.x, (double)at.y,
+                (double)(at.theta / DEG2RAD));
+        if (pi) {
+            app_link_dock_concluded(app, &contact, verdict, at);
+        }
+        return;
+    }
     if (s.state == MOTION_SUCCEEDED) {
         app_out(app, "motion done\r\n");
     } else {
@@ -335,6 +361,17 @@ void app_start_motion(app_t *app, const motion_config_t *cfg, motion_kind_t kind
     } else {
         motion_start_translate(&app->motion, pose, arg[0], app->now_ms);
     }
+}
+
+void app_start_dock(app_t *app, const motion_config_t *cfg, const dock_contact_t *contact)
+{
+    const pose2d_t pose = app_table_pose(app);
+    const float face[3] = {odometry_wrap_angle(contact->heading - pose.theta), 0.0f, 0.0f};
+    app_start_motion(app, cfg, MOTION_KIND_ROTATE, face);
+    app->dock.active = true;
+    app->dock.approaching = false;
+    app->dock.contact = *contact;
+    app->dock.approach = dock_approach_config(cfg, &app->cfg.dock);
 }
 
 static void start_console_motion(app_t *app, const cli_command_t *c)

@@ -15,12 +15,17 @@
  *  - a declaration needs its bounds (same req) and a robot at rest. It lands
  *    whole in map -> odom, sets the envelope to exactly the bounds and
  *    increments the revision, whose correction leaves before the estimates
- *    that carry it.
+ *    that carry it;
+ *  - a docking (ADR-053) is a motion like the others; a contact it infers
+ *    lands in map -> odom too, widens the envelope by the shift and
+ *    increments the revision, before its dock_result and its status.
  */
 #include <math.h>
 #include <string.h>
 
 #include "app_internal.h"
+
+#define PI_F 3.14159265358979f
 
 /* An accepted motion that receives no grant within this ends stopped. */
 #define FIRST_GRANT_MS 500u
@@ -110,6 +115,19 @@ static void send_identity(app_t *app)
     };
     uint8_t data[CC_MOTORS_IDENTITY_SIZE];
     queue(app, cc_motors_identity_encode(&m, data), CC_MOTORS_IDENTITY_ID, CC_MOTORS_IDENTITY_SIZE, data);
+}
+
+static void send_docking(app_t *app)
+{
+    const cc_motors_docking_t m = {.max_approach = app->cfg.dock.max_approach};
+    uint8_t data[CC_MOTORS_DOCKING_SIZE];
+    queue(app, cc_motors_docking_encode(&m, data), CC_MOTORS_DOCKING_ID, CC_MOTORS_DOCKING_SIZE, data);
+}
+
+static void send_dock_result(app_t *app)
+{
+    uint8_t data[CC_DOCK_RESULT_SIZE];
+    queue(app, cc_dock_result_encode(&app->link.result, data), CC_DOCK_RESULT_ID, CC_DOCK_RESULT_SIZE, data);
 }
 
 static void send_profile(app_t *app)
@@ -234,6 +252,7 @@ static void forget(app_link_t *l)
     l->distance_remaining = 0.0f;
     l->angle_remaining = 0.0f;
     l->kind = MOTION_KIND_NONE;
+    l->dock = false;
     l->started = false;
     l->bounds_valid = false;
     l->declared_req = 0;
@@ -275,6 +294,7 @@ static void on_link_open(app_t *app, const cc_link_open_t *m)
     if (l->open) {
         send_identity(app);
         send_profile(app);
+        send_docking(app);
         app_out(app, "pi link open\r\n");
     } else {
         app_out(app, "pi link refused: catalogue %08lX, board %08lX\r\n", (unsigned long)m->fingerprint,
@@ -290,7 +310,8 @@ static bool caps_valid(const cc_motion_caps_t *c)
            c->angular_acceleration > 0.0f;
 }
 
-static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3])
+/* contact is NULL, except for a docking. */
+static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3], const dock_contact_t *contact)
 {
     app_link_t *l = &app->link;
     if (txn == l->txn) {
@@ -309,9 +330,17 @@ static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3
         refusal = CC_MOTION_CAUSE_INVALID;
     } else if (!app_motors_online(app)) {
         refusal = CC_MOTION_CAUSE_MOTORS_OFFLINE;
+    } else if (contact != NULL && !(contact->span_min <= contact->span_max)) {
+        refusal = CC_MOTION_CAUSE_INVALID;
+    } else if (contact != NULL &&
+               dock_remaining_approach(contact, app_table_pose(app)) > app->cfg.dock.max_approach) {
+        /* A long blind push crosses ground the robot cannot see: the Pi
+         * navigates near the edge first. */
+        refusal = CC_MOTION_CAUSE_OUT_OF_REACH;
     }
     l->txn = txn;
     l->kind = kind;
+    l->dock = contact != NULL;
     l->started = false;
     l->begun_ms = app->now_ms;
     l->distance_remaining = 0.0f;
@@ -331,6 +360,11 @@ static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3
         l->phase = CC_MOTION_PHASE_ROTATE_INITIAL;
         l->distance_remaining = hypotf(dx, dy);
         l->angle_remaining = odometry_wrap_angle(atan2f(dy, dx) - pose.theta);
+    } else if (contact != NULL) {
+        l->contact = *contact;
+        l->phase = CC_MOTION_PHASE_FACE_WALL;
+        l->distance_remaining = dock_remaining_approach(contact, pose);
+        l->angle_remaining = odometry_wrap_angle(contact->heading - pose.theta);
     } else if (kind == MOTION_KIND_ROTATE) {
         l->angle_remaining = arg[0];
     } else {
@@ -367,7 +401,11 @@ static void on_drive_grant(app_t *app, const cc_drive_grant_t *g)
         }
         const motion_config_t cfg = motion_config_capped(&app->cfg.motion, l->caps.linear_speed, l->caps.angular_speed,
                                                          l->caps.linear_acceleration, l->caps.angular_acceleration);
-        app_start_motion(app, &cfg, l->kind, l->arg);
+        if (l->dock) {
+            app_start_dock(app, &cfg, &l->contact);
+        } else {
+            app_start_motion(app, &cfg, l->kind, l->arg);
+        }
         l->started = true;
     }
     lease_grant(&app->lease, app->now_ms, duration_ms);
@@ -378,7 +416,9 @@ void app_link_motion_step(app_t *app, const motion_step_t *s)
     app_link_t *l = &app->link;
     l->distance_remaining = s->distance_remaining;
     l->angle_remaining = s->angle_remaining;
-    if (l->kind == MOTION_KIND_GOTO) {
+    if (l->dock) {
+        l->phase = app->dock.approaching ? CC_MOTION_PHASE_APPROACH : CC_MOTION_PHASE_FACE_WALL;
+    } else if (l->kind == MOTION_KIND_GOTO) {
         static const cc_motion_phase_t phases[] = {
             [MOTION_ROTATE_INIT] = CC_MOTION_PHASE_ROTATE_INITIAL,
             [MOTION_TRANSLATE] = CC_MOTION_PHASE_TRANSLATE,
@@ -396,6 +436,45 @@ void app_link_motion_ended(app_t *app, cc_motion_state_t state, cc_motion_cause_
     }
     l->state = state;
     l->cause = cause;
+    l->started = false;
+    send_status(app);
+}
+
+void app_link_dock_concluded(app_t *app, const dock_contact_t *contact, dock_verdict_t verdict, pose2d_t at)
+{
+    app_link_t *l = &app->link;
+    if (l->state != CC_MOTION_STATE_RUNNING || !l->dock) {
+        return;
+    }
+    if (verdict == DOCK_INFERRED) {
+        /* A stall is not an independent observation: recentring the pose
+         * keeps every position admitted before (ADR-022). */
+        const pose2d_t corrected = dock_corrected(contact, at);
+        app_declare_pose(app, corrected);
+        envelope_recenter(&l->envelope, corrected.x - at.x, corrected.y - at.y,
+                          odometry_wrap_angle(corrected.theta - at.theta));
+        l->revision++;
+        send_correction(app); /* before the result and any estimate that carry it */
+    }
+    static const cc_dock_verdict_t verdicts[] = {
+        [DOCK_INFERRED] = CC_DOCK_VERDICT_INFERRED,
+        [DOCK_UNCONFIRMED] = CC_DOCK_VERDICT_UNCONFIRMED,
+        [DOCK_NO_CONTACT] = CC_DOCK_VERDICT_NO_CONTACT,
+    };
+    /* Diagnostics: a residual beyond its field reads as its end. */
+    l->result = (cc_dock_result_t){
+        .txn = l->txn,
+        .verdict = verdicts[verdict],
+        .revision = l->revision,
+        .normal_residual = saturate(dock_across(contact, at) - contact->coordinate,
+                                    CC_DOCK_RESULT_NORMAL_RESIDUAL_MIN, CC_DOCK_RESULT_NORMAL_RESIDUAL_MAX),
+        .heading_residual = odometry_wrap_angle(at.theta - contact->heading),
+    };
+    send_dock_result(app);
+    l->state = CC_MOTION_STATE_CONCLUDED;
+    l->cause = CC_MOTION_CAUSE_NONE;
+    l->distance_remaining = 0.0f;
+    l->angle_remaining = 0.0f;
     l->started = false;
     send_status(app);
 }
@@ -480,7 +559,7 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_motion_goto_t m;
         if ((ok = cc_motion_goto_decode(f->data, f->len, &m))) {
             const float arg[3] = {m.x, m.y, m.theta};
-            begin(app, m.txn, MOTION_KIND_GOTO, arg);
+            begin(app, m.txn, MOTION_KIND_GOTO, arg, NULL);
         }
         break;
     }
@@ -488,7 +567,7 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_motion_rotate_t m;
         if ((ok = cc_motion_rotate_decode(f->data, f->len, &m))) {
             const float arg[3] = {m.angle, 0.0f, 0.0f};
-            begin(app, m.txn, MOTION_KIND_ROTATE, arg);
+            begin(app, m.txn, MOTION_KIND_ROTATE, arg, NULL);
         }
         break;
     }
@@ -496,7 +575,30 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_motion_translate_t m;
         if ((ok = cc_motion_translate_decode(f->data, f->len, &m))) {
             const float arg[3] = {m.distance, 0.0f, 0.0f};
-            begin(app, m.txn, MOTION_KIND_TRANSLATE, arg);
+            begin(app, m.txn, MOTION_KIND_TRANSLATE, arg, NULL);
+        }
+        break;
+    }
+    case CC_MOTION_DOCK_ID: {
+        cc_motion_dock_t m;
+        if ((ok = cc_motion_dock_decode(f->data, f->len, &m))) {
+            /* The way the robot pushes: its heading at contact. */
+            const bool along_x = m.direction == CC_DOCK_DIRECTION_X_NEGATIVE || m.direction == CC_DOCK_DIRECTION_X_POSITIVE;
+            static const float headings[] = {
+                [CC_DOCK_DIRECTION_X_NEGATIVE] = PI_F,
+                [CC_DOCK_DIRECTION_X_POSITIVE] = 0.0f,
+                [CC_DOCK_DIRECTION_Y_NEGATIVE] = -PI_F / 2.0f,
+                [CC_DOCK_DIRECTION_Y_POSITIVE] = PI_F / 2.0f,
+            };
+            const dock_contact_t contact = {
+                .axis = along_x ? DOCK_AXIS_X : DOCK_AXIS_Y,
+                .coordinate = m.coordinate,
+                .heading = headings[m.direction],
+                .span_min = m.span_min,
+                .span_max = m.span_max,
+            };
+            const float none[3] = {0.0f, 0.0f, 0.0f};
+            begin(app, m.txn, MOTION_KIND_ROTATE, none, &contact);
         }
         break;
     }
@@ -541,7 +643,11 @@ void app_link_tick(app_t *app)
         send_estimate(app);
     }
     if (now % STATUS_PERIOD_MS == 0) {
-        send_status(app); /* a terminal result lost on the bus is read again */
+        /* A terminal result lost on the bus is read again, a docking's verdict first. */
+        if (l->state == CC_MOTION_STATE_CONCLUDED) {
+            send_dock_result(app);
+        }
+        send_status(app);
     }
     if (now % HEARTBEAT_PERIOD_MS == 0) {
         send_heartbeat(app);
@@ -552,6 +658,7 @@ void app_link_tick(app_t *app)
     if (now % IDENTITY_PERIOD_MS == 0) {
         send_identity(app);
         send_profile(app);
+        send_docking(app);
     }
     if (app->io.sys_bus != NULL) {
         (void)can_queue_flush(&l->tx, app->io.sys_bus);

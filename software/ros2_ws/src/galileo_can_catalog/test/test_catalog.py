@@ -57,7 +57,7 @@ def test_the_pi_sends_only_grants_and_commands(catalog: Catalog) -> None:
 
 def test_split_commands_name_their_first_frame(catalog: Catalog) -> None:
     """A motion needs its caps, a declaration its envelope, both of the same transaction."""
-    for name in ('motion_goto', 'motion_rotate', 'motion_translate'):
+    for name in ('motion_goto', 'motion_rotate', 'motion_translate', 'motion_dock'):
         completes = catalog.message(name).completes
         assert completes is not None
         assert (completes.message, completes.key) == ('motion_caps', 'txn')
@@ -74,11 +74,15 @@ def test_limits_round_down_and_error_bounds_round_up(catalog: Catalog) -> None:
                         'angular_acceleration'),
         'motors_profile': ('linear_speed', 'angular_speed', 'linear_acceleration',
                            'angular_acceleration'),
+        'motors_docking': ('max_approach',),
+        # A docking span that rounds never widens: its bounds move inwards.
+        'motion_dock': ('span_max',),
     }
     up = {
         'pose_bounds': ('x', 'y', 'theta'),
         'estimate_bounds': ('x', 'y', 'theta'),
         'estimate_sigma': ('x', 'y', 'theta'),
+        'motion_dock': ('span_min',),
     }
     for expected, table in (('down', down), ('up', up)):
         for message, fields in table.items():

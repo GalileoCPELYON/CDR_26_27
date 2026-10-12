@@ -101,6 +101,38 @@ static void reset_progress(motion_t *m, uint32_t now_ms, float remaining)
     m->progress_anchor_remaining = remaining;
 }
 
+/* Every phase starts idle: within its tolerance it has nothing to do. */
+static void begin_phase(motion_t *m, motion_phase_t phase, uint32_t now_ms, float remaining)
+{
+    m->phase = phase;
+    m->engaged = false;
+    m->locked = false;
+    reset_progress(m, now_ms, remaining);
+}
+
+static void begin_rotation(motion_t *m, motion_phase_t phase, pose2d_t pose, float target, uint32_t now_ms)
+{
+    m->rotation_target = target;
+    const float error = odometry_wrap_angle(target - pose.theta);
+    m->rotation_sign = error > 0.0f ? 1.0f : (error < 0.0f ? -1.0f : 0.0f);
+    begin_phase(m, phase, now_ms, fabsf(error));
+}
+
+/* Whether the phase is over (ADR-052). judged is what the tolerance judges,
+ * remaining what is left to drive. A phase that starts within its tolerance
+ * has nothing to do. Once it moved, it aims at the target itself and arrives
+ * when stopping now leaves less than one more period would (half of what the
+ * last speed covers in one), or when it went past the target. */
+static bool arrived(motion_t *m, float judged, float remaining, float tolerance, float speed, float elapsed_s,
+                    bool passed)
+{
+    if (judged > tolerance) {
+        m->engaged = true;
+        return false;
+    }
+    return !m->engaged || passed || remaining <= 0.5f * fabsf(speed) * elapsed_s;
+}
+
 static bool stalled(motion_t *m, uint32_t now_ms, float remaining, float required)
 {
     if (m->progress_anchor_remaining - remaining >= required) {
@@ -114,26 +146,21 @@ void motion_start_rotate(motion_t *m, pose2d_t pose, float relative_angle, uint3
 {
     reset_command(m, now_ms);
     m->kind = MOTION_KIND_ROTATE;
-    m->phase = MOTION_ROTATE_FINAL;
-    m->rotation_target = odometry_wrap_angle(pose.theta + relative_angle);
-    reset_progress(m, now_ms, fabsf(odometry_wrap_angle(m->rotation_target - pose.theta)));
+    begin_rotation(m, MOTION_ROTATE_FINAL, pose, odometry_wrap_angle(pose.theta + relative_angle), now_ms);
 }
 
 void motion_start_translate(motion_t *m, pose2d_t pose, float distance, uint32_t now_ms)
 {
     reset_command(m, now_ms);
     m->kind = MOTION_KIND_TRANSLATE;
-    m->phase = MOTION_TRANSLATE;
     m->translation_start = pose;
     m->translation_distance = distance;
-    reset_progress(m, now_ms, fabsf(distance));
+    begin_phase(m, MOTION_TRANSLATE, now_ms, fabsf(distance));
 }
 
 static void begin_final_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
 {
-    m->phase = MOTION_ROTATE_FINAL;
-    m->rotation_target = odometry_wrap_angle(m->target.theta);
-    reset_progress(m, now_ms, fabsf(odometry_wrap_angle(m->rotation_target - pose.theta)));
+    begin_rotation(m, MOTION_ROTATE_FINAL, pose, odometry_wrap_angle(m->target.theta), now_ms);
 }
 
 void motion_start_goto(motion_t *m, pose2d_t pose, pose2d_t target, uint32_t now_ms)
@@ -146,9 +173,7 @@ void motion_start_goto(motion_t *m, pose2d_t pose, pose2d_t target, uint32_t now
         begin_final_rotation(m, pose, now_ms);
         return;
     }
-    m->phase = MOTION_ROTATE_INIT;
-    m->rotation_target = atan2f(target.y - pose.y, target.x - pose.x);
-    reset_progress(m, now_ms, fabsf(odometry_wrap_angle(m->rotation_target - pose.theta)));
+    begin_rotation(m, MOTION_ROTATE_INIT, pose, atan2f(target.y - pose.y, target.x - pose.x), now_ms);
 }
 
 static motion_step_t terminal(motion_t *m, motion_state_t state, float distance_remaining,
@@ -171,21 +196,25 @@ static motion_step_t step_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
     const motion_config_t *c = &m->cfg;
     const float error = odometry_wrap_angle(m->rotation_target - pose.theta);
     const float remaining = fabsf(error);
-    if (remaining <= c->angle_tolerance) {
+    const float elapsed = (float)(now_ms - m->last_command_ms) * 1e-3f;
+    const bool stall = stalled(m, now_ms, remaining, c->min_angular_progress);
+    /* A rotation that can no longer refine within its tolerance has arrived. */
+    if (arrived(m, remaining, remaining, c->angle_tolerance, m->last_angular, elapsed,
+                error * m->rotation_sign < 0.0f) ||
+        (stall && remaining <= c->angle_tolerance)) {
         if (m->kind == MOTION_KIND_GOTO && m->phase == MOTION_ROTATE_INIT) {
-            m->phase = MOTION_TRANSLATE;
-            reset_progress(m, now_ms, hypotf(m->target.x - pose.x, m->target.y - pose.y));
+            begin_phase(m, MOTION_TRANSLATE, now_ms, hypotf(m->target.x - pose.x, m->target.y - pose.y));
             return step_translation(m, pose, now_ms);
         }
         return terminal(m, MOTION_SUCCEEDED, 0.0f, 0.0f);
     }
-    if (stalled(m, now_ms, remaining, c->min_angular_progress)) {
+    if (stall) {
         return terminal(m, MOTION_BLOCKED, 0.0f, error);
     }
-    const float braking = sqrtf(2.0f * c->angular_accel_max * fmaxf(0.0f, remaining - c->angle_tolerance));
+    const float braking = sqrtf(2.0f * c->angular_accel_max * remaining);
     /* The minimum speed also bounds the braking: under it the SERVO42D (1 rpm
      * steps) no longer turn and the stall window would read the last few
-     * hundredths of a radian as a blocked robot. */
+     * thousandths of a radian as a blocked robot. */
     const float magnitude = fmaxf(fminf(clampf(c->k_ang * remaining, c->w_min, c->w_max), braking), c->w_min);
     motion_step_t s = {
         .state = MOTION_RUNNING,
@@ -196,17 +225,35 @@ static motion_step_t step_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
     return s;
 }
 
+/* The last stretch of a goto runs straight along the current heading:
+ * aiming at a point a few millimetres away would swing the heading. */
+static void lock_on_target(motion_t *m, pose2d_t pose)
+{
+    m->locked = true;
+    m->translation_start = pose;
+    /* Already past the target's foot on that line: nothing left to drive. */
+    m->translation_distance =
+        fmaxf(0.0f, (m->target.x - pose.x) * cosf(pose.theta) + (m->target.y - pose.y) * sinf(pose.theta));
+}
+
 static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_ms)
 {
     const motion_config_t *c = &m->cfg;
+    float judged = 0.0f; /* what the tolerance judges: the distance to the target */
+    if (m->kind == MOTION_KIND_GOTO) {
+        judged = hypotf(m->target.x - pose.x, m->target.y - pose.y);
+        if (judged > c->dist_tolerance) {
+            m->locked = false; /* pushed off the line: aim again */
+        } else if (m->engaged && !m->locked) {
+            lock_on_target(m, pose);
+        }
+    }
     float remaining;
     float desired_heading;
     float direction = 1.0f;
-    if (m->kind == MOTION_KIND_GOTO) {
-        const float dx = m->target.x - pose.x;
-        const float dy = m->target.y - pose.y;
-        remaining = hypotf(dx, dy);
-        desired_heading = atan2f(dy, dx);
+    if (m->kind == MOTION_KIND_GOTO && !m->locked) {
+        remaining = judged;
+        desired_heading = atan2f(m->target.y - pose.y, m->target.x - pose.x);
     } else {
         const pose2d_t *s0 = &m->translation_start;
         const float projected =
@@ -214,9 +261,17 @@ static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_m
         direction = m->translation_distance >= 0.0f ? 1.0f : -1.0f;
         remaining = fmaxf(0.0f, fabsf(m->translation_distance) - direction * projected);
         desired_heading = s0->theta;
+        if (m->kind != MOTION_KIND_GOTO) {
+            judged = remaining;
+        }
     }
+    /* A goto reports the distance to its target, a translation what is left. */
+    const float reported = m->kind == MOTION_KIND_GOTO ? judged : direction * remaining;
 
-    if (remaining <= c->dist_tolerance) {
+    const float elapsed = (float)(now_ms - m->last_command_ms) * 1e-3f;
+    const bool stall = stalled(m, now_ms, remaining, c->min_linear_progress);
+    if (arrived(m, judged, remaining, c->dist_tolerance, m->last_linear, elapsed, false) ||
+        (stall && judged <= c->dist_tolerance)) {
         if (m->kind == MOTION_KIND_GOTO) {
             begin_final_rotation(m, pose, now_ms);
             return step_rotation(m, pose, now_ms);
@@ -224,17 +279,17 @@ static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_m
         return terminal(m, MOTION_SUCCEEDED, 0.0f, 0.0f);
     }
     const float heading_error = odometry_wrap_angle(desired_heading - pose.theta);
-    if (stalled(m, now_ms, remaining, c->min_linear_progress)) {
-        return terminal(m, MOTION_BLOCKED, direction * remaining, heading_error);
+    if (stall) {
+        return terminal(m, MOTION_BLOCKED, reported, heading_error);
     }
-    const float braking = sqrtf(2.0f * c->linear_accel_max * fmaxf(0.0f, remaining - c->dist_tolerance));
+    const float braking = sqrtf(2.0f * c->linear_accel_max * remaining);
     const float magnitude = fmaxf(fminf(clampf(c->k_lin * remaining, c->v_min, c->v_max), braking), c->v_min);
     motion_step_t s = {
         .state = MOTION_RUNNING,
         .phase = m->phase,
         .linear = direction * magnitude,
         .angular = clampf(c->k_ang * heading_error, -c->translation_heading_w_max, c->translation_heading_w_max),
-        .distance_remaining = direction * remaining,
+        .distance_remaining = reported,
         .angle_remaining = heading_error,
     };
     return s;

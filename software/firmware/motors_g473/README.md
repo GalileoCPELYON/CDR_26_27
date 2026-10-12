@@ -3,8 +3,8 @@
 Firmware de la carte odométrie/moteurs (`electronics/Carte_Odometrie_v2`) : lecture des deux
 codeuses passives (J20/J21) et du MPU6050, estimation de pose par EKF au cap gyro (ADR-015,
 ADR-046), mouvement en trois temps avec boucle de vitesse, pilotage des deux MKS SERVO42D sur le
-bus CAN privé, et protocole Pi du catalogue CAN sur le bus robot (ADR-048, ADR-050). Reste à
-écrire : le recalage contre un bord (`Recalibrate`), qui attend ses trames dans le catalogue.
+bus CAN privé, protocole Pi du catalogue CAN sur le bus robot (ADR-048, ADR-050) et recalage
+contre un bord, où la carte juge le contact et corrige sa pose (`dock.c`, ADR-053).
 
 ## Architecture
 
@@ -147,23 +147,28 @@ conteneur, créer `vcan0` demande `--cap-add NET_ADMIN`. Le test d'intégration 
 `galileo_hal_can/test/test_firmware_vcan.py`, lance cet exécutable (`GALILEO_MOTORS_HOST` pour
 un autre chemin, `GALILEO_VCAN` pour une autre interface) et se saute sans eux.
 
-Limites : robot cinématique sans inertie, ni bord de table, ni obstacle ; `vcan` n'a ni débit ni
-arbitrage ; le BSP réel n'est pas exercé (Renode l'est).
+Avec `--table x,y,theta --field longueur,largeur --footprint avant,arrière,demi-largeur`, le
+robot démarre sur une table dont les bords l'arrêtent : un recalage devient possible.
+`--caster-scale` donne aux roues folles un diamètre réel différent de `robot.yaml`, une dérive que
+le firmware ignore.
+
+Limites : robot cinématique sans inertie, que les bords arrêtent sans l'aligner, sans autre
+obstacle ; `vcan` n'a ni débit ni arbitrage ; le BSP réel n'est pas exercé (Renode l'est).
 
 ## Ce que couvrent les tests
 
 | Niveau | Quoi | Où |
 |---|---|---|
-| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (portage des tests du HAL simulé : rampes, freinage, blocage, plus court chemin), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense) | `tests/test_*.cpp` |
+| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (portage des tests du HAL simulé : rampes, freinage, blocage, plus court chemin ; arrêt sur la cible, pas au bord de la tolérance, ADR-052), accostage (budget, jugement du contact, correction), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense) | `tests/test_*.cpp` |
 | Scénarios PC | carte complète en boucle fermée (`sim_robot`) : démarrage, self-test, conduite, perte d'un MKS, panne IMU → repli codeuses, expiration du lease, calibration refusée en mouvement… | `tests/test_app_scenarios.cpp` |
 | Mouvements PC | `goto`/`rot`/`tr` jusqu'à la pose vraie, roues motrices usées de 5 %, mur → BLOCKED en < 0,7 s, lease perdu → arrêt sans rampe, moteur perdu en route, `stop`, gyro faux de 3 % sur quatre tours de table | `tests/test_motion_scenarios.cpp` |
-| Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée | `tests/test_pi_link.cpp` |
+| Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée, accostage contre un bord de la table (contact déduit avec correction et enveloppe élargie, `unconfirmed` hors zone, `no_contact`, refus hors budget, ordre correction → verdict → statut) | `tests/test_pi_link.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
-| Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé jusqu'à l'accostage | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
+| Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé complet, recalage compris | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
 | Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, `boot_id` tiré par le RNG, 226 trames du catalogue/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression ; puis lien Pi ouvert, déclaration, console muette, translation sous droit de rouler et arrêt à son expiration ; absence de HardFault | `renode/run_renode_tests.py` (44 vérifications) |
 
-État au moment de l'écriture : 179 tests PC verts, ASan/UBSan propres, couverture de `lib/core`
-97,3 % des lignes (86,7 % des branches), 44/44 vérifications Renode et la boucle fermée du
+État au moment de l'écriture : 197 tests PC verts, ASan/UBSan propres ; mesuré avant le recalage
+(ADR-053) : couverture de `lib/core` 97,3 % des lignes (86,7 % des branches), 44/44 vérifications Renode et la boucle fermée du
 viewer, FLASH 85 Ko en Debug (`-Og`, 79 Ko en MinSizeRel), RAM 16,5 Ko. Charge CPU mesurée sous
 Renode en régime établi : environ 4 millions d'instructions par seconde, soit quelques pour cent du
 M4F à 170 MHz ; l'EKF tourne à 500 Hz, au rythme de l'IMU.

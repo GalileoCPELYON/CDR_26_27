@@ -116,11 +116,11 @@ TEST(Motion, BlockedRotationReportsTheAngleLeft)
     EXPECT_NEAR(s.angle_remaining, 1.0f, 1e-6);
 }
 
-TEST(Motion, MinimumSpeedHoldsUntilTheTolerance)
+TEST(Motion, MinimumSpeedHoldsNearTheTarget)
 {
-    // Just outside the tolerance the braking speed tends to zero; the
-    // command must stay at the minimum speed or the motors (1 rpm steps)
-    // would stop short and the stall window would call it blocked.
+    // Near the target the braking speed tends to zero; the command must stay
+    // at the minimum speed or the motors (1 rpm steps) would stop short and
+    // the stall window would end the motion there.
     const motion_config_t c = motion_default_config();
     auto m = make(c);
     motion_start_rotate(&m, P(0, 0, 0), c.angle_tolerance + 0.0005f, 0);
@@ -135,6 +135,89 @@ TEST(Motion, MinimumSpeedHoldsUntilTheTolerance)
     }
     EXPECT_EQ(t.state, MOTION_RUNNING);
     EXPECT_GE(t.linear, c.v_min - 1e-6f);
+}
+
+TEST(Motion, MinimumSpeedHoldsInsideTheToleranceOnceMoving)
+{
+    // Inside its tolerance a moving phase still aims at the target (ADR-052).
+    const motion_config_t c = motion_default_config();
+    auto m = make(c);
+    motion_start_rotate(&m, P(0, 0, 0), 0.5f, 0);
+    EXPECT_EQ(motion_step(&m, P(0, 0, 0), 20).state, MOTION_RUNNING);
+    const motion_step_t s = motion_step(&m, P(0, 0, 0.5f - c.angle_tolerance / 2), 40);
+    EXPECT_EQ(s.state, MOTION_RUNNING);
+    EXPECT_GE(s.angular, c.w_min - 1e-6f);
+}
+
+TEST(Motion, AMotionWithinItsToleranceDoesNotMove)
+{
+    const motion_config_t c = motion_default_config();
+    auto m = make(c);
+    motion_start_rotate(&m, P(0, 0, 0), c.angle_tolerance / 2, 0);
+    EXPECT_EQ(motion_step(&m, P(0, 0, 0), 20).state, MOTION_SUCCEEDED);
+    motion_start_translate(&m, P(0, 0, 0), c.dist_tolerance / 2, 0);
+    EXPECT_EQ(motion_step(&m, P(0, 0, 0), 20).state, MOTION_SUCCEEDED);
+}
+
+TEST(Motion, TranslationStopsOnItsTargetNotAtTheTolerance)
+{
+    // Braking towards the edge of the tolerance left every motion 15 mm short.
+    auto m = make();
+    pose2d_t pose = P(0, 0, 0);
+    uint32_t now = 0;
+    motion_start_translate(&m, pose, 0.5f, now);
+    EXPECT_EQ(run(m, pose, now, 500).state, MOTION_SUCCEEDED);
+    EXPECT_NEAR(pose.x, 0.5f, 0.001f);
+}
+
+TEST(Motion, RotationStopsOnItsTargetNotAtTheTolerance)
+{
+    auto m = make();
+    pose2d_t pose = P(0, 0, 0);
+    uint32_t now = 0;
+    motion_start_rotate(&m, pose, 1.0f, now);
+    EXPECT_EQ(run(m, pose, now, 500).state, MOTION_SUCCEEDED);
+    EXPECT_NEAR(pose.theta, 1.0f, 0.002f);
+}
+
+TEST(Motion, GotoEndsOnItsTarget)
+{
+    auto m = make();
+    pose2d_t pose = P(0.25f, 1.0f, 0.0f);
+    const pose2d_t target = P(0.8f, 1.3f, -1.0f);
+    uint32_t now = 0;
+    motion_start_goto(&m, pose, target, now);
+    EXPECT_EQ(run(m, pose, now, 1000).state, MOTION_SUCCEEDED);
+    EXPECT_LE(std::hypot(target.x - pose.x, target.y - pose.y), 0.002f);
+    EXPECT_NEAR(odometry_wrap_angle(pose.theta - target.theta), 0.0f, 0.002f);
+}
+
+TEST(Motion, PassingTheTargetWithinTheToleranceIsAnArrival)
+{
+    // A robot slower to stop than commanded overshoots: it never swings back.
+    const motion_config_t c = motion_default_config();
+    auto m = make(c);
+    motion_start_rotate(&m, P(0, 0, 0), 0.5f, 0);
+    EXPECT_EQ(motion_step(&m, P(0, 0, 0), 20).state, MOTION_RUNNING);
+    EXPECT_EQ(motion_step(&m, P(0, 0, 0.5f + c.angle_tolerance / 2), 40).state, MOTION_SUCCEEDED);
+}
+
+TEST(Motion, AStallWithinTheToleranceIsAnArrival)
+{
+    // Wheels that no longer turn for the last millimetres: arrived, not blocked.
+    const motion_config_t c = motion_default_config();
+    auto m = make(c);
+    const pose2d_t near = P(0.5f - c.dist_tolerance / 2, 0, 0);
+    motion_start_translate(&m, P(0, 0, 0), 0.5f, 0);
+    EXPECT_EQ(motion_step(&m, P(0, 0, 0), 20).state, MOTION_RUNNING);
+    motion_step_t s{};
+    for (uint32_t now = 40; now <= 40 + c.stall_window_ms + 20; now += 20) {
+        s = motion_step(&m, near, now);
+        if (s.state != MOTION_RUNNING) {
+            break;
+        }
+    }
+    EXPECT_EQ(s.state, MOTION_SUCCEEDED);
 }
 
 TEST(Motion, GotoGoesFromInitialRotationToTranslation)

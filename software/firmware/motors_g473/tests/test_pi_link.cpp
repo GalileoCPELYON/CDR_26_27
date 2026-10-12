@@ -547,6 +547,152 @@ TEST(PiLink, TheEnvelopeContainsTheTruthAndGrowsWithTravel)
     EXPECT_LT(b.x, 0.2) << "a lap of the table keeps a usable envelope";
 }
 
+// --- Docking (ADR-053) ---------------------------------------------------------------
+
+namespace {
+
+// The robot on the table, with its footprint: an edge stops it (ADR-020).
+// The reference point stands kFront from an edge it pushes.
+constexpr float kFront = 0.125f;
+
+void on_table(SimRobot &r)
+{
+    r.table.enabled = true;
+    r.table.length_x = 3.0;
+    r.table.width_y = 2.0;
+    r.table.front = kFront;
+    r.table.back = 0.125;
+    r.table.half_width = 0.15;
+}
+
+// Docked against the west edge from (0.40, 1.0) facing east, where the Pi
+// believes the robot 3 cm further east than it stands.
+struct Docked {
+    Linked t{0.40, 1.0, 0.0};
+    uint16_t revision_before = 0;
+    float bound_before = 0.0f;
+    size_t from = 0;
+    cc_motion_state_t end = CC_MOTION_STATE_UNKNOWN;
+
+    explicit Docked(float span_min = 0.3f, float span_max = 1.7f, bool table = true)
+    {
+        if (table) {
+            on_table(t.r);
+        }
+        pi::declare(t.r, 2, 0.43f, 1.0f, 0.0f);
+        t.r.run_ms(20);
+        revision_before = t.r.app.link.revision;
+        bound_before = t.r.app.link.envelope.x;
+        from = t.r.sys_frames.size();
+        pi::caps(t.r, 1);
+        pi::dock(t.r, 1, CC_DOCK_DIRECTION_X_NEGATIVE, kFront, span_min, span_max);
+        end = pi::drive(t.r, 1, 15000);
+    }
+};
+
+}  // namespace
+
+TEST(PiLink, ADockingLandsTheContactInTheCorrection)
+{
+    Docked d;
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << d.t.r.uart;
+    const auto results = pi::dock_results(d.t.r, d.from);
+    ASSERT_FALSE(results.empty());
+    EXPECT_EQ(results[0].txn, 1);
+    EXPECT_EQ(results[0].verdict, CC_DOCK_VERDICT_INFERRED);
+    EXPECT_EQ(results[0].revision, d.revision_before + 1);
+    // Where it believed to stand when the edge stopped it.
+    EXPECT_NEAR(results[0].normal_residual, 0.03, 0.005);
+    EXPECT_NEAR(d.t.r.x, kFront, 0.002) << "the edge stops the robot";
+    // Across and heading pinned, along kept.
+    const pose2d_t pose = app_table_pose(&d.t.r.app);
+    EXPECT_NEAR(pose.x, kFront, 0.001);
+    EXPECT_NEAR(pose.y, 1.0, 0.005);
+    EXPECT_NEAR(std::remainder(pose.theta - kPi, 2 * kPi), 0.0, 0.001);
+    // A stall is no measurement: the envelope keeps the 3 cm it moved by.
+    EXPECT_GE(d.t.r.app.link.envelope.x, d.bound_before + 0.029f);
+}
+
+TEST(PiLink, ADockingReportsItsPhasesThenItsVerdictBeforeItsEnd)
+{
+    Docked d;
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED);
+    std::vector<cc_motion_phase_t> phases;
+    for (const cc_motion_status_t &s : pi::statuses(d.t.r, d.from)) {
+        if (s.txn == 1 && s.state == CC_MOTION_STATE_RUNNING && (phases.empty() || phases.back() != s.phase)) {
+            phases.push_back(s.phase);
+        }
+    }
+    EXPECT_EQ(phases, (std::vector<cc_motion_phase_t>{CC_MOTION_PHASE_FACE_WALL, CC_MOTION_PHASE_APPROACH}));
+    // The correction, then the verdict, then the end.
+    size_t correction = 0, result = 0, concluded = 0;
+    for (size_t i = d.from; i < d.t.r.sys_frames.size(); i++) {
+        const can_frame_t &f = d.t.r.sys_frames[i];
+        if (f.id == CC_CORRECTION_ID && correction == 0) {
+            cc_correction_t c;
+            ASSERT_TRUE(cc_correction_decode(f.data, f.len, &c));
+            correction = c.revision == d.revision_before + 1 ? i : 0;
+        } else if (f.id == CC_DOCK_RESULT_ID && result == 0) {
+            result = i;
+        } else if (f.id == CC_MOTION_STATUS_ID && concluded == 0) {
+            cc_motion_status_t s;
+            ASSERT_TRUE(cc_motion_status_decode(f.data, f.len, &s));
+            concluded = s.state == CC_MOTION_STATE_CONCLUDED ? i : 0;
+        }
+    }
+    ASSERT_GT(correction, 0u);
+    EXPECT_LT(correction, result);
+    EXPECT_LT(result, concluded);
+    // A verdict lost on the bus is read again with the status.
+    const size_t after = d.t.r.sys_frames.size();
+    d.t.r.run_ms(300);
+    EXPECT_GE(pi::dock_results(d.t.r, after).size(), 2u);
+}
+
+TEST(PiLink, AStallOutsideTheSpanIsUnconfirmedAndCorrectsNothing)
+{
+    Docked d(1.2f, 1.7f);
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED);
+    EXPECT_EQ(pi::dock_results(d.t.r, d.from).back().verdict, CC_DOCK_VERDICT_UNCONFIRMED);
+    EXPECT_EQ(d.t.r.app.link.revision, d.revision_before);
+    EXPECT_NEAR(d.t.table_x(), kFront + 0.03, 0.005) << "the believed pose stays";
+}
+
+TEST(PiLink, APushThatTouchesNothingIsNoContact)
+{
+    Docked d(0.3f, 1.7f, false);
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED);
+    EXPECT_EQ(pi::dock_results(d.t.r, d.from).back().verdict, CC_DOCK_VERDICT_NO_CONTACT);
+    EXPECT_EQ(d.t.r.app.link.revision, d.revision_before);
+}
+
+TEST(PiLink, ADockingBeyondTheBudgetIsRefused)
+{
+    Linked t(1.5, 1.0, 0.0);
+    pi::caps(t.r, 1);
+    pi::dock(t.r, 1, CC_DOCK_DIRECTION_X_NEGATIVE, kFront, 0.3f, 1.7f);
+    t.r.run_ms(1);
+    const cc_motion_status_t s = pi::statuses(t.r).back();
+    EXPECT_EQ(s.state, CC_MOTION_STATE_REJECTED);
+    EXPECT_EQ(s.cause, CC_MOTION_CAUSE_OUT_OF_REACH);
+}
+
+TEST(PiLink, TheDockingProfileIsTheBoards)
+{
+    SimRobot r;
+    r.boot();
+    r.run_ms(600);
+    const size_t from = r.sys_frames.size();
+    pi::open_link(r);
+    r.run_ms(1);
+    const auto docking = pi::sent(r, CC_MOTORS_DOCKING_ID, cc_motors_docking_decode, from);
+    ASSERT_EQ(docking.size(), 1u) << "sent right after link_ack";
+    EXPECT_LE(docking[0].max_approach, r.cfg.dock.max_approach) << "a limit rounds down";
+    EXPECT_NEAR(docking[0].max_approach, r.cfg.dock.max_approach, 1e-3);
+    r.run_ms(1000);
+    EXPECT_EQ(pi::sent(r, CC_MOTORS_DOCKING_ID, cc_motors_docking_decode, from).size(), 2u);
+}
+
 // --- Bench console ----------------------------------------------------------------
 
 TEST(PiLink, TheConsoleNeverDrivesBesideThePi)

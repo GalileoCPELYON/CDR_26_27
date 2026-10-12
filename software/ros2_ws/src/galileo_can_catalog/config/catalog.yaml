@@ -45,12 +45,15 @@ enums:
     stopped: 5
     rejected: 6
     failed: 7
+    concluded: 8
   motion_phase:
     unknown: 0
     none: 1
     rotate_initial: 2
     translate: 3
     rotate_final: 4
+    face_wall: 5
+    approach: 6
   motion_cause:
     unknown: 0
     none: 1
@@ -61,6 +64,7 @@ enums:
     motors_offline: 6
     revoked: 7
     expired: 8
+    out_of_reach: 9
   declare_verdict:
     unknown: 0
     accepted: 1
@@ -68,6 +72,17 @@ enums:
     incomplete: 3
     invalid: 4
     link_closed: 5
+  dock_direction:
+    unknown: 0
+    x_negative: 1
+    x_positive: 2
+    y_negative: 3
+    y_positive: 4
+  dock_verdict:
+    unknown: 0
+    inferred: 1
+    unconfirmed: 2
+    no_contact: 3
 
 messages:
 
@@ -184,6 +199,34 @@ messages:
       - {name: y, type: i16, scale: 0.001, unit: m}
       - {name: theta, type: i16, scale: 0.0001, unit: rad}
 
+  motion_dock:
+    node: motors
+    class: command
+    index: 7
+    completes: {message: motion_caps, key: txn}
+    description: >-
+      Recalibration against a table edge (ADR-053): face the direction,
+      approach at the board's docking speed, and read a stall as the contact.
+      The board owns its docking profile (motors_docking, ADR-018) and judges
+      the stall: within the span along the edge, near the coordinate and the
+      heading, it lands the contact in the correction (normal coordinate and
+      heading only, never the tangential one), widens the envelope by the
+      shift and increments the revision; dock_result tells which. Refused
+      beyond the board's approach budget.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - name: direction
+        type: enum
+        enum: dock_direction
+        description: The way the robot pushes, which is its heading at contact.
+      - name: coordinate
+        type: u16
+        scale: 0.0001
+        unit: m
+        description: Where the robot reference point stands across the edge once in contact.
+      - {name: span_min, type: u16, scale: 0.0001, unit: m, round: up, description: Free span along the edge.}
+      - {name: span_max, type: u16, scale: 0.0001, unit: m, round: down}
+
   # Motor board -> Pi ---------------------------------------------------------
 
   link_ack:
@@ -206,14 +249,38 @@ messages:
       so a terminal result lost on the bus is read again. Accepting a motion
       is the first status running for its txn; refusing it is rejected.
       stopped means the grant was revoked or expired, failed that the motors
-      or the estimate gave out.
+      or the estimate gave out, concluded that a docking ended with its
+      dock_result.
     fields:
       - {name: txn, type: u8, description: Zero before the first motion of the link.}
       - {name: state, type: enum, enum: motion_state}
-      - {name: phase, type: enum, enum: motion_phase, description: none outside a goto.}
+      - {name: phase, type: enum, enum: motion_phase, description: none outside a goto or a docking.}
       - {name: distance_remaining, type: i16, scale: 0.001, unit: m}
       - {name: angle_remaining, type: i16, scale: 0.0001, unit: rad}
       - {name: cause, type: enum, enum: motion_cause}
+
+  dock_result:
+    node: motors
+    class: reply
+    index: 3
+    period: 0.1
+    description: >-
+      Verdict of the docking txn, sent when it ends, before its motion_status
+      concluded, then with every periodic status while it is the last motion.
+      inferred: the contact is in the correction of revision. unconfirmed: a
+      stall away from the edge, its span or its heading; nothing corrected.
+      no_contact: the whole budget travelled; nothing corrected. The residuals
+      say where the robot stopped, before any correction.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: verdict, type: enum, enum: dock_verdict}
+      - {name: revision, type: u16, description: Of the correction after the docking.}
+      - name: normal_residual
+        type: i16
+        scale: 0.0001
+        unit: m
+        description: Estimate minus coordinate, across the edge.
+      - {name: heading_residual, type: i16, scale: 0.0001, unit: rad}
 
   pose_declared:
     node: motors
@@ -333,6 +400,23 @@ messages:
       - {name: angular_acceleration, type: u8, scale: 0.1, unit: rad/s^2, round: down}
       - {name: distance_tolerance, type: u8, scale: 0.001, unit: m}
       - {name: angle_tolerance, type: u8, scale: 0.001, unit: rad}
+
+  motors_docking:
+    node: motors
+    class: heartbeat
+    index: 4
+    period: 1.0
+    description: >-
+      The board's docking profile (ADR-018), as far as the Pi needs it to
+      refuse a recalibration before accepting it. Also sent right after
+      link_ack.
+    fields:
+      - name: max_approach
+        type: u16
+        scale: 0.001
+        unit: m
+        round: down
+        description: Longest believed distance to the edge a docking starts from.
 
   motors_health:
     node: motors

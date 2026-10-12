@@ -18,7 +18,9 @@ An in-memory bus and a motor board that speaks the CAN catalogue, for the tests.
 The board follows the catalogue's descriptions the way the firmware must: a
 motion needs its caps and a grant, a repeated transaction is answered and not
 run twice, the grant expires on the board, a declaration rewrites only the
-correction. It drives a perfect robot; what it models is the dialogue.
+correction. It drives a perfect robot; what it models is the dialogue. A
+docking turns to face the edge, then ends at once with the verdict the test
+chose, standing where the edge would be.
 """
 
 from __future__ import annotations
@@ -41,6 +43,11 @@ DONE = 1e-3
 # A motion that receives no grant within this ends stopped, expired.
 FIRST_GRANT = 0.5
 STALL = 0.3
+MAX_APPROACH = 0.5
+HEADINGS = {
+    'x_negative': math.pi, 'x_positive': 0.0,
+    'y_negative': -math.pi / 2.0, 'y_positive': math.pi / 2.0,
+}
 
 
 def _number(values: Dict[str, Value], name: str) -> float:
@@ -129,6 +136,10 @@ class FakeMotorBoard:
         self.lock = threading.RLock()
         self.silent = False
         self.blocked = False
+        # What a docking ends with, and how far the robot then believes it
+        # stood from the edge.
+        self.dock_verdict = 'inferred'
+        self.dock_residual = 0.02
         self.executed: Dict[int, int] = collections.Counter()
         self.applied: Dict[int, Tuple[float, float]] = {}
         self._boot()
@@ -152,6 +163,8 @@ class FakeMotorBoard:
         self.txn = 0
         self.state, self.phase, self.cause = 'idle', 'none', 'none'
         self.kind = ''
+        self.dock: Optional[Dict[str, Value]] = None
+        self.result: Dict[str, object] = {}
         self.target = Pose(0.0, 0.0, 0.0)
         self.remaining = (0.0, 0.0)
         self.grant_until: Optional[float] = None
@@ -211,6 +224,9 @@ class FakeMotorBoard:
     def _on_motion_translate(self, values: Dict[str, Value]) -> None:
         self._begin('translate', values)
 
+    def _on_motion_dock(self, values: Dict[str, Value]) -> None:
+        self._begin('dock', values)
+
     def _begin(self, kind: str, values: Dict[str, Value]) -> None:
         txn = values['txn']
         assert isinstance(txn, int)
@@ -220,7 +236,9 @@ class FakeMotorBoard:
         refusal = (
             'link_closed' if not self.link_open
             else 'incomplete' if self.caps is None or self.caps['txn'] != txn
-            else 'busy' if self.state == 'running' else ''
+            else 'busy' if self.state == 'running'
+            else 'out_of_reach' if kind == 'dock' and self._approach(values) > MAX_APPROACH
+            else ''
         )
         if refusal == 'busy':
             self._send('motion_status', txn=txn, state='rejected', phase='none',
@@ -241,6 +259,12 @@ class FakeMotorBoard:
         if kind == 'goto':
             self.target = _pose(values)
             self.phase = 'rotate_initial'
+        elif kind == 'dock':
+            self.dock = values
+            direction = values['direction']
+            assert isinstance(direction, str)
+            self.target = Pose(pose.x, pose.y, HEADINGS[direction])
+            self.phase = 'face_wall'
         elif kind == 'rotate':
             angle = _number(values, 'angle')
             self.target = Pose(pose.x, pose.y, normalize_angle(pose.theta + angle))
@@ -286,6 +310,41 @@ class FakeMotorBoard:
         verdict, revision = self.declared[req]
         self._send('pose_declared', req=req, verdict=verdict, revision=revision)
 
+    def _approach(self, values: Dict[str, Value]) -> float:
+        """Return the believed distance to the edge of a docking."""
+        pose = self.table_pose
+        direction = values['direction']
+        assert isinstance(direction, str)
+        across = pose.x if direction.startswith('x') else pose.y
+        sign = 1.0 if direction.endswith('positive') else -1.0
+        return max(0.0, (_number(values, 'coordinate') - across) * sign)
+
+    def _conclude_dock(self) -> None:
+        """Stand at the edge, then report the verdict the test chose."""
+        assert self.dock is not None
+        direction = self.dock['direction']
+        assert isinstance(direction, str)
+        coordinate = _number(self.dock, 'coordinate')
+        # Where the robot believes it stopped: the residual short of the edge.
+        sign = 1.0 if direction.endswith('positive') else -1.0
+        believed = self.table_pose
+        stop = coordinate - sign * self.dock_residual
+        believed = (Pose(stop, believed.y, believed.theta) if direction.startswith('x')
+                    else Pose(believed.x, stop, believed.theta))
+        self.map_from_odom = compose_pose(believed, inverse_pose(self.odom))
+        if self.dock_verdict == 'inferred':
+            corrected = (Pose(coordinate, believed.y, HEADINGS[direction])
+                         if direction.startswith('x')
+                         else Pose(believed.x, coordinate, HEADINGS[direction]))
+            self.map_from_odom = compose_pose(corrected, inverse_pose(self.odom))
+            self.revision += 1
+            self._send_correction()
+        self.result = {'txn': self.txn, 'verdict': self.dock_verdict, 'revision': self.revision,
+                       'normal_residual': -sign * self.dock_residual, 'heading_residual': 0.0}
+        self._send('dock_result', **self.result)
+        self.remaining = (0.0, 0.0)
+        self._end('concluded', 'none')
+
     # The robot -----------------------------------------------------------------
 
     def _loop(self) -> None:
@@ -301,6 +360,8 @@ class FakeMotorBoard:
                                status={'link_open', 'left_motor_online',
                                        'right_motor_online', 'imu_ok'} if self.link_open
                                else {'left_motor_online', 'right_motor_online', 'imu_ok'})
+                    if self.state == 'concluded':
+                        self._send('dock_result', **self.result)
                     self._send_status()
                 if tick % 25 == 0:
                     self._send_correction()
@@ -342,7 +403,11 @@ class FakeMotorBoard:
         distance, angle = self.remaining
         # A turn ends on its angle, a drive on its distance.
         turning = self.kind == 'rotate' or self.phase in ('rotate_initial', 'rotate_final')
+        turning = turning or self.kind == 'dock'
         if abs(angle if turning else distance) < DONE:
+            if self.kind == 'dock':
+                self._conclude_dock()
+                return
             if self.kind == 'goto' and self.phase == 'rotate_initial':
                 self.phase = 'translate'
             elif self.kind == 'goto' and self.phase == 'translate':
@@ -404,6 +469,7 @@ class FakeMotorBoard:
         self._send('motors_profile', linear_speed=linear, angular_speed=angular,
                    linear_acceleration=acceleration, angular_acceleration=turn,
                    distance_tolerance=distance, angle_tolerance=angle)
+        self._send('motors_docking', max_approach=MAX_APPROACH)
         self._send('motors_health', failures=set(), warnings={'left_encoder'}, battery=24.2,
                    imu_temperature=31.0)
 

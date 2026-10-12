@@ -135,13 +135,75 @@ def test_an_emergency_stop_stops_the_board_at_once(harness: FakeBoardHarness) ->
     assert harness.board.cause == 'revoked'
 
 
-def test_docking_is_refused_until_the_catalogue_carries_it(harness: FakeBoardHarness) -> None:
-    """Recalibrate has no frames in catalogue v0: the HAL rejects it before moving."""
+def _dock(harness: FakeBoardHarness, wall: int = Recalibrate.Goal.WALL_WEST) -> Any:
+    goal = Recalibrate.Goal()
+    goal.wall = wall
+    return _send(harness, harness.recalibrate, goal)
+
+
+def test_a_docking_lands_the_boards_contact_in_the_public_pose(
+    harness: FakeBoardHarness,
+) -> None:
+    """The board infers the contact; the HAL answers once it published its revision."""
+    harness.ready()
+    result = _dock(harness)
+    assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, result.outcome.detail
+    contact = harness.backend.estimate()
+    assert contact is not None and contact.revision == 2
+    assert contact.last_contact_wall == Recalibrate.Goal.WALL_WEST
+    assert harness.states[-1].correction_revision == 2
+    assert harness.states[-1].last_contact_wall == Recalibrate.Goal.WALL_WEST
+    # Across the edge and heading pinned (PARAMETERS: bumper 0.1 m), along kept.
+    pose = harness.states[-1].pose
+    assert (pose.x, pose.y) == pytest.approx((0.1, START[1]), abs=2e-3)
+    sent = harness.bus.sent(harness.board.catalog, 'pi', 'motion_dock')
+    assert sent[-1]['direction'] == 'x_negative'
+    assert (sent[-1]['span_min'], sent[-1]['span_max']) == pytest.approx((0.3, 1.7))
+    # A declaration forgets the contact.
+    assert harness.status is not None
+    request = InitializePose.Request()
+    request.session_id = harness.status.session_id
+    request.pose.x, request.pose.y, request.pose.theta = 1.0, 1.0, 0.0
+    request.error_bound_x = request.error_bound_y = request.error_bound_theta = 0.05
+    assert harness.result(harness.initialize.call_async(request)).accepted
+    declared = harness.backend.estimate()
+    assert declared is not None and declared.last_contact_wall == -1
+
+
+@pytest.mark.parametrize('verdict, code', [
+    ('unconfirmed', MotionOutcome.CONTACT_UNCONFIRMED),
+    ('no_contact', MotionOutcome.NO_CONTACT),
+])
+def test_a_docking_that_proves_nothing_corrects_nothing(
+    harness: FakeBoardHarness, verdict: str, code: int,
+) -> None:
+    """Only an inferred contact moves the correction."""
+    harness.ready()
+    harness.board.dock_verdict = verdict
+    result = _dock(harness)
+    assert result.outcome.code == code, result.outcome.detail
+    estimate = harness.backend.estimate()
+    assert estimate is not None and estimate.revision == 1
+    assert estimate.last_contact_wall == -1
+
+
+def test_a_docking_beyond_the_boards_budget_is_refused(harness: FakeBoardHarness) -> None:
+    """The board announced its approach budget: the HAL refuses before accepting."""
     harness.ready()
     goal = Recalibrate.Goal()
     goal.wall = Recalibrate.Goal.WALL_WEST
+    # PARAMETERS docking span: only the west edge is free; the start stands
+    # 0.4 m from it, inside the fake board's 0.5 m. Move it out of reach.
+    harness.board.dock_residual = 0.0
+    request = InitializePose.Request()
+    assert harness.status is not None
+    request.session_id = harness.status.session_id
+    request.pose.x, request.pose.y, request.pose.theta = 1.0, 1.0, math.pi
+    request.error_bound_x = request.error_bound_y = request.error_bound_theta = 0.05
+    assert harness.result(harness.initialize.call_async(request)).accepted
     handle = harness.result(harness.recalibrate.send_goal_async(goal))
     assert not handle.accepted
+    assert not harness.bus.sent(harness.board.catalog, 'pi', 'motion_dock')
 
 
 def test_a_restarted_board_faults_the_hal_until_it_restarts(harness: FakeBoardHarness) -> None:

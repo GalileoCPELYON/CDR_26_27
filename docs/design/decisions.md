@@ -274,6 +274,8 @@ n'affecte aucun contrat public ni l'image robot.
 
 ## ADR-018 — Le profil d'accostage de `Recalibrate` appartient au firmware
 
+> Mis en œuvre sur le bus par ADR-053 : seul le budget d'approche y passe.
+
 **Décision.** Le goal `Recalibrate` ne porte que le **bord visé**. La vitesse
 d'approche, le seuil de détection de contact et le profil de décélération sont
 possédés par le STM32G473 ; ils ne traversent pas le bus CAN.
@@ -1774,6 +1776,8 @@ STM32G4.
 
 ## ADR-046 — Mouvement et estimation sur la G473 : la loi du HAL simulé, un EKF qui ne corrige que le gyro
 
+> Révisé par ADR-052 : la loi freine vers la cible, plus vers le bord de la tolérance.
+
 **Contexte.** ADR-015 place le mouvement en trois temps, les boucles et l'EKF sur la carte
 moteurs. Le HAL simulé a été accepté avec une loi de mouvement précise (ADR-027) ; le firmware
 doit en garder les sémantiques. Côté estimation, le MPU6050 a une tolérance de sensibilité de
@@ -1900,8 +1904,8 @@ pour planifier en 2D, et Gazebo porte déjà les pierres.
 
 ## ADR-048 — Catalogue CAN : un fichier YAML, lu par le Pi, compilé dans les firmwares
 
-> Complété par ADR-050 : la carte moteurs parle le catalogue ; et par ADR-051 :
-> le Pi et le firmware tournent ensemble sur `vcan`.
+> Complété par ADR-050 : la carte moteurs parle le catalogue ; par ADR-051 :
+> le Pi et le firmware tournent ensemble sur `vcan` ; par ADR-053 : le recalage.
 
 **Contexte.** ADR-001 remplace micro-ROS par un pont SocketCAN et un catalogue
 de trames, source unique du protocole. ADR-034 fixe ce que la frontière doit
@@ -2132,6 +2136,9 @@ la place sur la carte.
 
 ## ADR-051 — Le firmware dans la simulation : `lib/core` sur PC, le bus robot sur `vcan`
 
+> Complété par ADR-053 : le contrat partagé passe en entier, recalage compris ;
+> `run_motion_contract` a disparu.
+
 **Contexte.** `galileo_hal_can` (ADR-049) et le firmware de la carte moteurs
 (ADR-050) parlent le même catalogue, mais chacun n'a tourné que face à une
 imitation de l'autre : `fake_board.py` côté Pi, un faux Pi en C++ et des
@@ -2212,3 +2219,109 @@ banc du binaire. Un modèle Python de la carte : une imitation de plus. Un
 socket TCP ou le bus virtuel de python-can : le HAL ne passerait pas par son
 vrai transport, et ADR-049 écarte python-can. Lancer `motors_host` depuis
 colcon : le firmware reste hors du workspace ROS.
+
+## ADR-052 — La loi de mouvement vise la cible ; la tolérance ne juge que l'arrivée
+
+**Contexte.** La loi du HAL simulé, portée telle quelle dans le firmware (ADR-027,
+ADR-046), freinait vers le bord de la tolérance : vitesse de freinage
+`sqrt(2a (d − tolérance))`, succès dès que le reste passe sous la tolérance. Le
+robot s'arrêtait donc toujours au bord : face au firmware sur `vcan` (ADR-051),
+un `GoToPose` de 0,36 m finissait 15 mm avant sa cible, et la rotation finale à
+0,02 rad de son cap. La tolérance, censée borner l'erreur, devenait un biais
+systématique, dans le même sens à chaque mouvement.
+
+**Décision.** Même changement dans `galileo_hal_sim/controller.py` et dans
+`motion.c`, qui gardent la même loi :
+- **Chaque phase vise sa cible.** Vitesse de freinage `sqrt(2a d)`.
+- **La tolérance dit s'il y a quelque chose à faire.** Une phase qui commence
+  dans sa tolérance ne bouge pas, comme avant.
+- **Une phase qui bouge s'arrête quand continuer laisserait plus d'erreur que
+  s'arrêter** : quand le reste passe sous la moitié de ce que la dernière vitesse
+  couvre en une période. Sans paramètre nouveau.
+- **Dépasser la cible dans la tolérance est une arrivée.** Une rotation dont
+  l'erreur change de signe ne revient pas en arrière ; un robot plus lent à
+  s'arrêter que commandé n'oscille pas.
+- **Un blocage dans la tolérance est une arrivée.** Des roues qui ne tournent plus
+  pour le dernier millimètre ne font pas un `BLOCKED`.
+- **Le dernier tronçon d'un `goto` est droit.** Sous la tolérance de distance, le
+  robot ne vise plus un point à quelques millimètres, ce qui ferait tourner son
+  cap : il va tout droit jusqu'au pied de la cible sur son cap. Poussé hors de la
+  tolérance, il vise de nouveau.
+
+**Vérification.** Firmware : translation de 0,5 m à moins de 1 mm, rotation de
+1 rad à moins de 2 mrad, `goto` à moins de 2 mm et 2 mrad sur l'unicycle ; en
+boucle fermée sur la carte simulée, `goto` à moins de 1 cm et 0,5° de la vérité.
+Sur `vcan`, le même `GoToPose` de 0,36 m finit à 1 mm et 1,5 mrad de sa cible
+(contre 15 mm et 20 mrad). Mêmes tests côté simulation.
+
+**Limites.** Un robot réel plus lent à s'arrêter que commandé dépasse d'autant : la
+règle du dépassement l'empêche d'osciller, rien ne le ramène. Les tolérances
+gardent leur rôle d'admission et de verdict ; leurs valeurs restent provisoires.
+
+**Alternatives écartées.** Garder la loi et réduire les tolérances : l'arrêt reste
+au bord, seulement plus près, et une tolérance trop fine se lit en `BLOCKED`.
+Viser la cible et conclure dès la tolérance : l'arrêt reste au bord. Un seuil
+d'arrivée configurable : une constante de plus, que la vitesse donne déjà.
+
+## ADR-053 — Le recalage sur le catalogue CAN : la carte juge le contact
+
+**Contexte.** Le catalogue v0 (ADR-048) n'avait pas de trames de recalage :
+`galileo_hal_can` refusait `Recalibrate` et le contrat partagé s'arrêtait avant le
+mur (ADR-051). Il fallait décider qui calcule la correction de contact : la carte,
+à partir d'une géométrie de contact envoyée par le Pi, ou le Pi, à partir d'un
+arrêt sur blocage rapporté par la carte.
+
+**Décision.**
+- **La carte juge et corrige.** Elle tient déjà la correction `map → odom`, la
+  révision et l'enveloppe (ADR-012, ADR-050) ; une correction calculée sur le Pi
+  ferait deux autorités sur la pose. Le Pi n'envoie que la géométrie du contact.
+- **`motion_dock`**, une commande complétée par `motion_caps` comme les autres
+  mouvements : direction de poussée (`x_negative`, `x_positive`, `y_negative`,
+  `y_positive`, qui donne le cap au contact sans que la carte connaisse la
+  table), coordonnée du point de référence au contact, zone libre le long du
+  bord (bornes arrondies vers l'intérieur).
+- **Le profil d'accostage reste sur la carte** (ADR-018) : vitesse 0,12 m/s,
+  fenêtre de contact 400 ms, progression 4 mm, marge 0,2 m, budget 0,5 m,
+  plausibilité 0,18 m et 0,15 rad, les valeurs de la simulation (provisoires).
+  Seul le budget passe sur le bus, dans `motors_docking` (1 Hz et après
+  `link_ack`), pour que le HAL refuse un accostage hors de portée avant de
+  l'accepter. La carte le refuse aussi (`out_of_reach`).
+- **Même jugement que le HAL simulé** (`dock.c`, portage de
+  `recalibration.py`) : face au bord, poussée sur la distance crue plus la marge
+  avec une fenêtre de blocage courte, un blocage dans la zone, près de la
+  coordonnée et du cap est `inferred` ; ailleurs `unconfirmed` ; budget
+  parcouru `no_contact`. Seul `inferred` corrige : coordonnée normale et cap,
+  jamais la tangentielle (ADR-020), l'enveloppe élargie du décalage (ADR-022).
+- **`dock_result`** porte le verdict, la révision de la correction et les
+  résidus. La carte envoie la correction, puis `dock_result`, puis
+  `motion_status` `concluded` (nouvel état), et répète le verdict avec le statut.
+  Phases `face_wall` et `approach`.
+- **Le dernier contact est publié sur le Pi.** `MotorBoard` retient le bord de
+  chaque accostage ; la première estimation de la révision du contact porte déjà
+  `last_contact_wall`. Une révision plus récente (déclaration) l'oublie.
+- **Le contrat partagé passe en entier sur le firmware** (ADR-051), recalage
+  compris. Il tolère désormais la résolution publiée par le backend : 2 mm et
+  2e-4 rad sur le fil CAN, nulle en simulation. Le robot simulé de la carte a
+  maintenant des bords de table et une erreur d'échelle des roues folles (2 %,
+  comme le profil « stress » du HAL simulé), pour qu'il y ait une dérive à
+  corriger. `run_motion_contract` disparaît.
+
+**Vérification.** Firmware : accostage contre un bord, contact déduit avec la
+pose crue 3 cm à côté (correction, révision, résidu, enveloppe élargie de 3 cm),
+blocage hors de la zone `unconfirmed`, poussée dans le vide `no_contact`,
+accostage hors budget refusé, ordre correction → verdict → statut, verdict
+répété. Pi : face à la fausse carte, les trois verdicts, le dernier contact
+publié puis oublié par une déclaration, le refus hors budget. Sur `vcan`, le
+contrat partagé complet passe face au firmware.
+
+**Limites.** Le modèle de table de la carte simulée n'aligne pas le robot contre
+le bord : son cap vrai reste celui qu'il avait. Le catalogue ne transporte pas le
+profil complet : le Pi ne connaît que le budget. Les valeurs d'accostage sont
+celles de la simulation, à mesurer sur le robot.
+
+**Alternatives écartées.** Le Pi calcule la correction à partir d'un blocage
+rapporté : il ne voit pas les mesures, déclarerait une pose qui oublie le
+contact, et l'enveloppe serait remise à des bornes au lieu d'être élargie. Le
+bord par son nom (`west`…) : la carte devrait connaître la table. Envoyer tout le
+profil d'accostage au Pi : il n'en utilise que le budget. Le résultat dans
+`motion_status` : ses 8 octets sont pris, et la révision n'y tient pas.

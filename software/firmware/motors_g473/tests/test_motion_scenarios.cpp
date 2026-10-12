@@ -60,10 +60,11 @@ TEST(MotionScenario, GotoReachesTheTablePose)
     const uint32_t t0 = t.r.now_ms;
     ASSERT_EQ(t.await(15000), "motion done") << t.r.uart;
     EXPECT_LT(t.r.now_ms - t0, 8000u) << "a 1 m move should take a few seconds";
-    // Truth within the controller tolerance plus the estimation error.
-    EXPECT_NEAR(t.tx(), 1.2, 0.025);
-    EXPECT_NEAR(t.ty(), 0.6, 0.025);
-    EXPECT_NEAR(t.heading_error_deg(45), 0.0, 2.0);
+    // On the target, not at the edge of the tolerance (ADR-052): truth within
+    // a few millimetres plus the estimation error.
+    EXPECT_NEAR(t.tx(), 1.2, 0.01);
+    EXPECT_NEAR(t.ty(), 0.6, 0.01);
+    EXPECT_NEAR(t.heading_error_deg(45), 0.0, 0.5);
     // The firmware's estimate agrees with the truth.
     const pose2d_t est = app_table_pose(&t.r.app);
     EXPECT_NEAR(est.x, t.tx(), 0.01);

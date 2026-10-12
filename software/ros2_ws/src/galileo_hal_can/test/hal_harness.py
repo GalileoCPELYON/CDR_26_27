@@ -90,7 +90,8 @@ class Harness:
             ActuatorStates, 'actuators/state',
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
         )
-        self.client.create_timer(0.05, self._report_pump)
+        self._vacuums = list(self.hal.get_parameter('load.vacuums').value)
+        self.client.create_timer(0.05, self._report_pumps)
         self.translate = ActionClient(self.client, Translate, 'motion/translate')
         self.goto = ActionClient(self.client, GoToPose, 'motion/go_to_pose')
         self.recalibrate = ActionClient(self.client, Recalibrate, 'motion/recalibrate')
@@ -102,10 +103,14 @@ class Harness:
         self.thread = threading.Thread(target=self.executor.spin, daemon=True)
         self.thread.start()
 
-    def _report_pump(self) -> None:
-        state = ActuatorState()
-        state.name, state.value, state.moving = 'pump', 0.0, False
-        self._actuators.publish(ActuatorStates(actuators=[state]))
+    def _report_pumps(self) -> None:
+        # Every pump the HAL watches is off: the robot carries nothing (ADR-047).
+        states = []
+        for name in self._vacuums:
+            state = ActuatorState()
+            state.name, state.value, state.moving = name, 0.0, False
+            states.append(state)
+        self._actuators.publish(ActuatorStates(actuators=states))
 
     def wait_for(self, predicate: Callable[[], bool], label: str, timeout: float = 3.0) -> None:
         deadline = time.monotonic() + timeout

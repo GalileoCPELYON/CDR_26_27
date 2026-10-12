@@ -218,7 +218,7 @@ def test_a_motion_resent_runs_once(link: Link) -> None:
     txn = link.board.begin(TranslateMotion(0.1), CAPS)
     link.board.resend(txn)
     link.board.resend(txn)
-    run = CanRun(link.board, txn, SETTINGS, Progress(distance_remaining=0.1), False)
+    run = CanRun(link.board, txn, SETTINGS, Progress(distance_remaining=0.1), {})
     assert drive(link, run).code == MotionOutcome.SUCCEEDED
     fake = link.board_fake()
     assert fake.executed[txn] == 1
@@ -239,7 +239,7 @@ def test_a_lost_command_is_sent_again(link: Link) -> None:
 
     link.bus.drop = lose_first
     txn = link.board.begin(TranslateMotion(-0.05), CAPS)
-    run = CanRun(link.board, txn, SETTINGS, Progress(distance_remaining=-0.05), False)
+    run = CanRun(link.board, txn, SETTINGS, Progress(distance_remaining=-0.05), {})
     assert drive(link, run).code == MotionOutcome.SUCCEEDED
     assert len(link.bus.sent(link.catalog, 'pi', 'motion_translate')) == 2
     assert link.board_fake().executed[txn] == 1
@@ -249,7 +249,7 @@ def test_a_board_that_never_answers_loses_the_motion(link: Link) -> None:
     """After every attempt, the motion ends TRANSPORT_LOST instead of hanging."""
     link.drop('motion_translate')
     txn = link.board.begin(TranslateMotion(0.1), CAPS)
-    run = CanRun(link.board, txn, SETTINGS, Progress(distance_remaining=0.1), False)
+    run = CanRun(link.board, txn, SETTINGS, Progress(distance_remaining=0.1), {})
     assert drive(link, run).code == MotionOutcome.TRANSPORT_LOST
     assert len(link.bus.sent(link.catalog, 'pi', 'motion_translate')) == SETTINGS.attempts
 
@@ -261,7 +261,7 @@ def test_the_right_to_drive_expires_on_the_board(link: Link) -> None:
     wait_for(lambda: state(link, txn) == 'stopped', 'a stop')
     status = link.board.status(txn)
     assert status is not None and status.cause == 'expired'
-    run = CanRun(link.board, txn, SETTINGS, Progress(), False)
+    run = CanRun(link.board, txn, SETTINGS, Progress(), {})
     assert run.step() == Outcome(
         MotionOutcome.TRANSPORT_LOST, 'the right to drive expired on the motor board')
 

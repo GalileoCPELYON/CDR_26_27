@@ -5,6 +5,7 @@ add_library(core STATIC
     src/can_queue.c
     src/can_timing.c
     src/cli.c
+    src/dock.c
     src/drive.c
     src/encoder.c
     src/envelope.c

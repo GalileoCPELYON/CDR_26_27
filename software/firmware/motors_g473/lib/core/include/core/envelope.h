@@ -61,6 +61,10 @@ void envelope_set(envelope_t *e, const envelope_config_t *cfg, float x, float y,
 /* Start from nothing known. */
 void envelope_unknown(envelope_t *e, const envelope_config_t *cfg);
 
+/* After a sensorless inference moved the pose by shift: every position admitted
+ * before stays admitted (ADR-022), so the bounds widen by the shift. */
+void envelope_recenter(envelope_t *e, float shift_x, float shift_y, float shift_theta);
+
 /* Account for one odometry displacement, its rotation and the time it took. */
 void envelope_advance(envelope_t *e, float dx, float dy, float dtheta, float elapsed_s);
 

@@ -6,15 +6,22 @@
  *
  * Same observable semantics as the simulated HAL (galileo_hal_sim
  * controller.py): proportional speed bounded by v_max / w_max and by the
- * braking speed sqrt(2 a d), a minimum speed, variations bounded by the
- * acceleration limits, and BLOCKED when the remaining distance or angle has
- * not shrunk by a minimum progress within a window. A terminal step always
- * commands zero: safety never depends on a ramp.
+ * braking speed sqrt(2 a d) towards the target itself, a minimum speed,
+ * variations bounded by the acceleration limits, and BLOCKED when the
+ * remaining distance or angle has not shrunk by a minimum progress within a
+ * window. A terminal step always commands zero: safety never depends on a
+ * ramp.
+ *
+ * The tolerances only judge the arrival (ADR-052): a phase that starts within
+ * its tolerance does nothing; one that moves aims at the target and stops
+ * when one more period would leave more error than stopping now, or once past
+ * the target. Stopped by the stall window within its tolerance, it has
+ * arrived too. The last stretch of a goto, within the distance tolerance,
+ * runs straight along the heading.
  *
  * One deliberate difference: here the minimum speed also bounds the braking
  * speed. The SERVO42D take whole rpm; below about 1 rpm the wheels stop and
- * the end of a rotation was reported BLOCKED a hundredth of a radian before
- * the tolerance.
+ * the stall window would end the motion short of its target.
  *
  * Pure: poses in, body velocity commands out.
  */
@@ -84,6 +91,9 @@ typedef struct {
     motion_phase_t phase;
     pose2d_t target;
     float rotation_target;
+    float rotation_sign;         /* side the rotation started from: past the target, it flips */
+    bool engaged;                /* the phase started beyond its tolerance and moves */
+    bool locked;                 /* goto: the last stretch, straight along the heading */
     pose2d_t translation_start;
     float translation_distance;
     uint32_t progress_anchor_ms;

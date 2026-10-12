@@ -28,7 +28,9 @@ rapporte `HAL_REJECTED`, jamais un obstacle inventé.
 Sur la ligne droite planifiée, `NavigateTo` envoie un seul `GoToPose` : le HAL
 réévalue le cap vers la cible à partir de la pose courante pendant toute la
 translation. Il borne les variations des vitesses linéaire et angulaire et
-freine avant la tolérance d'arrivée. Le firmware moteur devra respecter ces
+freine vers la cible elle-même ; la tolérance d'arrivée dit seulement s'il y a
+un mouvement à faire et si un arrêt (blocage, dépassement) compte comme une
+arrivée (ADR-052). Le firmware moteur devra respecter ces
 propriétés avec des limites calibrées sur le châssis ; les nombres de
 `hal_sim.yaml` ne sont que provisoires. Un arrêt de sûreté coupe immédiatement
 la commande, sans rampe. Les futurs parcours avec changements de direction
@@ -328,8 +330,8 @@ et `Mechanisms` (carte actionneurs), définis dans
 Tout le reste (propriété, permissions, e-stop, fraîcheur, échéances, statut,
 verdicts des actionneurs) appartient au cœur et n'est jamais réécrit par un
 backend. `galileo_hal_can` implémente `MotionBackend` sur le catalogue CAN
-(ADR-049) ; il refuse `Recalibrate` tant que le catalogue n'en a pas les
-trames, et n'a pas encore de `Mechanisms`.
+(ADR-049) ; la carte y juge elle-même un recalage (ADR-053). Il n'a pas encore
+de `Mechanisms`.
 Les exigences de protocole et les extensions futures sont dans le
 [catalogue CAN](can-catalog.md) et la [roadmap](../project/roadmap.md).
 `SetLeds` est généré mais non servi ; le bringup robot échoue explicitement tant que CAN et firmware

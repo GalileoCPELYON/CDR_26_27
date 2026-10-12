@@ -5,9 +5,16 @@
 // together before any board is made.
 //
 //   motors_host --channel vcan0 [--boot-id 0x1234] [--rate 1.0]
+//               [--table x,y,theta --field length,width --footprint front,back,half_width]
+//               [--caster-scale 1.0]
+//
+// With --table the robot boots at that pose on a table whose edges stop it
+// (and make a docking possible); --caster-scale is the real caster diameter
+// over robot.yaml's, an odometry error the firmware does not know of.
 //
 // A console line "host truth" is answered by the host, not the firmware: the
-// simulated robot's true pose in its odometry frame (it boots at 0, 0, 0).
+// simulated robot's true pose, on the table when there is one, else in its
+// odometry frame (it boots at 0, 0, 0).
 #include <fcntl.h>
 #include <signal.h>
 #include <time.h>
@@ -42,12 +49,34 @@ struct Options {
     std::string channel;
     uint16_t boot_id = 0;
     double rate = 1.0;
+    double caster_scale = 1.0;
+    SimTable table;
+    bool field = false;
+    bool footprint = false;
 };
 
 [[noreturn]] void usage(const char *why)
 {
-    std::fprintf(stderr, "motors_host: %s\nusage: motors_host --channel <if> [--boot-id <n>] [--rate <x>]\n", why);
+    std::fprintf(stderr,
+                 "motors_host: %s\nusage: motors_host --channel <if> [--boot-id <n>] [--rate <x>]\n"
+                 "    [--table x,y,theta --field length,width --footprint front,back,half_width]\n"
+                 "    [--caster-scale <s>]\n",
+                 why);
     std::exit(2);
+}
+
+// Comma-separated numbers, exactly n of them.
+bool numbers(const char *text, double *out, int n)
+{
+    char *end = nullptr;
+    for (int i = 0; i < n; i++) {
+        out[i] = std::strtod(text, &end);
+        if (end == text || !std::isfinite(out[i]) || *end != (i + 1 < n ? ',' : '\0')) {
+            return false;
+        }
+        text = end + 1;
+    }
+    return true;
 }
 
 Options parse(int argc, char **argv)
@@ -73,12 +102,46 @@ Options parse(int argc, char **argv)
             if (*end != '\0' || !(o.rate > 0.0) || !std::isfinite(o.rate)) {
                 usage("--rate must be a positive factor of real time");
             }
+        } else if (arg == "--table") {
+            double v[3];
+            if (!numbers(value, v, 3)) {
+                usage("--table takes x,y,theta");
+            }
+            o.table.enabled = true;
+            o.table.start_x = v[0];
+            o.table.start_y = v[1];
+            o.table.start_theta = v[2];
+        } else if (arg == "--field") {
+            double v[2];
+            if (!numbers(value, v, 2) || !(v[0] > 0.0 && v[1] > 0.0)) {
+                usage("--field takes length,width, both positive");
+            }
+            o.table.length_x = v[0];
+            o.table.width_y = v[1];
+            o.field = true;
+        } else if (arg == "--footprint") {
+            double v[3];
+            if (!numbers(value, v, 3) || !(v[0] > 0.0 && v[1] > 0.0 && v[2] > 0.0)) {
+                usage("--footprint takes front,back,half_width, all positive");
+            }
+            o.table.front = v[0];
+            o.table.back = v[1];
+            o.table.half_width = v[2];
+            o.footprint = true;
+        } else if (arg == "--caster-scale") {
+            o.caster_scale = std::strtod(value, &end);
+            if (*end != '\0' || !(o.caster_scale > 0.0) || !std::isfinite(o.caster_scale)) {
+                usage("--caster-scale must be positive");
+            }
         } else {
             usage(("unknown option " + arg).c_str());
         }
     }
     if (o.channel.empty()) {
         usage("--channel is required");
+    }
+    if (o.table.enabled != o.field || o.table.enabled != o.footprint) {
+        usage("--table, --field and --footprint go together");
     }
     if (o.boot_id == 0) {
         // The board draws it from its hardware RNG at every boot.
@@ -146,8 +209,12 @@ private:
             return;
         }
         if (line_ == "host truth") {
-            robot_.uart += "truth x=" + std::to_string(robot_.x) + " y=" + std::to_string(robot_.y) +
-                           " th=" + std::to_string(robot_.theta) + "\r\n";
+            double x = robot_.x, y = robot_.y, theta = robot_.theta;
+            if (robot_.table.enabled) {
+                robot_.table_pose(x, y, theta);
+            }
+            robot_.uart += "truth x=" + std::to_string(x) + " y=" + std::to_string(y) + " th=" + std::to_string(theta) +
+                           "\r\n";
         } else {
             robot_.command(line_);
         }
@@ -172,6 +239,8 @@ int main(int argc, char **argv)
         SocketCan bus(opt.channel);
         SimRobot robot;
         robot.boot_id = opt.boot_id;
+        robot.table = opt.table;
+        robot.caster_scale = opt.caster_scale;
         uint32_t refused = 0;
         robot.sys_bus = [&bus, &refused](const can_frame_t &f) {
             if (bus.send(f.id, f.len, f.data) != 0) {

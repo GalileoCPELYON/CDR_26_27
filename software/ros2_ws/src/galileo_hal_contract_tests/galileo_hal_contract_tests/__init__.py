@@ -18,7 +18,6 @@ from galileo_hal_contract_tests.contract import (
     ContractProbe,
     RecalibrationMeasurement,
     run_hal_contract,
-    run_motion_contract,
     wait_goal,
 )
 
@@ -26,6 +25,5 @@ __all__ = [
     'ContractProbe',
     'RecalibrationMeasurement',
     'run_hal_contract',
-    'run_motion_contract',
     'wait_goal',
 ]
