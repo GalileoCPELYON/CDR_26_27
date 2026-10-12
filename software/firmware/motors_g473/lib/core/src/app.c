@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "core/diag.h"
+#include "app_internal.h"
 #include "robot_params.h"
 #include "core/vbat.h"
 
@@ -14,12 +14,10 @@
 #define IMU_MAX_ERRORS 50u
 #define LIVE_CHECK_PERIOD_MS 100u
 #define MKS_VERDICT_DELAY_MS 500u
-#define HEARTBEAT_PERIOD_MS 100u
-#define POSE_PERIOD_MS 20u
 #define VDDA_NOMINAL_V 3.3f
 #define VDDA_TOLERANCE 0.05f
 
-static void out(app_t *app, const char *fmt, ...)
+void app_out(app_t *app, const char *fmt, ...)
 {
     char buf[160];
     va_list ap;
@@ -52,6 +50,7 @@ app_config_t app_default_config(void)
         .vbat_high_v = 30.0f,
     };
     c.motion = motion_default_config();
+    c.envelope = envelope_default_config();
     c.drive = drive_default_config(ROBOT_DRIVE_WHEEL_RADIUS_M, ROBOT_DRIVE_WHEEL_SEPARATION_M);
     return c;
 }
@@ -75,6 +74,7 @@ void app_init(app_t *app, const app_config_t *cfg, const app_io_t *io)
     if (io->imu_bus != NULL) {
         mpu6050_bind(&app->imu, io->imu_bus, MPU6050_ADDR_AD0_LOW);
     }
+    app_link_init(app);
 }
 
 static void print_report(app_t *app)
@@ -192,7 +192,7 @@ uint32_t app_selftest(app_t *app, uint32_t now_ms)
     selftest_set(&app->selftest, ST_MKS_LEFT, ST_NOT_RUN, "waiting");
     selftest_set(&app->selftest, ST_MKS_RIGHT, ST_NOT_RUN, "waiting");
     app->now_ms = now_ms;
-    out(app, "\r\n--- self-test ---\r\n");
+    app_out(app, "\r\n--- self-test ---\r\n");
     print_report(app);
     return selftest_fail_mask(&app->selftest);
 }
@@ -219,7 +219,7 @@ static void update_live_checks(app_t *app)
                          (unsigned long)e->index_count);
         }
         if (app->selftest.verdict[enc_item[side]] != before) {
-            out(app, "%-14s %s  %s\r\n", selftest_item_name(enc_item[side]),
+            app_out(app, "%-14s %s  %s\r\n", selftest_item_name(enc_item[side]),
                 selftest_verdict_name(app->selftest.verdict[enc_item[side]]),
                 app->selftest.detail[enc_item[side]]);
         }
@@ -234,38 +234,10 @@ static void update_live_checks(app_t *app)
                          unpowered ? "no +BATT" : "addr %u silent", m->address);
         }
         if (app->selftest.verdict[mks_item[side]] != before) {
-            out(app, "%-14s %s  %s\r\n", selftest_item_name(mks_item[side]),
+            app_out(app, "%-14s %s  %s\r\n", selftest_item_name(mks_item[side]),
                 selftest_verdict_name(app->selftest.verdict[mks_item[side]]),
                 app->selftest.detail[mks_item[side]]);
         }
-    }
-}
-
-static void send_diag(app_t *app)
-{
-    if (app->io.sys_bus == NULL) {
-        return;
-    }
-    can_frame_t f;
-    if (app->now_ms % HEARTBEAT_PERIOD_MS == 0) {
-        diag_heartbeat_t h = {
-            .mode = (uint8_t)app->led_mode,
-            .fail_mask = (uint16_t)selftest_fail_mask(&app->selftest),
-            .vbat_v = app->vbat_v,
-            .mks_left_online = app->mks.motor[0].link == MKS_LINK_ONLINE,
-            .mks_right_online = app->mks.motor[1].link == MKS_LINK_ONLINE,
-            .lease_active = app->lease.active,
-            .divergence = app->odo.divergence,
-            .imu_temp_c = app->imu_sample.temp_c,
-            .counter = app->diag_counter++,
-        };
-        diag_encode_heartbeat(&f, &h);
-        (void)can_port_send(app->io.sys_bus, &f);
-    }
-    if (app->now_ms % POSE_PERIOD_MS == 0) {
-        const pose2d_t p = app_table_pose(app);
-        diag_encode_pose(&f, p.x, p.y, p.theta, app->imu_sample.gyro_dps[2]);
-        (void)can_port_send(app->io.sys_bus, &f);
     }
 }
 
@@ -275,7 +247,7 @@ pose2d_t app_table_pose(const app_t *app)
     return pose2d_compose(app->map_from_odom, odom);
 }
 
-static void declare_pose(app_t *app, pose2d_t table)
+void app_declare_pose(app_t *app, pose2d_t table)
 {
     /* The whole correction lands in map -> odom; the continuous odometry
      * is never rewritten (ADR-012). */
@@ -283,15 +255,14 @@ static void declare_pose(app_t *app, pose2d_t table)
     app->map_from_odom = pose2d_compose(table, pose2d_inverse(odom));
 }
 
-/* Stop the motion and the wheels at once: no ramp (ADR-027). */
-static void end_motion(app_t *app, uint8_t acc)
+void app_end_motion(app_t *app, uint8_t acc)
 {
     motion_cancel(&app->motion);
     drive_reset(&app->drive);
     mks_client_stop_all(&app->mks, acc);
 }
 
-static bool motors_online(const app_t *app)
+bool app_motors_online(const app_t *app)
 {
     for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
         if (app->mks.motor[i].link != MKS_LINK_ONLINE) {
@@ -305,57 +276,84 @@ static bool motors_online(const app_t *app)
 static void control(app_t *app, uint32_t now_ms)
 {
     const float dt = (float)APP_CONTROL_PERIOD_MS * 1e-3f;
-    const float v_meas = (app->odo.distance_m - app->ctl_last_distance) / dt;
-    const float w_meas = odometry_wrap_angle(odometry_theta(&app->odo) - app->ctl_last_theta) / dt;
+    app->v_meas = (app->odo.distance_m - app->ctl_last_distance) / dt;
+    app->w_meas = odometry_wrap_angle(odometry_theta(&app->odo) - app->ctl_last_theta) / dt;
     app->ctl_last_distance = app->odo.distance_m;
     app->ctl_last_theta = odometry_theta(&app->odo);
     if (!motion_active(&app->motion)) {
         return;
     }
-    if (!motors_online(app)) {
-        end_motion(app, 0);
-        out(app, "motion aborted: motor offline\r\n");
+    const bool pi = app_link_drives(app);
+    if (!app_motors_online(app)) {
+        app_end_motion(app, 0);
+        lease_revoke(&app->lease);
+        app_out(app, "motion aborted: motor offline\r\n");
+        if (pi) {
+            app_link_motion_ended(app, CC_MOTION_STATE_FAILED, CC_MOTION_CAUSE_MOTORS_OFFLINE);
+        }
         return;
     }
     const motion_step_t s = motion_step(&app->motion, app_table_pose(app), now_ms);
     app->last_step = s;
+    if (pi) {
+        app_link_motion_step(app, &s);
+    }
     if (s.state == MOTION_RUNNING) {
-        const drive_output_t d = drive_step(&app->drive, s.linear, s.angular, v_meas, w_meas, dt);
+        const drive_output_t d = drive_step(&app->drive, s.linear, s.angular, app->v_meas, app->w_meas, dt);
         mks_client_set_speed(&app->mks, 0, d.left_rpm, app->cfg.drive_acc);
         mks_client_set_speed(&app->mks, 1, d.right_rpm, app->cfg.drive_acc);
         return;
     }
-    end_motion(app, 0);
+    app_end_motion(app, 0);
     lease_revoke(&app->lease);
     if (s.state == MOTION_SUCCEEDED) {
-        out(app, "motion done\r\n");
+        app_out(app, "motion done\r\n");
     } else {
-        out(app, "motion blocked: %.3f m, %.1f deg left\r\n", (double)s.distance_remaining,
+        app_out(app, "motion blocked: %.3f m, %.1f deg left\r\n", (double)s.distance_remaining,
             (double)(s.angle_remaining / DEG2RAD));
+    }
+    if (pi) {
+        app_link_motion_ended(app, s.state == MOTION_SUCCEEDED ? CC_MOTION_STATE_SUCCEEDED : CC_MOTION_STATE_BLOCKED,
+                              CC_MOTION_CAUSE_NONE);
     }
 }
 
-static void start_motion(app_t *app, const cli_command_t *c)
+void app_start_motion(app_t *app, const motion_config_t *cfg, motion_kind_t kind, const float arg[3])
 {
-    if (!motors_online(app)) {
-        out(app, "error: motors offline\r\n");
-        return;
-    }
     const pose2d_t pose = app_table_pose(app);
     for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
         mks_client_set_enable(&app->mks, i, true);
     }
     drive_reset(&app->drive);
-    if (c->kind == CLI_GOTO) {
-        const pose2d_t target = {c->arg[0], c->arg[1], odometry_wrap_angle(c->arg[2] * DEG2RAD)};
+    app->motion.cfg = *cfg;
+    memset(&app->last_step, 0, sizeof app->last_step);
+    if (kind == MOTION_KIND_GOTO) {
+        const pose2d_t target = {arg[0], arg[1], odometry_wrap_angle(arg[2])};
         motion_start_goto(&app->motion, pose, target, app->now_ms);
-    } else if (c->kind == CLI_ROTATE) {
-        motion_start_rotate(&app->motion, pose, c->arg[0] * DEG2RAD, app->now_ms);
+    } else if (kind == MOTION_KIND_ROTATE) {
+        motion_start_rotate(&app->motion, pose, arg[0], app->now_ms);
     } else {
-        motion_start_translate(&app->motion, pose, c->arg[0], app->now_ms);
+        motion_start_translate(&app->motion, pose, arg[0], app->now_ms);
     }
+}
+
+static void start_console_motion(app_t *app, const cli_command_t *c)
+{
+    if (!app_motors_online(app)) {
+        app_out(app, "error: motors offline\r\n");
+        return;
+    }
+    float arg[3] = {c->arg[0], c->arg[1], c->arg[2] * DEG2RAD};
+    motion_kind_t kind = MOTION_KIND_GOTO;
+    if (c->kind == CLI_ROTATE) {
+        kind = MOTION_KIND_ROTATE;
+        arg[0] = c->arg[0] * DEG2RAD;
+    } else if (c->kind == CLI_TRANSLATE) {
+        kind = MOTION_KIND_TRANSLATE;
+    }
+    app_start_motion(app, &app->cfg.motion, kind, arg);
     lease_grant(&app->lease, app->now_ms, app->lease_ms);
-    out(app, "ok, lease %lu ms\r\n", (unsigned long)app->lease_ms);
+    app_out(app, "ok, lease %lu ms\r\n", (unsigned long)app->lease_ms);
 }
 
 void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
@@ -380,7 +378,7 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
         } else if (++app->imu_errors >= IMU_MAX_ERRORS) {
             app->imu_ok = false;
             selftest_set(&app->selftest, ST_IMU_DATA, ST_FAIL, "lost after %u errors", IMU_MAX_ERRORS);
-            out(app, "IMU lost, heading falls back to the encoders\r\n");
+            app_out(app, "IMU lost, heading falls back to the encoders\r\n");
         }
     }
     /* The estimator runs at the IMU rate: the encoder counts of both
@@ -398,13 +396,17 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
 
     if (!lease_check(&app->lease, now_ms)) {
         if (motion_active(&app->motion)) {
-            end_motion(app, 0);
-            out(app, "lease expired: motion cancelled\r\n");
+            const bool pi = app_link_drives(app);
+            app_end_motion(app, 0);
+            app_out(app, "lease expired: motion cancelled\r\n");
+            if (pi) {
+                app_link_motion_ended(app, CC_MOTION_STATE_STOPPED, CC_MOTION_CAUSE_EXPIRED);
+            }
         }
         for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
             if (app->mks.motor[i].want_rpm != 0) {
                 mks_client_stop_all(&app->mks, app->cfg.stop_acc);
-                out(app, "lease expired: motors stopped\r\n");
+                app_out(app, "lease expired: motors stopped\r\n");
                 break;
             }
         }
@@ -430,7 +432,7 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
         app->io.set_led(app->io.ctx,
                         status_led_on(app->led_mode, selftest_first_failure(&app->selftest), now_ms));
     }
-    send_diag(app);
+    app_link_tick(app);
 }
 
 void app_on_index(app_t *app, unsigned enc_channel, uint32_t captured_raw)
@@ -447,41 +449,57 @@ void app_on_mot_frame(app_t *app, const can_frame_t *f)
 
 void app_on_sys_frame(app_t *app, const can_frame_t *f)
 {
-    (void)f; /* the Pi protocol arrives with the catalogue (Phase 4) */
-    app->sys_rx_frames++;
+    app_link_on_frame(app, f);
 }
 
 static void print_status(app_t *app)
 {
     const odometry_t *o = &app->odo;
     const pose2d_t t = app_table_pose(app);
-    out(app, "table x=%.3f y=%.3f th=%.2fdeg motion=%s\r\n", (double)t.x, (double)t.y,
+    app_out(app, "table x=%.3f y=%.3f th=%.2fdeg motion=%s\r\n", (double)t.x, (double)t.y,
         (double)(t.theta / DEG2RAD), motion_active(&app->motion) ? "running" : "idle");
-    out(app, "odom x=%.3f y=%.3f th=%.2fdeg (enc %.2fdeg) dist=%.3fm%s\r\n", (double)odometry_x(o),
+    app_out(app, "odom x=%.3f y=%.3f th=%.2fdeg (enc %.2fdeg) dist=%.3fm%s\r\n", (double)odometry_x(o),
         (double)odometry_y(o), (double)(odometry_theta(o) / DEG2RAD), (double)(o->theta_enc_rad / DEG2RAD),
         (double)o->distance_m, o->divergence ? " DIVERGENCE" : "");
-    out(app, "sigma x=%.1fmm y=%.1fmm th=%.2fdeg gyro scale=%+.2f%% fused=%lu rejected=%lu\r\n",
+    app_out(app, "sigma x=%.1fmm y=%.1fmm th=%.2fdeg gyro scale=%+.2f%% fused=%lu rejected=%lu\r\n",
         (double)(sqrtf(o->P[ODO_X][ODO_X]) * 1e3f), (double)(sqrtf(o->P[ODO_Y][ODO_Y]) * 1e3f),
         (double)(sqrtf(o->P[ODO_TH][ODO_TH]) / DEG2RAD), (double)(odometry_scale(o) * 100.0f),
         (unsigned long)o->updates, (unsigned long)o->rejections);
-    out(app, "vbat=%.2fV vdda=%.3fV imu=%s gz=%.2fdps bias=%.3fdps T=%.1fC\r\n", (double)app->vbat_v,
+    app_out(app, "vbat=%.2fV vdda=%.3fV imu=%s gz=%.2fdps bias=%.3fdps T=%.1fC\r\n", (double)app->vbat_v,
         (double)app->vdda_v, app->imu_ok ? "ok" : "off", (double)app->imu_sample.gyro_dps[2],
         (double)(odometry_bias(o) / DEG2RAD), (double)app->imu_sample.temp_c);
     for (unsigned ch = 0; ch < 2; ch++) {
         const encoder_t *e = &app->enc[ch];
-        out(app, "enc%u pos=%ld index=%lu bad=%lu\r\n", ch + 1u, (long)e->position,
+        app_out(app, "enc%u pos=%ld index=%lu bad=%lu\r\n", ch + 1u, (long)e->position,
             (unsigned long)e->index_count, (unsigned long)e->index_errors);
     }
     static const char *const links[] = {"unknown", "online", "offline"};
     for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
         const mks_motor_t *m = &app->mks.motor[i];
-        out(app, "mks%c addr=%u %s en=%d want=%ldrpm meas=%drpm enc=%ld txerr=%lu rej=%lu\r\n",
+        app_out(app, "mks%c addr=%u %s en=%d want=%ldrpm meas=%drpm enc=%ld txerr=%lu rej=%lu\r\n",
             i == 0 ? 'L' : 'R', m->address, links[m->link], m->acked_enable ? 1 : 0, (long)m->want_rpm,
             m->speed_rpm, (long)m->encoder_addition, (unsigned long)m->tx_errors,
             (unsigned long)m->rx_rejected);
     }
-    out(app, "lease %s, %lu ms, %lu expirations\r\n", app->lease.active ? "active" : "off",
+    app_out(app, "lease %s, %lu ms, %lu expirations\r\n", app->lease.active ? "active" : "off",
         (unsigned long)app->lease_ms, (unsigned long)app->lease.expirations);
+    const app_link_t *l = &app->link;
+    app_out(app, "pi link %s boot=%04X txn=%u state=%d rev=%u bounds x=%.3fm y=%.3fm th=%.2fdeg\r\n",
+        l->open ? "open" : "closed", l->boot_id, l->txn, (int)l->state, l->revision, (double)l->envelope.x,
+        (double)l->envelope.y, (double)(l->envelope.theta / DEG2RAD));
+    app_out(app, "pi frames rx=%lu refused=%lu tx dropped=%lu unencodable=%lu\r\n", (unsigned long)l->rx_frames,
+        (unsigned long)l->rx_refused, (unsigned long)l->tx.dropped, (unsigned long)l->tx_refused);
+}
+
+/* With the Pi link open the Pi alone drives and declares (one authority);
+ * the console keeps stop, status and the self-test. */
+static bool console_may_drive(app_t *app)
+{
+    if (!app->link.open) {
+        return true;
+    }
+    app_out(app, "error: the Pi link is open, the Pi drives\r\n");
+    return false;
 }
 
 void app_execute(app_t *app, const char *line)
@@ -491,10 +509,10 @@ void app_execute(app_t *app, const char *line)
     case CLI_NONE:
         return;
     case CLI_ERROR:
-        out(app, "error: %s\r\n", c.error);
+        app_out(app, "error: %s\r\n", c.error);
         return;
     case CLI_HELP:
-        out(app, "%s", cli_help_text);
+        app_out(app, "%s", cli_help_text);
         return;
     case CLI_STATUS:
         print_status(app);
@@ -503,17 +521,23 @@ void app_execute(app_t *app, const char *line)
         app_selftest(app, app->now_ms);
         return;
     case CLI_ENABLE:
+        if (!console_may_drive(app)) {
+            return;
+        }
         for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
             if (c.motors & (1u << i)) {
                 mks_client_set_enable(&app->mks, i, c.value != 0);
             }
         }
-        out(app, "ok\r\n");
+        app_out(app, "ok\r\n");
         return;
     case CLI_SPEED:
+        if (!console_may_drive(app)) {
+            return;
+        }
         if (motion_active(&app->motion)) {
-            end_motion(app, 0);
-            out(app, "motion cancelled\r\n");
+            app_end_motion(app, 0);
+            app_out(app, "motion cancelled\r\n");
         }
         for (unsigned i = 0; i < MKS_CLIENT_MOTORS; i++) {
             if (c.motors & (1u << i)) {
@@ -521,53 +545,60 @@ void app_execute(app_t *app, const char *line)
             }
         }
         lease_grant(&app->lease, app->now_ms, app->lease_ms);
-        out(app, "ok, for %lu ms\r\n", (unsigned long)app->lease_ms);
+        app_out(app, "ok, for %lu ms\r\n", (unsigned long)app->lease_ms);
         return;
     case CLI_STOP:
         if (motion_active(&app->motion)) {
-            end_motion(app, 0); /* no ramp on a moving robot */
+            app_end_motion(app, 0); /* no ramp on a moving robot */
         } else {
             mks_client_stop_all(&app->mks, app->cfg.stop_acc);
         }
+        app_link_motion_ended(app, CC_MOTION_STATE_STOPPED, CC_MOTION_CAUSE_REVOKED);
         lease_revoke(&app->lease);
-        out(app, "ok\r\n");
+        app_out(app, "ok\r\n");
         return;
     case CLI_LEASE:
         app->lease_ms = (uint32_t)c.value;
-        out(app, "ok\r\n");
+        app_out(app, "ok\r\n");
         return;
     case CLI_ZERO:
     case CLI_POSE: {
+        if (!console_may_drive(app)) {
+            return;
+        }
         if (motion_active(&app->motion)) {
-            out(app, "error: motion in progress\r\n");
+            app_out(app, "error: motion in progress\r\n");
             return;
         }
         const pose2d_t p = {c.arg[0], c.arg[1], odometry_wrap_angle(c.arg[2] * DEG2RAD)};
-        declare_pose(app, p); /* zero: arguments are all 0 */
-        out(app, "ok\r\n");
+        app_declare_pose(app, p); /* zero: arguments are all 0 */
+        app_link_console_declared(app);
+        app_out(app, "ok\r\n");
         return;
     }
     case CLI_ALIVE:
         /* Silent on purpose: a tool sends it every second. Never starts
          * anything, only extends what is already running. */
-        if (app->lease.active) {
+        if (app->lease.active && !app->link.open) {
             lease_grant(&app->lease, app->now_ms, app->lease_ms);
         }
         return;
     case CLI_GOTO:
     case CLI_ROTATE:
     case CLI_TRANSLATE:
-        start_motion(app, &c);
+        if (console_may_drive(app)) {
+            start_console_motion(app, &c);
+        }
         return;
     case CLI_CALIBRATE: {
         if (!app->imu_ok) {
-            out(app, "error: IMU not available\r\n");
+            app_out(app, "error: IMU not available\r\n");
             return;
         }
         /* A steady rotation has no spread and would pass as bias: the
          * encoders must confirm the robot is at rest. */
         if (app->odo.still_ms < app->odo.cfg.still_time_ms) {
-            out(app, "error: robot moving\r\n");
+            app_out(app, "error: robot moving\r\n");
             return;
         }
         mpu6050_status_t st = mpu6050_calibrate_gyro(&app->imu, 200, 2, 1.0f);
@@ -575,9 +606,9 @@ void app_execute(app_t *app, const char *line)
             odometry_restart_bias(&app->odo);
             selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_PASS, "z=%.2f dps",
                          (double)app->imu.gyro_bias_dps[2]);
-            out(app, "ok, bias z=%.3f dps\r\n", (double)app->imu.gyro_bias_dps[2]);
+            app_out(app, "ok, bias z=%.3f dps\r\n", (double)app->imu.gyro_bias_dps[2]);
         } else {
-            out(app, "error: %s\r\n", st == MPU6050_ERR_MOVING ? "robot moving" : "IMU read");
+            app_out(app, "error: %s\r\n", st == MPU6050_ERR_MOVING ? "robot moving" : "IMU read");
         }
         return;
     }

@@ -66,6 +66,7 @@ bool SimRobot::check_supply(void *ctx, float *vdda, float *vbat)
 void SimRobot::boot()
 {
     mpu.gyro_dps = {0.0, 0.0, gyro_bias_dps};
+    io_.boot_id = boot_id;
     app_init(&app, &cfg, &io_);
     app_selftest(&app, now_ms);
 }
@@ -76,6 +77,11 @@ void SimRobot::command(const std::string &line)
         app_on_uart_char(&app, c);
     }
     app_on_uart_char(&app, '\r');
+}
+
+void SimRobot::pi_send(const can_frame_t &f)
+{
+    app_on_sys_frame(&app, &f);
 }
 
 void SimRobot::run_ms(uint32_t ms)

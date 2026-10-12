@@ -3,7 +3,7 @@
  * application (lib/core/app.c) to the STM32G473 peripherals.
  *
  * Bench console: USART1 on J4, 115200 8N1 (type "help").
- * Diagnostic frames: robot bus FDCAN3, 0x7F0 heartbeat and 0x7F1 pose.
+ * Robot bus FDCAN3: the Pi protocol of the CAN catalogue (ADR-048).
  */
 #include "bsp/bsp.h"
 #include "core/app.h"
@@ -12,12 +12,14 @@
 #ifndef FW_VERSION
 #define FW_VERSION "unknown"
 #endif
+#ifndef FW_BUILD
+#define FW_BUILD 0u
+#endif
 
-/* Bit rates: the SERVO42D factory default is 500 kbit/s. The robot bus rate
- * is provisional until the catalogue fixes it (Phase 4); 500 kbit/s keeps a
- * MCP2515 HAT with an 8 MHz crystal in reach. */
+/* Bit rates: the SERVO42D factory default is 500 kbit/s; the robot bus runs
+ * at the catalogue's. */
 #define CAN_MOT_BITRATE 500000u
-#define CAN_SYS_BITRATE 500000u
+#define CAN_SYS_BITRATE CC_BITRATE
 #define UART_BAUD 115200u
 #define WATCHDOG_MS 100u
 #define MAX_CATCH_UP_MS 5u
@@ -77,11 +79,18 @@ int main(void)
         static const char wd[] = "WARNING: reset by the watchdog\r\n";
         bsp_uart_write(wd, sizeof wd - 1u);
     }
+    bool random = false;
+    const uint16_t boot_id = bsp_boot_id(&random);
+    if (!random) {
+        static const char rng[] = "WARNING: RNG failed, boot id from the unique ID and timing\r\n";
+        bsp_uart_write(rng, sizeof rng - 1u);
+    }
 
     app_io_t io = {
         .mot_bus = mot_ok ? bsp_can_port(BSP_CAN_MOT) : NULL,
         .sys_bus = sys_ok ? bsp_can_port(BSP_CAN_SYS) : NULL,
         .imu_bus = i2c_ok ? bsp_i2c_bus() : NULL,
+        .boot_id = boot_id,
         .uart_write = uart_write,
         .set_led = set_led,
         .ctx = NULL,
@@ -93,7 +102,8 @@ int main(void)
                 .ctx = NULL,
             },
     };
-    const app_config_t cfg = app_default_config();
+    app_config_t cfg = app_default_config();
+    cfg.firmware_build = FW_BUILD;
     app_init(&app, &cfg, &io);
     bsp_iwdg_kick();
     app_selftest(&app, bsp_millis());

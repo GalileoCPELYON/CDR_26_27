@@ -61,10 +61,10 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 
 ### Phase 4 — Bascule au réel
 - `software/firmware/` : firmware G473 (PID 3 temps + EKF + steppers + encodeurs + IMU).
-- **Catalogue CAN — v0 écrit** (ADR-048) : `galileo_can_catalog`, source unique
-  du protocole de la carte moteurs, codec Python et codec C généré. Reste : le
-  brancher dans le firmware à la place des trames de bring-up, y ajouter le
-  recalage, puis les cartes actionneurs et match I/O.
+- **Catalogue CAN — v0 écrit et parlé par la carte moteurs** (ADR-048,
+  ADR-050) : `galileo_can_catalog`, source unique du protocole, codec Python
+  et codec C généré à la compilation du firmware. Reste : le recalage, puis
+  les cartes actionneurs et match I/O.
 - **`galileo_hal_can` — carte moteurs écrite** (ADR-049) : backend SocketCAN
   implémentant `MotionBackend` sous le même `galileo_hal_core` (ADR-034), testé
   contre une fausse carte qui parle le catalogue. Reste `Mechanisms` et la

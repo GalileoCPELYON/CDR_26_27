@@ -96,6 +96,11 @@ typedef struct {
  * robot (ADR-027). */
 motion_config_t motion_default_config(void);
 
+/* The profile lowered to a motion's pace caps, braking included: each limit
+ * is the lower of the two, a cap never raises the profile. */
+motion_config_t motion_config_capped(const motion_config_t *profile, float v_max, float w_max,
+                                     float linear_accel_max, float angular_accel_max);
+
 void motion_init(motion_t *m, const motion_config_t *cfg);
 
 void motion_start_rotate(motion_t *m, pose2d_t pose, float relative_angle, uint32_t now_ms);

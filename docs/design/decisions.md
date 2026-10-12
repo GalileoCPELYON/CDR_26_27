@@ -1900,6 +1900,8 @@ pour planifier en 2D, et Gazebo porte déjà les pierres.
 
 ## ADR-048 — Catalogue CAN : un fichier YAML, lu par le Pi, compilé dans les firmwares
 
+> Complété par ADR-050 : la carte moteurs parle le catalogue.
+
 **Contexte.** ADR-001 remplace micro-ROS par un pont SocketCAN et un catalogue
 de trames, source unique du protocole. ADR-034 fixe ce que la frontière doit
 transporter. Le firmware de la carte moteurs tourne (ADR-045, ADR-046) mais ne
@@ -2045,3 +2047,84 @@ et `READY` ne voudrait plus rien dire. Recopier le profil de la carte dans
 `hal_can.yaml` : deux sources du même profil. Bloquer la réception sur les
 rappels du HAL : un défaut arrivant pendant une déclaration la ferait
 attendre sur le verrou que la déclaration tient.
+
+## ADR-050 — La carte moteurs parle le catalogue : un seul pilote, une enveloppe sur la carte
+
+**Contexte.** Le catalogue v0 (ADR-048) et son côté Pi (ADR-049) sont écrits,
+mais le firmware de la carte moteurs (ADR-045, ADR-046) ne parlait au bus robot
+que par deux trames de bring-up, `0x7F0` et `0x7F1`. Le catalogue lui demande
+en plus ce qu'il ne savait pas faire : une enveloppe d'erreur en repère table,
+un identifiant de démarrage et la sémantique transactionnelle des mouvements
+et des déclarations.
+
+**Décision.**
+- **Le codec est généré à la compilation.** Une commande CMake lance
+  `galileo_can_catalog.cli generate-c` avec le paquet du dépôt dans
+  `PYTHONPATH`, comme `robot_params.h` depuis `robot.yaml`. Le générateur
+  ajoute les bornes physiques des champs à l'échelle (`CC_<TRAME>_<CHAMP>_MIN`
+  et `_MAX`), pour que le firmware sature sans recopier une échelle.
+- **Un module de protocole, la même machine de mouvement.** `app_link.c`, dans
+  `lib/core`, tient le lien, le mouvement du Pi, les déclarations et
+  l'estimation. Il démarre le même `motion.c` que la console, avec le profil
+  de la carte abaissé par les plafonds (`motion_config_capped`). Un plafond
+  ne relève jamais le profil.
+- **Un mouvement accepté ne démarre qu'au premier droit de rouler.** Sans
+  droit de rouler, la carte n'avance pas et ne compte donc pas de blocage.
+  Faute de droit de rouler dans les 500 ms, le mouvement finit `stopped` /
+  `expired`. Le droit de rouler renouvelle le même lease que la console
+  (ADR-045) : son expiration arrête sans rampe.
+- **Un seul pilote.** Une fois le lien ouvert, la console refuse `en`, `spd`,
+  `goto`, `rot`, `tr`, `pose`, `zero` et ignore `alive`. Elle garde `stop`,
+  `status`, `selftest` et `cal`. `stop` arrête aussi le mouvement du Pi, qui
+  finit `stopped` / `revoked`. `link_open` arrête et oublie tout, mouvement de
+  la console compris.
+- **L'enveloppe est calculée sur la carte**, avec le modèle du HAL simulé
+  (ADR-028) : erreur d'échelle des codeuses et biais du gyro, systématiques.
+  S'y ajoute l'erreur d'échelle du gyro qui reste après l'apprentissage de
+  l'EKF, bornée par radian tourné. Une rotation se mesure avec le gyro
+  fautif : elle est divisée par (1 − g). Une déclaration du Pi fixe
+  l'enveloppe à ses bornes. Avant toute déclaration, et après une déclaration
+  faite à la console, elle vaut « n'importe où ».
+- **Rien n'est écrêté, sauf les bornes.** Une borne au-delà de son champ
+  sature à sa valeur maximale : elle dit encore « n'importe où ». Toute autre
+  valeur hors de son champ est refusée par le codec : la trame n'est pas
+  envoyée et le refus est compté. Le Pi voit alors une estimation manquante,
+  jamais une estimation fausse. Les seules exceptions sont la tension et la
+  température du diagnostic, qui saturent.
+- **Une file d'émission de 32 trames** devant les trois places du FIFO FDCAN :
+  une même milliseconde peut produire dix trames. Les trames partent dans
+  l'ordre, si bien que la correction d'une nouvelle révision précède toujours
+  les estimations qui la portent.
+- **Identité.** `boot_id` est tiré par le générateur aléatoire matériel du
+  G473, sur HSI48. S'il échoue, le firmware se rabat sur l'UID et la date de
+  démarrage, et le signale sur la console. `firmware_build` reprend les
+  32 premiers bits du commit.
+- **Les trames de bring-up disparaissent.** La plage `0x7F0`-`0x7FF` reste
+  réservée aux autres cartes. Le harnais Renode et le viewer lisent les trames
+  du catalogue avec le paquet Python du Pi.
+
+**Vérification.** Sur PC, la carte entière tourne en simulation face à un
+faux Pi qui parle le codec généré : périodes, estimation en quatre trames,
+lien et empreinte, `txn` et `req` répétés, droit de rouler (absent, pour un
+autre `txn`, expiré, retiré), `busy`, blocage, moteurs perdus, déclarations,
+enveloppe contre la vérité, console. Sous ASan et UBSan aussi. Sous Renode, le
+binaire ARM ouvre le lien, accepte une déclaration, roule sous droit de rouler
+et s'arrête seul à son expiration ; le viewer garde l'estimation à moins de
+1 cm de la vérité en boucle fermée.
+
+**Limites.** `galileo_hal_can` et le firmware n'ont pas encore tourné
+ensemble : chacun est testé contre une imitation de l'autre. C'est l'objet du
+firmware dans la simulation (Phase 4). Les constantes de l'enveloppe sont
+provisoires. Sa borne d'échelle du gyro suppose l'échelle apprise : avant les
+premiers tours, la tolérance du MPU6050 (3 %) n'est pas couverte. Les vitesses
+de l'estimation sont des différences sur 20 ms. Le recalage n'a toujours pas
+de trames.
+
+**Alternatives écartées.** Garder `0x7F0`/`0x7F1` à côté du catalogue : deux
+sources de la pose. Démarrer la machine de mouvement dès l'acceptation : la
+fenêtre de blocage courrait sans droit de rouler. Écrêter les valeurs hors
+champ : un sigma écrêté affirme une certitude que la carte n'a pas. Laisser la
+console piloter avec le lien ouvert : deux autorités sur le même moteur.
+Recopier les échelles du catalogue dans le firmware : une seconde source.
+Calculer l'enveloppe sur le Pi : il ne voit pas les mesures, et le catalogue
+la place sur la carte.

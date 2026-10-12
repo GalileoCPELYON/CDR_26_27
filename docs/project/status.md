@@ -40,7 +40,16 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Python, et génère le codec C des firmwares ; un test compile ce C sous les
   options du firmware et le compare octet par octet au Python dans la CI, et
   il compile sans avertissement pour le STM32. `can_catalog decode` lit une
-  capture `candump`. Le firmware ne s'en sert pas encore.
+  capture `candump`.
+- **Firmware de la carte moteurs sur le catalogue** (ADR-050) : codec généré à
+  la compilation ; lien et empreinte, mouvements suivis par `txn` et démarrés
+  au premier droit de rouler, déclarations par `req`, estimation en quatre
+  trames et correction, heartbeat, identité (`boot_id` tiré par le RNG),
+  profil et santé. Enveloppe d'erreur en repère table calculée sur la carte.
+  Lien ouvert, la console ne pilote plus. Les trames `0x7F0`/`0x7F1` ont
+  disparu. Testé sur PC face à un faux Pi, sous ASan/UBSan, et sous Renode
+  sur le binaire ARM (lien, déclaration, mouvement sous droit de rouler, arrêt
+  à son expiration).
 - **Backend CAN** `galileo_hal_can` (ADR-049) : la carte moteurs sous
   `galileo_hal_core`, sur SocketCAN par la bibliothèque standard. Lien ouvert
   au démarrage (sinon le HAL refuse de démarrer), pose de départ déclarée à la
@@ -321,12 +330,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte et sur `vcan` ; ni `Mechanisms`, ni tirette, ni recalage ; bringup robot en échec explicite tant que le firmware ne parle pas le catalogue | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte et sur `vcan` ; ni `Mechanisms`, ni tirette, ni recalage ; jamais lancé face au vrai firmware ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
 | Détection des PAMI adverses | Le LiDAR haut voit les mâts des robots principaux ; aucun moyen complémentaire validé pour les PAMI bas | Avant homologation |
-| Firmware et e-stop matériel | Carte moteurs : bring-up, EKF, mouvement 3 temps et boucle de vitesse testés sur PC et sous Renode, jamais exécutés sur une vraie carte ; réglages provisoires ; recalage, enveloppe table, autres cartes et e-stop non implémentés ; catalogue CAN écrit (carte moteurs, sans recalage) mais pas encore compilé dans le firmware | Phase 4 |
+| Firmware et e-stop matériel | Carte moteurs : bring-up, EKF, mouvement 3 temps et boucle de vitesse testés sur PC et sous Renode, jamais exécutés sur une vraie carte ; réglages provisoires ; recalage, autres cartes et e-stop non implémentés ; catalogue CAN parlé (ADR-050), constantes de l'enveloppe provisoires, échelle du gyro non couverte avant ses premiers tours | Phase 4 |
 
 Les anciens scaffolds générés et vides ont été retirés : ils ne gonflent pas
 artificiellement un build vert avant de contenir une vraie implémentation. Aucun

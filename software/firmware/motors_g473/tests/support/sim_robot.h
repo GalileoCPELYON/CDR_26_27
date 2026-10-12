@@ -46,6 +46,7 @@ public:
     int left_counter = 1;
     int left_counter_sign = 1;
     int right_counter_sign = 1;
+    uint16_t boot_id = 0x5A17;       // what the hardware RNG drew at this boot
 
     FakeMksBus mks;
     FakeMpu6050 mpu;
@@ -53,6 +54,7 @@ public:
     void boot();                              // app_init + self-test
     void run_ms(uint32_t ms);                 // advance the simulation
     void command(const std::string &line);    // type on the bench console
+    void pi_send(const can_frame_t &f);       // a frame from the Pi on the robot bus
 
     // Ground truth.
     double x = 0, y = 0, theta = 0;
@@ -60,7 +62,7 @@ public:
     app_t app{};
     uint32_t now_ms = 0;
     std::string uart;                        // everything printed
-    std::vector<can_frame_t> sys_frames;     // diagnostic frames sent
+    std::vector<can_frame_t> sys_frames;     // frames sent on the robot bus
     bool led = false;
     uint32_t enc_raw[2] = {0, 0};            // TIM2, TIM4 hardware counters
 

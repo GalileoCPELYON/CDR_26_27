@@ -231,9 +231,10 @@ jamais de Gazebo :
 ros2 launch galileo_robot_bringup robot.launch.py
 ```
 
-Il échoue volontairement et explicitement tant que le firmware ne parle pas le
-catalogue CAN et que la chaîne n'est pas validée sur le robot. Le backend
-`galileo_hal_can` existe (ADR-049) ; ses tests tournent contre une fausse carte.
+Il échoue volontairement et explicitement tant que la chaîne n'est pas validée
+sur le robot. Le backend `galileo_hal_can` (ADR-049) et le firmware de la carte
+moteurs (ADR-050) parlent le catalogue CAN, mais chacun n'a encore été testé
+que contre une imitation de l'autre.
 
 ## Piloter le robot à la main
 

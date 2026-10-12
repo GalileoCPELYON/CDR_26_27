@@ -22,9 +22,10 @@
   arbre BehaviorTree.CPP par thème pendant le match (ADR-030) ;
   `galileo_perception` arrête le robot devant un adversaire (ADR-038) ;
   `galileo_game` tient la table crue par le robot (ADR-042).
-  `galileo_can_catalog` définit le protocole CAN de la carte moteurs (ADR-048) et
-  `galileo_hal_can` le sert côté Pi (ADR-049), testé contre une fausse carte : le
-  firmware ne parle pas encore le catalogue.
+  `galileo_can_catalog` définit le protocole CAN de la carte moteurs (ADR-048),
+  `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la carte le parle
+  (ADR-050) ; les deux côtés ne sont encore testés que contre une imitation de
+  l'autre.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
@@ -82,6 +83,7 @@
 | ADR-047 | **Charge portée** : le HAL déduit des pompes (une rangée allumée ou qui relâche = porte) l'**empreinte** et les **plafonds d'allure**, publiés ensemble sur `robot/load` (`LoadState`, + `robot/footprint` pour RViz) ; source unique `galileo_config.body` ; admission au rayon courant, `begin(motion, limits)`, recalage refusé en charge ; pompes basculées **à l'arrêt** seulement ; navigation, perception, écran et éditeur suivent ; lieux `at:` d'un mur/tour vérifiés chargés. |
 | ADR-048 | **Catalogue CAN** : source unique `galileo_can_catalog/config/catalog.yaml` ; le Pi le lit à l'exécution, les firmwares compilent un codec C **généré** au build (jamais commité) ; ID = classe<<8 \| nœud<<4 \| index ; limites arrondies vers le bas, bornes d'erreur vers le haut ; **zéro réservé** (énumérations, `txn`, `req`…) ; **empreinte CRC-32** échangée à `link_open` (catalogues différents → pas de mouvement) ; mouvement = `motion_caps` + cible joints par `txn`, `drive_grant` = droit de rouler à **durée** relative ; estimation = 4 trames de même `stamp_ms` + `correction`. v0 : carte moteurs, sans recalage. |
 | ADR-049 | **Backend CAN** `galileo_hal_can` : SocketCAN par la **bibliothèque standard** (pas de python-can) ; couches transport / board (protocole, sans ROS) / backend ; **le HAL refuse de démarrer** si la carte ne répond pas, tourne un autre catalogue ou refuse la pose de départ ; profil et tolérances **lus sur la carte** ; nouveau `boot_id` → défaut à redémarrage ; `Recalibrate` refusé tant que le catalogue n'a pas ses trames. |
+| ADR-050 | **Firmware carte moteurs sur le catalogue** : codec généré au build (bornes `_MIN`/`_MAX` comprises) ; `app_link.c` dans `lib/core`, même `motion.c`, plafonds qui n'abaissent que le profil ; mouvement démarré au **premier `drive_grant`** (sinon `stopped`/`expired` à 500 ms) ; **lien ouvert = la console ne pilote plus** (garde `stop`) ; **enveloppe table sur la carte** (modèle ADR-028 + échelle gyro) ; seules les bornes saturent, toute autre valeur hors champ n'est **pas envoyée** ; file d'émission 32 trames ; `boot_id` par le RNG ; `0x7F0`/`0x7F1` supprimées. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 

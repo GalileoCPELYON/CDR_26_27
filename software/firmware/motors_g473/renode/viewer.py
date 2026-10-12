@@ -4,8 +4,9 @@
 Renode runs the firmware ELF on the simulated board (motor_board_robot.resc):
 the SERVO42D speeds move a differential robot, its casters turn the encoder
 counters and its yaw rate reaches the MPU6050. This script advances the
-emulation, serves a page that draws the table (ground truth and the pose the
-firmware estimates, from its 0x7F1 frames), and forwards the bench console.
+emulation, serves a page that draws the table (ground truth and the table pose the
+firmware estimates, from its estimate_pose and correction frames of the CAN
+catalogue), and forwards the bench console.
 
     python3 renode/viewer.py [--renode renode] [--port 8080] [--start 0.25 0.25 0]
     then open http://localhost:8080
@@ -40,7 +41,7 @@ DISTURBANCES = {
     "gyro_scale": ("GyroScale", float),
 }
 SNAPSHOT = re.compile(
-    r"t=([-\d.]+) truth=([-\d.]+) ([-\d.]+) ([-\d.]+) est=(\S+) (\S+) (\S+) "
+    r"t=([-\d.]+) truth=([-\d.]+) ([-\d.]+) ([-\d.]+) "
     r"rpm=(-?\d+) (-?\d+) v=([-\d.]+) w=([-\d.]+) border=(\d)")
 
 
@@ -81,6 +82,7 @@ class Simulation:
         self.mon.cmd(f"sysbus.plant X {x}")
         self.mon.cmd(f"sysbus.plant Y {y}")
         self.mon.cmd(f"sysbus.plant Theta {math.radians(th_deg)}")
+        self.bus = harness.RobotBus(self.mon, harness.load_catalog())
         self.con = harness.Console(harness.UART_PORT)
         self.con.s.settimeout(0.001)  # drain without waiting: the frame loop polls
         self.log = ""
@@ -114,17 +116,30 @@ class Simulation:
                 self.con.send(self.pending.pop(0))
             self.mon.run_for(f"{seconds}")
             snap = self.mon.cmd("sysbus.plant Snapshot")
+            est = self.estimate()
         self.log = self.con.drain()  # whole console since boot
         m = SNAPSHOT.search(snap)
         if m:
             g = [float(v) for v in m.groups()]
             self.state = {
-                "t": g[0], "truth": g[1:4], "est": g[4:7], "rpm": g[7:9], "v": g[9], "w": g[10],
-                "border": bool(g[11]), "disturbances": self.disturbances,
+                "t": g[0], "truth": g[1:4], "est": est, "rpm": g[4:6], "v": g[6], "w": g[7],
+                "border": bool(g[8]), "disturbances": self.disturbances,
             }
             self.trail_truth = (self.trail_truth + [g[1:3]])[-2000:]
-            if not math.isnan(g[4]):
-                self.trail_est = (self.trail_est + [g[4:6]])[-2000:]
+            if not math.isnan(est[0]):
+                self.trail_est = (self.trail_est + [est[:2]])[-2000:]
+
+    def estimate(self):
+        """Table pose the firmware estimates: its correction composed with its odometry."""
+        pose, correction = self.bus.last("estimate_pose"), self.bus.last("correction")
+        if pose is None or correction is None:
+            return [math.nan] * 3
+        c, s = math.cos(correction["theta"]), math.sin(correction["theta"])
+        return [
+            correction["x"] + c * pose["x"] - s * pose["y"],
+            correction["y"] + s * pose["x"] + c * pose["y"],
+            math.remainder(correction["theta"] + pose["theta"], 2 * math.pi),
+        ]
 
     def snapshot(self):
         return {**self.state, "log": self.log[-6000:], "trail_truth": self.trail_truth, "trail_est": self.trail_est}

@@ -29,11 +29,12 @@ add_executable(core_tests
     support/fake_mks.cpp
     support/sim_robot.cpp
     test_app_scenarios.cpp
+    test_can_queue.cpp
     test_can_timing.cpp
     test_cli.cpp
-    test_diag.cpp
     test_drive.cpp
     test_encoder.cpp
+    test_envelope.cpp
     test_i2c_timing.cpp
     test_lease.cpp
     test_mks_client.cpp
@@ -42,6 +43,7 @@ add_executable(core_tests
     test_motion_scenarios.cpp
     test_mpu6050.cpp
     test_odometry.cpp
+    test_pi_link.cpp
     test_ring.cpp
     test_robot_params.cpp
     test_selftest.cpp

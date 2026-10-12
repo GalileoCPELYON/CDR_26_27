@@ -54,6 +54,21 @@ static float clampf(float v, float lo, float hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
+motion_config_t motion_config_capped(const motion_config_t *profile, float v_max, float w_max,
+                                     float linear_accel_max, float angular_accel_max)
+{
+    motion_config_t c = *profile;
+    c.v_max = fminf(c.v_max, v_max);
+    c.w_max = fminf(c.w_max, w_max);
+    c.linear_accel_max = fminf(c.linear_accel_max, linear_accel_max);
+    c.angular_accel_max = fminf(c.angular_accel_max, angular_accel_max);
+    /* The creep speeds are limits too. */
+    c.v_min = fminf(c.v_min, c.v_max);
+    c.w_min = fminf(c.w_min, c.w_max);
+    c.translation_heading_w_max = fminf(c.translation_heading_w_max, c.w_max);
+    return c;
+}
+
 void motion_init(motion_t *m, const motion_config_t *cfg)
 {
     m->cfg = *cfg;

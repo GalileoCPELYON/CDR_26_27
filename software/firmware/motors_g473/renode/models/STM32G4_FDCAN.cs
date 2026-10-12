@@ -12,7 +12,7 @@
 // Monitor helpers:
 //   fdcan3 InjectFrame 0x123 "0102AABB"     queue a received frame
 //   fdcan2 MksSpeed 1                        current rpm of motor 1
-//   fdcan3 LastFrame 0x7F1                   data of the last frame sent with that id
+//   fdcan3 LastFrame 0x311                   data of the last frame sent with that id
 //
 using System;
 using System.Collections.Generic;

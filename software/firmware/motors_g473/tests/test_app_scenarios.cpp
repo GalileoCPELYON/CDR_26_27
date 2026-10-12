@@ -9,15 +9,6 @@
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
-
-int count(const std::vector<can_frame_t> &frames, uint32_t id)
-{
-    int n = 0;
-    for (const auto &f : frames) {
-        n += f.id == id;
-    }
-    return n;
-}
 }  // namespace
 
 TEST(Scenario, HealthyBoardPassesTheSelfTest)
@@ -30,16 +21,6 @@ TEST(Scenario, HealthyBoardPassesTheSelfTest)
     EXPECT_NE(r.uart.find("MKS_LEFT       PASS"), std::string::npos) << r.uart;
     EXPECT_EQ(r.app.led_mode, LED_IDLE);
     EXPECT_NEAR(r.app.imu.gyro_bias_dps[2], r.gyro_bias_dps, 0.02);
-}
-
-TEST(Scenario, DiagnosticFramesAtTheirRates)
-{
-    SimRobot r;
-    r.boot();
-    r.sys_frames.clear();
-    r.run_ms(1000);
-    EXPECT_EQ(count(r.sys_frames, 0x7F0), 10);
-    EXPECT_EQ(count(r.sys_frames, 0x7F1), 50);
 }
 
 TEST(Scenario, MotorsStayStillUntilEnabled)

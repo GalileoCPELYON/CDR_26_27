@@ -5,9 +5,10 @@ et les cartes s'échangent, et la façon de lire chacune. Décision et
 alternatives : ADR-048.
 
 > **Statut : v0, carte moteurs seulement.** Le catalogue est écrit, vérifié et
-> testé ; `galileo_hal_can` le sert côté Pi (ADR-049), mais le firmware ne le
-> parle pas encore. Le recalage, les cartes actionneurs et match I/O restent à
-> ajouter (voir [Hors v0](#hors-v0)).
+> testé ; `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la
+> carte moteurs le parle (ADR-050). Les deux côtés n'ont pas encore tourné
+> ensemble. Le recalage, les cartes actionneurs et match I/O restent à ajouter
+> (voir [Hors v0](#hors-v0)).
 
 ## Une source, deux codecs
 
@@ -20,7 +21,7 @@ modifie ce fichier et rien d'autre.
 | Côté | Comment il obtient le protocole |
 |---|---|
 | Pi (`galileo_hal_can`, outils) | `galileo_can_catalog` charge et vérifie le YAML, puis encode et décode à l'exécution : `load_catalog().message('drive_grant').encode({...})`, `catalog.decode(can_id, data)` |
-| Firmwares STM32 | La compilation lance `can_catalog generate-c <dossier>`, qui écrit `can_catalog.h` et `can_catalog.c` (jamais commités) : une struct, un `encode` et un `decode` par trame |
+| Firmwares STM32 | La compilation lance `can_catalog generate-c <dossier>`, qui écrit `can_catalog.h` et `can_catalog.c` (jamais commités) : une struct, un `encode` et un `decode` par trame, et les bornes physiques `CC_<TRAME>_<CHAMP>_MIN`/`_MAX` des champs à l'échelle |
 
 Les deux codecs quantifient avec la même arithmétique. Un test de la CI compile
 le C généré avec les options du firmware (`-Wconversion -Wdouble-promotion
@@ -28,7 +29,8 @@ le C généré avec les options du firmware (`-Wconversion -Wdouble-promotion
 refuse les mêmes trames.
 
 Pour ajouter le codec à un firmware, on fait comme pour `robot_params.h` : une
-commande CMake lance le générateur avec le catalogue du dépôt, par exemple
+commande CMake lance le générateur avec le catalogue du dépôt (voir
+`software/firmware/motors_g473/CMakeLists.txt`), par exemple
 `python3 -m galileo_can_catalog.cli --catalog <dépôt>/software/ros2_ws/src/galileo_can_catalog/config/catalog.yaml generate-c <build>/generated`,
 avec `PYTHONPATH` pointé sur `software/ros2_ws/src/galileo_can_catalog`. Seul
 PyYAML est requis.
@@ -110,7 +112,7 @@ La lease, les permissions, l'e-stop logiciel et le statut restent sur le Pi.
 | Résultat terminal consultable après une perte | Catalogue : `motion_status` répété à 10 Hz |
 | Reconnexion sans replay | `link_open` fait tout oublier à la carte ; `galileo_hal_can` ne renvoie aucun ancien goal |
 | Watchdog et cartes muettes | Heartbeat à 10 Hz ; `galileo_hal_can` déclare la carte perdue |
-| Tests encode/decode, doublons, ordre, obsolescence | Codec : tests du paquet. Doublons, réordonnancement, perte, reboot, silence : tests de `galileo_hal_can` contre une fausse carte. Saturation du bus et firmware : à tester |
+| Tests encode/decode, doublons, ordre, obsolescence | Codec : tests du paquet. Doublons, réordonnancement, perte, reboot, silence : tests de `galileo_hal_can` contre une fausse carte. Firmware : tests PC face à un faux Pi et binaire ARM sous Renode (ADR-050). Saturation du bus : à tester |
 
 ## Charge du bus
 
