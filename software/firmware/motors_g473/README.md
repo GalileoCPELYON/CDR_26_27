@@ -13,7 +13,9 @@ app/main.c          câblage BSP <-> app, boucle 1 kHz, watchdog
 lib/bsp/            seul code qui touche le HAL ST (horloge, GPIO, UART, I2C, TIM, FDCAN, ADC, IWDG)
 lib/core/           logique pure C11, sans matériel, compilée à l'identique sur PC et sur cible
                     (app_link.c : le protocole Pi du catalogue CAN)
-tests/              GoogleTest : tests unitaires + scénarios carte complète (sim_robot)
+host/               la carte sur PC : modèle du robot (model/ : sim_robot, MKS, MPU6050),
+                    partagé avec les tests, et motors_host, lib/core sur SocketCAN (ADR-051)
+tests/              GoogleTest : tests unitaires + scénarios carte complète (host/model)
 renode/             plateforme STM32G473 simulée + tests du binaire ARM réel
 tools/              génération de robot_params.h depuis robot.yaml
 ```
@@ -126,6 +128,28 @@ Limites du modèle : moteurs sans inertie (la vitesse MKS est appliquée telle q
 glissement des roues motrices, pas d'impulsion d'index, robot rectangulaire sans obstacle autre que
 les bords.
 
+## Face au Pi : la carte sur PC, le bus robot sur `vcan`
+
+`motors_host` (Linux) fait tourner `lib/core` à 1 kHz en temps réel sur le robot simulé des
+tests de scénario, avec le bus robot sur une interface SocketCAN et la console J4 sur
+stdin/stdout. `galileo_hal_can` le pilote exactement comme la carte (ADR-051).
+
+```sh
+sudo modprobe vcan
+sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0
+cmake --preset host && cmake --build --preset host --target motors_host
+build/host/host/motors_host --channel vcan0               # --boot-id 0x1234, --rate 2.0
+```
+
+La console accepte les commandes habituelles (`status`, `stop`… ; lien ouvert, le Pi pilote) et
+`host truth`, qui donne la pose vraie du robot simulé dans son repère d'odométrie. Dans un
+conteneur, créer `vcan0` demande `--cap-add NET_ADMIN`. Le test d'intégration côté Pi,
+`galileo_hal_can/test/test_firmware_vcan.py`, lance cet exécutable (`GALILEO_MOTORS_HOST` pour
+un autre chemin, `GALILEO_VCAN` pour une autre interface) et se saute sans eux.
+
+Limites : robot cinématique sans inertie, ni bord de table, ni obstacle ; `vcan` n'a ni débit ni
+arbitrage ; le BSP réel n'est pas exercé (Renode l'est).
+
 ## Ce que couvrent les tests
 
 | Niveau | Quoi | Où |
@@ -135,6 +159,7 @@ les bords.
 | Mouvements PC | `goto`/`rot`/`tr` jusqu'à la pose vraie, roues motrices usées de 5 %, mur → BLOCKED en < 0,7 s, lease perdu → arrêt sans rampe, moteur perdu en route, `stop`, gyro faux de 3 % sur quatre tours de table | `tests/test_motion_scenarios.cpp` |
 | Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée | `tests/test_pi_link.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
+| Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé jusqu'à l'accostage | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
 | Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, `boot_id` tiré par le RNG, 226 trames du catalogue/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression ; puis lien Pi ouvert, déclaration, console muette, translation sous droit de rouler et arrêt à son expiration ; absence de HardFault | `renode/run_renode_tests.py` (44 vérifications) |
 
 État au moment de l'écriture : 179 tests PC verts, ASan/UBSan propres, couverture de `lib/core`

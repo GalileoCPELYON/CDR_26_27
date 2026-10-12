@@ -2,11 +2,13 @@
 // against a differential robot model. Motor speeds come from the simulated
 // SERVO42D, the robot moves, the odometry casters turn the simulated encoder
 // counters (TIM2 32-bit, TIM4 16-bit, with index pulses), the IMU sees the
-// true yaw rate plus a bias. The test then compares the firmware's pose with
-// the ground truth.
+// true yaw rate plus a bias. The tests compare the firmware's pose with the
+// ground truth; the host executable (host/motors_host.cpp) runs the same
+// board in real time on a SocketCAN interface (ADR-051).
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -63,6 +65,9 @@ public:
     uint32_t now_ms = 0;
     std::string uart;                        // everything printed
     std::vector<can_frame_t> sys_frames;     // frames sent on the robot bus
+    // When set, the robot bus is this port instead of sys_frames: the host
+    // executable hands the frames to SocketCAN, refusals included.
+    std::function<int(const can_frame_t &)> sys_bus;
     bool led = false;
     uint32_t enc_raw[2] = {0, 0};            // TIM2, TIM4 hardware counters
 

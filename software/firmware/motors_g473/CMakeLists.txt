@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.22)
 
 # One project, two builds (see CMakePresets.json):
 #  - cross build (toolchain cmake/arm-none-eabi.cmake): the STM32G473 firmware;
-#  - host build: the same logic library plus the unit and scenario tests.
+#  - host build: the same logic library plus the unit and scenario tests, and
+#    on Linux the board in real time on SocketCAN (host/, ADR-051).
 project(motors_g473 LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 11)
@@ -62,6 +63,9 @@ if(CMAKE_CROSSCOMPILING)
 else()
     option(MOTORS_COVERAGE "Instrument the host build for gcov" OFF)
     option(MOTORS_SANITIZE "Build the host tests with ASan and UBSan" OFF)
+    set(CMAKE_CXX_STANDARD 17)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
     enable_testing()
+    add_subdirectory(host)
     add_subdirectory(tests)
 endif()

@@ -263,6 +263,20 @@ def run_hal_contract(
     geometry: Mapping[str, float],
 ) -> RecalibrationMeasurement:
     """Run the public contract unchanged against simulation or future CAN/HIL."""
+    run_motion_contract(probe, configured_start)
+    return _run_recalibration_contract(probe, configured_start, geometry)
+
+
+def run_motion_contract(
+    probe: ContractProbe,
+    configured_start: Mapping[str, float],
+) -> None:
+    """
+    Run the contract up to, and without, the wall contact.
+
+    A backend whose board cannot dock yet (the CAN catalogue v0) refuses every
+    Recalibrate goal; everything else it must already honour.
+    """
     probe.wait_for(
         lambda: probe.pose is not None and probe.odom_frames_valid,
         10.0, 'localization and REP-105 odometry',
@@ -501,8 +515,6 @@ def run_hal_contract(
         probe.rotate.send_goal_async(nonfinite_goal),
     )
     assert not nonfinite_handle.accepted
-
-    return _run_recalibration_contract(probe, configured_start, geometry)
 
 
 def _declaration(state: LocalizationState) -> InitializePose.Request:

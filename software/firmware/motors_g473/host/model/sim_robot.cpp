@@ -36,7 +36,11 @@ SimRobot::SimRobot()
 
 int SimRobot::sys_send(void *ctx, const can_frame_t *f)
 {
-    static_cast<SimRobot *>(ctx)->sys_frames.push_back(*f);
+    auto *self = static_cast<SimRobot *>(ctx);
+    if (self->sys_bus) {
+        return self->sys_bus(*f);
+    }
+    self->sys_frames.push_back(*f);
     return 0;
 }
 void SimRobot::uart_write(void *ctx, const char *s, size_t len)

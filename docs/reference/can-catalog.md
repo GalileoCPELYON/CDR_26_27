@@ -6,9 +6,10 @@ alternatives : ADR-048.
 
 > **Statut : v0, carte moteurs seulement.** Le catalogue est écrit, vérifié et
 > testé ; `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la
-> carte moteurs le parle (ADR-050). Les deux côtés n'ont pas encore tourné
-> ensemble. Le recalage, les cartes actionneurs et match I/O restent à ajouter
-> (voir [Hors v0](#hors-v0)).
+> carte moteurs le parle (ADR-050). Les deux côtés tournent ensemble sur une
+> interface `vcan`, le firmware compilé pour le PC (ADR-051), jamais encore sur
+> un vrai bus. Le recalage, les cartes actionneurs et match I/O restent à
+> ajouter (voir [Hors v0](#hors-v0)).
 
 ## Une source, deux codecs
 
@@ -112,7 +113,7 @@ La lease, les permissions, l'e-stop logiciel et le statut restent sur le Pi.
 | Résultat terminal consultable après une perte | Catalogue : `motion_status` répété à 10 Hz |
 | Reconnexion sans replay | `link_open` fait tout oublier à la carte ; `galileo_hal_can` ne renvoie aucun ancien goal |
 | Watchdog et cartes muettes | Heartbeat à 10 Hz ; `galileo_hal_can` déclare la carte perdue |
-| Tests encode/decode, doublons, ordre, obsolescence | Codec : tests du paquet. Doublons, réordonnancement, perte, reboot, silence : tests de `galileo_hal_can` contre une fausse carte. Firmware : tests PC face à un faux Pi et binaire ARM sous Renode (ADR-050). Saturation du bus : à tester |
+| Tests encode/decode, doublons, ordre, obsolescence | Codec : tests du paquet. Doublons, réordonnancement, perte, reboot, silence : tests de `galileo_hal_can` contre une fausse carte. Firmware : tests PC face à un faux Pi et binaire ARM sous Renode (ADR-050). Ensemble : `HalNode` face au firmware sur `vcan` (ADR-051), lien, déclaration, `GoToPose`, droit de rouler expiré, arrêt d'urgence, redémarrage. Saturation du bus et temps à 500 kbit/s : à tester sur un vrai bus |
 
 ## Charge du bus
 

@@ -1900,7 +1900,8 @@ pour planifier en 2D, et Gazebo porte déjà les pierres.
 
 ## ADR-048 — Catalogue CAN : un fichier YAML, lu par le Pi, compilé dans les firmwares
 
-> Complété par ADR-050 : la carte moteurs parle le catalogue.
+> Complété par ADR-050 : la carte moteurs parle le catalogue ; et par ADR-051 :
+> le Pi et le firmware tournent ensemble sur `vcan`.
 
 **Contexte.** ADR-001 remplace micro-ROS par un pont SocketCAN et un catalogue
 de trames, source unique du protocole. ADR-034 fixe ce que la frontière doit
@@ -2128,3 +2129,86 @@ console piloter avec le lien ouvert : deux autorités sur le même moteur.
 Recopier les échelles du catalogue dans le firmware : une seconde source.
 Calculer l'enveloppe sur le Pi : il ne voit pas les mesures, et le catalogue
 la place sur la carte.
+
+## ADR-051 — Le firmware dans la simulation : `lib/core` sur PC, le bus robot sur `vcan`
+
+**Contexte.** `galileo_hal_can` (ADR-049) et le firmware de la carte moteurs
+(ADR-050) parlent le même catalogue, mais chacun n'a tourné que face à une
+imitation de l'autre : `fake_board.py` côté Pi, un faux Pi en C++ et des
+trames injectées sous Renode côté firmware. Une erreur commune aux deux
+imitations, de lecture du catalogue ou de temps, ne se verrait qu'à la mise
+sous tension. La roadmap (Phase 4) prévoyait de faire tourner le firmware dans
+la simulation, sans dire avec quel robot.
+
+**Décision.**
+- **Le cœur du firmware, inchangé, sur PC.** `lib/core` est compilé pour
+  l'hôte, comme pour les tests, et un exécutable Linux,
+  `software/firmware/motors_g473/host/motors_host`, appelle `app_tick` toutes
+  les millisecondes sur l'horloge monotone. `--rate` accélère ou ralentit le
+  temps ; en retard de plus de 100 ms, la boucle se recale au lieu de
+  rattraper, et compte un dépassement. `--boot-id` fixe l'identifiant de
+  démarrage, sinon tiré au hasard à chaque lancement, comme le RNG de la carte.
+- **Le BSP simulé est le modèle des tests de scénario.** `SimRobot`, le bus
+  privé des deux MKS SERVO42D et le MPU6050 au niveau registres quittent
+  `tests/support/` pour `host/model/`, bibliothèque `board_model` partagée par
+  les tests et l'exécutable : un seul modèle. Le robot est **cinématique** : les
+  vitesses des MKS font avancer une base différentielle (géométrie de
+  `robot.yaml`), ses roues folles font tourner TIM2 et TIM4 avec leurs index,
+  le gyro voit la vraie vitesse de lacet plus un biais de 0,4 °/s. Les
+  vérifications matérielles du self-test (HSE, boucles CAN, VBAT) répondent
+  « carte saine ».
+- **Le bus robot est une interface SocketCAN.** Un socket brut sur `vcan0`
+  (ou une vraie interface) : `galileo_hal_can` y parle par son transport
+  réel, sans changement. Une trame refusée par l'interface est rendue au
+  firmware comme un FIFO plein. Le socket est isolé du cœur, dont
+  `can_frame.h` redéfinit `CAN_MAX_DLC`.
+- **La console est l'entrée et la sortie standard.** Tout ce que le firmware
+  imprime sur J4 sort sur stdout ; une ligne tapée va à sa CLI. Seule
+  `host truth` est répondue par l'hôte : la pose vraie du robot simulé dans
+  son repère d'odométrie. Elle ne passe jamais sur le bus.
+- **D'abord le modèle cinématique, Gazebo plus tard.** Le modèle existe, il
+  est validé face au firmware par les scénarios PC, déterministe et sans
+  dépendance : il suffit à tester le protocole et ses temps, qui sont l'objet
+  de cette étape. Brancher Gazebo (roues motrices commandées, roues folles et
+  gyro lus) remplacera `host/model` par un client gz quand l'inertie, les
+  contacts ou les pierres compteront. `galileo_hal_sim` et le bringup
+  simulation restent tels quels.
+- **Un test d'intégration côté Pi.** `galileo_hal_can/test/test_firmware_vcan.py`
+  lance `motors_host` et un `HalNode` avec `CanBackend` sur SocketCAN :
+  ouverture du lien et pose de départ, `GoToPose` en trois phases jusqu'au
+  succès (pose estimée et pose vraie), droit de rouler qui expire quand le HAL
+  ne le renouvelle plus, arrêt d'urgence, redémarrage de la carte reconnu à
+  son nouveau `boot_id`. Il est sauté sans interface (`GALILEO_VCAN`, `vcan0`
+  par défaut) ou sans exécutable (`GALILEO_MOTORS_HOST`, sinon
+  `build/host/host/motors_host`). Le harnais du HAL est partagé avec les tests
+  contre la fausse carte (`hal_harness.py`).
+- **Le contrat partagé jusqu'au mur.** `galileo_hal_contract_tests` expose
+  `run_motion_contract`, le contrat sans l'accostage ; `run_hal_contract` reste
+  ce même contrat suivi du recalage. Le firmware passe le premier, comme
+  `galileo_hal_sim` passe le second.
+
+**Vérification.** Dans le conteneur ROS (OrbStack, arm64) avec `vcan0`, les
+six tests passent ; les tests PC du firmware (179) et ceux de `galileo_hal_can`
+et `galileo_hal_contract_tests` restent verts. Sans `vcan0`, les six tests sont
+sautés avec leur raison. Le `GoToPose` de 0,36 m s'arrête dans la tolérance
+annoncée par la carte (15 mm), et la pose vraie à moins de 2 cm au-delà.
+
+**Limites.** Linux seulement (SocketCAN) ; un conteneur a besoin de
+`NET_ADMIN` et d'un noyau qui a le module `vcan`. L'exécutable se compile
+hors colcon, avec le firmware : la CI ne le lance pas encore. `vcan` n'a ni
+débit, ni arbitrage, ni trame d'erreur : la charge et les temps du bus à
+500 kbit/s ne sont pas validés. Le temps réel est celui d'un OS ordinaire.
+Le modèle n'a ni inertie, ni bord de table, ni obstacle : un blocage n'est
+pas testé par le bus. Le BSP réel n'est pas exercé : c'est le rôle de
+Renode. Le recalage n'a pas de trames : le contrat s'arrête avant le mur. La
+loi de mouvement freine vers le bord de sa tolérance : le robot s'arrête
+systématiquement environ 15 mm avant sa cible, comme celle du HAL simulé.
+
+**Alternatives écartées.** Gazebo d'abord : il ajoute un simulateur et son
+facteur temps réel à un test de protocole, sans rien vérifier de plus sur le
+fil. Le binaire ARM sous Renode branché sur `vcan` : il exercerait le BSP
+réel, mais lourd à lancer dans le conteneur ROS et lent ; Renode reste le
+banc du binaire. Un modèle Python de la carte : une imitation de plus. Un
+socket TCP ou le bus virtuel de python-can : le HAL ne passerait pas par son
+vrai transport, et ADR-049 écarte python-can. Lancer `motors_host` depuis
+colcon : le firmware reste hors du workspace ROS.

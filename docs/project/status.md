@@ -61,6 +61,15 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   catalogue (translation, `GoToPose` en trois phases, déclaration, arrêt
   d'urgence, redémarrage de la carte, carte absente), et sur une interface
   `vcan` du noyau.
+- **Firmware dans la simulation** (ADR-051) : `lib/core` de la carte moteurs
+  compilé pour le PC (`motors_host`, Linux), sur le robot cinématique de ses
+  tests de scénario, bus robot sur `vcan` et console sur stdin/stdout.
+  `HalNode` avec `galileo_hal_can` le pilote comme la vraie carte : lien et
+  pose de départ, `GoToPose` en trois phases jusqu'à la cible, droit de rouler
+  expiré quand le HAL se tait, arrêt d'urgence, redémarrage reconnu au
+  `boot_id`. Le contrat partagé passe jusqu'à l'accostage
+  (`run_motion_contract`). Test sauté sans `vcan` ou sans l'exécutable ; pas
+  encore dans la CI.
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.
@@ -330,7 +339,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte et sur `vcan` ; ni `Mechanisms`, ni tirette, ni recalage ; jamais lancé face au vrai firmware ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte et face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) ; ni `Mechanisms`, ni tirette, ni recalage ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
