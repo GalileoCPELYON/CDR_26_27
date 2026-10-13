@@ -14,10 +14,12 @@
 
 """Actuator verdicts over a board whose measures the test sets by hand."""
 
+import asyncio
 from types import MappingProxyType, SimpleNamespace
 from typing import Any, Dict, List, Tuple
 
 from galileo_config.configuration import ActuatorConfig
+from galileo_hal_core import actuator_node
 from galileo_hal_core.actuator_node import ActuatorNode
 from galileo_hal_core.actuators import ActuatorBank, Code, Mechanisms
 from galileo_interfaces.action import MoveActuator
@@ -167,3 +169,34 @@ def test_perception_stops_the_base_not_the_mechanisms() -> None:
     assert _refusal(inhibit_causes=['perception'], emergency_stop_active=True)
     assert _refusal(inhibit_causes=['perception'], state=HalStatus.FAULT)
     assert _refusal(motion_permitted=True, state=HalStatus.READY) == ''
+
+
+def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) -> str:
+    """Ask to switch the pump on while the HAL publishes statuses, one per control period."""
+    bank, _ = _bank()
+    clock = [0.0]
+    monkeypatch.setattr(actuator_node.time, 'monotonic', lambda: clock[0])
+
+    def next_status() -> HalStatus:
+        return statuses.pop(0) if len(statuses) > 1 else statuses[0]
+
+    async def sleep(duration: float) -> None:
+        clock[0] += duration
+        node._status = next_status()
+
+    node: Any = SimpleNamespace(_bank=bank, _status=next_status(), _sleep=sleep)
+    return asyncio.run(ActuatorNode._pump_refusal(node, 'vacuum', True))
+
+
+def test_a_pump_switches_only_at_rest_and_outside_any_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    idle = HalStatus(motion_active=False, lease_id='')
+    driving = HalStatus(motion_active=True, lease_id='route')
+    between = HalStatus(motion_active=False, lease_id='route')
+    assert _pump_refusal([idle], monkeypatch) == ''
+    assert 'stands still' in _pump_refusal([driving], monkeypatch)
+    # Between two motions of one route the base stops, the route goes on.
+    assert 'outside any route' in _pump_refusal([driving, between], monkeypatch)
+    # A route that ends within the wait lets the pump switch.
+    assert _pump_refusal([driving, between, idle], monkeypatch) == ''
