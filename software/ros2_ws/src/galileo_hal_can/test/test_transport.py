@@ -12,15 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""SocketCAN frames: buffer layout and kernel filters, and a real interface when there is one."""
+"""SocketCAN frames: layout, kernel filters, a real interface, and the simulated bus."""
 
 import os
 import socket
 import struct
+import sys
 import time
 from typing import List
 
-from galileo_hal_can.transport import filters, Frame, pack, SocketCanTransport, unpack
+from galileo_hal_can.transport import (
+    datagram_address, DatagramTransport, filters, Frame, pack, SocketCanTransport, unpack,
+)
 import pytest
 
 
@@ -75,4 +78,50 @@ def test_a_virtual_interface_carries_frames_both_ways() -> None:
         assert received == [Frame(0x211, b'\x02')]
     finally:
         peer.close()
+        transport.close()
+
+
+def _bus_name() -> str:
+    return f'galileo-test-{os.getpid()}-{time.monotonic_ns()}'
+
+
+def _board_end(bus: str) -> socket.socket:
+    board = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    board.bind(datagram_address(bus, 'board'))
+    board.settimeout(1.0)
+    return board
+
+
+@pytest.mark.skipif(not sys.platform.startswith('linux'),
+                    reason='the simulated bus lives in the abstract Unix namespace of Linux')
+def test_the_simulated_bus_carries_frames_both_ways() -> None:
+    """Datagrams of SocketCAN frames, filtered as the kernel would (ADR-054)."""
+    bus = _bus_name()
+    received: List[Frame] = []
+    board = _board_end(bus)
+    transport = DatagramTransport(bus, [(0x210, 0x7F0)])
+    transport.start(received.append)
+    try:
+        board.sendto(pack(Frame(0x110, b'\x01')), datagram_address(bus, 'pi'))
+        board.sendto(pack(Frame(0x211, b'\x02')), datagram_address(bus, 'pi'))
+        board.sendto(b'short', datagram_address(bus, 'pi'))
+        transport.send(Frame(0x010, b'\x03'))
+        assert unpack(board.recv(16)) == Frame(0x010, b'\x03')
+        deadline = time.monotonic() + 1.0
+        while not received and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert received == [Frame(0x211, b'\x02')]
+    finally:
+        board.close()
+        transport.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith('linux'),
+                    reason='the simulated bus lives in the abstract Unix namespace of Linux')
+def test_a_frame_without_a_board_on_the_bus_is_lost_not_an_error() -> None:
+    """As on vcan, nobody listening is not a failure of the bus."""
+    transport = DatagramTransport(_bus_name(), [(0x210, 0x7F0)])
+    try:
+        transport.send(Frame(0x010, b'\x03'))
+    finally:
         transport.close()

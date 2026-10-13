@@ -64,7 +64,7 @@ def load_settings(value: Callable[[str], Any]) -> CanSettings:
         grant_margin=float(value('can.grant_margin')),
     )
     if not settings.channel:
-        raise ValueError('can.channel must name the SocketCAN interface')
+        raise ValueError('can.channel must name the SocketCAN interface, or sim:<bus>')
     positive = {
         'can.link_timeout': settings.link_timeout,
         'can.reply_timeout': settings.reply_timeout,

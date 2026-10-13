@@ -49,3 +49,12 @@ def test_a_slower_board_clock_is_followed_at_the_drift_bound() -> None:
     clock.observe(0, ros_now=50.0, monotonic=0.0)
     clock.observe(10_000, ros_now=60.01, monotonic=10.0)
     assert clock.to_ros(10_000) == pytest.approx(60.0 + 10.0 * DRIFT)
+
+
+def test_a_ros_clock_that_has_not_started_teaches_nothing() -> None:
+    """Simulated time reads zero until the first /clock: no offset is learnt from it."""
+    clock = BoardClock()
+    clock.observe(2_000, ros_now=0.0, monotonic=0.0)
+    assert clock.to_ros(2_000) is None
+    clock.observe(2_020, ros_now=12.021, monotonic=0.02)
+    assert clock.to_ros(2_020) == pytest.approx(12.021)

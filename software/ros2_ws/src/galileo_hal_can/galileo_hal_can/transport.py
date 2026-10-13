@@ -18,7 +18,8 @@ Classic CAN frames on a Linux SocketCAN interface, with the standard library alo
 The Pi only needs raw 11-bit frames: Python's socket module speaks SocketCAN
 natively, so the bridge adds no dependency. A transport delivers received
 frames on its own thread; everything above it is independent of the bus, which
-lets the tests replace it with an in-memory one.
+lets the tests replace it with an in-memory one, and the simulation with the
+datagram bus of the motor board in Gazebo (ADR-054).
 """
 
 from __future__ import annotations
@@ -88,15 +89,11 @@ def filters(prefixes: Iterable[Tuple[int, int]]) -> bytes:
     return b''.join(_FILTER.pack(value, mask | _EXTENDED | _REMOTE) for value, mask in prefixes)
 
 
-class SocketCanTransport:
-    """A raw SocketCAN socket on one interface, receiving only what ``accepted`` lets through."""
+class _SocketTransport:
+    """A non-blocking socket read on a thread of its own."""
 
-    def __init__(self, channel: str, accepted: Iterable[Tuple[int, int]]) -> None:
-        self._socket = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
-        # The kernel drops everything else, so the Pi never reads back its own
-        # commands nor frames meant for other boards.
-        self._socket.setsockopt(socket.SOL_CAN_RAW, socket.CAN_RAW_FILTER, filters(accepted))
-        self._socket.bind((channel,))
+    def __init__(self, sock: socket.socket) -> None:
+        self._socket = sock
         # Sending never blocks the HAL: a full queue raises instead.
         self._socket.setblocking(False)
         self._running = threading.Event()
@@ -108,16 +105,15 @@ class SocketCanTransport:
         self._thread = threading.Thread(target=self._receive, args=(receiver,), daemon=True)
         self._thread.start()
 
-    def send(self, frame: Frame) -> None:
-        """Queue one frame on the interface."""
-        self._socket.send(pack(frame))
-
     def close(self) -> None:
         """Stop the reception thread and close the socket."""
         self._running.clear()
         if self._thread is not None:
             self._thread.join(1.0)
         self._socket.close()
+
+    def _accepts(self, frame: Frame) -> bool:
+        return True
 
     def _receive(self, receiver: Receiver) -> None:
         while self._running.is_set():
@@ -128,6 +124,63 @@ class SocketCanTransport:
                 buffer = self._socket.recv(_FRAME.size)
             except BlockingIOError:
                 continue
+            if len(buffer) != _FRAME.size:
+                continue
             frame = unpack(buffer)
-            if frame is not None:
+            if frame is not None and self._accepts(frame):
                 receiver(frame)
+
+
+class SocketCanTransport(_SocketTransport):
+    """A raw SocketCAN socket on one interface, receiving only what ``accepted`` lets through."""
+
+    def __init__(self, channel: str, accepted: Iterable[Tuple[int, int]]) -> None:
+        sock = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
+        # The kernel drops everything else, so the Pi never reads back its own
+        # commands nor frames meant for other boards.
+        sock.setsockopt(socket.SOL_CAN_RAW, socket.CAN_RAW_FILTER, filters(accepted))
+        sock.bind((channel,))
+        super().__init__(sock)
+
+    def send(self, frame: Frame) -> None:
+        """Queue one frame on the interface."""
+        self._socket.send(pack(frame))
+
+
+# The simulated robot bus is named on the Pi as this prefix and the bus name.
+DATAGRAM_PREFIX = 'sim:'
+
+
+def datagram_address(bus: str, end: str) -> str:
+    """Return the abstract Unix address of one end, 'board' or 'pi', of a simulated bus."""
+    return f'\0{bus}.{end}'
+
+
+class DatagramTransport(_SocketTransport):
+    """
+    The simulated robot bus of the motor board in Gazebo (ADR-054).
+
+    Each datagram is one SocketCAN frame, between two abstract Unix sockets
+    named after the bus: the board binds ``<bus>.board``, the Pi ``<bus>.pi``.
+    Like vcan, it has neither arbitration nor acknowledgement: a frame sent
+    while the board is not there is lost, never an error. Linux only.
+    """
+
+    def __init__(self, bus: str, accepted: Iterable[Tuple[int, int]]) -> None:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        sock.bind(datagram_address(bus, 'pi'))
+        self._peer = datagram_address(bus, 'board')
+        # What SocketCAN's kernel filter would let through.
+        self._accepted = tuple((value & _STANDARD_MASK, mask & _STANDARD_MASK)
+                               for value, mask in accepted)
+        super().__init__(sock)
+
+    def send(self, frame: Frame) -> None:
+        """Send one frame to the board; a full queue raises, an absent board loses it."""
+        try:
+            self._socket.sendto(pack(frame), self._peer)
+        except (ConnectionRefusedError, FileNotFoundError):
+            pass
+
+    def _accepts(self, frame: Frame) -> bool:
+        return any(frame.identifier & mask == value & mask for value, mask in self._accepted)
