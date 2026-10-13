@@ -199,12 +199,15 @@ def run_actuators() -> None:
             timeout_sec=30.0)
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
         assert sequences.wait_for_server(timeout_sec=10.0)
-        before = gazebo_positions(stone.name for stone in stack)
+        # Heights are judged against where the map lays each stone, not
+        # against a measure of the simulation, which would take a stack sunk
+        # into the table both times for one resting on it.
+        resting = {stone.name: stone.base + stone.size[2] / 2.0 for stone in stack}
         played = _play(probe, sequences, 'TakeStack', 'quarry_center_south')
         assert played.code == RunSequence.Result.SUCCEEDED, played.detail
         carried = gazebo_positions(stone.name for stone in stack)
         for stone in stack:
-            rise = carried[stone.name][2] - before[stone.name][2]
+            rise = carried[stone.name][2] - resting[stone.name]
             assert rise >= 0.5 * lift.positions['carry'], (stone.name, rise)
         # Set down on the front wall: resting on the table, one on another,
         # inside the zone, and let go, since the robot backed away without them.
@@ -230,7 +233,7 @@ def run_actuators() -> None:
         for stone in stack:
             x, y, z = wall[stone.name]
             assert within(zone.shape, x, y), (stone.name, x, y, wall)
-            assert abs(z - before[stone.name][2]) <= 0.01, (stone.name, z, before[stone.name])
+            assert abs(z - resting[stone.name]) <= 0.01, (stone.name, z, resting[stone.name])
     finally:
         probe.destroy_node()
         if rclpy.ok():

@@ -409,6 +409,22 @@ comportement de terminaison de la dépendance doit être revalidé à chaque mis
 jour de `ros_gz` ; il n'existe pas dans l'image robot, qui n'embarquera pas
 Gazebo.
 
+## Limite externe observée : machine chargée
+
+Les acceptations Gazebo supposent une machine sans autre charge. Sur un Mac
+(OrbStack, 14 cœurs), un conteneur Renode voisin à 200 % de CPU et environ
+500 Mo/s d'écritures disque dans la même VM gelait des processus de 0,1 à
+1,3 s, une boucle Python qui ne fait que dormir comprise. Chaque gel tombe sur
+un test différent, toujours avec un motif de sûreté légitime :
+« perception withheld motion » (permission de la perception expirée côté HAL,
+ou scan vu trop vieux), « safety permit expired », « odometry age 0.27 s
+exceeded 0.25 s », « localization is stale ». Le même conteneur arrêté, la
+routine de waypoints, la séquence de départ et les actionneurs passent, sans
+aucun trou de plus de 100 ms sur l'horloge, l'odométrie ni le scan. Les seuils
+ne sont **pas** relâchés : une perception, un HAL ou une pose figés plus d'un
+tiers de seconde doivent arrêter le robot. Avant de conclure à une régression,
+vérifier que rien d'autre ne tourne (`docker stats`, `vmstat 1` dans la VM).
+
 ## Données provisoires
 
 Les dimensions de table, la pose de départ, la salle du trône et les

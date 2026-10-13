@@ -1531,8 +1531,14 @@ de l'enregistrer, avant que la navigation ne le refuse en match.
 
 **Simulation.** Le launch pose les 30 pierres de `initial_objects` dans le monde,
 d'après le modèle `galileo_simulation/worlds/stone.sdf` : boîtes **dynamiques**
-(un robot qui les heurte les pousse ou les renverse), empilées par trois avec
-1 mm de jeu sous chaque étage pour ne pas s'interpénétrer au départ. Masse (0,1 kg) et frottement (0,5) sont des
+(un robot qui les heurte les pousse ou les renverse), empilées par trois, chacune
+posée 0,5 mm **dans** ce qui la porte. Sous un pas physique de 20 ms, une boîte
+posée au contact exact ou au-dessus tombe librement un pas entier (g dt² ≈ 4 mm)
+avant que le contact ne soit vu : avec l'ancien jeu de 1 mm, une pile s'enfonçait
+de 18 mm puis remontait d'environ 1 mm/s, et l'acceptation des actionneurs
+mesurait parfois sa hauteur au milieu de cette remontée. Le léger recouvrement
+donne le contact dès le premier pas ; la pile rejoint sa cote en quelques
+secondes, 1,5 mm sous elle au pire. Masse (0,1 kg) et frottement (0,5) sont des
 hypothèses signalées dans ce modèle, à remplacer par des mesures. Le scan
 calculé (défaut) ne les contient pas. **Le LiDAR rendu voit leur sommet au
 loin** : le robot est bien à plat et le plan à 335 mm, mais les rayons du
