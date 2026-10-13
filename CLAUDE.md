@@ -25,8 +25,9 @@
   `galileo_can_catalog` définit le protocole CAN de la carte moteurs (ADR-048),
   `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la carte le parle
   (ADR-050), recalage compris (ADR-053) ; les deux tournent ensemble sur
-  `vcan`, le firmware compilé pour le PC (ADR-051), jamais encore sur un vrai
-  bus.
+  `vcan`, le firmware compilé pour le PC (ADR-051), et dans Gazebo, où
+  `galileo_sim_motors` fait tourner `lib/core` au pas de la simulation sous
+  `galileo_hal_can` (`hal:=firmware`, ADR-054) ; jamais encore sur un vrai bus.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
@@ -34,7 +35,7 @@
 ## 3. Comment aider sur ce dépôt (instructions Claude Code)
 
 1. **Contrats d'abord.** Rien ne se code avant que les types concernés existent dans `galileo_interfaces`. Toutes les couches communiquent par actions/topics/services, **jamais** par import direct d'un autre paquet métier.
-2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel se fait en remplaçant `galileo_hal_sim` par `galileo_hal_can`, point.
+2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel ne change rien au-dessus du HAL : sur le robot, `galileo_hal_can` ; en simulation, `galileo_hal_sim`, ou `galileo_hal_can` face au firmware dans Gazebo pour toute carte qui en a un (`hal:=firmware`, ADR-054), `galileo_hal_sim` n'émulant alors que les cartes sans firmware.
 3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Ce que le contrat promet se code dans `galileo_hal_core`, jamais dans un backend ; si tu ajoutes une primitive HAL, son exécution va des **deux** côtés (sim + can).
 4. **Ne réintroduis JAMAIS les anti-patterns de l'ancien repo** (cf. `docs/project/conventions.md`) : pas de code mort/commenté dans `main`, une seule source de vérité pour les constantes, pas de dérive commentaire↔valeur, une seule autorité par topic, manifestes complets, tests + CI.
 5. **Complexité justifiée seulement.** On accepte une complexité si elle simplifie le futur ; sinon on s'en passe. En cas de doute, propose l'option la plus simple d'abord.
@@ -51,7 +52,7 @@
 | ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
 | ADR-006 | Stratégie = **Behavior Tree** (BehaviorTree.CPP). Primitives agnostiques + arbres XML par thème. |
 | ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les bordures de 70 mm). |
-| ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL. |
+| ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL (révisé par ADR-054 : le firmware tourne aussi dans Gazebo). |
 | ADR-009 | **Monorepo**, contracts-first, préfixe `galileo_`, dépendances qui pointent vers le bas, **pas de paquet-dieu**. |
 | ADR-012 | Pose conforme **REP-105** : `map→odom→base_footprint→base_link`; le HAL adapte, le STM32 conserve état continu + correction. |
 | ADR-013/014 | Capacités honnêtes et **bringups sim/robot séparés** pour ne jamais installer Gazebo sur le robot. |
@@ -88,6 +89,7 @@
 | ADR-051 | **Firmware dans la simulation** : `lib/core` inchangé compilé pour le PC (`host/motors_host`, Linux), `app_tick` à 1 kHz temps réel (`--rate`) ; BSP simulé = **modèle cinématique** des tests de scénario (`host/model`, partagé) ; bus robot sur **SocketCAN/`vcan`**, console stdin/stdout ; Gazebo plus tard ; `galileo_hal_sim` inchangé ; test `test_firmware_vcan.py` sauté sans `vcan` ; contrat partagé complet (ADR-053). |
 | ADR-052 | **La loi de mouvement vise la cible** (`sqrt(2a d)`) ; la **tolérance ne juge que l'arrivée** : rien à faire si l'on y commence, arrêt quand continuer laisserait plus d'erreur (moitié d'une période à la vitesse courante), dépassement ou blocage dans la tolérance = arrivée, dernier tronçon d'un `goto` droit ; même loi sim et firmware. |
 | ADR-053 | **Recalage sur le catalogue : la carte juge le contact.** `motion_dock` (direction de poussée, coordonnée, zone libre) complété par `motion_caps` ; profil d'accostage **sur la carte** (seul le budget passe, `motors_docking`) ; `dock.c` = portage de `recalibration.py` ; `inferred` corrige normale + cap, jamais la tangentielle, **enveloppe élargie** ; correction → `dock_result` (verdict, révision, résidus) → statut `concluded` ; le contrat partagé tolère la résolution du fil (2 mm, 2e-4 rad). |
+| ADR-054 | **Firmware de la carte moteurs dans Gazebo** (révise ADR-008/013) : `hal:=firmware` lance `galileo_hal_can`, inchangé, face à `lib/core` hébergé par le système gz `galileo_sim_motors::MotorBoard` (MKS → joints des roues, roues folles et gyro lus sur le châssis, `host/model` réutilisé, compilé par `cmake/motors_core.cmake`) ; `galileo_hal_sim` ne garde qu'actionneurs et tirette ; **un `app_tick` par milliseconde simulée**, rattrapé après chaque pas de 20 ms, actionnement au pas suivant ; droit de rouler et horodatage en temps simulé, fraîcheurs du Pi en monotone, facteur temps réel ≤ 1 (testé à 0,5) ; bus robot = **datagrammes Unix abstraits** (`can.channel: sim:<bus>`, `DatagramTransport`), pas `vcan` ; la dérive vient des capteurs simulés (`sensors.yaml`) et de l'EKF ; `hal:=sim` reste le défaut. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -125,8 +127,9 @@
     │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
     │   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
     │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
+    │   ├── galileo_sim_motors/     # sim : firmware de la carte moteurs dans Gazebo (ADR-054)
     │   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
-    │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
+    │   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé ou firmware sous hal_can
     │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
     ├── firmware/                   # projets STM32 (hors colcon)
     │   └── motors_g473/  actuators_g0b1/  match_io_g0b1/   # codec CAN à générer au build (ADR-048)

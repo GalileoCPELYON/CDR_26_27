@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -177,6 +178,23 @@ def assert_gazebo_spawn(expected: Pose, tolerance: float = 0.005) -> None:
 # Launch arguments of the acceptances that must prove a correction removes real
 # drift: a calibrated robot hardly drifts over their short routes (ADR-019).
 ODOMETRY_STRESS = {'odometry_stress': 'true'}
+
+# What turns the wheels below the HAL, as the bringup reads it (ADR-054): the
+# simulated HAL, or the motor board's firmware under galileo_hal_can.
+FIRMWARE = os.environ.get('GALILEO_SIM_HAL', 'sim') == 'firmware'
+# The executable of the HAL serving the contract, as /proc shows its command.
+HAL_COMMAND = b'/galileo_hal_can/hal_can ' if FIRMWARE else b'/galileo_hal_sim/hal_sim '
+
+
+def distance_scale(stress: bool = False) -> float:
+    """Return by how much the robot's odometry over-reads a distance."""
+    if FIRMWARE:
+        # The casters are smaller than the firmware believes.
+        path = Path(get_package_share_directory('galileo_sim_motors'), 'config', 'sensors.yaml')
+        with open(path, encoding='utf-8') as stream:
+            profile = yaml.safe_load(stream)['stress' if stress else 'calibrated']
+        return 1.0 / float(profile['caster_scale'])
+    return hal_parameter('odometry', 'distance_scale', stress=stress)
 
 
 def hal_parameter(*path: str, stress: bool = False) -> float:

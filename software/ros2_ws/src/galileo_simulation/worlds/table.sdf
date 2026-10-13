@@ -12,6 +12,9 @@
   <xacro:arg name="field_border_height_z" default="0.0"/>
   <xacro:arg name="headless" default="false"/>
   <xacro:arg name="lidar" default="false"/>
+  <!-- Plafond du facteur temps réel. Sous 1, seulement pour prouver que le HAL
+       et le firmware restent cohérents quand Gazebo ne suit pas (ADR-054). -->
+  <xacro:arg name="real_time_factor" default="1.0"/>
   <xacro:property name="field_length_x" value="$(arg field_length_x)"/>
   <xacro:property name="field_width_y" value="$(arg field_width_y)"/>
   <xacro:property name="border_height_z" value="$(arg field_border_height_z)"/>
@@ -23,8 +26,8 @@
       <!-- 50 Hz is sufficient for this POC and keeps headless real-time factor
            above the safety watchdog requirements on developer laptops. -->
       <max_step_size>0.02</max_step_size>
-      <real_time_update_rate>50</real_time_update_rate>
-      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>${50.0*$(arg real_time_factor)}</real_time_update_rate>
+      <real_time_factor>$(arg real_time_factor)</real_time_factor>
     </physics>
 
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>

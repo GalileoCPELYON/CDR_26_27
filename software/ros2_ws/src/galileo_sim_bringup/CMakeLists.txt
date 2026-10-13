@@ -27,6 +27,20 @@ if(BUILD_TESTING)
   add_launch_test(test/test_recalibration.py TIMEOUT 300)
   add_launch_test(test/test_actuators.py TIMEOUT 300)
   add_launch_test(test/test_perception.py TIMEOUT 300)
+  # The motor board's firmware in Gazebo under galileo_hal_can (ADR-054): the
+  # acceptances that pass on both paths so far, run again on the firmware's.
+  # GALILEO_SIM_HAL chooses the bringup's HAL and what the runners expect.
+  foreach(acceptance sim_contract:180 waypoint_routine:600 start_calibration:600
+      recalibration:300)
+    string(REPLACE ":" ";" acceptance "${acceptance}")
+    list(GET acceptance 0 name)
+    list(GET acceptance 1 timeout)
+    add_launch_test(test/test_${name}.py TARGET test_${name}_firmware TIMEOUT ${timeout})
+    set_property(TEST test_${name}_firmware APPEND PROPERTY ENVIRONMENT GALILEO_SIM_HAL=firmware)
+  endforeach()
+  # The firmware path at half real time: the right to drive and the Pi's
+  # freshness stay coherent when Gazebo lags.
+  add_launch_test(test/test_firmware_slow.py TIMEOUT 180)
 endif()
 
 ament_package()

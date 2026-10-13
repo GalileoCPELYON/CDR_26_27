@@ -10,11 +10,14 @@
     # Enveloppe redéclarée une fois la séquence réussie et le robot garé : deux
     # bords perpendiculaires jugés cohérents répondent alors de la pose, à la
     # dérive près du court trajet vers la pose de départ (amendement ADR-022).
-    # Ne peut pas dépasser l'enveloppe de pose à la main. Valeurs provisoires,
-    # à mesurer sur la vraie table.
+    # Ne peut pas dépasser l'enveloppe de pose à la main. Le cap compte le
+    # demi-tour du garage : un gyro appris à 0,5 % près (ce que suppose
+    # l'enveloppe de la carte moteurs) s'y trompe déjà d'environ 0,016 rad, en
+    # plus du tassement du contact (ADR-054). Valeurs provisoires, à mesurer
+    # sur la vraie table.
     calibrated:
       position_bound: 0.02
-      heading_bound: 0.02
+      heading_bound: 0.03
     # Rejet d'un contact incohérent. Le HAL accepte tout arrêt plausible dans
     # sa propre fenêtre (0,18 m) ; la séquence exige en plus que la correction
     # reste dans l'enveloppe publiée juste avant, plus ces marges de tassement.

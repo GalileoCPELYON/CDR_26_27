@@ -240,3 +240,80 @@ def test_robot_stack_waits_for_a_warm_renderer() -> None:
     assert launch._start_when_warm(SimpleNamespace(returncode=0), None, stack) == stack
     actions = launch._start_when_warm(SimpleNamespace(returncode=124), None, stack)
     assert len(actions) == 1 and actions[0] is not stack[0]
+
+
+def test_the_firmware_path_turns_the_wheels_with_the_motor_board() -> None:
+    """hal:=firmware: the board in place of the DiffDrive, its sensors from sensors.yaml."""
+    config = load_project_config(*installed_config_paths())
+    launch = _launch_module()
+    profile = launch._sensor_profile(stress=True)
+    robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={
+            **config.robot_xacro_mappings(),
+            'motor_board': 'true',
+            'motor_board_bus': 'galileo-motors-test',
+            **{name: str(value) for name, value in profile.items()},
+        },
+    )
+    plugins = {plugin.getAttribute('name'): plugin
+               for plugin in robot.getElementsByTagName('plugin')}
+    assert 'gz::sim::systems::DiffDrive' not in plugins
+    board = plugins['galileo_sim_motors::MotorBoard']
+
+    def value(tag: str) -> str:
+        return board.getElementsByTagName(tag)[0].firstChild.nodeValue
+
+    assert value('bus') == 'galileo-motors-test'
+    assert value('command_topic') == '/sim/cmd_vel'
+    for name, expected in profile.items():
+        assert float(value(name)) == expected
+    with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
+        robot_path = Path(temp, 'galileo.urdf')
+        robot_path.write_text(robot.toxml(), encoding='utf-8')
+        subprocess.run(['gz', 'sdf', '-k', str(robot_path)], check=True,
+                       capture_output=True, text=True, timeout=10.0)
+
+
+def test_the_hal_over_the_firmware_keeps_the_contract_timings() -> None:
+    """The simulated HAL's periods and deadlines, read from hal_sim.yaml, hold on CAN too."""
+    launch = _launch_module()
+    path = Path(get_package_share_directory('galileo_hal_sim'), 'config', 'hal_sim.yaml')
+    timings = launch._contract_parameters(str(path))
+    section = yaml.safe_load(path.read_text(encoding='utf-8'))['/**/hal_sim']['ros__parameters']
+    assert timings == {
+        'control.period': section['control']['period'],
+        'control.feedback_period': section['control']['feedback_period'],
+        'safety.odom_stale_timeout': section['safety']['odom_stale_timeout'],
+        **{f'timeout.{name}': value for name, value in section['timeout'].items()},
+    }
+
+
+def test_the_robot_stack_waits_for_the_motor_board() -> None:
+    """The CAN HAL refuses to start without its board: it waits for the robot's spawn."""
+    launch = _launch_module()
+    stack = [object()]
+    assert launch._start_when_spawned(SimpleNamespace(returncode=0), None, stack) == stack
+    assert launch._start_when_spawned(SimpleNamespace(returncode=1), None, stack) == []
+
+
+def test_the_world_caps_its_speed_at_the_requested_real_time_factor() -> None:
+    """Below 1 only on request: half real time is half the update rate of a 20 ms step."""
+    config = load_project_config(*installed_config_paths())
+    world_path = os.path.join(
+        get_package_share_directory('galileo_simulation'), 'worlds', 'table.sdf',
+    )
+    for factor, rate in ((None, 50.0), (0.5, 25.0)):
+        mappings = config.world_xacro_mappings(headless=True)
+        if factor is not None:
+            mappings['real_time_factor'] = str(factor)
+        world = xacro.process_file(world_path, mappings=mappings)
+        (physics,) = world.getElementsByTagName('physics')
+
+        def value(tag: str) -> float:
+            return float(physics.getElementsByTagName(tag)[0].firstChild.nodeValue)
+
+        assert value('real_time_factor') == (factor or 1.0)
+        assert value('real_time_update_rate') == rate
+        assert math.isclose(value('max_step_size') * rate, factor or 1.0)

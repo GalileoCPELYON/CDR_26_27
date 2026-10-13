@@ -25,7 +25,9 @@ from galileo_config.body import MotionLimits
 from galileo_config.geometry import Pose
 from galileo_hal_can.board import DockResult, LinkError, MotionStatus, MotorBoard, NODE
 from galileo_hal_can.configuration import CanSettings, declare_parameters, load_settings
-from galileo_hal_can.transport import SocketCanTransport, Transport
+from galileo_hal_can.transport import (
+    DATAGRAM_PREFIX, DatagramTransport, SocketCanTransport, Transport,
+)
 from galileo_hal_core.backend import (
     BackendEvents,
     Estimate,
@@ -62,14 +64,25 @@ DOCK_PHASES = {
 TransportFactory = Callable[[CanSettings, Catalog], Transport]
 
 
-def socketcan(settings: CanSettings, catalog: Catalog) -> Transport:
-    """Open the SocketCAN interface, receiving only what the motor board sends."""
+def _board_frames(catalog: Catalog) -> list[Tuple[int, int]]:
+    """Return the (identifier, mask) pairs of every frame the motor board sends."""
     node = catalog.nodes[NODE]
-    accepted = [
+    return [
         (priority.code << 8 | node << 4, 0x7F0)
         for priority in catalog.classes.values() if priority.sender == 'board'
     ]
-    return SocketCanTransport(settings.channel, accepted)
+
+
+def socketcan(settings: CanSettings, catalog: Catalog) -> Transport:
+    """Open the SocketCAN interface, receiving only what the motor board sends."""
+    return SocketCanTransport(settings.channel, _board_frames(catalog))
+
+
+def bus(settings: CanSettings, catalog: Catalog) -> Transport:
+    """Open the bus ``can.channel`` names: ``sim:<bus>`` in simulation, else SocketCAN."""
+    if settings.channel.startswith(DATAGRAM_PREFIX):
+        return DatagramTransport(settings.channel[len(DATAGRAM_PREFIX):], _board_frames(catalog))
+    return socketcan(settings, catalog)
 
 
 def outcome(status: MotionStatus) -> Outcome:
@@ -181,7 +194,7 @@ class CanBackend(MotionBackend):
     _transport: Transport
 
     def __init__(
-        self, transport: TransportFactory = socketcan, catalog: Optional[Catalog] = None,
+        self, transport: TransportFactory = bus, catalog: Optional[Catalog] = None,
     ) -> None:
         self._make_transport = transport
         self._catalog = catalog

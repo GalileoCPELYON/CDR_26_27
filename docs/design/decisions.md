@@ -2331,3 +2331,155 @@ contact, et l'enveloppe serait remise à des bornes au lieu d'être élargie. Le
 bord par son nom (`west`…) : la carte devrait connaître la table. Envoyer tout le
 profil d'accostage au Pi : il n'en utilise que le budget. Le résultat dans
 `motion_status` : ses 8 octets sont pris, et la révision n'y tient pas.
+
+## ADR-054 — Le firmware de la carte moteurs dans Gazebo, sous `galileo_hal_can`
+
+> Révise ADR-008 et ADR-013 : en simulation, le HAL peut être `galileo_hal_can`
+> face au vrai firmware, et `galileo_hal_sim` n'y garde que ce qui n'a pas
+> encore de carte. Amende ADR-019 sur ce chemin : la dérive vient des capteurs
+> simulés et de l'EKF de la carte. Prolonge ADR-051.
+
+**Contexte.** La loi de mouvement, l'accostage, l'estimation et l'enveloppe
+existent deux fois : en Python dans `galileo_hal_sim`, en C dans `lib/core`.
+Chaque changement (ADR-052, ADR-053) se fait des deux côtés, et rien ne prouve
+que les deux restent la même chose. ADR-051 a mis le firmware face au HAL sur
+`vcan`, mais sur un robot cinématique, sans inertie, sans pierres et qui ne
+s'aligne pas contre un bord ; les acceptances Gazebo, elles, ne voient que le
+HAL simulé. La règle verrouillée « le swap sim↔réel se fait en remplaçant
+`galileo_hal_sim` par `galileo_hal_can` » faisait de la simulation un monde
+où le firmware n'entre jamais.
+
+**Décision.**
+- **Deux chemins dans le bringup simulation, au choix.** `hal:=sim` (défaut,
+  inchangé) : `galileo_hal_sim` pilote le DiffDrive de Gazebo. `hal:=firmware`
+  : le firmware de la carte moteurs fait tourner les roues dans Gazebo et
+  `galileo_hal_can`, le HAL du robot, sans une ligne propre à la simulation,
+  sert le contrat sur son bus. `galileo_hal_sim` n'y fournit plus que ce qui
+  n'a pas encore de carte : actionneurs, ventouses et ascenseur
+  (`sim_actuators`), tirette (`sim_start_cord`). Le watchdog de `cmd_vel` n'y
+  est pas lancé : la carte a le vrai, son droit de rouler qui expire.
+  `GALILEO_SIM_HAL` donne le défaut de l'argument, pour rejouer une suite
+  d'acceptances entière sur l'un ou l'autre chemin. La règle du swap devient :
+  **au-dessus du HAL, rien ne change d'un backend à l'autre** ; en dessous, la
+  simulation emploie le backend du robot dès qu'une carte a son firmware.
+  ADR-014 tient : `galileo_hal_can` ne dépend pas de Gazebo, c'est
+  `galileo_sim_bringup` qui dépend des deux.
+- **Un système Gazebo héberge `lib/core`, inchangé** : paquet
+  `galileo_sim_motors`, plugin `galileo_sim_motors::MotorBoard` posé sur le
+  modèle par le URDF quand `motor_board` est vrai, à la place du DiffDrive. Il
+  compile les sources du firmware dans colcon par `cmake/motors_core.cmake`,
+  le même module que le projet du firmware : codec généré depuis
+  `catalog.yaml`, `robot_params.h` depuis `robot.yaml`, mêmes options
+  d'avertissement. Il réutilise `host/model` : la carte sans son robot
+  (`SimBoard`, MKS SERVO42D et MPU6050 simulés, compteurs TIM2/TIM4 et leurs
+  index) est séparée du robot cinématique (`SimRobot`), qui n'en est plus
+  qu'un utilisateur. Gazebo est l'autre.
+- **Les capteurs viennent du châssis, les actionneurs vont aux joints.** Les
+  vitesses des MKS commandent les joints des roues motrices
+  (`JointVelocityCmd`, comme un pas-à-pas qui tient sa vitesse ; les roues
+  patinent contre un mur). Les roues folles et le gyro lisent le mouvement
+  vrai du lien de base : avance le long du cap moyen et lacet, sur le pas.
+  Le firmware publie sur `sim/cmd_vel` la vitesse qu'il demande à ses moteurs,
+  pour que les tests observent la commande comme sous le HAL simulé.
+- **Le temps est celui de Gazebo, jamais l'horloge murale.** Après chaque pas
+  physique (20 ms), le système rattrape le temps simulé : un `app_tick` par
+  milliseconde du pas, roues folles et gyro suivant le mouvement du pas à
+  vitesse constante. Les vitesses atteintes sont appliquées au pas suivant :
+  l'actionnement suit la mesure d'un pas, comme un bus et un driver le font
+  sur le robot. Gazebo en pause, la carte s'arrête aussi.
+- **Le droit de rouler et les fraîcheurs restent cohérents sous le temps
+  réel.** La carte compte son droit de rouler et horodate son estimation en
+  temps simulé ; le Pi renouvelle et juge la fraîcheur sur son horloge
+  monotone, et convertit les horodatages par `BoardClock`, contre l'horloge
+  ROS, simulée ici. Le monde plafonne le facteur temps réel à 1 : un
+  renouvellement n'arrive donc jamais plus tard, en temps de la carte, que sur
+  le robot, et un HAL disparu laisse la carte rouler la même distance avant de
+  s'arrêter. Le facteur peut descendre : l'estimation (50 Hz simulés) reste
+  fraîche pour le HAL (250 ms murales) au-dessus de 0,08, le heartbeat (10 Hz)
+  au-dessus de 0,29 ; en dessous, le HAL déclare la carte silencieuse, un échec
+  honnête et non un mouvement faux. Avant le premier `/clock`, l'heure ROS
+  vaut zéro : `BoardClock` n'en apprend plus rien, sans quoi le décalage le
+  plus faible, faux, était gardé pour toujours et l'estimation n'était jamais
+  fraîche. `real_time_factor` (monde et bringup, 1 par défaut) permet de le
+  vérifier.
+- **Le bus robot simulé est un bus de datagrammes, en espace utilisateur.**
+  Deux sockets Unix du namespace abstrait nommées d'après le bus,
+  `<bus>.board` et `<bus>.pi`, chaque datagramme une `struct can_frame` de
+  SocketCAN. `galileo_hal_can` y parle par `DatagramTransport`, branché sur son
+  interface `Transport` (ADR-049) quand `can.channel` vaut `sim:<bus>` ; tout
+  le reste du HAL est celui du robot. Comme `vcan` : ni arbitrage ni
+  acquittement, une trame que personne n'écoute est perdue sans erreur, le
+  filtre du noyau est refait à la réception. Le bringup tire un nom par
+  lancement, qu'un simulateur encore en train de s'arrêter ne peut pas
+  occuper, et ne lance la pile robot qu'une fois le robot apparu, puisque le
+  HAL refuse de démarrer sans sa carte (ADR-049).
+- **L'odométrie qui dérive vient des capteurs.** Sur ce chemin, aucun modèle
+  d'erreur n'est posé sur la vérité terrain : la carte mesure un robot dont les
+  roues folles, leur entraxe et le gyro diffèrent de ce qu'elle croit
+  (`galileo_sim_motors/config/sensors.yaml`), et son EKF en apprend ce qu'il
+  peut observer. Il apprend le biais du gyro à l'arrêt ; il n'observe que
+  l'écart entre la rotation du gyro et celle des roues folles, et des roues
+  folles trop petites sur-lisent les deux. Profils `calibrated` (0,5 %, ce que
+  suppose l'enveloppe de la carte) et `stress` (`odometry_stress:=true` : 2 %
+  sur les distances, 1,5 % sur les rotations). La vérité terrain reste sous
+  `/sim/*` pour les tests seulement.
+- **Les acceptances savent quel chemin elles jugent.** `GALILEO_SIM_HAL` dit aux
+  runners quel HAL tuer et d'où vient l'erreur attendue des distances. Quatre
+  acceptances repassent sur le firmware dans la CI (`*_firmware`), et
+  `test_firmware_slow` le fait rouler à la moitié du temps réel : mouvements
+  réussis, aucun défaut, et la carte qui s'arrête seule quand le HAL meurt.
+
+**Vérification.** Dans l'image `galileo-ci` (OrbStack, arm64, visualiseur
+Renode arrêté) : le système compile dans colcon (GCC 15, `-Werror`, lints du
+paquet) ; `test_sim_contract`, `test_waypoint_routine`,
+`test_start_calibration` et `test_recalibration` passent sur `hal:=firmware`,
+deux couleurs, et `test_firmware_slow` à la moitié du temps réel ; toute la
+suite reste verte sur `hal:=sim`. Sur la suite complète rejouée sous
+`GALILEO_SIM_HAL=firmware`, seule `test_actuators` diverge encore (pile non
+prise). Un accostage à 0,08 rad de travers aligne le robot contre le bord et
+laisse 0,0015 rad d'erreur ; à 0,16 rad, la carte le juge `unconfirmed`
+(résidu de cap au-delà de 0,15 rad), comme il se doit. Tests PC du firmware
+(197) verts, ASan/UBSan compris ; tests de `galileo_hal_can` verts, transport
+de datagrammes et horloge sous temps simulé compris. Le firmware a révélé que
+la borne de cap `calibrated` de la séquence de départ (0,02 rad) ne couvrait
+pas le demi-tour du garage pour un gyro appris à 0,5 % : elle passe à
+0,03 rad.
+
+**Limites.** Pas physique de 20 ms : l'actionnement suit la mesure d'un pas.
+Les roues folles sont calculées depuis le châssis, sans contact propre ni
+patinage. Le bus n'a ni débit, ni arbitrage, ni trame d'erreur. Le BSP réel
+n'est pas exercé (Renode l'est). Linux seulement (namespace abstrait). Le
+firmware fait dériver le cap avec les rotations, et non avec le temps comme le
+HAL simulé : les valeurs de `sensors.yaml` sont provisoires, choisies pour que
+le profil `stress` dérive à peu près comme celui du HAL simulé ; à 2 %
+d'erreur sur les rotations, la routine de waypoints recalée sort de sa
+tolérance de cap (0,05 rad) après le demi-tour de son dernier tronçon. Les
+écarts restants entre les deux chemins sont relevés dans l'état du projet ;
+la parité est l'étape suivante. Les budgets du runner de contrat lisent encore
+la fenêtre de blocage du HAL simulé, égale aujourd'hui à celle de la carte
+(0,6 s).
+
+**Alternatives écartées.**
+- *`vcan` pour le bus simulé* : le vrai transport du HAL, mais il faut
+  `NET_ADMIN` et le module du noyau. Ni l'image `galileo-ci` (pas
+  d'`iproute2`) ni les runners GitHub ne le garantissent : le paquet
+  `linux-modules-extra` doit correspondre exactement au noyau Azure du jour, et
+  il a déjà manqué ; Docker Desktop et OrbStack demandent un réglage de plus à
+  chaque développeur. Le transport reste remplaçable : un bringup sur `vcan`
+  ne changerait que `can.channel`.
+- *Le bus dans gz-transport* : le HAL du robot dépendrait de Gazebo.
+- *UDP sur la boucle locale* : des ports à attribuer et des collisions entre
+  simulations parallèles ; le namespace abstrait est propre au conteneur et
+  disparaît avec le processus.
+- *`motors_host` sur l'horloge murale, Gazebo à côté* : deux horloges, et la
+  carte continuerait de rouler pendant une pause de la physique.
+- *Pas physique de 1 ms* : aucun retard d'actionnement, mais vingt fois plus
+  de physique et un `/clock` à 1 kHz dans chaque nœud Python, pour un retard
+  de 20 ms devant une boucle de vitesse à 50 Hz qui le tolère.
+- *Prédire le pas à venir par la cinématique et corriger après* : la carte
+  verrait un robot avancer puis reculer contre un mur.
+- *Remplacer `galileo_hal_sim` d'un coup* : la comparaison entre les deux
+  chemins disparaîtrait avant d'avoir montré l'écart ; la parité est l'étape
+  suivante, la suppression celle d'après.
+- *Garder un modèle d'erreur de `hal_sim.yaml` sur ce chemin* : il
+  s'ajouterait à l'EKF au lieu de l'exercer.

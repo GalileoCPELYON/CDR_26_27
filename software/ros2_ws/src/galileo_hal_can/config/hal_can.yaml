@@ -5,6 +5,8 @@
 /**/hal_can:
   ros__parameters:
     can:
+      # L'interface SocketCAN ; en simulation, sim:<bus> nomme le bus simulé de
+      # la carte dans Gazebo (ADR-054), que le bringup choisit.
       channel: can0
       # Le temps pour que la carte réponde à link_open et envoie son identité et
       # son profil ; au-delà, le HAL refuse de démarrer.

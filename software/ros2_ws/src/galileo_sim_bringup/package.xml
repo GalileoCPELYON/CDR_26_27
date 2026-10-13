@@ -3,7 +3,7 @@
 <package format="3">
   <name>galileo_sim_bringup</name>
   <version>0.2.0</version>
-  <description>Entry point simulation : Gazebo, description, bridges, watchdog et HAL simulé.</description>
+  <description>Entry point simulation : Gazebo, description, bridges, et le HAL simulé ou le firmware de la carte moteurs sous galileo_hal_can.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
 
@@ -13,6 +13,7 @@
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>galileo_config</exec_depend>
   <exec_depend>galileo_description</exec_depend>
+  <exec_depend>galileo_hal_can</exec_depend>
   <exec_depend>galileo_hal_core</exec_depend>
   <exec_depend>galileo_hal_sim</exec_depend>
   <exec_depend>galileo_hmi</exec_depend>
@@ -23,6 +24,7 @@
   <exec_depend>galileo_sim_operator</exec_depend>
   <exec_depend>galileo_navigation</exec_depend>
   <exec_depend>galileo_perception</exec_depend>
+  <exec_depend>galileo_sim_motors</exec_depend>
   <exec_depend>galileo_sim_opponents</exec_depend>
   <exec_depend>galileo_simulation</exec_depend>
   <exec_depend>gz_sim_vendor</exec_depend>

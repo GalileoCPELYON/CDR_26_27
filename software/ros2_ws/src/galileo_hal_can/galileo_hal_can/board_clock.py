@@ -62,6 +62,10 @@ class BoardClock:
 
     def observe(self, board_ms: int, ros_now: float, monotonic: float) -> None:
         """Learn from a frame stamped ``board_ms`` received at ``ros_now``."""
+        if ros_now <= 0.0:
+            # Simulated time before the first /clock (ADR-054): a zero is no
+            # reception time, and the lowest offset would be kept for ever.
+            return
         candidate = ros_now - board_ms * 1e-3
         if self._offset is None:
             self._offset = candidate

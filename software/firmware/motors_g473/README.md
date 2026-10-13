@@ -13,11 +13,14 @@ app/main.c          câblage BSP <-> app, boucle 1 kHz, watchdog
 lib/bsp/            seul code qui touche le HAL ST (horloge, GPIO, UART, I2C, TIM, FDCAN, ADC, IWDG)
 lib/core/           logique pure C11, sans matériel, compilée à l'identique sur PC et sur cible
                     (app_link.c : le protocole Pi du catalogue CAN)
-host/               la carte sur PC : modèle du robot (model/ : sim_robot, MKS, MPU6050),
-                    partagé avec les tests, et motors_host, lib/core sur SocketCAN (ADR-051)
+host/               la carte sur PC (model/ : sim_board, la carte sans son robot, MKS et
+                    MPU6050 simulés ; sim_robot, le robot cinématique des tests), et
+                    motors_host, lib/core sur SocketCAN (ADR-051)
 tests/              GoogleTest : tests unitaires + scénarios carte complète (host/model)
 renode/             plateforme STM32G473 simulée + tests du binaire ARM réel
 tools/              génération de robot_params.h depuis robot.yaml
+cmake/motors_core.cmake  codec, robot_params.h, lib/core et host/model, inclus aussi par
+                    galileo_sim_motors, qui fait tourner la carte dans Gazebo (ADR-054)
 ```
 
 `robot_params.h` et le codec `can_catalog.{h,c}` sont générés dans `build/*/generated/` à chaque
@@ -155,6 +158,26 @@ le firmware ignore.
 Limites : robot cinématique sans inertie, que les bords arrêtent sans l'aligner, sans autre
 obstacle ; `vcan` n'a ni débit ni arbitrage ; le BSP réel n'est pas exercé (Renode l'est).
 
+## Dans Gazebo : la carte sous `galileo_hal_can`
+
+Le paquet ROS `galileo_sim_motors` compile `lib/core` et `host/model` dans colcon (par
+`cmake/motors_core.cmake`) en un système Gazebo, `galileo_sim_motors::MotorBoard`, que le
+URDF pose sur le robot à la place du DiffDrive (ADR-054). Après chaque pas physique, il fait
+un `app_tick` par milliseconde simulée : les vitesses des MKS commandent les joints des roues
+motrices, les roues folles et le gyro lisent le mouvement vrai du châssis, et leurs erreurs
+(`galileo_sim_motors/config/sensors.yaml`) font dériver l'EKF. Le bus robot est un bus de
+datagrammes Unix que `galileo_hal_can` ouvre avec `can.channel: sim:<bus>` ; la console J4
+sort sur la sortie du serveur Gazebo, préfixée `[motors]`.
+
+```sh
+ros2 launch galileo_sim_bringup robot.launch.py hal:=firmware     # depuis software/ros2_ws
+```
+
+Actionneurs, ventouses, ascenseur et tirette restent ceux de `galileo_hal_sim`, faute de
+carte G0B1. Limites : un pas physique de 20 ms, si bien que l'actionnement suit la mesure
+d'un pas ; roues folles calculées depuis le châssis, sans contact propre ni patinage ; pas
+d'impulsion d'erreur sur le bus ; le BSP réel n'est pas exercé.
+
 ## Ce que couvrent les tests
 
 | Niveau | Quoi | Où |
@@ -165,6 +188,7 @@ obstacle ; `vcan` n'a ni débit ni arbitrage ; le BSP réel n'est pas exercé (R
 | Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée, accostage contre un bord de la table (contact déduit avec correction et enveloppe élargie, `unconfirmed` hors zone, `no_contact`, refus hors budget, ordre correction → verdict → statut) | `tests/test_pi_link.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
 | Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé complet, recalage compris | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
+| Dans Gazebo | la carte sous `galileo_hal_can` dans le bringup simulation (`hal:=firmware`) : contrat HAL partagé et sûreté de la simulation, routine de waypoints avec et sans recalage, séquence de départ, faux contact annulé, deux couleurs ; à la moitié du temps réel, mouvements réussis et arrêt seul quand le HAL meurt | `galileo_sim_bringup` (`*_firmware`, `test_firmware_slow`, ADR-054) |
 | Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, `boot_id` tiré par le RNG, 226 trames du catalogue/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression ; puis lien Pi ouvert, déclaration, console muette, translation sous droit de rouler et arrêt à son expiration ; absence de HardFault | `renode/run_renode_tests.py` (44 vérifications) |
 
 État au moment de l'écriture : 197 tests PC verts, ASan/UBSan propres ; mesuré avant le recalage
