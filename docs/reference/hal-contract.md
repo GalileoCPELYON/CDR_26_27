@@ -2,7 +2,8 @@
 
 Le HAL est la frontière entre ROS 2 et les cartes. Ce contrat est servi une
 seule fois par `galileo_hal_core`, au-dessus d'un backend remplaçable : `sim`
-est implémenté, `can` le sera (ADR-034). Les fichiers
+et `can` sont implémentés (ADR-034, ADR-049) ; en simulation, `can` peut servir
+le contrat face au firmware de la carte moteurs dans Gazebo (ADR-054). Les fichiers
 `galileo_interfaces/{action,msg,srv}` sont la référence des champs et constantes.
 La v0.2 modifie les types ROS : reconstruire et redémarrer tous les participants.
 Ne pas mélanger des binaires v0.1 et v0.2.

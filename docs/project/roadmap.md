@@ -69,17 +69,20 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   implémentant `MotionBackend` sous le même `galileo_hal_core` (ADR-034), testé
   contre une fausse carte qui parle le catalogue, recalage compris (ADR-053).
   Reste `Mechanisms` et la tirette, avec les cartes G0B1.
-- **Firmware dans la simulation — fait pour la carte moteurs** (ADR-051) :
-  `lib/core` compilé pour le PC (`motors_host`), sur le robot cinématique des
-  tests de scénario, le bus robot sur `vcan`. `galileo_hal_can` le pilote comme
-  la vraie carte, et il tient le contrat partagé complet, recalage compris
-  (ADR-053). Reste : le lancer dans la CI, le brancher sur
-  Gazebo (roues motrices commandées, roues folles et gyro lus) quand l'inertie
-  et les contacts compteront, et un bringup qui l'utilise à la place de
-  `galileo_hal_sim`, sans le remplacer. Renode reste le banc du binaire ARM et
-  du BSP réel. Actionneurs et tirette encore émulés tant que les cartes G0B1
-  n'ont pas de firmware.
-- *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
+- **Firmware dans la simulation — fait pour la carte moteurs** (ADR-051,
+  ADR-054) : `lib/core` compilé pour le PC (`motors_host`) face au HAL sur
+  `vcan`, puis hébergé dans Gazebo par `galileo_sim_motors`, au pas de la
+  simulation, sous `galileo_hal_can` inchangé (`hal:=firmware`). Le contrat
+  partagé, la routine de waypoints, la séquence de départ et le faux contact y
+  passent, comme sous le HAL simulé, qui reste le défaut. Reste, dans l'ordre :
+  1. **la parité** sur toute la suite d'acceptance Gazebo (écarts relevés dans
+     l'état) ;
+  2. **retirer de `galileo_hal_sim`** mouvement, estimation et accostage, dont
+     le firmware devient la seule implémentation ; actionneurs et tirette y
+     restent tant que les cartes G0B1 n'ont pas de firmware.
+  Renode reste le banc du binaire ARM et du BSP réel ; `motors_host` sur
+  `vcan` n'est toujours pas dans la CI.
+- *Bascule* : le bringup robot lance `galileo_hal_can` sur SocketCAN, le backend que la simulation emploie déjà face au firmware → **zéro ligne changée au-dessus**.
 - Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `software/tools/`).
 - Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.
 - *Jalon* : le robot réel exécute la routine de waypoints.

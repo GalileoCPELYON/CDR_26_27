@@ -103,6 +103,12 @@ Couches métier
 Gazebo ou matériel réel
 ```
 
+En simulation, deux chemins (ADR-054) : `hal:=sim`, où `galileo_hal_sim` émule
+toutes les cartes, et `hal:=firmware`, où `galileo_hal_can` parle au vrai
+firmware de la carte moteurs hébergé dans Gazebo par `galileo_sim_motors`,
+`galileo_hal_sim` n'émulant plus que les cartes qui n'ont pas encore de
+firmware (actionneurs, tirette).
+
 Le contrat (propriété, permissions, admission, e-stop, échéances, pose publique,
 statut, verdicts des actionneurs) est servi **une seule fois** par
 `galileo_hal_core`. Un backend ne représente que les cartes : il estime la
@@ -561,10 +567,16 @@ une propriété exécutable et réutilisable.
 
 ```mermaid
 flowchart LR
-    subgraph TODAY["Aujourd’hui"]
+    subgraph TODAY["Simulation, hal:=sim"]
         CLIENT1["Couches hautes"] --> API1["galileo_hal_core"]
         API1 --> SIMHAL["galileo_hal_sim"]
         SIMHAL --> GZ["Gazebo"]
+    end
+
+    subgraph FIRMWARE["Simulation, hal:=firmware (ADR-054)"]
+        CLIENT3["Mêmes couches hautes"] --> API3["Même galileo_hal_core"]
+        API3 --> CANSIM["galileo_hal_can"]
+        CANSIM --> BUS["bus de datagrammes → lib/core dans Gazebo"]
     end
 
     subgraph TOMORROW["Robot réel"]

@@ -31,7 +31,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **HAL en deux couches** (ADR-034) : `galileo_hal_core` sert le contrat une
   seule fois (lease, permissions, admission, e-stop, supervision, pose REP-105,
   statut, actionneurs) ; `galileo_hal_sim` n'émule que les cartes (odométrie
-  qui dérive, contrôleur trois temps, accostage, mécanismes). Le cœur est
+  qui dérive, contrôleur trois temps, accostage, mécanismes), et sous
+  `hal:=firmware` seulement les mécanismes et la tirette (ADR-054). Le cœur est
   testé en processus sur une fausse carte moteurs, sans simulateur.
 - **Catalogue CAN v0** (ADR-048) : `galileo_can_catalog/config/catalog.yaml`
   décrit les 23 trames de la carte moteurs (lien et empreinte, droit de rouler,
@@ -80,6 +81,20 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   `boot_id`. Le contrat partagé passe en entier, recalage compris, sur une
   table dont les bords arrêtent le robot et des roues folles 2 % trop grandes.
   Test sauté sans `vcan` ou sans l'exécutable ; pas encore dans la CI.
+- **Firmware de la carte moteurs dans Gazebo** (ADR-054) : `hal:=firmware`
+  remplace, dans le bringup simulation, le HAL simulé par `galileo_hal_can`
+  inchangé, face à `lib/core` hébergé par le système gz
+  `galileo_sim_motors::MotorBoard`. Un `app_tick` par milliseconde simulée,
+  rattrapé après chaque pas de 20 ms ; vitesses des MKS sur les joints des
+  roues, roues folles et gyro lus sur le châssis, erreurs des capteurs dans
+  `galileo_sim_motors/config/sensors.yaml` (profils `calibrated` et `stress`) ;
+  bus robot de datagrammes Unix (`can.channel: sim:<bus>`). Actionneurs et
+  tirette restent ceux de `galileo_hal_sim`. `hal:=sim` reste le défaut, et
+  `GALILEO_SIM_HAL` rejoue une suite entière sur l'un ou l'autre chemin. En CI :
+  contrat partagé et sûreté de la simulation, routine de waypoints, séquence de
+  départ et faux contact sur le firmware (`*_firmware`), et
+  `test_firmware_slow` à la moitié du temps réel (mouvements réussis, aucun
+  défaut, arrêt seul de la carte quand le HAL meurt).
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.
@@ -291,7 +306,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
-  `ros2 launch galileo_sim_bringup robot.launch.py gui:=false`.
+  `ros2 launch galileo_sim_bringup robot.launch.py gui:=false`, sur le HAL
+  simulé ou, avec `hal:=firmware`, sur le firmware de la carte moteurs.
 - Sortie de n’importe quel processus critique — Gazebo, state publisher, ponts,
   watchdog **et HAL** — coupe le bringup entier. Le spawner est vérifié sur son
   code de sortie et une sonde one-shot borne à 10 s l'atteinte de `HAL READY`.
@@ -349,7 +365,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte et face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) ; ni `Mechanisms`, ni tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte, face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) et face au firmware dans Gazebo (ADR-054, en CI) ; ni `Mechanisms`, ni tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
@@ -373,6 +389,36 @@ profil d'odométrie pessimiste, que ces acceptances utilisent toujours.
 | Erreur de cap accumulée avant l'accostage, corrigée par le contact | ≈ 0,05 rad |
 | Erreur de position à l'arrivée, routine **sans** recalage | 0,0741 – 0,0743 m |
 | Erreur de position à l'arrivée, routine **avec** recalage et recul automatique | 0,0125 – 0,0169 m |
+
+## Parité entre les deux chemins de la simulation
+
+Suite `galileo_sim_bringup` complète sur chaque chemin (OrbStack, arm64,
+14 cœurs, visualiseur Renode arrêté). La parité complète est l'étape suivante
+de la [roadmap](roadmap.md) ; voici l'écart.
+
+| Acceptance | `hal:=sim` | `hal:=firmware` |
+|---|---|---|
+| `test_sim_contract` (2 couleurs) | vert | vert |
+| `test_waypoint_routine` (4 variantes) | vert | vert, marge de cap mince (0,046–0,048 rad pour 0,05) |
+| `test_start_calibration` (2 couleurs) | vert | vert depuis l'enveloppe de cap `calibrated` portée à 0,03 rad (cap réel en fin de séquence 0,014 – 0,020 rad, contre 0,001 – 0,004 sous le HAL simulé) |
+| `test_recalibration` | vert | vert |
+| `test_namespace_lease`, `test_lidar`, `test_match`, `test_strategy`, `test_wall_south`, `test_perception` | vert | vert |
+| `test_actuators` | vert | **rouge** : `TakeStack` finit ses trois mouvements, mais la rangée basse ne prend pas la pile (pierre 1 montée de −3 mm) |
+| `test_firmware_slow` | — | vert |
+
+Ce que le firmware a montré : un cap qui dérive avec les rotations, comme un
+gyro réel dont l'échelle n'est connue qu'à 0,5 % près, et non avec le temps. La
+borne de cap `calibrated` de la séquence de départ (0,02 rad) ne couvrait pas
+le demi-tour du garage, et la tolérance de cap de la routine de waypoints n'est
+tenue qu'avec une erreur de rotation de 1,5 % au plus dans le profil `stress`.
+Mesures sur ce chemin :
+
+| Grandeur | `hal:=firmware` |
+|---|---|
+| Routine **sans** recalage, à l'arrivée | 0,094 – 0,095 m, 0,069 rad |
+| Routine **avec** recalage | 0,015 – 0,017 m, 0,046 – 0,048 rad |
+| Séquence de départ depuis le coin, puis relance | 0,005 – 0,007 m, 0,014 – 0,020 rad |
+| Cap après un accostage à 0,08 rad de travers | 0,0015 rad (le robot s'aligne contre le bord) |
 
 ## Limite externe observée : LiDAR et rendu logiciel
 

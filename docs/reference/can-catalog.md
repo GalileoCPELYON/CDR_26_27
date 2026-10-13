@@ -8,7 +8,8 @@ alternatives : ADR-048.
 > écrit, vérifié et testé ; `galileo_hal_can` le sert côté Pi (ADR-049) et le
 > firmware de la carte moteurs le parle (ADR-050, ADR-053). Les deux côtés
 > tournent ensemble sur une interface `vcan`, le firmware compilé pour le PC
-> (ADR-051), jamais encore sur un vrai bus. Les cartes actionneurs et match I/O
+> (ADR-051), et dans Gazebo sur un bus de datagrammes (ADR-054), jamais encore
+> sur un vrai bus. Les cartes actionneurs et match I/O
 > restent à ajouter (voir [Hors v0](#hors-v0)).
 
 ## Une source, deux codecs
