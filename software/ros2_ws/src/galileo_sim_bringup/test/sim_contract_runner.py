@@ -35,6 +35,8 @@ import rclpy
 from simulation_probe import (
     assert_gazebo_spawn,
     believed_pose,
+    distance_scale,
+    HAL_COMMAND,
     hal_parameter,
     SimulationProbe,
     travelled,
@@ -99,7 +101,7 @@ def _delete_obstacle() -> None:
 
 
 def _hal_process_id() -> int:
-    """Find the single simulation HAL process in this Linux test container."""
+    """Find the single HAL process in this Linux test container."""
     matches = []
     for process in Path('/proc').iterdir():
         if not process.name.isdigit():
@@ -108,9 +110,9 @@ def _hal_process_id() -> int:
             command = (process / 'cmdline').read_bytes().replace(b'\0', b' ')
         except (FileNotFoundError, PermissionError, ProcessLookupError):
             continue
-        if b'/galileo_hal_sim/hal_sim ' in command:
+        if HAL_COMMAND in command:
             matches.append(int(process.name))
-    assert len(matches) == 1, f'expected one simulation HAL process, got {matches}'
+    assert len(matches) == 1, f'expected one HAL process, got {matches}'
     return matches[0]
 
 
@@ -133,7 +135,7 @@ def _run_odometry_drift_check(probe: SimulationProbe) -> None:
     # The robot closes the loop on its own estimate, so it stops once it
     # believes it has arrived. An over-reading wheel therefore leaves it short
     # of the real distance by the configured scale error.
-    scale = hal_parameter('odometry', 'distance_scale', stress=True)
+    scale = distance_scale(stress=True)
     expected_excess = believed_travel * (scale - 1.0) / scale
     required = MIN_DETECTED_DRIFT_FRACTION * expected_excess
     assert believed_travel - true_travel >= required, (
@@ -191,6 +193,8 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     ).result
     assert blocked_result.outcome.code == MotionOutcome.BLOCKED
     blocked_elapsed = time.monotonic() - blocked_started
+    # The motor board's own window (motion.c) is still the simulated HAL's
+    # provisional 0.6 s; the parity step reads it from the board (ADR-054).
     blocked_budget = (
         hal_parameter('safety', 'stall_window') + BLOCKED_OVERHEAD_BUDGET
     )
@@ -244,8 +248,9 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     )
 
     # Kill the actual HAL while it is commanding motion. This runs last because
-    # the action servers intentionally disappear; the independent watchdog and
-    # bridge must remain alive long enough to prove the physical command stops.
+    # the action servers intentionally disappear; the independent watchdog, or
+    # the motor board whose right to drive expires (ADR-054), must prove the
+    # physical command stops.
     process_loss_goal = Translate.Goal()
     process_loss_goal.distance = 0.30
     motion_started = time.monotonic()

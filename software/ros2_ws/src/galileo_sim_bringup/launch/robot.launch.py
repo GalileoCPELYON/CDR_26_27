@@ -25,12 +25,14 @@ import random
 import re
 import tempfile
 from typing import Any
+import uuid
 
 from ament_index_python.packages import (
     get_package_prefix,
     get_package_share_directory,
 )
 from galileo_config import installed_config_paths, load_project_config
+from galileo_hal_core.configuration import FLOAT_PARAMETERS
 from galileo_sim_operator.placement import hand_placement
 from launch import LaunchContext, LaunchDescription
 from launch.actions import (
@@ -43,7 +45,7 @@ from launch.actions import (
 )
 from launch.event_handlers import OnProcessExit, OnShutdown
 from launch.events import Shutdown
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import Node
 import xacro
 import yaml  # type: ignore[import-untyped]
@@ -106,6 +108,17 @@ def _start_when_warm(
     ))]
 
 
+def _start_when_spawned(
+    event: Any,
+    _context: LaunchContext,
+    stack: list,
+) -> list:
+    """Start the robot stack once the robot, and so its motor board, exists."""
+    if event.returncode == 0:
+        return stack
+    return []
+
+
 def _remove_temporary_world(
     _context: LaunchContext,
     path: str,
@@ -144,6 +157,31 @@ def _placement_envelope() -> tuple[float, float]:
         document = yaml.safe_load(stream)
     envelope = document['/**/start_calibration']['ros__parameters']['placement']
     return float(envelope['position_bound']), float(envelope['heading_bound'])
+
+
+def _contract_parameters(path: str) -> dict:
+    """Read the contract's timings from hal_sim.yaml, for whichever backend serves it."""
+    # They stay with the simulated HAL until its motion part goes (ADR-054):
+    # the HAL over the firmware is held to the same periods and deadlines.
+    with open(path, encoding='utf-8') as stream:
+        section = yaml.safe_load(stream)['/**/hal_sim']['ros__parameters']
+    found = {}
+    for name in FLOAT_PARAMETERS:
+        value: Any = section
+        for key in name.split('.'):
+            value = value.get(key) if isinstance(value, dict) else None
+        if value is not None:
+            found[name] = value
+    return found
+
+
+def _sensor_profile(stress: bool) -> dict:
+    """Read what the simulated motor board's sensors get wrong (ADR-054)."""
+    path = os.path.join(
+        get_package_share_directory('galileo_sim_motors'), 'config', 'sensors.yaml',
+    )
+    with open(path, encoding='utf-8') as stream:
+        return yaml.safe_load(stream)['stress' if stress else 'calibrated']
 
 
 def _gazebo_executable(name: str) -> str:
@@ -199,6 +237,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         raise RuntimeError("odometry_stress must be exactly 'true' or 'false'")
     if hmi_value not in ('true', 'false'):
         raise RuntimeError("hmi must be exactly 'true' or 'false'")
+    hal_value = LaunchConfiguration('hal').perform(context).lower()
+    if hal_value not in ('sim', 'firmware'):
+        raise RuntimeError("hal must be exactly 'sim' or 'firmware'")
+    # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
+    # serves the contract over its bus; or the simulated HAL drives Gazebo's
+    # DiffDrive (ADR-054). The mechanisms and the start cord stay emulated.
+    firmware = hal_value == 'firmware'
+    real_time_factor = float(LaunchConfiguration('real_time_factor').perform(context))
+    if not 0.0 < real_time_factor <= 1.0:
+        raise RuntimeError('real_time_factor must lie in (0, 1]')
     if placement not in ('start', 'corner'):
         raise RuntimeError("placement must be exactly 'start' or 'corner'")
     stones_value = LaunchConfiguration('stones').perform(context).lower()
@@ -234,10 +282,21 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
 
     world_document = xacro.process_file(
         os.path.join(simulation_share, 'worlds', 'table.sdf'),
-        mappings=config.world_xacro_mappings(headless=gui_value == 'false', lidar=lidar),
+        mappings={
+            **config.world_xacro_mappings(headless=gui_value == 'false', lidar=lidar),
+            'real_time_factor': str(real_time_factor),
+        },
     )
     if stones_value == 'true':
         _add_initial_stones(world_document, config, simulation_share)
+    # Unique to this launch: a simulator still shutting down keeps its name.
+    motor_bus = f'galileo-motors-{uuid.uuid4().hex[:12]}'
+    motor_board = {
+        'motor_board': 'true',
+        'motor_board_bus': motor_bus,
+        **{name: str(value) for name, value in
+           _sensor_profile(odometry_stress == 'true').items()},
+    } if firmware else {}
     robot_document = xacro.process_file(
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings={
@@ -245,6 +304,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'sim_topic_prefix': topic_prefix,
             'frame_prefix': frame_prefix,
             'lidar_sensor': str(lidar).lower(),
+            **motor_board,
         },
     )
     # Resolve every executable before creating the temporary world: a failure
@@ -348,6 +408,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{topic_prefix}/odom_raw@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         ],
     )
+    # Towards Gazebo's DiffDrive under the simulated HAL; from the firmware,
+    # which publishes what it asks of its motors, for the tests to observe.
+    command_direction = '[' if firmware else ']'
     command_bridge = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_bridge',
@@ -356,7 +419,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
         arguments=[
-            f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+            f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist{command_direction}gz.msgs.Twist',
         ],
     )
     # The simulated actuator board drives its mechanisms in Gazebo: the lift
@@ -438,27 +501,54 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[controller_config],
     )
-    hal = Node(
-        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
-        package='galileo_hal_sim',
-        executable='hal_sim',
-        name='hal_sim',
-        output='screen',
-        parameters=[
-            controller_config,
-            *odometry_overrides,
-            config.hal_parameters(start_side),
-            start_bounds,
-            {'frames.map': frame_prefix + 'map',
-             'frames.odom': frame_prefix + 'odom',
-             'frames.base': frame_prefix + 'base_footprint',
-             # The match withholds motion once armed and after the end
-             # (ADR-029), perception in front of an obstacle (ADR-038);
-             # without both fresh grants nothing moves.
-             'safety.required_permits': ['match', 'perception']},
-            use_sim_time,
-        ],
-    )
+    hal_contract = {
+        'frames.map': frame_prefix + 'map',
+        'frames.odom': frame_prefix + 'odom',
+        'frames.base': frame_prefix + 'base_footprint',
+        # The match withholds motion once armed and after the end
+        # (ADR-029), perception in front of an obstacle (ADR-038);
+        # without both fresh grants nothing moves.
+        'safety.required_permits': ['match', 'perception'],
+    }
+    if firmware:
+        # The robot's HAL, unchanged, on the simulated bus of the board. Its
+        # deadlines run on the steady clock and its stamps on simulated time,
+        # as the board's own clock does (ADR-054).
+        hal = Node(
+            namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+            package='galileo_hal_can',
+            executable='hal_can',
+            name='hal_can',
+            output='screen',
+            parameters=[
+                os.path.join(get_package_share_directory('galileo_hal_can'),
+                             'config', 'hal_can.yaml'),
+                # Only its command_timeout section applies, shared by every node.
+                controller_config,
+                _contract_parameters(controller_config),
+                config.hal_parameters(start_side),
+                start_bounds,
+                hal_contract,
+                {'can.channel': 'sim:' + motor_bus},
+                use_sim_time,
+            ],
+        )
+    else:
+        hal = Node(
+            namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+            package='galileo_hal_sim',
+            executable='hal_sim',
+            name='hal_sim',
+            output='screen',
+            parameters=[
+                controller_config,
+                *odometry_overrides,
+                config.hal_parameters(start_side),
+                start_bounds,
+                hal_contract,
+                use_sim_time,
+            ],
+        )
     # The HAL's start cord, held in simulation by the operator's hands.
     start_cord = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
@@ -614,7 +704,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     critical = [
         (gazebo, 'Gazebo server exited'),
         (state_publisher, 'robot state publisher exited'),
-        (watchdog, 'simulation command watchdog exited'),
         (clock_bridge, 'simulation clock bridge exited'),
         (odometry_bridge, 'simulation odometry bridge exited'),
         (command_bridge, 'simulation command bridge exited'),
@@ -637,7 +726,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     # test, which kills the HAL on purpose to prove the watchdog stops the
     # robot, opts out with hal_critical:=false.
     if hal_critical == 'true':
-        critical.append((hal, 'simulation HAL exited'))
+        critical.append((hal, 'HAL exited'))
     simulator = [
         gazebo,
         state_publisher,
@@ -648,8 +737,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         mechanism_bridge,
         entity_bridge,
         opponents,
-        watchdog,
     ]
+    if not firmware:
+        # The DiffDrive's stand-in for the board's own expiry of the right to
+        # drive; the firmware has the real one.
+        critical.append((watchdog, 'simulation command watchdog exited'))
+        simulator.append(watchdog)
     robot_stack = [
         hal,
         # Started with the HAL: their grants must arrive before the READY probe.
@@ -707,6 +800,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             ],
         ))
     startup: list = [*simulator, *robot_stack]
+    if firmware and not lidar:
+        # The HAL refuses to start unless the board answers: the board boots
+        # with the robot's model, so the stack waits for the spawn.
+        startup = [
+            RegisterEventHandler(OnProcessExit(
+                target_action=spawn,
+                on_exit=partial(_start_when_spawned, stack=robot_stack),
+            )),
+            *simulator,
+        ]
     if lidar:
         critical.append((scan_bridge, 'simulation scan bridge exited'))
         # The first software render of the LiDAR freezes physics for close to
@@ -783,6 +886,21 @@ def generate_launch_description() -> LaunchDescription:
                 default_value='false',
                 description='simulate an uncalibrated robot (2 % scale, 0.11 deg/s '
                 'gyro bias) instead of a calibrated one, see odometry_stress.yaml',
+            ),
+            DeclareLaunchArgument(
+                'hal',
+                # GALILEO_SIM_HAL runs a whole acceptance suite on either path.
+                default_value=EnvironmentVariable('GALILEO_SIM_HAL', default_value='sim'),
+                description='sim: galileo_hal_sim drives the Gazebo DiffDrive; firmware: the '
+                'motor board firmware runs in Gazebo and galileo_hal_can serves the HAL '
+                'over its simulated bus (ADR-054); mechanisms and start cord stay emulated; '
+                'defaults to $GALILEO_SIM_HAL, else sim',
+            ),
+            DeclareLaunchArgument(
+                'real_time_factor',
+                default_value='1.0',
+                description='ceiling of the simulation speed, in (0, 1]; below 1 only to '
+                'prove the HAL and the firmware stay coherent when Gazebo lags (ADR-054)',
             ),
             DeclareLaunchArgument(
                 'lidar',
