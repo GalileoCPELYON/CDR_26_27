@@ -19,8 +19,19 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+CATALOG_PACKAGE = os.path.join(REPO, "software", "ros2_ws", "src", "galileo_can_catalog")
 MONITOR_PORT = 12345
 UART_PORT = 3456
+
+
+def load_catalog():
+    """The CAN catalogue the firmware is built from, read by the Pi's own package (PyYAML)."""
+    if CATALOG_PACKAGE not in sys.path:
+        sys.path.insert(0, CATALOG_PACKAGE)
+    from galileo_can_catalog import load_catalog as load  # noqa: PLC0415
+
+    return load(os.path.join(CATALOG_PACKAGE, "config", "catalog.yaml"))
 
 
 class Monitor:
@@ -76,6 +87,22 @@ class Monitor:
     def run_for(self, seconds):
         self.cmd(f'emulation RunFor "{seconds}"')
 
+    def run_for_then(self, seconds, queries):
+        """Run for seconds, then return what each query printed, all on one
+        monitor line. The monitor's shell keeps every line that differs from
+        the one before it in a history it rewrites whole to disk after each
+        command: a loop that repeats this same line leaves that history as it
+        is, where separate commands make it grow without end."""
+        line = "; ".join([f'emulation RunFor "{seconds}"', *queries])
+        self.s.sendall(line.encode() + b"\r\n")
+        # From the echo to the first prompt, one line per query, an empty
+        # result included; RunFor prints nothing.
+        lines = self._until_prompt(line).replace("\r", "").split("\n")[1:]
+        lines = lines[:next(i for i, l in enumerate(lines) if re.match(r"\([\w-]+\) ", l))]
+        if len(lines) != len(queries):
+            raise RuntimeError(f"monitor> {line}\n" + "\n".join(lines))
+        return lines
+
 
 class Console:
     def __init__(self, port):
@@ -103,6 +130,31 @@ class Console:
 
     def send(self, line):
         self.s.sendall(line.encode() + b"\r")
+
+
+class RobotBus:
+    """FDCAN3 seen from the Pi: frames encoded and decoded by the catalogue."""
+
+    def __init__(self, mon, catalog):
+        self.mon = mon
+        self.catalog = catalog
+
+    def send(self, name, **values):
+        message = self.catalog.message(name)
+        self.mon.cmd(f'sysbus.fdcan3 InjectFrame {message.identifier:#x} "{message.encode(values).hex()}"')
+
+    def last_query(self, name):
+        """The monitor command printing the last frame of this message the board sent."""
+        return f"sysbus.fdcan3 LastFrame {self.catalog.message(name).identifier:#x}"
+
+    def decode(self, name, text):
+        """What last_query printed, decoded; None if the board never sent it."""
+        text = text.strip().strip('"')
+        return self.catalog.message(name).decode(bytes.fromhex(text)) if re.fullmatch(r"(?:[0-9A-Fa-f]{2})+", text) else None
+
+    def last(self, name):
+        """The last frame of this message the board sent, decoded; None if none."""
+        return self.decode(name, self.mon.cmd(self.last_query(name)))
 
 
 class Checker:
@@ -162,11 +214,21 @@ def main():
         ck.check(m is not None and abs(float(m.group(1)) - 24.0) < 0.2, "VBAT measured 24 V through VREFINT", detail)
         ck.check("watchdog" not in text, "no watchdog reset")
 
-        # Diagnostic frames on the robot bus: 10 + 50 per second.
+        ck.check("RNG failed" not in text, "boot identifier drawn by the RNG")
+
+        # The catalogue's periodic frames on the robot bus, at their rates;
+        # dock_result is only repeated once a docking concluded, none yet.
+        catalog = load_catalog()
+        bus = RobotBus(mon, catalog)
+        rate = sum(1.0 / m.period for name, m in catalog.messages.items()
+                   if m.sender == "board" and m.period and name != "dock_result")
         before = mon.value("sysbus.fdcan3 TxFrames", bits=0)
         mon.run_for("1")
         after = mon.value("sysbus.fdcan3 TxFrames", bits=0)
-        ck.check(55 <= after - before <= 65, "diagnostic frames at 60 per second", f"{after - before}")
+        ck.check(abs(after - before - rate) <= 3, f"catalogue frames at {rate:.0f} per second", f"{after - before}")
+        beat = bus.last("motors_heartbeat")
+        ck.check(beat is not None and beat["boot_id"] != 0 and "link_open" not in beat["status"],
+                 "heartbeat with a boot identifier, link closed", f"{beat}")
 
         # Motors: enabled from the console, speed held by the lease.
         con.send("lease 1000")
@@ -226,10 +288,50 @@ def main():
         ck.check(mon.value("sysbus.fdcan2 MksSpeed 1") == 0 and mon.value("sysbus.fdcan2 MksSpeed 2") == 0,
                  "wheels stopped after BLOCKED")
 
-        # Robot bus reception is counted (catalogue not yet decoded).
-        mon.cmd('sysbus.fdcan3 InjectFrame 0x123 "0102"')
+        # The Pi link on the real binary (ADR-048).
+        mon.cmd('sysbus.fdcan3 InjectFrame 0x123 "0102"')  # another node's frame
+        bus.send("link_open", nonce=0x4242, fingerprint=catalog.fingerprint)
         mon.run_for("0.01")
-        ck.check(True, "frame injected on FDCAN3 without fault")
+        ack = bus.last("link_ack")
+        ck.check(ack is not None and ack["verdict"] == "open" and ack["nonce"] == 0x4242
+                 and ack["boot_id"] == beat["boot_id"], "link_open answered: open, same nonce and boot", f"{ack}")
+        ident = bus.last("motors_identity")
+        ck.check(ident is not None and ident["fingerprint"] == catalog.fingerprint, "identity: same catalogue")
+        profile = bus.last("motors_profile")
+        ck.check(profile is not None and abs(profile["linear_speed"] - 0.4) < 1e-3, "profile sent after the ack",
+                 f"{profile}")
+        bus.send("pose_bounds", req=1, x=0.01, y=0.01, theta=0.01)
+        bus.send("pose_declare", req=1, x=1.0, y=1.0, theta=0.0)
+        mon.run_for("0.03")
+        declared = bus.last("pose_declared")
+        ck.check(declared is not None and declared["verdict"] == "accepted", "declaration accepted", f"{declared}")
+        twist = bus.last("estimate_twist")
+        bounds = bus.last("estimate_bounds")
+        ck.check(twist is not None and declared is not None and twist["revision"] == declared["revision"],
+                 "estimates carry the declared revision", f"{twist}")
+        ck.check(bounds is not None and abs(bounds["x"] - 0.01) < 0.002, "envelope set to the declared bounds",
+                 f"{bounds}")
+        con.drain()
+        con.send("tr 0.5")
+        mon.run_for("0.05")
+        ck.check("the Pi link is open" in con.drain(), "the console no longer drives")
+
+        bus.send("motion_caps", txn=1, linear_speed=0.3, angular_speed=1.0, linear_acceleration=0.5,
+                 angular_acceleration=2.0)
+        bus.send("motion_translate", txn=1, distance=0.5)
+        for _ in range(15):
+            bus.send("drive_grant", txn=1, allowed=True, duration=0.1)
+            mon.run_for("0.02")
+        status = bus.last("motion_status")
+        left = mon.value("sysbus.fdcan2 MksSpeed 1")
+        ck.check(status is not None and status["txn"] == 1 and status["state"] == "running" and left > 0,
+                 "translation driven under the Pi's grants", f"{status} rpm={left}")
+        mon.run_for("0.15")  # the grants stop: the board stops on its own
+        status = bus.last("motion_status")
+        ck.check(status is not None and status["state"] == "stopped" and status["cause"] == "expired",
+                 "grant expired on the board: stopped", f"{status}")
+        ck.check(mon.value("sysbus.fdcan2 MksSpeed 1") == 0 and mon.value("sysbus.fdcan2 MksSpeed 2") == 0,
+                 "wheels stopped once the grant expired")
 
         # The core is not stuck in a fault handler.
         pc = mon.cmd("cpu PC")

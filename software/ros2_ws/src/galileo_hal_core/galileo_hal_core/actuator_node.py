@@ -51,7 +51,8 @@ class ActuatorNode(Node):
     Moving needs the permission the HAL grants the drive, read from its own
     status: refused armed, after the match and under emergency stop, and
     interrupted when it falls (ADR-029, ADR-033). No lease: an actuator moves
-    while the robot drives, except a pump, switched on or off only at rest; a
+    while the robot drives, except a pump, switched on or off only at rest
+    and while no route holds the motion lease; a
     pump switched on succeeds once the drive applies the carrying footprint
     and caps, so whatever follows already runs careful (ADR-047).
     """
@@ -190,17 +191,20 @@ class ActuatorNode(Node):
     async def _pump_refusal(self, actuator: str, engaging: bool) -> str:
         """Return why a pump may not switch now, or an empty string."""
         # A stone caught or dropped mid-route would change the footprint and
-        # the caps of a motion already planned and running.
+        # the caps of a motion already planned and running. A route holds the
+        # motion lease from its first step to its last: between two of its
+        # motions the base stops for an instant, the route still runs.
         on = self._bank.commands[actuator] > 0.0 or self._bank.moving(actuator)
         if engaging == on:
             return ''
         deadline = time.monotonic() + REST_WAIT
         while True:
             status = self._status
-            if status is None or not status.motion_active:
+            if status is None or not (status.motion_active or status.lease_id):
                 return ''
             if time.monotonic() >= deadline:
-                return f'{actuator}: pumps switch only while the base stands still'
+                return (f'{actuator}: pumps switch only while the base stands still, '
+                        'outside any route')
             await self._sleep(CONTROL_PERIOD)
 
     async def _confirm_carrying(self, ending: Ending) -> Ending:

@@ -4,6 +4,7 @@ SHELL ["/bin/bash", "-c"]
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
+        iproute2 \
         python3-colcon-common-extensions \
         python3-jsonschema \
         python3-pip \

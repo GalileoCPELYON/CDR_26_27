@@ -5,6 +5,7 @@ add_library(bsp STATIC
     src/bsp_fdcan.c
     src/bsp_gpio.c
     src/bsp_i2c.c
+    src/bsp_random.c
     src/bsp_system.c
     src/bsp_uart.c
 )

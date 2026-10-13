@@ -10,7 +10,7 @@
 // the firmware sees a blocked motion, as on the real table.
 //
 // Monitor:
-//   sysbus.plant Snapshot              time, truth, firmware pose (0x7F1), rpm
+//   sysbus.plant Snapshot              time, truth, rpm
 //   sysbus.plant GyroBiasDps 0.5       disturbances: Blocked, LeftSlip,
 //                                      GyroBiasDps, GyroScale
 //
@@ -29,11 +29,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
     public class RobotPlant : IDoubleWordPeripheral, IKnownSize
     {
-        public RobotPlant(IMachine machine, IPeripheral motorBus, IPeripheral robotBus, IPeripheral imu)
+        public RobotPlant(IMachine machine, IPeripheral motorBus, IPeripheral imu)
         {
             this.machine = machine;
             this.motorBus = motorBus;
-            this.robotBus = robotBus;
             this.imu = imu;
             timer = new LimitTimer(machine.ClockSource, 1000, this, "plant", limit: 1,
                 direction: Direction.Ascending, enabled: true, eventEnabled: true, autoUpdate: true);
@@ -86,16 +85,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public string Snapshot()
         {
             var t = machine.ElapsedVirtualTime.TimeElapsed.TotalSeconds;
-            var est = "nan nan nan";
-            var hex = Call(robotBus, "LastFrame", (uint)0x7F1) as string;
-            if(!string.IsNullOrEmpty(hex) && hex.Length >= 12)
-            {
-                Func<int, double> s16 = i => (short)Convert.ToUInt16(hex.Substring(2 * i + 2, 2) + hex.Substring(2 * i, 2), 16);
-                est = string.Format(CultureInfo.InvariantCulture, "{0:F4} {1:F4} {2:F4}", s16(0) / 1000.0, s16(2) / 1000.0, s16(4) / 1000.0);
-            }
             return string.Format(CultureInfo.InvariantCulture,
-                "t={0:F3} truth={1:F4} {2:F4} {3:F4} est={4} rpm={5} {6} v={7:F3} w={8:F3} border={9}",
-                t, X, Y, Theta, est, Rpm(1), Rpm(2), LinearSpeed, AngularSpeed, AgainstBorder ? 1 : 0);
+                "t={0:F3} truth={1:F4} {2:F4} {3:F4} rpm={4} {5} v={6:F3} w={7:F3} border={8}",
+                t, X, Y, Theta, Rpm(1), Rpm(2), LinearSpeed, AngularSpeed, AgainstBorder ? 1 : 0);
         }
 
         private int Rpm(int address)
@@ -178,7 +170,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private readonly IMachine machine;
         private readonly IPeripheral motorBus;
-        private readonly IPeripheral robotBus;
         private readonly IPeripheral imu;
         private readonly LimitTimer timer;
         private readonly double[] casterTicks = new double[2];

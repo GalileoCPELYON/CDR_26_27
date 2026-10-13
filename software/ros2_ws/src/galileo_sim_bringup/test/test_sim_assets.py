@@ -109,9 +109,10 @@ def test_authoritative_config_generates_valid_models() -> None:
         x, y, z, _, _, yaw = (
             float(v) for v in model.getElementsByTagName('pose')[0].firstChild.nodeValue.split())
         assert (x, y, yaw) == (stone.pose.x, stone.pose.y, stone.pose.theta)
-        # Stacked with a millimetre of play under each level.
-        assert stone.base + stone.size[2] / 2.0 <= z <= (
-            stone.base + stone.size[2] / 2.0 + 0.001 * stone.level + 1e-9)
+        # Half a millimetre into what bears it, the table included: in contact
+        # from the first physics step, never dropped onto it.
+        resting = stone.base + stone.size[2] / 2.0
+        assert resting - 0.0005 * (stone.level + 1) - 1e-9 <= z < resting
         size = [float(v) for v in model.getElementsByTagName('size')[0].firstChild.nodeValue
                 .split()]
         assert size == list(stone.size)

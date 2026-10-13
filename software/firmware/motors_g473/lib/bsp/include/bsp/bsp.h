@@ -48,6 +48,11 @@ uint32_t bsp_can_rx_overruns(unsigned bus);
 bool bsp_adc_init(void);
 bool bsp_adc_read_supply(float *vdda_v, float *vbat_v);
 
+/* Nonzero identifier of this boot, drawn by the hardware RNG; random is
+ * false when the RNG failed and the identifier only mixes the chip's unique
+ * ID with the start-up timing. */
+uint16_t bsp_boot_id(bool *random);
+
 void bsp_iwdg_init(uint32_t timeout_ms);
 void bsp_iwdg_kick(void);
 bool bsp_reset_was_watchdog(void);

@@ -177,8 +177,16 @@ def _message_declarations(message: Message) -> List[str]:
     lines += [
         f'#define {macro(name, "id")} 0x{message.identifier:03X}u',
         f'#define {macro(name, "size")} {message.size}u',
-        'typedef struct {',
     ]
+    for field in message.fields:
+        if field.scale is not None:
+            # The physical range the field carries, for a sender that saturates.
+            low, high = field.raw_bounds
+            lines += [
+                f'#define {macro(name, field.name, "min")} {_float_literal(low * field.scale)}',
+                f'#define {macro(name, field.name, "max")} {_float_literal(high * field.scale)}',
+            ]
+    lines.append('typedef struct {')
     for field in message.fields:
         note = _field_note(field)
         member = f'    {member_type(message, field)} {field.name};'
@@ -193,6 +201,14 @@ def _message_declarations(message: Message) -> List[str]:
         f'bool {PREFIX}_{name}_decode(const uint8_t *data, uint8_t len, {type_name(name)} *msg);',
     ]
     return lines
+
+
+def _float_literal(value: float) -> str:
+    """Return a C float literal; the quantizer's slack absorbs its rounding."""
+    text = f'{value:.9g}'
+    if not any(mark in text for mark in '.e'):
+        text += '.0'
+    return f'{text}f'
 
 
 def _source(catalog: Catalog) -> str:

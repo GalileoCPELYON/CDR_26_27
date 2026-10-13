@@ -34,12 +34,14 @@ from builtin_interfaces.msg import Time
 from galileo_can_catalog import Catalog, CodecError, Value
 from galileo_config.body import MotionLimits
 from galileo_config.geometry import normalize_angle, Pose
+from galileo_config.walls import ContactAxis
 from galileo_hal_can.board_clock import BoardClock
 from galileo_hal_can.transport import Frame, Transport
 from galileo_hal_core.backend import (
     Estimate,
     GoToMotion,
     Motion,
+    RecalibrateMotion,
     RotateMotion,
     TranslateMotion,
 )
@@ -89,6 +91,16 @@ class MotionStatus:
     distance_remaining: float
     angle_remaining: float
     cause: str
+
+
+@dataclass(frozen=True)
+class DockResult:
+    """The verdict of one docking: the contact is in the correction of revision if inferred."""
+
+    verdict: str
+    revision: int
+    normal_residual: float
+    heading_residual: float
 
 
 @dataclass(frozen=True)
@@ -146,6 +158,7 @@ class MotorBoard:
         self._identity: Optional[Identity] = None
         self._boot_id: Optional[int] = None
         self._profile: Optional[Profile] = None
+        self._max_approach: Optional[float] = None
         self._restarted = False
         # Liveness
         self._heartbeat_at: Optional[float] = None
@@ -164,14 +177,22 @@ class MotorBoard:
         self._req = 0
         self._outbox: Dict[int, List[Tuple[str, Dict[str, object]]]] = {}
         self._statuses: Dict[int, MotionStatus] = {}
+        self._results: Dict[int, DockResult] = {}
+        # The edge each docking pushes, and the last contact the board
+        # inferred: its correction revision, edge, and the time of the first
+        # estimate that carried it. A later revision forgets it (ADR-020).
+        self._walls: Dict[int, int] = {}
+        self._contact: Optional[Tuple[int, int, Optional[Time]]] = None
         self._declared: Dict[int, Tuple[str, int]] = {}
         self._handlers: Dict[str, Callable[[Values, float], None]] = {
             'link_ack': self._on_link_ack,
             'motors_identity': self._on_identity,
             'motors_profile': self._on_profile,
+            'motors_docking': self._on_docking,
             'motors_heartbeat': self._on_heartbeat,
             'motors_health': self._on_health,
             'motion_status': self._on_motion_status,
+            'dock_result': self._on_dock_result,
             'pose_declared': self._on_declared,
             'correction': self._on_correction,
             **{part: self._on_estimate_part(part) for part in ESTIMATE_PARTS},
@@ -231,6 +252,14 @@ class MotorBoard:
             # Every admitted motion was judged against the first one.
             self._fault('the motor board changed its profile while linked', True)
 
+    def _on_docking(self, values: Values, now: float) -> None:
+        max_approach = _number(values, 'max_approach')
+        if self._max_approach is None:
+            self._max_approach = max_approach
+        elif max_approach != self._max_approach:
+            # Every admitted docking was judged against the first one.
+            self._fault('the motor board changed its docking profile while linked', True)
+
     def _on_heartbeat(self, values: Values, now: float) -> None:
         boot_id = _integer(values, 'boot_id')
         uptime = _integer(values, 'uptime_ms')
@@ -262,6 +291,20 @@ class MotorBoard:
         )
         while len(self._statuses) > KEPT_MOTIONS:
             del self._statuses[next(iter(self._statuses))]
+
+    def _on_dock_result(self, values: Values, now: float) -> None:
+        txn = _integer(values, 'txn')
+        result = DockResult(
+            _label(values, 'verdict'), _integer(values, 'revision'),
+            _number(values, 'normal_residual'), _number(values, 'heading_residual'),
+        )
+        # Read before the first estimate of the contact's revision, which the
+        # board sends after it: that estimate already carries the contact.
+        if result.verdict == 'inferred' and txn in self._walls and txn not in self._results:
+            self._contact = (result.revision, self._walls[txn], None)
+        self._results[txn] = result
+        while len(self._results) > KEPT_MOTIONS:
+            del self._results[next(iter(self._results))]
 
     def _on_declared(self, values: Values, now: float) -> None:
         self._declared[_integer(values, 'req')] = (
@@ -308,8 +351,13 @@ class MotorBoard:
                 covariance[index] = _number(sigma, axis) ** 2
             for index in (14, 21, 28):
                 covariance[index] = UNOBSERVED_VARIANCE
+            stamp_time = _ros_time(seconds)
+            wall, contact_stamp = -1, None
+            if self._contact is not None and self._contact[0] == revision:
+                wall, contact_stamp = self._contact[1], self._contact[2] or stamp_time
+                self._contact = (revision, wall, contact_stamp)
             self._estimate = Estimate(
-                stamp=_ros_time(seconds),
+                stamp=stamp_time,
                 received=now,
                 odom_pose=_pose(parts['estimate_pose']),
                 linear=_number(twist, 'linear'),
@@ -318,6 +366,8 @@ class MotorBoard:
                 revision=revision,
                 bounds=(_number(bounds, 'x'), _number(bounds, 'y'), _number(bounds, 'theta')),
                 covariance=tuple(covariance),
+                last_contact_wall=wall,
+                last_contact_stamp=contact_stamp,
             )
             self._last_stamp = stamp
             self._rejected = False
@@ -331,7 +381,7 @@ class MotorBoard:
     # Link (HAL thread) -------------------------------------------------------
 
     def open_link(self, timeout: float, retry: float) -> Identity:
-        """Open the link, and wait for the board's identity and profile; LinkError if not."""
+        """Open the link, and wait for the board's identity and profiles; LinkError if not."""
         deadline = time.monotonic() + timeout
         request = {'nonce': self._nonce, 'fingerprint': self._catalog.fingerprint}
         while True:
@@ -347,12 +397,13 @@ class MotorBoard:
             raise LinkError(f'the motor board refused the link: {verdict}')
         with self._changed:
             ready = self._changed.wait_for(
-                lambda: self._identity is not None and self._profile is not None,
+                lambda: (self._identity is not None and self._profile is not None
+                         and self._max_approach is not None),
                 max(0.0, deadline - time.monotonic()),
             )
             identity = self._identity
             if not ready or identity is None:
-                raise LinkError('the motor board opened the link without its identity or profile')
+                raise LinkError('the motor board opened the link without its identity or profiles')
             if identity.fingerprint != self._catalog.fingerprint:
                 raise LinkError(
                     f'the motor board runs catalogue 0x{identity.fingerprint:08X}, '
@@ -367,6 +418,13 @@ class MotorBoard:
         with self._lock:
             assert self._profile is not None, 'the link is not open'
             return self._profile
+
+    @property
+    def max_approach(self) -> float:
+        """Return the longest believed distance to an edge the board docks from."""
+        with self._lock:
+            assert self._max_approach is not None, 'the link is not open'
+            return self._max_approach
 
     @property
     def motors_online(self) -> bool:
@@ -412,6 +470,8 @@ class MotorBoard:
             self._txn = self._txn % 255 + 1
             txn = self._txn
             self._statuses.pop(txn, None)
+            self._results.pop(txn, None)
+            self._walls = {txn: int(motion.wall)} if isinstance(motion, RecalibrateMotion) else {}
             self._outbox = {txn: [
                 ('motion_caps', {
                     'txn': txn,
@@ -437,6 +497,11 @@ class MotorBoard:
         with self._lock:
             return self._statuses.get(txn)
 
+    def dock_result(self, txn: int) -> Optional[DockResult]:
+        """Return the verdict of a docking transaction, None before the board sent it."""
+        with self._lock:
+            return self._results.get(txn)
+
     def grant(self, allowed: bool, duration: float) -> None:
         """Renew or withdraw the right to drive the current transaction."""
         with self._lock:
@@ -460,6 +525,17 @@ class MotorBoard:
             return 'motion_rotate', {'angle': normalize_angle(motion.angle)}
         if isinstance(motion, TranslateMotion):
             return 'motion_translate', {'distance': motion.distance}
+        if isinstance(motion, RecalibrateMotion):
+            contact = motion.contact
+            # The way the robot pushes, which is its heading at contact.
+            if contact.axis is ContactAxis.X:
+                direction = 'x_positive' if math.cos(contact.heading) > 0.0 else 'x_negative'
+            else:
+                direction = 'y_positive' if math.sin(contact.heading) > 0.0 else 'y_negative'
+            return 'motion_dock', {
+                'direction': direction, 'coordinate': contact.coordinate,
+                'span_min': motion.span[0], 'span_max': motion.span[1],
+            }
         raise ValueError(f'the CAN catalogue has no frame for {type(motion).__name__}')
 
     # Declarations ------------------------------------------------------------

@@ -274,6 +274,8 @@ n'affecte aucun contrat public ni l'image robot.
 
 ## ADR-018 — Le profil d'accostage de `Recalibrate` appartient au firmware
 
+> Mis en œuvre sur le bus par ADR-053 : seul le budget d'approche y passe.
+
 **Décision.** Le goal `Recalibrate` ne porte que le **bord visé**. La vitesse
 d'approche, le seuil de détection de contact et le profil de décélération sont
 possédés par le STM32G473 ; ils ne traversent pas le bus CAN.
@@ -1529,8 +1531,14 @@ de l'enregistrer, avant que la navigation ne le refuse en match.
 
 **Simulation.** Le launch pose les 30 pierres de `initial_objects` dans le monde,
 d'après le modèle `galileo_simulation/worlds/stone.sdf` : boîtes **dynamiques**
-(un robot qui les heurte les pousse ou les renverse), empilées par trois avec
-1 mm de jeu sous chaque étage pour ne pas s'interpénétrer au départ. Masse (0,1 kg) et frottement (0,5) sont des
+(un robot qui les heurte les pousse ou les renverse), empilées par trois, chacune
+posée 0,5 mm **dans** ce qui la porte. Sous un pas physique de 20 ms, une boîte
+posée au contact exact ou au-dessus tombe librement un pas entier (g dt² ≈ 4 mm)
+avant que le contact ne soit vu : avec l'ancien jeu de 1 mm, une pile s'enfonçait
+de 18 mm puis remontait d'environ 1 mm/s, et l'acceptation des actionneurs
+mesurait parfois sa hauteur au milieu de cette remontée. Le léger recouvrement
+donne le contact dès le premier pas ; la pile rejoint sa cote en quelques
+secondes, 1,5 mm sous elle au pire. Masse (0,1 kg) et frottement (0,5) sont des
 hypothèses signalées dans ce modèle, à remplacer par des mesures. Le scan
 calculé (défaut) ne les contient pas. **Le LiDAR rendu voit leur sommet au
 loin** : le robot est bien à plat et le plan à 335 mm, mais les rayons du
@@ -1774,6 +1782,8 @@ STM32G4.
 
 ## ADR-046 — Mouvement et estimation sur la G473 : la loi du HAL simulé, un EKF qui ne corrige que le gyro
 
+> Révisé par ADR-052 : la loi freine vers la cible, plus vers le bord de la tolérance.
+
 **Contexte.** ADR-015 place le mouvement en trois temps, les boucles et l'EKF sur la carte
 moteurs. Le HAL simulé a été accepté avec une loi de mouvement précise (ADR-027) ; le firmware
 doit en garder les sémantiques. Côté estimation, le MPU6050 a une tolérance de sensibilité de
@@ -1899,6 +1909,9 @@ ajouter dans `robot.yaml`. Un lien URDF de la charge : utile en 3D, inutile
 pour planifier en 2D, et Gazebo porte déjà les pierres.
 
 ## ADR-048 — Catalogue CAN : un fichier YAML, lu par le Pi, compilé dans les firmwares
+
+> Complété par ADR-050 : la carte moteurs parle le catalogue ; par ADR-051 :
+> le Pi et le firmware tournent ensemble sur `vcan` ; par ADR-053 : le recalage.
 
 **Contexte.** ADR-001 remplace micro-ROS par un pont SocketCAN et un catalogue
 de trames, source unique du protocole. ADR-034 fixe ce que la frontière doit
@@ -2045,3 +2058,276 @@ et `READY` ne voudrait plus rien dire. Recopier le profil de la carte dans
 `hal_can.yaml` : deux sources du même profil. Bloquer la réception sur les
 rappels du HAL : un défaut arrivant pendant une déclaration la ferait
 attendre sur le verrou que la déclaration tient.
+
+## ADR-050 — La carte moteurs parle le catalogue : un seul pilote, une enveloppe sur la carte
+
+**Contexte.** Le catalogue v0 (ADR-048) et son côté Pi (ADR-049) sont écrits,
+mais le firmware de la carte moteurs (ADR-045, ADR-046) ne parlait au bus robot
+que par deux trames de bring-up, `0x7F0` et `0x7F1`. Le catalogue lui demande
+en plus ce qu'il ne savait pas faire : une enveloppe d'erreur en repère table,
+un identifiant de démarrage et la sémantique transactionnelle des mouvements
+et des déclarations.
+
+**Décision.**
+- **Le codec est généré à la compilation.** Une commande CMake lance
+  `galileo_can_catalog.cli generate-c` avec le paquet du dépôt dans
+  `PYTHONPATH`, comme `robot_params.h` depuis `robot.yaml`. Le générateur
+  ajoute les bornes physiques des champs à l'échelle (`CC_<TRAME>_<CHAMP>_MIN`
+  et `_MAX`), pour que le firmware sature sans recopier une échelle.
+- **Un module de protocole, la même machine de mouvement.** `app_link.c`, dans
+  `lib/core`, tient le lien, le mouvement du Pi, les déclarations et
+  l'estimation. Il démarre le même `motion.c` que la console, avec le profil
+  de la carte abaissé par les plafonds (`motion_config_capped`). Un plafond
+  ne relève jamais le profil.
+- **Un mouvement accepté ne démarre qu'au premier droit de rouler.** Sans
+  droit de rouler, la carte n'avance pas et ne compte donc pas de blocage.
+  Faute de droit de rouler dans les 500 ms, le mouvement finit `stopped` /
+  `expired`. Le droit de rouler renouvelle le même lease que la console
+  (ADR-045) : son expiration arrête sans rampe.
+- **Un seul pilote.** Une fois le lien ouvert, la console refuse `en`, `spd`,
+  `goto`, `rot`, `tr`, `pose`, `zero` et ignore `alive`. Elle garde `stop`,
+  `status`, `selftest` et `cal`. `stop` arrête aussi le mouvement du Pi, qui
+  finit `stopped` / `revoked`. `link_open` arrête et oublie tout, mouvement de
+  la console compris.
+- **L'enveloppe est calculée sur la carte**, avec le modèle du HAL simulé
+  (ADR-028) : erreur d'échelle des codeuses et biais du gyro, systématiques.
+  S'y ajoute l'erreur d'échelle du gyro qui reste après l'apprentissage de
+  l'EKF, bornée par radian tourné. Une rotation se mesure avec le gyro
+  fautif : elle est divisée par (1 − g). Une déclaration du Pi fixe
+  l'enveloppe à ses bornes. Avant toute déclaration, et après une déclaration
+  faite à la console, elle vaut « n'importe où ».
+- **Rien n'est écrêté, sauf les bornes.** Une borne au-delà de son champ
+  sature à sa valeur maximale : elle dit encore « n'importe où ». Toute autre
+  valeur hors de son champ est refusée par le codec : la trame n'est pas
+  envoyée et le refus est compté. Le Pi voit alors une estimation manquante,
+  jamais une estimation fausse. Les seules exceptions sont la tension et la
+  température du diagnostic, qui saturent.
+- **Une file d'émission de 32 trames** devant les trois places du FIFO FDCAN :
+  une même milliseconde peut produire dix trames. Les trames partent dans
+  l'ordre, si bien que la correction d'une nouvelle révision précède toujours
+  les estimations qui la portent.
+- **Identité.** `boot_id` est tiré par le générateur aléatoire matériel du
+  G473, sur HSI48. S'il échoue, le firmware se rabat sur l'UID et la date de
+  démarrage, et le signale sur la console. `firmware_build` reprend les
+  32 premiers bits du commit.
+- **Les trames de bring-up disparaissent.** La plage `0x7F0`-`0x7FF` reste
+  réservée aux autres cartes. Le harnais Renode et le viewer lisent les trames
+  du catalogue avec le paquet Python du Pi.
+
+**Vérification.** Sur PC, la carte entière tourne en simulation face à un
+faux Pi qui parle le codec généré : périodes, estimation en quatre trames,
+lien et empreinte, `txn` et `req` répétés, droit de rouler (absent, pour un
+autre `txn`, expiré, retiré), `busy`, blocage, moteurs perdus, déclarations,
+enveloppe contre la vérité, console. Sous ASan et UBSan aussi. Sous Renode, le
+binaire ARM ouvre le lien, accepte une déclaration, roule sous droit de rouler
+et s'arrête seul à son expiration ; le viewer garde l'estimation à moins de
+1 cm de la vérité en boucle fermée.
+
+**Limites.** `galileo_hal_can` et le firmware n'ont pas encore tourné
+ensemble : chacun est testé contre une imitation de l'autre. C'est l'objet du
+firmware dans la simulation (Phase 4). Les constantes de l'enveloppe sont
+provisoires. Sa borne d'échelle du gyro suppose l'échelle apprise : avant les
+premiers tours, la tolérance du MPU6050 (3 %) n'est pas couverte. Les vitesses
+de l'estimation sont des différences sur 20 ms. Le recalage n'a toujours pas
+de trames.
+
+**Alternatives écartées.** Garder `0x7F0`/`0x7F1` à côté du catalogue : deux
+sources de la pose. Démarrer la machine de mouvement dès l'acceptation : la
+fenêtre de blocage courrait sans droit de rouler. Écrêter les valeurs hors
+champ : un sigma écrêté affirme une certitude que la carte n'a pas. Laisser la
+console piloter avec le lien ouvert : deux autorités sur le même moteur.
+Recopier les échelles du catalogue dans le firmware : une seconde source.
+Calculer l'enveloppe sur le Pi : il ne voit pas les mesures, et le catalogue
+la place sur la carte.
+
+## ADR-051 — Le firmware dans la simulation : `lib/core` sur PC, le bus robot sur `vcan`
+
+> Complété par ADR-053 : le contrat partagé passe en entier, recalage compris ;
+> `run_motion_contract` a disparu.
+
+**Contexte.** `galileo_hal_can` (ADR-049) et le firmware de la carte moteurs
+(ADR-050) parlent le même catalogue, mais chacun n'a tourné que face à une
+imitation de l'autre : `fake_board.py` côté Pi, un faux Pi en C++ et des
+trames injectées sous Renode côté firmware. Une erreur commune aux deux
+imitations, de lecture du catalogue ou de temps, ne se verrait qu'à la mise
+sous tension. La roadmap (Phase 4) prévoyait de faire tourner le firmware dans
+la simulation, sans dire avec quel robot.
+
+**Décision.**
+- **Le cœur du firmware, inchangé, sur PC.** `lib/core` est compilé pour
+  l'hôte, comme pour les tests, et un exécutable Linux,
+  `software/firmware/motors_g473/host/motors_host`, appelle `app_tick` toutes
+  les millisecondes sur l'horloge monotone. `--rate` accélère ou ralentit le
+  temps ; en retard de plus de 100 ms, la boucle se recale au lieu de
+  rattraper, et compte un dépassement. `--boot-id` fixe l'identifiant de
+  démarrage, sinon tiré au hasard à chaque lancement, comme le RNG de la carte.
+- **Le BSP simulé est le modèle des tests de scénario.** `SimRobot`, le bus
+  privé des deux MKS SERVO42D et le MPU6050 au niveau registres quittent
+  `tests/support/` pour `host/model/`, bibliothèque `board_model` partagée par
+  les tests et l'exécutable : un seul modèle. Le robot est **cinématique** : les
+  vitesses des MKS font avancer une base différentielle (géométrie de
+  `robot.yaml`), ses roues folles font tourner TIM2 et TIM4 avec leurs index,
+  le gyro voit la vraie vitesse de lacet plus un biais de 0,4 °/s. Les
+  vérifications matérielles du self-test (HSE, boucles CAN, VBAT) répondent
+  « carte saine ».
+- **Le bus robot est une interface SocketCAN.** Un socket brut sur `vcan0`
+  (ou une vraie interface) : `galileo_hal_can` y parle par son transport
+  réel, sans changement. Une trame refusée par l'interface est rendue au
+  firmware comme un FIFO plein. Le socket est isolé du cœur, dont
+  `can_frame.h` redéfinit `CAN_MAX_DLC`.
+- **La console est l'entrée et la sortie standard.** Tout ce que le firmware
+  imprime sur J4 sort sur stdout ; une ligne tapée va à sa CLI. Seule
+  `host truth` est répondue par l'hôte : la pose vraie du robot simulé dans
+  son repère d'odométrie. Elle ne passe jamais sur le bus.
+- **D'abord le modèle cinématique, Gazebo plus tard.** Le modèle existe, il
+  est validé face au firmware par les scénarios PC, déterministe et sans
+  dépendance : il suffit à tester le protocole et ses temps, qui sont l'objet
+  de cette étape. Brancher Gazebo (roues motrices commandées, roues folles et
+  gyro lus) remplacera `host/model` par un client gz quand l'inertie, les
+  contacts ou les pierres compteront. `galileo_hal_sim` et le bringup
+  simulation restent tels quels.
+- **Un test d'intégration côté Pi.** `galileo_hal_can/test/test_firmware_vcan.py`
+  lance `motors_host` et un `HalNode` avec `CanBackend` sur SocketCAN :
+  ouverture du lien et pose de départ, `GoToPose` en trois phases jusqu'au
+  succès (pose estimée et pose vraie), droit de rouler qui expire quand le HAL
+  ne le renouvelle plus, arrêt d'urgence, redémarrage de la carte reconnu à
+  son nouveau `boot_id`. Il est sauté sans interface (`GALILEO_VCAN`, `vcan0`
+  par défaut) ou sans exécutable (`GALILEO_MOTORS_HOST`, sinon
+  `build/host/host/motors_host`). Le harnais du HAL est partagé avec les tests
+  contre la fausse carte (`hal_harness.py`).
+- **Le contrat partagé jusqu'au mur.** `galileo_hal_contract_tests` expose
+  `run_motion_contract`, le contrat sans l'accostage ; `run_hal_contract` reste
+  ce même contrat suivi du recalage. Le firmware passe le premier, comme
+  `galileo_hal_sim` passe le second.
+
+**Vérification.** Dans le conteneur ROS (OrbStack, arm64) avec `vcan0`, les
+six tests passent ; les tests PC du firmware (179) et ceux de `galileo_hal_can`
+et `galileo_hal_contract_tests` restent verts. Sans `vcan0`, les six tests sont
+sautés avec leur raison. Le `GoToPose` de 0,36 m s'arrête dans la tolérance
+annoncée par la carte (15 mm), et la pose vraie à moins de 2 cm au-delà.
+
+**Limites.** Linux seulement (SocketCAN) ; un conteneur a besoin de
+`NET_ADMIN` et d'un noyau qui a le module `vcan`. L'exécutable se compile
+hors colcon, avec le firmware : la CI ne le lance pas encore. `vcan` n'a ni
+débit, ni arbitrage, ni trame d'erreur : la charge et les temps du bus à
+500 kbit/s ne sont pas validés. Le temps réel est celui d'un OS ordinaire.
+Le modèle n'a ni inertie, ni bord de table, ni obstacle : un blocage n'est
+pas testé par le bus. Le BSP réel n'est pas exercé : c'est le rôle de
+Renode. Le recalage n'a pas de trames : le contrat s'arrête avant le mur. La
+loi de mouvement freine vers le bord de sa tolérance : le robot s'arrête
+systématiquement environ 15 mm avant sa cible, comme celle du HAL simulé.
+
+**Alternatives écartées.** Gazebo d'abord : il ajoute un simulateur et son
+facteur temps réel à un test de protocole, sans rien vérifier de plus sur le
+fil. Le binaire ARM sous Renode branché sur `vcan` : il exercerait le BSP
+réel, mais lourd à lancer dans le conteneur ROS et lent ; Renode reste le
+banc du binaire. Un modèle Python de la carte : une imitation de plus. Un
+socket TCP ou le bus virtuel de python-can : le HAL ne passerait pas par son
+vrai transport, et ADR-049 écarte python-can. Lancer `motors_host` depuis
+colcon : le firmware reste hors du workspace ROS.
+
+## ADR-052 — La loi de mouvement vise la cible ; la tolérance ne juge que l'arrivée
+
+**Contexte.** La loi du HAL simulé, portée telle quelle dans le firmware (ADR-027,
+ADR-046), freinait vers le bord de la tolérance : vitesse de freinage
+`sqrt(2a (d − tolérance))`, succès dès que le reste passe sous la tolérance. Le
+robot s'arrêtait donc toujours au bord : face au firmware sur `vcan` (ADR-051),
+un `GoToPose` de 0,36 m finissait 15 mm avant sa cible, et la rotation finale à
+0,02 rad de son cap. La tolérance, censée borner l'erreur, devenait un biais
+systématique, dans le même sens à chaque mouvement.
+
+**Décision.** Même changement dans `galileo_hal_sim/controller.py` et dans
+`motion.c`, qui gardent la même loi :
+- **Chaque phase vise sa cible.** Vitesse de freinage `sqrt(2a d)`.
+- **La tolérance dit s'il y a quelque chose à faire.** Une phase qui commence
+  dans sa tolérance ne bouge pas, comme avant.
+- **Une phase qui bouge s'arrête quand continuer laisserait plus d'erreur que
+  s'arrêter** : quand le reste passe sous la moitié de ce que la dernière vitesse
+  couvre en une période. Sans paramètre nouveau.
+- **Dépasser la cible dans la tolérance est une arrivée.** Une rotation dont
+  l'erreur change de signe ne revient pas en arrière ; un robot plus lent à
+  s'arrêter que commandé n'oscille pas.
+- **Un blocage dans la tolérance est une arrivée.** Des roues qui ne tournent plus
+  pour le dernier millimètre ne font pas un `BLOCKED`.
+- **Le dernier tronçon d'un `goto` est droit.** Sous la tolérance de distance, le
+  robot ne vise plus un point à quelques millimètres, ce qui ferait tourner son
+  cap : il va tout droit jusqu'au pied de la cible sur son cap. Poussé hors de la
+  tolérance, il vise de nouveau.
+
+**Vérification.** Firmware : translation de 0,5 m à moins de 1 mm, rotation de
+1 rad à moins de 2 mrad, `goto` à moins de 2 mm et 2 mrad sur l'unicycle ; en
+boucle fermée sur la carte simulée, `goto` à moins de 1 cm et 0,5° de la vérité.
+Sur `vcan`, le même `GoToPose` de 0,36 m finit à 1 mm et 1,5 mrad de sa cible
+(contre 15 mm et 20 mrad). Mêmes tests côté simulation.
+
+**Limites.** Un robot réel plus lent à s'arrêter que commandé dépasse d'autant : la
+règle du dépassement l'empêche d'osciller, rien ne le ramène. Les tolérances
+gardent leur rôle d'admission et de verdict ; leurs valeurs restent provisoires.
+
+**Alternatives écartées.** Garder la loi et réduire les tolérances : l'arrêt reste
+au bord, seulement plus près, et une tolérance trop fine se lit en `BLOCKED`.
+Viser la cible et conclure dès la tolérance : l'arrêt reste au bord. Un seuil
+d'arrivée configurable : une constante de plus, que la vitesse donne déjà.
+
+## ADR-053 — Le recalage sur le catalogue CAN : la carte juge le contact
+
+**Contexte.** Le catalogue v0 (ADR-048) n'avait pas de trames de recalage :
+`galileo_hal_can` refusait `Recalibrate` et le contrat partagé s'arrêtait avant le
+mur (ADR-051). Il fallait décider qui calcule la correction de contact : la carte,
+à partir d'une géométrie de contact envoyée par le Pi, ou le Pi, à partir d'un
+arrêt sur blocage rapporté par la carte.
+
+**Décision.**
+- **La carte juge et corrige.** Elle tient déjà la correction `map → odom`, la
+  révision et l'enveloppe (ADR-012, ADR-050) ; une correction calculée sur le Pi
+  ferait deux autorités sur la pose. Le Pi n'envoie que la géométrie du contact.
+- **`motion_dock`**, une commande complétée par `motion_caps` comme les autres
+  mouvements : direction de poussée (`x_negative`, `x_positive`, `y_negative`,
+  `y_positive`, qui donne le cap au contact sans que la carte connaisse la
+  table), coordonnée du point de référence au contact, zone libre le long du
+  bord (bornes arrondies vers l'intérieur).
+- **Le profil d'accostage reste sur la carte** (ADR-018) : vitesse 0,12 m/s,
+  fenêtre de contact 400 ms, progression 4 mm, marge 0,2 m, budget 0,5 m,
+  plausibilité 0,18 m et 0,15 rad, les valeurs de la simulation (provisoires).
+  Seul le budget passe sur le bus, dans `motors_docking` (1 Hz et après
+  `link_ack`), pour que le HAL refuse un accostage hors de portée avant de
+  l'accepter. La carte le refuse aussi (`out_of_reach`).
+- **Même jugement que le HAL simulé** (`dock.c`, portage de
+  `recalibration.py`) : face au bord, poussée sur la distance crue plus la marge
+  avec une fenêtre de blocage courte, un blocage dans la zone, près de la
+  coordonnée et du cap est `inferred` ; ailleurs `unconfirmed` ; budget
+  parcouru `no_contact`. Seul `inferred` corrige : coordonnée normale et cap,
+  jamais la tangentielle (ADR-020), l'enveloppe élargie du décalage (ADR-022).
+- **`dock_result`** porte le verdict, la révision de la correction et les
+  résidus. La carte envoie la correction, puis `dock_result`, puis
+  `motion_status` `concluded` (nouvel état), et répète le verdict avec le statut.
+  Phases `face_wall` et `approach`.
+- **Le dernier contact est publié sur le Pi.** `MotorBoard` retient le bord de
+  chaque accostage ; la première estimation de la révision du contact porte déjà
+  `last_contact_wall`. Une révision plus récente (déclaration) l'oublie.
+- **Le contrat partagé passe en entier sur le firmware** (ADR-051), recalage
+  compris. Il tolère désormais la résolution publiée par le backend : 2 mm et
+  2e-4 rad sur le fil CAN, nulle en simulation. Le robot simulé de la carte a
+  maintenant des bords de table et une erreur d'échelle des roues folles (2 %,
+  comme le profil « stress » du HAL simulé), pour qu'il y ait une dérive à
+  corriger. `run_motion_contract` disparaît.
+
+**Vérification.** Firmware : accostage contre un bord, contact déduit avec la
+pose crue 3 cm à côté (correction, révision, résidu, enveloppe élargie de 3 cm),
+blocage hors de la zone `unconfirmed`, poussée dans le vide `no_contact`,
+accostage hors budget refusé, ordre correction → verdict → statut, verdict
+répété. Pi : face à la fausse carte, les trois verdicts, le dernier contact
+publié puis oublié par une déclaration, le refus hors budget. Sur `vcan`, le
+contrat partagé complet passe face au firmware.
+
+**Limites.** Le modèle de table de la carte simulée n'aligne pas le robot contre
+le bord : son cap vrai reste celui qu'il avait. Le catalogue ne transporte pas le
+profil complet : le Pi ne connaît que le budget. Les valeurs d'accostage sont
+celles de la simulation, à mesurer sur le robot.
+
+**Alternatives écartées.** Le Pi calcule la correction à partir d'un blocage
+rapporté : il ne voit pas les mesures, déclarerait une pose qui oublie le
+contact, et l'enveloppe serait remise à des bornes au lieu d'être élargie. Le
+bord par son nom (`west`…) : la carte devrait connaître la table. Envoyer tout le
+profil d'accostage au Pi : il n'en utilise que le budget. Le résultat dans
+`motion_status` : ses 8 octets sont pris, et la révision n'y tient pas.

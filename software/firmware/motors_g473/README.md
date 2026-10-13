@@ -3,9 +3,8 @@
 Firmware de la carte odométrie/moteurs (`electronics/Carte_Odometrie_v2`) : lecture des deux
 codeuses passives (J20/J21) et du MPU6050, estimation de pose par EKF au cap gyro (ADR-015,
 ADR-046), mouvement en trois temps avec boucle de vitesse, pilotage des deux MKS SERVO42D sur le
-bus CAN privé, diagnostic sur le bus robot. Reste à écrire : le recalage contre un bord
-(`Recalibrate`), l'enveloppe d'incertitude en repère table et le catalogue CAN Pi (Phase 4) ;
-d'ici là, les mouvements se commandent depuis la console.
+bus CAN privé, protocole Pi du catalogue CAN sur le bus robot (ADR-048, ADR-050) et recalage
+contre un bord, où la carte juge le contact et corrige sa pose (`dock.c`, ADR-053).
 
 ## Architecture
 
@@ -13,10 +12,16 @@ d'ici là, les mouvements se commandent depuis la console.
 app/main.c          câblage BSP <-> app, boucle 1 kHz, watchdog
 lib/bsp/            seul code qui touche le HAL ST (horloge, GPIO, UART, I2C, TIM, FDCAN, ADC, IWDG)
 lib/core/           logique pure C11, sans matériel, compilée à l'identique sur PC et sur cible
-tests/              GoogleTest : tests unitaires + scénarios carte complète (sim_robot)
+                    (app_link.c : le protocole Pi du catalogue CAN)
+host/               la carte sur PC : modèle du robot (model/ : sim_robot, MKS, MPU6050),
+                    partagé avec les tests, et motors_host, lib/core sur SocketCAN (ADR-051)
+tests/              GoogleTest : tests unitaires + scénarios carte complète (host/model)
 renode/             plateforme STM32G473 simulée + tests du binaire ARM réel
 tools/              génération de robot_params.h depuis robot.yaml
 ```
+
+`robot_params.h` et le codec `can_catalog.{h,c}` sont générés dans `build/*/generated/` à chaque
+compilation, jamais commités.
 
 Chaîne de commande, toutes les 20 ms : `motion.c` (rotation, translation, `goto` en trois temps,
 même loi et mêmes sémantiques que le HAL simulé) → `drive.c` (feedforward cinématique + PI sur
@@ -29,7 +34,8 @@ table est la déclaration (`pose`) composée avec l'odométrie continue (ADR-012
 `lib/core` reçoit le matériel par des interfaces (`i2c_bus_t`, trames `can_frame_t`, compteurs
 bruts) : c'est ce qui permet de tester sur PC tout ce qui n'est pas un registre. La géométrie
 (diamètre et entraxe des roues codeuses, ticks/tour) est générée depuis `robot.yaml` à la
-compilation : pas de seconde source de vérité.
+compilation, et le codec du protocole Pi depuis `galileo_can_catalog/config/catalog.yaml` : pas
+de seconde source de vérité.
 
 | Fonction | Brochage | Réglage |
 |---|---|---|
@@ -37,14 +43,17 @@ compilation : pas de seconde source de vérité.
 | ENC1 / ENC2 | TIM2 (PA0/PA1, index PA2) / TIM4 (PB6/PB7, index PB9) | quadrature x4, filtre 6 |
 | MPU6050 | I2C3 PC8/PC11, 0x68 (AD0 = PB4 bas) | ±500 °/s, ±4 g, DLPF 98 Hz, lu à 500 Hz |
 | CAN moteurs | FDCAN2 PB12/PB13 | 500 kbit/s, MKS adresses 1 (gauche) et 2 (droite) |
-| CAN robot | FDCAN3 PA8/PA15 | 500 kbit/s **provisoire** |
+| CAN robot | FDCAN3 PA8/PA15 | débit du catalogue (500 kbit/s, provisoire) |
 | Console | USART1 PA9/PA10 (J4) | 115200 8N1 |
 | VBAT | PC0 (ADC1_IN6, pont 100k/10k) | mesurée via VREFINT |
+| RNG | sur HSI48 | `boot_id` du lien Pi, tiré à chaque démarrage |
 | LED | PC13 (D5, active basse) | voir codes ci-dessous |
 
 ## Outils
 
 - CMake ≥ 3.25, Ninja, Python 3 (+ PyYAML facultatif).
+- PyYAML est **obligatoire** : le codec CAN est généré par le paquet `galileo_can_catalog` du
+  dépôt (`python3-yaml`, fourni par le devcontainer).
 - Cible : `arm-none-eabi-gcc` (Arm GNU Toolchain ou STM32CubeCLT), `STM32_Programmer_CLI`
   pour flasher (fourni par STM32CubeCLT / CubeProgrammer).
 - Tests PC : GCC ou Clang. **MSVC n'est pas supporté** (options GCC) ; sous Windows, utiliser
@@ -103,8 +112,9 @@ python3 renode/viewer.py --check --renode renode   # même boucle, sans page : g
 ```
 
 (tâches « renode: robot viewer » et « renode: closed-loop check »). La page montre la table, le
-robot réel et la pose estimée par le firmware (trame `0x7F1`), leur écart, les rpm des MKS et la
-console J4 ; un clic sur la table prépare un `goto`. On peut bloquer le robot, faire patiner la
+robot réel et la pose estimée par le firmware (trames `estimate_pose` et `correction`, décodées
+par le paquet du Pi), leur écart, les rpm des MKS et la console J4 ; un clic sur la table prépare
+un `goto`. On peut bloquer le robot, faire patiner la
 roue folle gauche, ajouter un biais ou une erreur d'échelle au gyro. Tant que la page est ouverte,
 elle envoie `alive` chaque seconde pour renouveler le lease ; fermée, le robot s'arrête.
 
@@ -118,19 +128,48 @@ Limites du modèle : moteurs sans inertie (la vitesse MKS est appliquée telle q
 glissement des roues motrices, pas d'impulsion d'index, robot rectangulaire sans obstacle autre que
 les bords.
 
+## Face au Pi : la carte sur PC, le bus robot sur `vcan`
+
+`motors_host` (Linux) fait tourner `lib/core` à 1 kHz en temps réel sur le robot simulé des
+tests de scénario, avec le bus robot sur une interface SocketCAN et la console J4 sur
+stdin/stdout. `galileo_hal_can` le pilote exactement comme la carte (ADR-051).
+
+```sh
+sudo modprobe vcan
+sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0
+cmake --preset host && cmake --build --preset host --target motors_host
+build/host/host/motors_host --channel vcan0               # --boot-id 0x1234, --rate 2.0
+```
+
+La console accepte les commandes habituelles (`status`, `stop`… ; lien ouvert, le Pi pilote) et
+`host truth`, qui donne la pose vraie du robot simulé dans son repère d'odométrie. Dans un
+conteneur, créer `vcan0` demande `--cap-add NET_ADMIN`. Le test d'intégration côté Pi,
+`galileo_hal_can/test/test_firmware_vcan.py`, lance cet exécutable (`GALILEO_MOTORS_HOST` pour
+un autre chemin, `GALILEO_VCAN` pour une autre interface) et se saute sans eux.
+
+Avec `--table x,y,theta --field longueur,largeur --footprint avant,arrière,demi-largeur`, le
+robot démarre sur une table dont les bords l'arrêtent : un recalage devient possible.
+`--caster-scale` donne aux roues folles un diamètre réel différent de `robot.yaml`, une dérive que
+le firmware ignore.
+
+Limites : robot cinématique sans inertie, que les bords arrêtent sans l'aligner, sans autre
+obstacle ; `vcan` n'a ni débit ni arbitrage ; le BSP réel n'est pas exercé (Renode l'est).
+
 ## Ce que couvrent les tests
 
 | Niveau | Quoi | Où |
 |---|---|---|
-| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (portage des tests du HAL simulé : rampes, freinage, blocage, plus court chemin), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, trames diag, ring buffer | `tests/test_*.cpp` |
+| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (portage des tests du HAL simulé : rampes, freinage, blocage, plus court chemin ; arrêt sur la cible, pas au bord de la tolérance, ADR-052), accostage (budget, jugement du contact, correction), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense) | `tests/test_*.cpp` |
 | Scénarios PC | carte complète en boucle fermée (`sim_robot`) : démarrage, self-test, conduite, perte d'un MKS, panne IMU → repli codeuses, expiration du lease, calibration refusée en mouvement… | `tests/test_app_scenarios.cpp` |
 | Mouvements PC | `goto`/`rot`/`tr` jusqu'à la pose vraie, roues motrices usées de 5 %, mur → BLOCKED en < 0,7 s, lease perdu → arrêt sans rampe, moteur perdu en route, `stop`, gyro faux de 3 % sur quatre tours de table | `tests/test_motion_scenarios.cpp` |
+| Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée, accostage contre un bord de la table (contact déduit avec correction et enveloppe élargie, `unconfirmed` hors zone, `no_contact`, refus hors budget, ordre correction → verdict → statut) | `tests/test_pi_link.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
-| Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, 60 trames diag/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression, absence de HardFault | `renode/run_renode_tests.py` (33 vérifications) |
+| Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé complet, recalage compris | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
+| Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, `boot_id` tiré par le RNG, 226 trames du catalogue/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression ; puis lien Pi ouvert, déclaration, console muette, translation sous droit de rouler et arrêt à son expiration ; absence de HardFault | `renode/run_renode_tests.py` (44 vérifications) |
 
-État au moment de l'écriture : 148 tests PC verts, ASan/UBSan propres, couverture de `lib/core`
-96,7 % des lignes (87 % des branches), 33/33 vérifications Renode et la boucle fermée du
-viewer, FLASH 75 Ko en Debug (`-Og`, 70 Ko en MinSizeRel), RAM 15 Ko. Charge CPU mesurée sous
+État au moment de l'écriture : 197 tests PC verts, ASan/UBSan propres ; mesuré avant le recalage
+(ADR-053) : couverture de `lib/core` 97,3 % des lignes (86,7 % des branches), 44/44 vérifications Renode et la boucle fermée du
+viewer, FLASH 85 Ko en Debug (`-Og`, 79 Ko en MinSizeRel), RAM 16,5 Ko. Charge CPU mesurée sous
 Renode en régime établi : environ 4 millions d'instructions par seconde, soit quelques pour cent du
 M4F à 170 MHz ; l'EKF tourne à 500 Hz, au rythme de l'IMU.
 
@@ -162,7 +201,7 @@ Commandes console :
 | `tr <m>` | translation droite, négative = marche arrière |
 | `pose <x> <y> <deg>` | déclare la pose table actuelle (refusé pendant un mouvement) |
 | `zero` | déclare la pose (0, 0, 0) |
-| `alive` | renouvelle le lease en cours, sans réponse ; ne démarre jamais rien (homme mort d'un outil) |
+| `alive` | renouvelle le lease en cours, sans réponse ; ne démarre jamais rien (homme mort d'un outil) ; ignoré lien Pi ouvert |
 | `cal` | recalibre le biais gyro (refusé si le robot bouge) |
 
 Codes LED : allumée fixe = self-test en cours ; flash 1 s = OK au repos ; 4 Hz = lease actif ;
@@ -170,10 +209,33 @@ N clignotements puis pause = premier item du self-test en échec, dans l'ordre d
 console (1 = CLOCK_HSE, 2 = VDDA, 3 = VBAT, 4 = IMU_ID, 5 = IMU_DATA, 6 = IMU_GYRO_BIAS,
 7 = ENC_LEFT, 8 = ENC_RIGHT, 9 = CAN_MOT_LOOP, 10 = CAN_SYS_LOOP, 11 = MKS_LEFT, 12 = MKS_RIGHT).
 
-Trames de diagnostic sur le bus robot (bring-up uniquement, **pas** le protocole Pi) :
-`0x7F0` heartbeat 10 Hz (mode, masque d'échecs, VBAT en 10 mV, état MKS/lease/divergence,
-température IMU, compteur) et `0x7F1` pose 50 Hz (x, y en mm, θ en mrad, gyro z en 0,01 °/s,
-int16 little-endian). Détail dans `lib/core/include/core/diag.h`.
+## Bus robot : le protocole Pi
+
+Le bus robot ne porte que les trames du [catalogue CAN](../../../docs/reference/can-catalog.md)
+(ADR-048, ADR-050), dont le sens est décrit dans `catalog.yaml`. Dès le démarrage, la carte
+émet son estimation (quatre trames à 50 Hz), sa correction (2 Hz), le statut du dernier
+mouvement et son heartbeat (10 Hz), sa santé (2 Hz), son identité et son profil (1 Hz). Pour
+suivre une carte avec un adaptateur USB-CAN :
+
+```sh
+candump can0 | ros2 run galileo_can_catalog can_catalog decode
+```
+
+Ce que le firmware ajoute au catalogue :
+
+- Un mouvement accepté ne démarre qu'au **premier `drive_grant`** de son `txn`. Sans droit de
+  rouler dans les 500 ms, il finit `stopped` / `expired`. Le droit de rouler renouvelle le même
+  lease que la console, et son expiration arrête sans rampe.
+- **Lien ouvert, le Pi seul pilote.** La console refuse `en`, `spd`, `goto`, `rot`, `tr`,
+  `pose` et `zero` (« the Pi link is open »), et ignore `alive`. `stop`, `status`,
+  `selftest` et `cal` restent disponibles ; `stop` arrête aussi le mouvement du Pi
+  (`stopped` / `revoked`). `status` affiche l'état du lien et ses compteurs.
+- **Enveloppe en repère table** (`lib/core/src/envelope.c`) : le modèle du HAL simulé
+  (échelle des codeuses, biais du gyro), plus l'échelle du gyro par radian tourné. Elle vaut
+  « n'importe où » jusqu'à la première déclaration du Pi, et à nouveau après une déclaration
+  faite à la console.
+- Seules les bornes d'erreur saturent au maximum de leur champ. Toute autre valeur hors de son
+  champ n'est **pas envoyée** et le refus est compté (`status`) ; elle n'est jamais écrêtée.
 
 ## Limites connues — à vérifier sur la carte réelle
 
@@ -194,8 +256,15 @@ int16 little-endian). Détail dans `lib/core/include/core/diag.h`.
 - **Codeuses** : affectation gauche/droite (ENC1 = gauche) et signes à confirmer en poussant
   le robot ; corriger `app_default_config` si besoin.
 - **Bus robot** : 500 kbit/s provisoire, aucun nœud pour l'acquitter tant que la Pi n'est pas
-  branchée (sans nœud, les trames diag restent en erreur d'acquittement : normal). Le self-test
+  branchée (sans nœud, les trames restent en erreur d'acquittement et la file d'émission
+  déborde : normal, compté par `status`). Le self-test
   ne teste que la boucle interne du contrôleur, pas le transceiver.
+- **Enveloppe** : constantes provisoires (`envelope_default_config` : codeuses à 1 %, biais
+  gyro 0,03 °/s, échelle gyro 0,5 %, patinage 0,2 %), à mesurer comme le reste. La borne
+  d'échelle du gyro suppose l'échelle apprise par l'EKF : avant les premiers tours, la
+  tolérance du MPU6050 (3 %) n'est pas couverte.
+- **Pi jamais branché** : le protocole est testé face à un faux Pi (PC) et à des trames
+  injectées (Renode), pas encore face à `galileo_hal_can`.
 - **Renode** est une approximation : les modèles RCC, ADC, TIM, FDCAN et MPU6050 sont écrits pour
   ce projet et ne reproduisent ni les temps de bus, ni les erreurs électriques. Le modèle I2C de
   Renode (STM32F7_I2C) affiche `Changing NBYTES when START is set` à chaque lecture de registre :

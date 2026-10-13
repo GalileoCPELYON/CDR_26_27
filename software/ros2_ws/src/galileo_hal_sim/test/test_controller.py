@@ -157,6 +157,73 @@ def test_direct_leg_reaches_goal_with_a_continuous_bounded_command() -> None:
     assert abs(normalize_angle(target.theta - pose.theta)) <= config.angle_tolerance
 
 
+def _run(controller: MotionController, pose: Pose, ticks: int) -> tuple:
+    """Integrate a unicycle with the commands at 50 Hz until the motion ends."""
+    for tick in range(1, ticks + 1):
+        step = controller.step(pose, tick * 0.02)
+        if step.state != StepState.RUNNING:
+            return step, pose
+        pose = Pose(
+            pose.x + step.command.linear * math.cos(pose.theta) * 0.02,
+            pose.y + step.command.linear * math.sin(pose.theta) * 0.02,
+            normalize_angle(pose.theta + step.command.angular * 0.02),
+        )
+    pytest.fail('the motion did not end')
+
+
+def test_a_motion_within_its_tolerance_does_not_move() -> None:
+    config = controller_config()
+    controller = MotionController(config)
+    start = Pose(1.0, 1.0, 0.0)
+    controller.start_rotate(start, config.angle_tolerance / 2.0, now=0.0)
+    assert controller.step(start, now=0.02).state == StepState.SUCCEEDED
+    controller.start_translate(start, config.dist_tolerance / 2.0, now=0.0)
+    assert controller.step(start, now=0.02).state == StepState.SUCCEEDED
+
+
+def test_motions_stop_on_their_target_not_at_the_tolerance() -> None:
+    """Braking towards the edge of the tolerance left every motion 15 mm short (ADR-052)."""
+    controller = MotionController(controller_config())
+    controller.start_translate(Pose(0.5, 1.0, 0.0), 0.5, now=0.0)
+    step, pose = _run(controller, Pose(0.5, 1.0, 0.0), 500)
+    assert step.state == StepState.SUCCEEDED
+    assert pose.x == pytest.approx(1.0, abs=0.001)
+
+    controller.start_rotate(Pose(0.5, 1.0, 0.0), 1.0, now=0.0)
+    step, pose = _run(controller, Pose(0.5, 1.0, 0.0), 500)
+    assert step.state == StepState.SUCCEEDED
+    assert pose.theta == pytest.approx(1.0, abs=0.002)
+
+    target = Pose(0.8, 1.3, -1.0)
+    controller.start_goto(Pose(0.25, 1.0, 0.0), target, now=0.0)
+    step, pose = _run(controller, Pose(0.25, 1.0, 0.0), 1000)
+    assert step.state == StepState.SUCCEEDED
+    assert math.hypot(target.x - pose.x, target.y - pose.y) <= 0.002
+    assert normalize_angle(pose.theta - target.theta) == pytest.approx(0.0, abs=0.002)
+
+
+def test_passing_the_target_within_the_tolerance_is_an_arrival() -> None:
+    config = controller_config()
+    controller = MotionController(config)
+    controller.start_rotate(Pose(1.0, 1.0, 0.0), 0.5, now=0.0)
+    assert controller.step(Pose(1.0, 1.0, 0.0), now=0.02).state == StepState.RUNNING
+    passed = Pose(1.0, 1.0, 0.5 + config.angle_tolerance / 2.0)
+    assert controller.step(passed, now=0.04).state == StepState.SUCCEEDED
+
+
+def test_a_stall_within_the_tolerance_is_an_arrival() -> None:
+    config = controller_config()
+    controller = MotionController(config)
+    controller.start_translate(Pose(0.0, 1.0, 0.0), 0.5, now=0.0)
+    assert controller.step(Pose(0.0, 1.0, 0.0), now=0.02).state == StepState.RUNNING
+    near = Pose(0.5 - config.dist_tolerance / 2.0, 1.0, 0.0)
+    for tick in range(2, 50):
+        step = controller.step(near, now=tick * 0.02)
+        if step.state != StepState.RUNNING:
+            break
+    assert step.state == StepState.SUCCEEDED
+
+
 def test_conservative_field_bounds_account_for_footprint() -> None:
     assert is_pose_within_field(Pose(0.2, 0.2, 0.0), 3.0, 2.0, 0.15)
     assert not is_pose_within_field(Pose(0.1, 0.2, 0.0), 3.0, 2.0, 0.15)

@@ -11,9 +11,6 @@ if(NOT GTest_FOUND)
     FetchContent_MakeAvailable(googletest)
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
 if(MOTORS_COVERAGE)
     target_compile_options(core PRIVATE --coverage -O0)
     target_link_options(core PUBLIC --coverage)
@@ -22,18 +19,18 @@ if(MOTORS_SANITIZE)
     set(SAN_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
     target_compile_options(core PRIVATE ${SAN_FLAGS})
     target_link_options(core PUBLIC ${SAN_FLAGS})
+    target_compile_options(board_model PRIVATE ${SAN_FLAGS})
 endif()
 
 add_executable(core_tests
-    support/fake_mpu6050.cpp
-    support/fake_mks.cpp
-    support/sim_robot.cpp
     test_app_scenarios.cpp
+    test_can_queue.cpp
     test_can_timing.cpp
     test_cli.cpp
-    test_diag.cpp
+    test_dock.cpp
     test_drive.cpp
     test_encoder.cpp
+    test_envelope.cpp
     test_i2c_timing.cpp
     test_lease.cpp
     test_mks_client.cpp
@@ -42,6 +39,7 @@ add_executable(core_tests
     test_motion_scenarios.cpp
     test_mpu6050.cpp
     test_odometry.cpp
+    test_pi_link.cpp
     test_ring.cpp
     test_robot_params.cpp
     test_selftest.cpp
@@ -49,7 +47,7 @@ add_executable(core_tests
     test_vbat.cpp
 )
 target_include_directories(core_tests PRIVATE support)
-target_link_libraries(core_tests PRIVATE core GTest::gtest_main)
+target_link_libraries(core_tests PRIVATE board_model GTest::gtest_main)
 target_compile_options(core_tests PRIVATE -Wall -Wextra -Werror)
 if(MOTORS_SANITIZE)
     target_compile_options(core_tests PRIVATE ${SAN_FLAGS})

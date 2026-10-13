@@ -32,6 +32,7 @@ from galileo_can_catalog.c_codegen import (
     HEADER_NAME,
     macro,
     member_type,
+    PREFIX,
     SOURCE_NAME,
     type_name,
     write_c,
@@ -149,8 +150,37 @@ def _harness(catalog: Catalog, samples: Dict[str, List[Dict[str, object]]]) -> s
                 '    }',
             ]
         lines += _refusals(message, variants[0])
+        lines += _limits(message, variants[0])
     lines += ['    return 0;', '}', '']
     return '\n'.join(lines)
+
+
+def _limits(message: Message, values: Dict[str, object]) -> List[str]:
+    """Return C blocks printing what the codec makes of each scaled field at its MIN and MAX."""
+    name = message.name
+    lines = []
+    for field in message.fields:
+        if field.scale is None:
+            continue
+        for end in ('min', 'max'):
+            lines += [
+                '    {', f'        {type_name(name)} msg;', '        memset(&msg, 0, sizeof msg);',
+            ]
+            for other in message.fields:
+                assignment = _literal(message, other, values[other.name])
+                lines += [f'        {line}' for line in assignment]
+            lines += [
+                f'        msg.{field.name} = {macro(name, field.name, end)};',
+                f'        uint8_t data[{macro(name, "size")}];',
+                f'        if ({PREFIX}_{name}_encode(&msg, data)) {{',
+                f'            dump("limit {name}.{field.name}.{end}", &data[{field.offset}], '
+                f'{field.size}u);',
+                '        } else {',
+                f'            printf("limit {name}.{field.name}.{end} refused\\n");',
+                '        }',
+                '    }',
+            ]
+    return lines
 
 
 def _refusals(message: Message, values: Dict[str, object]) -> List[str]:
@@ -289,6 +319,24 @@ def test_c_refuses_what_python_refuses(harness_output: List[str]) -> None:
     assert len(refusals) > 40
     accepted = [case for _, case, verdict in refusals if verdict != '1']
     assert accepted == []
+
+
+def test_c_limits_are_the_field_range(catalog: Catalog, harness_output: List[str]) -> None:
+    """A firmware saturating at a field's MIN or MAX sends that field's extreme raw value."""
+    limits = {
+        line.split()[1]: line.split()[2:] for line in harness_output if line.startswith('limit ')
+    }
+    checked = 0
+    for message in catalog.messages.values():
+        for field in message.fields:
+            if field.scale is None:
+                continue
+            for end, raw in zip(('min', 'max'), field.raw_bounds):
+                wire = raw.to_bytes(field.size, 'little', signed=field.signed)
+                assert limits[f'{message.name}.{field.name}.{end}'] == (
+                    wire.hex(' ').upper().split()), (message.name, field.name, end)
+                checked += 1
+    assert checked > 40
 
 
 def test_header_is_readable_from_cpp(catalog: Catalog, tmp_path: Path) -> None:

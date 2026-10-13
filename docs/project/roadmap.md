@@ -61,22 +61,22 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 
 ### Phase 4 — Bascule au réel
 - `software/firmware/` : firmware G473 (PID 3 temps + EKF + steppers + encodeurs + IMU).
-- **Catalogue CAN — v0 écrit** (ADR-048) : `galileo_can_catalog`, source unique
-  du protocole de la carte moteurs, codec Python et codec C généré. Reste : le
-  brancher dans le firmware à la place des trames de bring-up, y ajouter le
-  recalage, puis les cartes actionneurs et match I/O.
+- **Catalogue CAN — carte moteurs complète** (ADR-048, ADR-050, ADR-053) :
+  `galileo_can_catalog`, source unique du protocole, codec Python et codec C
+  généré à la compilation du firmware ; recalage compris. Reste : les cartes
+  actionneurs et match I/O.
 - **`galileo_hal_can` — carte moteurs écrite** (ADR-049) : backend SocketCAN
   implémentant `MotionBackend` sous le même `galileo_hal_core` (ADR-034), testé
-  contre une fausse carte qui parle le catalogue. Reste `Mechanisms` et la
-  tirette, avec les cartes G0B1, et le recalage avec ses trames.
-- **Firmware dans la simulation** (à décider par ADR) : `lib/core` de la carte
-  moteurs compilé pour le PC, avec un BSP simulé branché sur Gazebo (roues
-  motrices commandées, roues folles et gyro lus), et le bus robot exposé sur un
-  CAN virtuel (`vcan`). `galileo_hal_can` le pilote comme la vraie carte : le
-  catalogue CAN, le pont, le mouvement trois temps et l'EKF sont testés
-  ensemble avant la fabrication, et `galileo_hal_contract_tests` vérifie que le
-  firmware et `galileo_hal_sim` tiennent le même contrat. S'ajoute à
-  `galileo_hal_sim` sans le remplacer ; Renode reste le banc du binaire ARM et
+  contre une fausse carte qui parle le catalogue, recalage compris (ADR-053).
+  Reste `Mechanisms` et la tirette, avec les cartes G0B1.
+- **Firmware dans la simulation — fait pour la carte moteurs** (ADR-051) :
+  `lib/core` compilé pour le PC (`motors_host`), sur le robot cinématique des
+  tests de scénario, le bus robot sur `vcan`. `galileo_hal_can` le pilote comme
+  la vraie carte, et il tient le contrat partagé complet, recalage compris
+  (ADR-053). Reste : le lancer dans la CI, le brancher sur
+  Gazebo (roues motrices commandées, roues folles et gyro lus) quand l'inertie
+  et les contacts compteront, et un bringup qui l'utilise à la place de
+  `galileo_hal_sim`, sans le remplacer. Renode reste le banc du binaire ARM et
   du BSP réel. Actionneurs et tirette encore émulés tant que les cartes G0B1
   n'ont pas de firmware.
 - *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.

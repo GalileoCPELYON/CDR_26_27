@@ -22,15 +22,20 @@
   <xacro:property name="mass" value="0.1"/>
   <!-- HYPOTHÈSE : carton sur vinyle, non mesuré. -->
   <xacro:property name="friction" value="0.5"/>
-  <!-- Les pierres d'une pile se touchent dans la carte : 1 mm de jeu sous
-       chaque étage évite qu'elles s'interpénètrent et se repoussent au
-       démarrage ; chacune tombe d'un millimètre sur la précédente. -->
-  <xacro:property name="gap" value="0.001"/>
+  <!-- Chaque pierre est posée un demi-millimètre DANS ce qui la porte, la
+       table ou la pierre du dessous : le contact existe dès le premier pas
+       et la physique la remonte en douceur à sa cote (1,5 mm au plus en
+       haut d'une pile, rattrapés en quelques secondes). Posée au contact
+       exact, ou au-dessus, elle tombe librement pendant tout un pas de
+       20 ms (g dt² ≈ 4 mm) avant que le contact ne soit vu : une pile
+       s'enfonçait alors de 18 mm et ne remontait qu'en un quart de
+       minute, sous les ventouses comme sous la mesure des tests. -->
+  <xacro:property name="overlap" value="0.0005"/>
   <xacro:property name="sx" value="$(arg size_x)"/>
   <xacro:property name="sy" value="$(arg size_y)"/>
   <xacro:property name="sz" value="$(arg size_z)"/>
   <model name="$(arg name)">
-    <pose>$(arg x) $(arg y) ${$(arg level) * (sz + gap) + sz / 2.0} 0 0 $(arg yaw)</pose>
+    <pose>$(arg x) $(arg y) ${($(arg level) + 1) * (sz - overlap) - sz / 2.0} 0 0 $(arg yaw)</pose>
     <link name="link">
       <inertial>
         <mass>${mass}</mass>

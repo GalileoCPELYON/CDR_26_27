@@ -261,8 +261,24 @@ def run_hal_contract(
     probe: ContractProbe,
     configured_start: Mapping[str, float],
     geometry: Mapping[str, float],
+    resolution: Tuple[float, float] = (0.0, 0.0),
 ) -> RecalibrationMeasurement:
-    """Run the public contract unchanged against simulation or future CAN/HIL."""
+    """
+    Run the public contract unchanged against simulation, CAN or HIL.
+
+    ``resolution`` is the finest position and heading the backend publishes:
+    a CAN backend quantizes the pose on the wire (ADR-048), so a contact
+    correction can only be judged that finely.
+    """
+    _run_motion_contract(probe, configured_start)
+    return _run_recalibration_contract(probe, configured_start, geometry, resolution)
+
+
+def _run_motion_contract(
+    probe: ContractProbe,
+    configured_start: Mapping[str, float],
+) -> None:
+    """Run the contract up to, and without, the wall contact."""
     probe.wait_for(
         lambda: probe.pose is not None and probe.odom_frames_valid,
         10.0, 'localization and REP-105 odometry',
@@ -502,8 +518,6 @@ def run_hal_contract(
     )
     assert not nonfinite_handle.accepted
 
-    return _run_recalibration_contract(probe, configured_start, geometry)
-
 
 def _declaration(state: LocalizationState) -> InitializePose.Request:
     """Build a declaration of the current estimate, which moves nothing."""
@@ -560,6 +574,7 @@ def _run_recalibration_contract(
     probe: ContractProbe,
     configured_start: Mapping[str, float],
     geometry: Mapping[str, float],
+    resolution: Tuple[float, float],
 ) -> RecalibrationMeasurement:
     """Prove a wall contact bounds the drift it is the only cure for."""
     start_pose = probe.pose
@@ -649,9 +664,10 @@ def _run_recalibration_contract(
     )
     assert measurement.position_after <= CONTACT_SETTLING, measurement
     assert measurement.heading_after <= CONTACT_SETTLING_ANGLE, measurement
-    # A recalibration may never leave the estimate worse than it found it.
-    assert measurement.position_after <= measurement.position_before
-    assert measurement.heading_after <= measurement.heading_before
+    # A recalibration may never leave the estimate worse than it found it,
+    # as finely as the backend publishes it.
+    assert measurement.position_after <= measurement.position_before + resolution[0], measurement
+    assert measurement.heading_after <= measurement.heading_before + resolution[1], measurement
 
     _leave_the_wall(probe, configured_start)
     return measurement

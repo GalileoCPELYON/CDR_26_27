@@ -18,12 +18,12 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Dict, Optional, Tuple, Union
 
 from galileo_can_catalog import Catalog, load_catalog
 from galileo_config.body import MotionLimits
 from galileo_config.geometry import Pose
-from galileo_hal_can.board import LinkError, MotionStatus, MotorBoard, NODE
+from galileo_hal_can.board import DockResult, LinkError, MotionStatus, MotorBoard, NODE
 from galileo_hal_can.configuration import CanSettings, declare_parameters, load_settings
 from galileo_hal_can.transport import SocketCanTransport, Transport
 from galileo_hal_core.backend import (
@@ -40,7 +40,7 @@ from galileo_hal_core.backend import (
     TranslateMotion,
 )
 from galileo_hal_core.configuration import HalConfiguration
-from galileo_interfaces.action import GoToPose
+from galileo_interfaces.action import GoToPose, Recalibrate
 from galileo_interfaces.msg import MotionOutcome
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
@@ -48,10 +48,15 @@ from rclpy.node import Node
 
 # How often the board's liveness and queued faults are checked.
 SUPERVISION_PERIOD = 0.05
-PHASES = {
+# The board's phases, as the feedback of the action being served reads them.
+GOTO_PHASES = {
     'rotate_initial': GoToPose.Feedback.PHASE_ROTATE_INIT,
     'translate': GoToPose.Feedback.PHASE_TRANSLATE,
     'rotate_final': GoToPose.Feedback.PHASE_ROTATE_FINAL,
+}
+DOCK_PHASES = {
+    'face_wall': Recalibrate.Feedback.PHASE_FACE_WALL,
+    'approach': Recalibrate.Feedback.PHASE_APPROACH,
 }
 
 TransportFactory = Callable[[CanSettings, Catalog], Transport]
@@ -87,17 +92,40 @@ def outcome(status: MotionStatus) -> Outcome:
                    f'{status.cause}')
 
 
+def dock_outcome(result: DockResult) -> Outcome:
+    """Return the HAL outcome of a docking's verdict (ADR-020, ADR-022)."""
+    if result.verdict == 'inferred':
+        return Outcome(
+            MotionOutcome.CONTACT_INFERRED,
+            'sensorless wall contact inferred; uncertainty retained',
+            revision=result.revision,
+        )
+    if result.verdict == 'unconfirmed':
+        return Outcome(
+            MotionOutcome.CONTACT_UNCONFIRMED,
+            f'unconfirmed stall: normal residual {result.normal_residual:.3f} m, '
+            f'heading residual {result.heading_residual:.3f} rad; pose not corrected',
+        )
+    return Outcome(
+        MotionOutcome.NO_CONTACT,
+        'travelled the whole approach budget without touching the wall; '
+        'the table pose was left uncorrected',
+    )
+
+
 class CanRun(MotionRun):
     """One motion carried out by the board, followed through its transaction."""
 
     def __init__(
-        self, board: MotorBoard, txn: int, settings: CanSettings, start: Progress, goto: bool,
+        self, board: MotorBoard, txn: int, settings: CanSettings, start: Progress,
+        phases: Dict[str, int], docking: bool = False,
     ) -> None:
         self._board = board
         self._txn = txn
         self._settings = settings
         self._progress = start
-        self._goto = goto
+        self._phases = phases
+        self._docking = docking
         self._sent = time.monotonic()
         self._attempts = 1
 
@@ -115,11 +143,20 @@ class CanRun(MotionRun):
             self._sent = time.monotonic()
             self._attempts += 1
             return self._progress
+        if status.state == 'concluded':
+            # The verdict leaves before the status: until it is read again,
+            # the docking is still being concluded.
+            result = self._board.dock_result(self._txn)
+            if result is None:
+                return self._progress
+            return dock_outcome(result)
         if status.state != 'running':
-            return outcome(status)
+            ended = outcome(status)
+            if self._docking and ended.code == MotionOutcome.BLOCKED:
+                return Outcome(ended.code, f'could not square up to the wall: {ended.detail}')
+            return ended
         self._progress = Progress(
-            PHASES.get(status.phase, 0) if self._goto else 0,
-            status.distance_remaining, status.angle_remaining,
+            self._phases.get(status.phase, 0), status.distance_remaining, status.angle_remaining,
         )
         return self._progress
 
@@ -213,8 +250,15 @@ class CanBackend(MotionBackend):
 
     def admission_error(self, motion: Motion, estimate: Estimate) -> Optional[str]:
         """Refuse what the board cannot carry out."""
-        if isinstance(motion, RecalibrateMotion):
-            return 'Recalibrate is not in the CAN catalogue yet: the motor board cannot dock'
+        if isinstance(motion, RecalibrateMotion) and (
+            motion.contact.remaining_approach(estimate.pose) > self._board.max_approach
+        ):
+            # The board's own budget (ADR-018): a long blind push crosses
+            # ground the robot cannot see. It would refuse it too.
+            return (
+                'Recalibrate pose is beyond the docking approach budget; '
+                'navigate closer to the edge first'
+            )
         if not self._board.motors_online:
             return 'the motor board reports a drive motor offline'
         return None
@@ -222,8 +266,11 @@ class CanBackend(MotionBackend):
     def begin(self, motion: Motion, limits: MotionLimits) -> MotionRun:
         """Send the motion and its caps; the board starts it once granted."""
         txn = self._board.begin(motion, limits)
-        return CanRun(self._board, txn, self._settings, self._initial(motion),
-                      isinstance(motion, GoToMotion))
+        if isinstance(motion, RecalibrateMotion):
+            return CanRun(self._board, txn, self._settings, self._initial(motion),
+                          DOCK_PHASES, docking=True)
+        phases = GOTO_PHASES if isinstance(motion, GoToMotion) else {}
+        return CanRun(self._board, txn, self._settings, self._initial(motion), phases)
 
     def grant(self, session: str, valid_until: float, allowed: bool) -> None:
         """Renew the board's right to drive, as a duration counted from reception."""
@@ -250,6 +297,12 @@ class CanBackend(MotionBackend):
             return Progress(GoToPose.Feedback.PHASE_ROTATE_INIT, distance)
         if isinstance(motion, TranslateMotion):
             return Progress(distance_remaining=motion.distance)
+        if isinstance(motion, RecalibrateMotion):
+            estimate = self._board.estimate()
+            return Progress(
+                Recalibrate.Feedback.PHASE_FACE_WALL,
+                0.0 if estimate is None else motion.contact.remaining_approach(estimate.pose),
+            )
         return Progress()
 
     def _supervise(self) -> None:
