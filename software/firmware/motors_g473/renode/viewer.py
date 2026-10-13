@@ -40,6 +40,7 @@ DISTURBANCES = {
     "gyro_bias_dps": ("GyroBiasDps", float),
     "gyro_scale": ("GyroScale", float),
 }
+FRAME = 0.02  # s of virtual time per frame of the live view
 SNAPSHOT = re.compile(
     r"t=([-\d.]+) truth=([-\d.]+) ([-\d.]+) ([-\d.]+) "
     r"rpm=(-?\d+) (-?\d+) v=([-\d.]+) w=([-\d.]+) border=(\d)")
@@ -61,6 +62,18 @@ def robot_geometry(path):
         "OdoSeparation": robot["odometry"]["wheel_separation"],
         "TicksPerRev": robot["odometry"]["encoder_ticks_per_rev"],
     }
+
+
+def estimate(pose, correction):
+    """Table pose the firmware estimates: its correction composed with its odometry."""
+    if pose is None or correction is None:
+        return [math.nan] * 3
+    c, s = math.cos(correction["theta"]), math.sin(correction["theta"])
+    return [
+        correction["x"] + c * pose["x"] - s * pose["y"],
+        correction["y"] + s * pose["x"] + c * pose["y"],
+        math.remainder(correction["theta"] + pose["theta"], 2 * math.pi),
+    ]
 
 
 class Simulation:
@@ -114,9 +127,12 @@ class Simulation:
         with self.lock:
             while self.pending:
                 self.con.send(self.pending.pop(0))
-            self.mon.run_for(f"{seconds}")
-            snap = self.mon.cmd("sysbus.plant Snapshot")
-            est = self.estimate()
+            snap, pose, correction = self.mon.run_for_then(seconds, [
+                "sysbus.plant Snapshot",
+                self.bus.last_query("estimate_pose"),
+                self.bus.last_query("correction"),
+            ])
+        est = estimate(self.bus.decode("estimate_pose", pose), self.bus.decode("correction", correction))
         self.log = self.con.drain()  # whole console since boot
         m = SNAPSHOT.search(snap)
         if m:
@@ -128,18 +144,6 @@ class Simulation:
             self.trail_truth = (self.trail_truth + [g[1:3]])[-2000:]
             if not math.isnan(est[0]):
                 self.trail_est = (self.trail_est + [est[:2]])[-2000:]
-
-    def estimate(self):
-        """Table pose the firmware estimates: its correction composed with its odometry."""
-        pose, correction = self.bus.last("estimate_pose"), self.bus.last("correction")
-        if pose is None or correction is None:
-            return [math.nan] * 3
-        c, s = math.cos(correction["theta"]), math.sin(correction["theta"])
-        return [
-            correction["x"] + c * pose["x"] - s * pose["y"],
-            correction["y"] + s * pose["x"] + c * pose["y"],
-            math.remainder(correction["theta"] + pose["theta"], 2 * math.pi),
-        ]
 
     def snapshot(self):
         return {**self.state, "log": self.log[-6000:], "trail_truth": self.trail_truth, "trail_est": self.trail_est}
@@ -158,22 +162,23 @@ class Simulation:
 
 
 def run_loop(sim, stop):
-    """Keep virtual time on the wall clock: each frame advances the emulation
-    by the wall time elapsed since the start minus the virtual time already
-    run, between 20 ms and 200 ms. Overheads never accumulate; on a machine
-    too slow for real time the frames simply stay at 200 ms."""
+    """Keep virtual time on the wall clock: one frame of FRAME seconds each
+    time the emulation is FRAME behind the wall time elapsed since the start.
+    Every frame is the same monitor line, so Renode's command history stays as
+    it is (Monitor.run_for_then). Overheads never accumulate; on a machine too
+    slow for real time the frames follow each other and the lost seconds are
+    dropped."""
     wall0 = time.monotonic()
     virt0 = sim.state.get("t", 0.0)
     while not stop.is_set():
         behind = (time.monotonic() - wall0) - (sim.state.get("t", virt0) - virt0)
-        if behind < 0.02:
-            time.sleep(0.02 - behind)
+        if behind < FRAME:
+            time.sleep(FRAME - behind)
             continue
-        step = min(behind, 0.2)
-        sim.step(round(step, 3))
+        sim.step(FRAME)
         if behind > 1.0:
             # Too slow for real time: stop owing the lost seconds.
-            wall0 += behind - 0.2
+            wall0 += behind - FRAME
 
 
 def make_handler(sim):

@@ -87,6 +87,22 @@ class Monitor:
     def run_for(self, seconds):
         self.cmd(f'emulation RunFor "{seconds}"')
 
+    def run_for_then(self, seconds, queries):
+        """Run for seconds, then return what each query printed, all on one
+        monitor line. The monitor's shell keeps every line that differs from
+        the one before it in a history it rewrites whole to disk after each
+        command: a loop that repeats this same line leaves that history as it
+        is, where separate commands make it grow without end."""
+        line = "; ".join([f'emulation RunFor "{seconds}"', *queries])
+        self.s.sendall(line.encode() + b"\r\n")
+        # From the echo to the first prompt, one line per query, an empty
+        # result included; RunFor prints nothing.
+        lines = self._until_prompt(line).replace("\r", "").split("\n")[1:]
+        lines = lines[:next(i for i, l in enumerate(lines) if re.match(r"\([\w-]+\) ", l))]
+        if len(lines) != len(queries):
+            raise RuntimeError(f"monitor> {line}\n" + "\n".join(lines))
+        return lines
+
 
 class Console:
     def __init__(self, port):
@@ -127,11 +143,18 @@ class RobotBus:
         message = self.catalog.message(name)
         self.mon.cmd(f'sysbus.fdcan3 InjectFrame {message.identifier:#x} "{message.encode(values).hex()}"')
 
+    def last_query(self, name):
+        """The monitor command printing the last frame of this message the board sent."""
+        return f"sysbus.fdcan3 LastFrame {self.catalog.message(name).identifier:#x}"
+
+    def decode(self, name, text):
+        """What last_query printed, decoded; None if the board never sent it."""
+        text = text.strip().strip('"')
+        return self.catalog.message(name).decode(bytes.fromhex(text)) if re.fullmatch(r"(?:[0-9A-Fa-f]{2})+", text) else None
+
     def last(self, name):
         """The last frame of this message the board sent, decoded; None if none."""
-        message = self.catalog.message(name)
-        text = self.mon.cmd(f"sysbus.fdcan3 LastFrame {message.identifier:#x}").strip().strip('"')
-        return message.decode(bytes.fromhex(text)) if re.fullmatch(r"(?:[0-9A-Fa-f]{2})+", text) else None
+        return self.decode(name, self.mon.cmd(self.last_query(name)))
 
 
 class Checker:

@@ -414,7 +414,11 @@ Gazebo.
 Les acceptations Gazebo supposent une machine sans autre charge. Sur un Mac
 (OrbStack, 14 cœurs), un conteneur Renode voisin à 200 % de CPU et environ
 500 Mo/s d'écritures disque dans la même VM gelait des processus de 0,1 à
-1,3 s, une boucle Python qui ne fait que dormir comprise. Chaque gel tombe sur
+1,3 s, une boucle Python qui ne fait que dormir comprise. Ce conteneur était le
+visualiseur de la carte moteurs (`renode/viewer.py`), dont l'historique du
+moniteur Renode grossissait et se réécrivait en entier à chaque commande ;
+corrigé, il n'écrit plus sur le disque et garde environ 130 % de CPU, le coût
+de l'émulation en temps réel sous Rosetta. Chaque gel tombe sur
 un test différent, toujours avec un motif de sûreté légitime :
 « perception withheld motion » (permission de la perception expirée côté HAL,
 ou scan vu trop vieux), « safety permit expired », « odometry age 0.27 s
