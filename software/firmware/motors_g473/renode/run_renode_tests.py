@@ -216,10 +216,12 @@ def main():
 
         ck.check("RNG failed" not in text, "boot identifier drawn by the RNG")
 
-        # The catalogue's periodic frames on the robot bus, at their rates.
+        # The catalogue's periodic frames on the robot bus, at their rates;
+        # dock_result is only repeated once a docking concluded, none yet.
         catalog = load_catalog()
         bus = RobotBus(mon, catalog)
-        rate = sum(1.0 / m.period for m in catalog.messages.values() if m.sender == "board" and m.period)
+        rate = sum(1.0 / m.period for name, m in catalog.messages.items()
+                   if m.sender == "board" and m.period and name != "dock_result")
         before = mon.value("sysbus.fdcan3 TxFrames", bits=0)
         mon.run_for("1")
         after = mon.value("sysbus.fdcan3 TxFrames", bits=0)
