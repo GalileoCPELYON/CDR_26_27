@@ -14,13 +14,16 @@
 # par les roues folles (README du firmware). Des roues folles trop petites
 # sur-lisent les deux du même facteur : un gyro qui sur-lit d'autant ne laisse
 # rien à apprendre, et le cap dérive à proportion des rotations jusqu'au
-# prochain recalage. Un écart entre les deux serait appris, et l'EKF
-# corrigerait alors le gyro vers des roues folles fausses.
+# prochain recalage : un demi-tour à r % d'erreur coûte π × r % de cap. Un
+# écart entre les deux serait appris, et l'EKF corrigerait alors le gyro vers
+# des roues folles fausses. Le HAL simulé, lui, ne fait dériver le cap qu'avec
+# le temps : sur ce chemin, un robot qui vient de tourner a un cap moins juste.
 #
 # Valeurs provisoires, à recaler sur le robot réel comme le reste.
 
 # Robot étalonné : roues folles et gyro à 0,5 % près, ce que l'enveloppe du
-# firmware suppose (envelope_default_config).
+# firmware suppose (envelope_default_config). Le demi-tour qui suit le dernier
+# contact de la séquence de départ coûte donc π × 0,5 % ≈ 0,016 rad.
 calibrated:
   caster_scale: 0.995
   caster_separation_scale: 1.0
@@ -31,9 +34,10 @@ calibrated:
 # prouver qu'un recalage corrige une dérive réelle, comme odometry_stress.yaml
 # sous le HAL simulé : roues folles 2 % trop petites (distances) et entraxe
 # 0,53 % trop petit, si bien qu'elles sur-lisent les rotations de 1,5 %
-# (0,9947 / 0,98), et un gyro qui sur-lit d'autant. À 2 %, la routine de
-# waypoints recalée finit hors de sa tolérance de cap après le demi-tour de son
-# dernier tronçon ; à 1 %, celle sans recalage ne manque plus assez sa cible.
+# (0,9947 / 0,98), et un gyro qui sur-lit d'autant. Le demi-tour du dernier
+# tronçon de la routine de waypoints recalée coûte π × 1,5 % ≈ 0,046 rad, pour
+# une tolérance de 0,05 : à 2 %, elle en sort ; à 1 %, celle sans recalage ne
+# manque plus assez sa cible.
 stress:
   caster_scale: 0.98
   caster_separation_scale: 0.9947

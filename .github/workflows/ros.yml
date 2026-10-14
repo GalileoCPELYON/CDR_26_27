@@ -82,14 +82,15 @@ jobs:
           if-no-files-found: ignore
 
   simulation:
-    name: Gazebo acceptance (${{ matrix.runner }})
+    name: Gazebo acceptance (${{ matrix.runner }}, hal:=${{ matrix.hal }})
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        # Every acceptance runs on both paths below the HAL (ADR-054), each
+        # path in its own job: together they would not fit one.
+        hal: [sim, firmware]
     runs-on: ${{ matrix.runner }}
-    # Both HAL paths of the bringup: the firmware's acceptances (ADR-054)
-    # add about ten minutes to the simulated HAL's.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -109,15 +110,22 @@ jobs:
               colcon build --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
+              # The simulated HAL path also runs the package lints; the
+              # firmware path only what is labelled hal_firmware.
+              if [ "${{ matrix.hal }}" = firmware ]; then
+                select="-L hal_firmware"
+              else
+                select="-LE hal_firmware"
+              fi
               colcon test --event-handlers console_direct+ \
-                --packages-select galileo_sim_bringup
+                --packages-select galileo_sim_bringup --ctest-args $select
               colcon test-result --verbose
             '
       - name: Upload simulation reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulation-colcon-reports-${{ runner.arch }}
+          name: simulation-colcon-reports-${{ runner.arch }}-${{ matrix.hal }}
           path: |
             tested-image-id.txt
             tested-packages.tsv
