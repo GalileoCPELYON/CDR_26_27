@@ -290,12 +290,20 @@
         izz="${gripper_mass*(gripper_depth*gripper_depth+base_y*base_y)/12.0}"/>
     </inertial>
   </link>
+  <!-- Les butées de Gazebo sont posées un centimètre hors de la course
+       commandable (min..max de robot.yaml). DART ignore la consigne de
+       vitesse d'une liaison posée sur sa butée : avec la butée basse en
+       down, la plaque y tombait sous son poids avant la première consigne
+       et n'en repartait que si un choc l'en décollait. L'ascenseur ne
+       suivait alors presque jamais ses consignes. -->
+  <xacro:property name="lift_stop_margin" value="0.01"/>
   <joint name="lift_joint" type="prismatic">
     <parent link="base_link"/>
     <child link="lift"/>
     <origin xyz="${front_contact_offset-gripper_depth/2.0} 0 ${plate_centre_z-wheel_radius}" rpy="0 0 0"/>
     <axis xyz="0 0 1"/>
-    <limit lower="$(arg gripper_lift_min)" upper="$(arg gripper_lift_max)"
+    <limit lower="${$(arg gripper_lift_min)-lift_stop_margin}"
+           upper="${$(arg gripper_lift_max)+lift_stop_margin}"
            effort="50.0" velocity="$(arg gripper_lift_speed)"/>
   </joint>
 
@@ -375,9 +383,12 @@
             name="gz::sim::systems::JointPositionController">
       <joint_name>lift_joint</joint_name>
       <topic>$(arg sim_topic_prefix)/actuators/$(arg gripper_lift)</topic>
-      <!-- Suivi en vitesse, bornée par la limite de lift_joint : plus
-           stable qu'en effort, et la carte simulée rampe déjà la consigne. -->
+      <!-- Suivi en vitesse, plus stable qu'en effort, la carte simulée
+           rampant déjà la consigne ; la vitesse commandée (écart / pas) est
+           bornée à celle de l'actionneur, la limite de lift_joint. -->
       <use_velocity_commands>true</use_velocity_commands>
+      <cmd_max>$(arg gripper_lift_speed)</cmd_max>
+      <cmd_min>${-$(arg gripper_lift_speed)}</cmd_min>
     </plugin>
     <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
       <link>lift</link>
