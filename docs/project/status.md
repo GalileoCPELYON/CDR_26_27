@@ -90,11 +90,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   `galileo_sim_motors/config/sensors.yaml` (profils `calibrated` et `stress`) ;
   bus robot de datagrammes Unix (`can.channel: sim:<bus>`). Actionneurs et
   tirette restent ceux de `galileo_hal_sim`. `hal:=sim` reste le défaut, et
-  `GALILEO_SIM_HAL` rejoue une suite entière sur l'un ou l'autre chemin. En CI :
-  contrat partagé et sûreté de la simulation, routine de waypoints, séquence de
-  départ et faux contact sur le firmware (`*_firmware`), et
-  `test_firmware_slow` à la moitié du temps réel (mouvements réussis, aucun
-  défaut, arrêt seul de la carte quand le HAL meurt).
+  `GALILEO_SIM_HAL` rejoue une suite entière sur l'un ou l'autre chemin. En CI,
+  toute la suite d'acceptance sur les deux chemins, un job par chemin
+  (étiquettes `hal_sim` et `hal_firmware`), et `test_firmware_slow` à la
+  moitié du temps réel (mouvements réussis, aucun défaut, arrêt seul de la
+  carte quand le HAL meurt). La carte annonce sa fenêtre de blocage
+  (`motors_stall`), que `galileo_hal_can` expose en lecture seule
+  (`board.stall_window`).
 - HAL simulation avec logique de contrôle pure, pose REP-105, validation des
   goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
   et détection de blocage.
@@ -392,33 +394,49 @@ profil d'odométrie pessimiste, que ces acceptances utilisent toujours.
 
 ## Parité entre les deux chemins de la simulation
 
-Suite `galileo_sim_bringup` complète sur chaque chemin (OrbStack, arm64,
-14 cœurs, visualiseur Renode arrêté). La parité complète est l'étape suivante
-de la [roadmap](roadmap.md) ; voici l'écart.
+Toute la suite `galileo_sim_bringup` passe sur les deux chemins (ADR-054,
+amendement), deux passes complètes chacun dans l'image `galileo-ci` (OrbStack,
+arm64, 14 cœurs, visualiseur Renode arrêté) ; la CI la joue sur les deux, un
+job par chemin.
 
 | Acceptance | `hal:=sim` | `hal:=firmware` |
 |---|---|---|
-| `test_sim_contract` (2 couleurs) | vert | vert |
-| `test_waypoint_routine` (4 variantes) | vert | vert, marge de cap mince (0,046–0,048 rad pour 0,05) |
-| `test_start_calibration` (2 couleurs) | vert | vert depuis l'enveloppe de cap `calibrated` portée à 0,03 rad (cap réel en fin de séquence 0,014 – 0,020 rad, contre 0,001 – 0,004 sous le HAL simulé) |
-| `test_recalibration` | vert | vert |
-| `test_namespace_lease`, `test_lidar`, `test_match`, `test_strategy`, `test_wall_south`, `test_perception` | vert | vert |
-| `test_actuators` | vert | **rouge** : `TakeStack` finit ses trois mouvements, mais la rangée basse ne prend pas la pile (pierre 1 montée de −3 mm) |
-| `test_firmware_slow` | — | vert |
+| `test_sim_contract` (2 couleurs) | vert, 69 s | vert, 71 s |
+| `test_namespace_lease` | vert, 29 s | vert, 29 s |
+| `test_lidar` | vert, 11 s | vert, 11 s |
+| `test_waypoint_routine` (4 variantes) | vert, 220 s | vert, 230 s ; marge de cap mince, voir plus bas |
+| `test_start_calibration` (2 couleurs) | vert, 115 s | vert, 119 s |
+| `test_match` | vert, 135 s | vert, 137 s |
+| `test_strategy` | vert, 177 s | vert, 180 s |
+| `test_wall_south` | vert, 110 s | vert, 110 s |
+| `test_recalibration` | vert, 19 s | vert, 20 s |
+| `test_actuators` | vert, 42 s | vert, 43 s |
+| `test_perception` | vert, 18 s | vert, 18 s |
+| `test_firmware_slow` | — | vert, 27 s |
+| **Suite** | **≈ 16 min** | **≈ 17 min** |
 
-Ce que le firmware a montré : un cap qui dérive avec les rotations, comme un
-gyro réel dont l'échelle n'est connue qu'à 0,5 % près, et non avec le temps. La
-borne de cap `calibrated` de la séquence de départ (0,02 rad) ne couvrait pas
-le demi-tour du garage, et la tolérance de cap de la routine de waypoints n'est
-tenue qu'avec une erreur de rotation de 1,5 % au plus dans le profil `stress`.
-Mesures sur ce chemin :
+`test_actuators` échouait une fois sur deux sous le firmware : l'ascenseur de
+Gazebo ne suivait pas ses consignes (DART ignore la consigne de vitesse d'une
+liaison posée sur sa butée) et ne décollait que par le choc de la saisie. Les
+butées simulées sont désormais hors de la course commandable ; le défaut
+touchait aussi le HAL simulé, sans y faire échouer le test.
 
-| Grandeur | `hal:=firmware` |
-|---|---|
-| Routine **sans** recalage, à l'arrivée | 0,094 – 0,095 m, 0,069 rad |
-| Routine **avec** recalage | 0,015 – 0,017 m, 0,046 – 0,048 rad |
-| Séquence de départ depuis le coin, puis relance | 0,005 – 0,007 m, 0,014 – 0,020 rad |
-| Cap après un accostage à 0,08 rad de travers | 0,0015 rad (le robot s'aligne contre le bord) |
+Le cap diffère, et c'est le firmware qui est réaliste : il se trompe sur
+l'échelle des rotations (π × r par demi-tour, son EKF ne pouvant l'apprendre
+quand gyro et roues folles se trompent d'autant), là où le HAL simulé ne fait
+dériver le cap qu'avec le temps. Les deux bornes restent, mais au bord : la
+séquence de départ (demi-tour du garage à 0,5 % : 0,016 rad, plus le résidu du
+contact) a fini une fois à 0,031 rad pour une borne `calibrated` de 0,03, que
+l'enveloppe publiée, déjà élargie, couvrait encore ; la routine recalée
+(demi-tour du dernier tronçon à 1,5 % : 0,046 rad) finit entre 0,041 et
+0,049 rad pour 0,05. Ni l'une ni l'autre n'a échoué en quatre passes.
+
+| Grandeur | `hal:=sim` | `hal:=firmware` |
+|---|---|---|
+| Routine **sans** recalage, à l'arrivée | 0,075 – 0,101 m, 0,072 – 0,075 rad | 0,093 – 0,094 m, 0,068 – 0,070 rad |
+| Routine **avec** recalage | 0,007 – 0,013 m, 0,015 – 0,021 rad | 0,015 – 0,017 m, 0,041 – 0,049 rad |
+| Séquence de départ depuis le coin, puis relance | 0,006 – 0,008 m, 0,0001 – 0,005 rad | 0,006 – 0,007 m, 0,010 – 0,031 rad |
+| Cap après un accostage à 0,08 rad de travers | — | 0,0015 rad (le robot s'aligne contre le bord) |
 
 ## Limite externe observée : LiDAR et rendu logiciel
 

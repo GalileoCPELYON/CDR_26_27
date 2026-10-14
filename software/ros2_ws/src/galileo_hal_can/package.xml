@@ -12,6 +12,7 @@
   <depend>galileo_config</depend>
   <depend>galileo_hal_core</depend>
   <depend>galileo_interfaces</depend>
+  <depend>rcl_interfaces</depend>
   <depend>rclpy</depend>
 
   <test_depend>ament_copyright</test_depend>

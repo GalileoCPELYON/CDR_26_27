@@ -44,6 +44,7 @@ from galileo_hal_core.backend import (
 from galileo_hal_core.configuration import HalConfiguration
 from galileo_interfaces.action import GoToPose, Recalibrate
 from galileo_interfaces.msg import MotionOutcome
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 
@@ -228,6 +229,16 @@ class CanBackend(MotionBackend):
         except LinkError:
             self._transport.close()
             raise
+        # What the board itself applies, for whoever needs to know when a
+        # blocked result is due; set by the board, never by a parameter file.
+        node.declare_parameter(
+            'board.stall_window', self._board.stall_window,
+            ParameterDescriptor(
+                read_only=True,
+                description='Read from the motor board (motors_stall) when the link opened.',
+            ),
+            ignore_override=True,
+        )
         node.get_logger().info(
             f'motor board linked on {settings.channel}: boot 0x{identity.boot_id:04X}, '
             f'firmware build 0x{identity.firmware_build:08X}, '

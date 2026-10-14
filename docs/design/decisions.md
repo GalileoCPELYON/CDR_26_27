@@ -2337,7 +2337,10 @@ profil d'accostage au Pi : il n'en utilise que le budget. Le résultat dans
 > Révise ADR-008 et ADR-013 : en simulation, le HAL peut être `galileo_hal_can`
 > face au vrai firmware, et `galileo_hal_sim` n'y garde que ce qui n'a pas
 > encore de carte. Amende ADR-019 sur ce chemin : la dérive vient des capteurs
-> simulés et de l'EKF de la carte. Prolonge ADR-051.
+> simulés et de l'EKF de la carte. Prolonge ADR-051. Amendé (octobre 2026) :
+> toute la suite d'acceptance sur les deux chemins, la fenêtre de blocage
+> annoncée par la carte (`motors_stall`), l'ascenseur de Gazebo hors de ses
+> butées.
 
 **Contexte.** La loi de mouvement, l'accostage, l'estimation et l'enveloppe
 existent deux fois : en Python dans `galileo_hal_sim`, en C dans `lib/core`.
@@ -2455,9 +2458,7 @@ le profil `stress` dérive à peu près comme celui du HAL simulé ; à 2 %
 d'erreur sur les rotations, la routine de waypoints recalée sort de sa
 tolérance de cap (0,05 rad) après le demi-tour de son dernier tronçon. Les
 écarts restants entre les deux chemins sont relevés dans l'état du projet ;
-la parité est l'étape suivante. Les budgets du runner de contrat lisent encore
-la fenêtre de blocage du HAL simulé, égale aujourd'hui à celle de la carte
-(0,6 s).
+la parité est l'étape suivante (faite, voir l'amendement).
 
 **Alternatives écartées.**
 - *`vcan` pour le bus simulé* : le vrai transport du HAL, mais il faut
@@ -2483,3 +2484,56 @@ la fenêtre de blocage du HAL simulé, égale aujourd'hui à celle de la carte
   suivante, la suppression celle d'après.
 - *Garder un modèle d'erreur de `hal_sim.yaml` sur ce chemin* : il
   s'ajouterait à l'EKF au lieu de l'exercer.
+
+**Amendement (octobre 2026) : parité des deux chemins.** Toute la suite
+`galileo_sim_bringup` passe sur les deux chemins, et la CI la joue sur les deux.
+- **Chaque acceptance existe deux fois** : `test_<nom>` sous `hal:=sim`,
+  `test_<nom>_firmware` sous `hal:=firmware`, étiquetées `hal_sim` et
+  `hal_firmware` (`test_firmware_slow` compris). La CI les sépare en deux jobs
+  par architecture (`-L hal_firmware` et `-LE hal_firmware`, lints du paquet
+  avec le second) : une suite par chemin dure 16 min sous `hal:=sim` et
+  17 min sous `hal:=firmware` sur la machine de développement, build non
+  compris ; les deux, plus la construction de l'image et du workspace sur un
+  runner GitHub plus lent, ne tiendraient pas dans un job de 45 min.
+- **L'ascenseur de Gazebo suit enfin ses consignes, sur les deux chemins.**
+  `test_actuators` échouait une fois sur deux sous le firmware : la pile était
+  bien saisie, mais la plaque ne montait pas. Le `JointPositionController` de
+  `lift_joint` commande une vitesse, et DART ignore la consigne de vitesse
+  d'une liaison posée sur sa butée ; avec la butée basse en `down`, la plaque y
+  tombait sous son poids avant la première consigne et n'en repartait que si
+  un choc l'en décollait. Sous le HAL simulé, la saisie de la pile l'en
+  décollait à chaque fois ; sous le firmware, dont l'arrêt est sec et suivi
+  d'un recul de 3 mm du châssis, une fois sur deux. Aucune consigne d'ascenseur
+  antérieure à la prise
+  n'atteignait Gazebo, sur aucun chemin : le test ne le voyait pas, la mesure
+  de l'ascenseur venant de la carte actionneurs simulée. Les butées de Gazebo
+  sont désormais posées un centimètre hors de la course commandable, et la
+  vitesse commandée est bornée à celle de l'actionneur. Ni le firmware, ni la
+  séquence, ni le test ne changent.
+- **La carte annonce sa fenêtre de blocage** : trame `motors_stall` du
+  catalogue (1 Hz et juste après `link_ack`, arrondie vers le haut : c'est
+  l'échéance d'un `blocked`). `galileo_hal_can` l'attend à l'ouverture du lien,
+  comme ses autres profils, et l'expose en paramètre en lecture seule
+  `board.stall_window`, jamais réglable. Le runner de contrat demande la
+  fenêtre au HAL qui tourne : celle de la carte sous `hal_can`,
+  `safety.stall_window` sous `hal_sim` ; il ne lit plus `hal_sim.yaml` pour le
+  firmware.
+- **Le cap après une rotation est plus juste sous le HAL simulé, et c'est lui
+  qui est optimiste.** Son modèle d'erreur ne fait dériver le cap qu'avec le
+  temps (`heading_drift_rate`) ; il n'a pas d'erreur d'échelle des rotations.
+  Le firmware en a une, celle qu'il ne peut pas apprendre : son EKF n'observe
+  que l'écart entre gyro et roues folles, et les profils de `sensors.yaml` les
+  font se tromper d'autant. Un demi-tour à r d'erreur coûte π × r de cap,
+  quoi qu'ait corrigé le dernier contact. La séquence de départ finit par le
+  demi-tour du garage : π × 0,5 % ≈ 0,016 rad pour un robot étalonné, ce que
+  suppose l'enveloppe de la carte (`rotation_fraction`), d'où un cap réel de
+  0,010 à 0,031 rad sur quatre passes, contre 0,0001 à 0,005 sous le HAL
+  simulé. La borne `calibrated` de 0,03 rad reste, justifiée par ce demi-tour
+  plus le résidu du contact et la dérive en temps, mais au bord : une fin à
+  0,031 rad n'est passée que parce que l'enveloppe publiée avait déjà grandi. La routine de waypoints recalée finit aussi
+  par un demi-tour après son dernier contact : π × 1,5 % ≈ 0,046 rad sous le
+  profil `stress`, mesuré de 0,041 à 0,049 rad pour une tolérance de mission
+  de 0,05 rad : la marge est mince ; la tolérance reste celle d'une mission, et le
+  profil `stress` celui d'un robot non étalonné que la routine sans recalage
+  doit manquer d'au moins 0,07 m. Sur le robot réel, l'étalonnage des roues
+  folles et du gyro dira ce que vaut r.

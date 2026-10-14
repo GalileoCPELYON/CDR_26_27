@@ -418,6 +418,18 @@ messages:
         round: down
         description: Longest believed distance to the edge a docking starts from.
 
+  motors_stall:
+    node: motors
+    class: heartbeat
+    index: 5
+    period: 1.0
+    description: >-
+      How long a motion of the board may make no progress before it ends
+      blocked (ADR-015): when a blocked result is due at the latest. Also
+      sent right after link_ack.
+    fields:
+      - {name: window, type: u16, scale: 0.001, unit: s, round: up}
+
   motors_health:
     node: motors
     class: heartbeat

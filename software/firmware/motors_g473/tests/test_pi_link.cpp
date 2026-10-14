@@ -64,6 +64,7 @@ TEST(PiLink, EveryPeriodicFrameAtItsRate)
     EXPECT_EQ(count(r, CC_MOTORS_HEALTH_ID, from), 2);
     EXPECT_EQ(count(r, CC_MOTORS_IDENTITY_ID, from), 1);
     EXPECT_EQ(count(r, CC_MOTORS_PROFILE_ID, from), 1);
+    EXPECT_EQ(count(r, CC_MOTORS_STALL_ID, from), 1);
     EXPECT_EQ(r.app.link.tx.dropped, 0u);
     EXPECT_EQ(r.app.link.tx_refused, 0u);
     // Nothing of the bring-up diagnostics is left on the bus.
@@ -691,6 +692,23 @@ TEST(PiLink, TheDockingProfileIsTheBoards)
     EXPECT_NEAR(docking[0].max_approach, r.cfg.dock.max_approach, 1e-3);
     r.run_ms(1000);
     EXPECT_EQ(pi::sent(r, CC_MOTORS_DOCKING_ID, cc_motors_docking_decode, from).size(), 2u);
+}
+
+TEST(PiLink, TheStallWindowIsTheBoards)
+{
+    SimRobot r;
+    r.boot();
+    r.run_ms(600);
+    const size_t from = r.sys_frames.size();
+    pi::open_link(r);
+    r.run_ms(1);
+    const auto stall = pi::sent(r, CC_MOTORS_STALL_ID, cc_motors_stall_decode, from);
+    ASSERT_EQ(stall.size(), 1u) << "sent right after link_ack";
+    const float window = r.cfg.motion.stall_window_ms * 1e-3f;
+    EXPECT_GE(stall[0].window, window) << "when a blocked result is due rounds up";
+    EXPECT_NEAR(stall[0].window, window, 1e-3);
+    r.run_ms(1000);
+    EXPECT_EQ(pi::sent(r, CC_MOTORS_STALL_ID, cc_motors_stall_decode, from).size(), 2u);
 }
 
 // --- Bench console ----------------------------------------------------------------

@@ -72,14 +72,12 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - **Firmware dans la simulation — fait pour la carte moteurs** (ADR-051,
   ADR-054) : `lib/core` compilé pour le PC (`motors_host`) face au HAL sur
   `vcan`, puis hébergé dans Gazebo par `galileo_sim_motors`, au pas de la
-  simulation, sous `galileo_hal_can` inchangé (`hal:=firmware`). Le contrat
-  partagé, la routine de waypoints, la séquence de départ et le faux contact y
-  passent, comme sous le HAL simulé, qui reste le défaut. Reste, dans l'ordre :
-  1. **la parité** sur toute la suite d'acceptance Gazebo (écarts relevés dans
-     l'état) ;
-  2. **retirer de `galileo_hal_sim`** mouvement, estimation et accostage, dont
-     le firmware devient la seule implémentation ; actionneurs et tirette y
-     restent tant que les cartes G0B1 n'ont pas de firmware.
+  simulation, sous `galileo_hal_can` inchangé (`hal:=firmware`). Toute la
+  suite d'acceptance Gazebo y passe, comme sous le HAL simulé, qui reste le
+  défaut, et la CI la joue sur les deux chemins. Reste : **retirer de
+  `galileo_hal_sim`** mouvement, estimation et accostage, dont le firmware
+  devient la seule implémentation ; actionneurs et tirette y restent tant que
+  les cartes G0B1 n'ont pas de firmware.
   Renode reste le banc du binaire ARM et du BSP réel ; `motors_host` sur
   `vcan` n'est toujours pas dans la CI.
 - *Bascule* : le bringup robot lance `galileo_hal_can` sur SocketCAN, le backend que la simulation emploie déjà face au firmware → **zéro ligne changée au-dessus**.
