@@ -159,6 +159,7 @@ class MotorBoard:
         self._boot_id: Optional[int] = None
         self._profile: Optional[Profile] = None
         self._max_approach: Optional[float] = None
+        self._stall_window: Optional[float] = None
         self._restarted = False
         # Liveness
         self._heartbeat_at: Optional[float] = None
@@ -189,6 +190,7 @@ class MotorBoard:
             'motors_identity': self._on_identity,
             'motors_profile': self._on_profile,
             'motors_docking': self._on_docking,
+            'motors_stall': self._on_stall,
             'motors_heartbeat': self._on_heartbeat,
             'motors_health': self._on_health,
             'motion_status': self._on_motion_status,
@@ -259,6 +261,13 @@ class MotorBoard:
         elif max_approach != self._max_approach:
             # Every admitted docking was judged against the first one.
             self._fault('the motor board changed its docking profile while linked', True)
+
+    def _on_stall(self, values: Values, now: float) -> None:
+        window = _number(values, 'window')
+        if self._stall_window is None:
+            self._stall_window = window
+        elif window != self._stall_window:
+            self._fault('the motor board changed its stall window while linked', True)
 
     def _on_heartbeat(self, values: Values, now: float) -> None:
         boot_id = _integer(values, 'boot_id')
@@ -398,7 +407,7 @@ class MotorBoard:
         with self._changed:
             ready = self._changed.wait_for(
                 lambda: (self._identity is not None and self._profile is not None
-                         and self._max_approach is not None),
+                         and self._max_approach is not None and self._stall_window is not None),
                 max(0.0, deadline - time.monotonic()),
             )
             identity = self._identity
@@ -425,6 +434,13 @@ class MotorBoard:
         with self._lock:
             assert self._max_approach is not None, 'the link is not open'
             return self._max_approach
+
+    @property
+    def stall_window(self) -> float:
+        """Return how long a motion of the board may make no progress before it ends blocked."""
+        with self._lock:
+            assert self._stall_window is not None, 'the link is not open'
+            return self._stall_window
 
     @property
     def motors_online(self) -> bool:

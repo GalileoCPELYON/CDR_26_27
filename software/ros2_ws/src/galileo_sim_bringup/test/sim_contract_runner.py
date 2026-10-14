@@ -37,8 +37,8 @@ from simulation_probe import (
     believed_pose,
     distance_scale,
     HAL_COMMAND,
-    hal_parameter,
     SimulationProbe,
+    stall_window,
     travelled,
 )
 
@@ -193,11 +193,7 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     ).result
     assert blocked_result.outcome.code == MotionOutcome.BLOCKED
     blocked_elapsed = time.monotonic() - blocked_started
-    # The motor board's own window (motion.c) is still the simulated HAL's
-    # provisional 0.6 s; the parity step reads it from the board (ADR-054).
-    blocked_budget = (
-        hal_parameter('safety', 'stall_window') + BLOCKED_OVERHEAD_BUDGET
-    )
+    blocked_budget = stall_window(probe) + BLOCKED_OVERHEAD_BUDGET
     assert blocked_elapsed <= blocked_budget, (
         f'BLOCKED result took {blocked_elapsed:.3f}s '
         f'(limit: {blocked_budget:.3f}s)'

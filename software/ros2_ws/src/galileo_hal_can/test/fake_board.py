@@ -470,6 +470,7 @@ class FakeMotorBoard:
                    linear_acceleration=acceleration, angular_acceleration=turn,
                    distance_tolerance=distance, angle_tolerance=angle)
         self._send('motors_docking', max_approach=MAX_APPROACH)
+        self._send('motors_stall', window=STALL)
         self._send('motors_health', failures=set(), warnings={'left_encoder'}, battery=24.2,
                    imu_temperature=31.0)
 

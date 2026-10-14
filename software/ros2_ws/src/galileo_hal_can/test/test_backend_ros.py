@@ -23,7 +23,7 @@ import math
 import time
 from typing import Any, Iterator
 
-from fake_board import FakeMotorBoard, LoopbackBus
+from fake_board import FakeMotorBoard, LoopbackBus, STALL
 from galileo_can_catalog import load_catalog
 from galileo_hal_can.backend import CanBackend
 from galileo_hal_can.board import LinkError
@@ -35,6 +35,7 @@ from hal_harness import arguments, Harness, START
 import pytest
 import rclpy
 from rclpy.action import ActionClient
+from rclpy.parameter import Parameter
 
 
 class FakeBoardHarness(Harness):
@@ -75,6 +76,14 @@ def test_the_robot_starts_where_the_operator_put_it(harness: FakeBoardHarness) -
     state = harness.states[-1]
     assert (state.pose.x, state.pose.y) == pytest.approx(START[:2], abs=1e-3)
     assert state.correction_revision == 1 and state.valid
+
+
+def test_the_boards_stall_window_is_read_from_the_board(harness: FakeBoardHarness) -> None:
+    """How long a motion may stall is the board's own, readable and never set."""
+    harness.ready()
+    assert harness.hal.get_parameter('board.stall_window').value == pytest.approx(STALL, abs=1e-3)
+    changed = harness.hal.set_parameters([Parameter('board.stall_window', value=1.0)])
+    assert not changed[0].successful
 
 
 def test_a_translation_runs_on_the_board_under_its_caps(harness: FakeBoardHarness) -> None:

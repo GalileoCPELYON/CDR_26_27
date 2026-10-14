@@ -89,12 +89,13 @@ Le chargement refuse un fichier qui enfreint l'une de ces règles :
 
 | Frontière | Trames |
 |---|---|
-| démarrage du backend | `link_open` → `link_ack`, puis `motors_identity` et `motors_profile` |
+| démarrage du backend | `link_open` → `link_ack`, puis `motors_identity`, `motors_profile`, `motors_docking` et `motors_stall` |
 | `estimate()` | `estimate_pose`, `estimate_twist`, `estimate_bounds`, `estimate_sigma` (même `stamp_ms`), plus `correction` de la révision portée par `estimate_twist` |
 | `nominal_limits`, `distance_tolerance`, `angle_tolerance` | `motors_profile`, envoyé par la carte |
 | `begin(motion, limits)` | `motion_caps` puis `motion_goto`, `motion_rotate`, `motion_translate` ou `motion_dock`, même `txn` |
 | `step()` | `motion_status` du `txn` : `running` (phase, restes), puis `succeeded`, `blocked`, `stopped`, `rejected` ou `failed`, avec la cause ; un recalage finit `concluded`, son verdict dans `dock_result` |
 | `admission_error` d'un recalage | `motors_docking` : le budget d'approche de la carte |
+| paramètre `board.stall_window` de `hal_can` (lecture seule) | `motors_stall` : la fenêtre sans progrès au bout de laquelle un mouvement de la carte finit `blocked` |
 | `grant(session, valid_until, allowed)` | `drive_grant(txn, allowed, duration)` ; `allowed=false` arrête et oublie |
 | `declare_pose(pose, bounds)` | `pose_bounds` puis `pose_declare`, même `req` → `pose_declared(revision)` |
 | défauts et santé | `motors_heartbeat` (vie, `boot_id`, moteurs, IMU), `motors_health` (autotest, batterie) |

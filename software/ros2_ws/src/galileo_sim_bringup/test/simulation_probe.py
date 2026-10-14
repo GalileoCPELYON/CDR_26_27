@@ -32,9 +32,11 @@ from galileo_config.geometry import (
     Pose,
     yaw_from_quaternion,
 )
-from galileo_hal_contract_tests import ContractProbe
+from galileo_hal_contract_tests import ContractProbe, wait_goal
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
+from rcl_interfaces.msg import ParameterType
+from rcl_interfaces.srv import GetParameters
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 import yaml  # type: ignore[import-untyped]
 
@@ -195,6 +197,30 @@ def distance_scale(stress: bool = False) -> float:
             profile = yaml.safe_load(stream)['stress' if stress else 'calibrated']
         return 1.0 / float(profile['caster_scale'])
     return hal_parameter('odometry', 'distance_scale', stress=stress)
+
+
+def stall_window(probe: SimulationProbe) -> float:
+    """
+    Return how long the running HAL's motions may stall before ending blocked.
+
+    Asked of the HAL serving the contract, so that only the backend under test
+    answers: the motor board's own window, which galileo_hal_can read from it
+    (motors_stall), or the simulated HAL's configured one.
+    """
+    node, name = (
+        ('hal_can', 'board.stall_window') if FIRMWARE else ('hal_sim', 'safety.stall_window')
+    )
+    client = probe.create_client(GetParameters, f'{node}/get_parameters')
+    try:
+        assert client.wait_for_service(timeout_sec=5.0), f'{node} serves no parameters'
+        response = wait_goal(
+            probe, client.call_async(GetParameters.Request(names=[name])), timeout=5.0,
+        )
+    finally:
+        probe.destroy_client(client)
+    value = response.values[0]
+    assert value.type == ParameterType.PARAMETER_DOUBLE, f'{node} has no {name}'
+    return float(value.double_value)
 
 
 def hal_parameter(*path: str, stress: bool = False) -> float:

@@ -124,6 +124,13 @@ static void send_docking(app_t *app)
     queue(app, cc_motors_docking_encode(&m, data), CC_MOTORS_DOCKING_ID, CC_MOTORS_DOCKING_SIZE, data);
 }
 
+static void send_stall(app_t *app)
+{
+    const cc_motors_stall_t m = {.window = (float)app->cfg.motion.stall_window_ms * 1e-3f};
+    uint8_t data[CC_MOTORS_STALL_SIZE];
+    queue(app, cc_motors_stall_encode(&m, data), CC_MOTORS_STALL_ID, CC_MOTORS_STALL_SIZE, data);
+}
+
 static void send_dock_result(app_t *app)
 {
     uint8_t data[CC_DOCK_RESULT_SIZE];
@@ -295,6 +302,7 @@ static void on_link_open(app_t *app, const cc_link_open_t *m)
         send_identity(app);
         send_profile(app);
         send_docking(app);
+        send_stall(app);
         app_out(app, "pi link open\r\n");
     } else {
         app_out(app, "pi link refused: catalogue %08lX, board %08lX\r\n", (unsigned long)m->fingerprint,
@@ -659,6 +667,7 @@ void app_link_tick(app_t *app)
         send_identity(app);
         send_profile(app);
         send_docking(app);
+        send_stall(app);
     }
     if (app->io.sys_bus != NULL) {
         (void)can_queue_flush(&l->tx, app->io.sys_bus);
