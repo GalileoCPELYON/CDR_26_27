@@ -143,6 +143,9 @@ public:
   virtual OperationPtr start_rotation(double angle) = 0;
   // Reach `approach`, dock `wall`, and keep the contact only if believable.
   virtual OperationPtr start_recalibration(const Pose & approach, int wall) = 0;
+  // The same against the nearest edge that can be docked, navigation's
+  // choice (ADR-055); refused if none can, or while carrying.
+  virtual OperationPtr start_nearest_recalibration() = 0;
   // Actuators may run alongside motion; a conflicting command is refused.
   virtual const ActuatorTable & actuators() const = 0;
   virtual OperationPtr start_actuator(

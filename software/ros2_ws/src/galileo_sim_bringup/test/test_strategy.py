@@ -135,8 +135,8 @@ def run_strategy() -> None:
             'the offered strategies',
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
-            ('BuildWall', ['place']), ('GoAndBack', ['place']), ('TakeStack', ['place']),
-            ('WallRecalibration', ['place']),
+            ('BuildWall', ['place']), ('GoAndBack', ['place']), ('Recalibration', []),
+            ('TakeStack', ['place']), ('WallRecalibration', ['place']),
         ]
         # ADR-031: a sequence plays alone while preparing, with the match colour.
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')

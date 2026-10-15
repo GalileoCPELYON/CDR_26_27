@@ -49,6 +49,7 @@ set(action_files
   "action/NavigateTo.action"
   "action/NavigateTranslate.action"
   "action/NavigateRotate.action"
+  "action/ApproachWall.action"
   "action/CalibrateStart.action"
   "action/RecalibrateAt.action"
   "action/RunSequence.action"

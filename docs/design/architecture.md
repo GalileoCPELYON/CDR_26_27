@@ -241,7 +241,9 @@ tourner `HalNode` face à une fausse carte qui parle le catalogue. Pas encore de
 Expose `/navigation/navigate_to`, lit la pose table cohérente dans `localization/state` et
 envoie une ligne droite vers la cible en un seul `GoToPose`, sans arrêt intermédiaire,
 quand elle reste à l'écart des pierres crues sur la table (`game/state`) ; sinon il les
-contourne par un graphe de visibilité, ou répond `NO_ROUTE` (ADR-041, ADR-042). Il ne
+contourne par un graphe de visibilité, ou répond `NO_ROUTE` (ADR-041, ADR-042).
+`/navigation/approach_wall` amène le robot face au bord accostable de plus court trajet,
+sur les mêmes obstacles, et dit lequel (ADR-055). Il ne
 connaît aucun topic `/sim/*`, ne choisit pas quand recalibrer et propage le
 `MotionOutcome` du HAL. Une annulation ou un timeout de waypoint annule puis
 réconcilie le goal HAL avant de libérer la route. Si le transport manque, la
@@ -264,7 +266,9 @@ table, rejoint chaque pose d'approche par `NavigateTo`, accoste par `Recalibrate
 la correction obtenue contre l'enveloppe publiée juste avant, puis rejoint la
 pose de départ. Elle n'estime rien : le HAL reste propriétaire de la pose. Elle
 prend une lease pour ses propres mouvements HAL et la rend avant chaque route,
-que la navigation possède.
+que la navigation possède. `/localization/recalibrate` recale en match
+(ADR-032) depuis un lieu donné, ou contre le bord que la navigation choisit
+(ADR-055), et juge le contact de la même façon.
 
 ### `galileo_hmi`
 

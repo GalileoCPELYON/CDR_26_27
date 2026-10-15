@@ -79,7 +79,7 @@ class TestNamespaceAndLease(unittest.TestCase):
                 probe, probe.translate.send_goal_async(intruder),
             ).accepted
             result = wait_goal(probe, handle.get_result_async(), timeout=3.0).result
-            assert result.outcome.code == MotionOutcome.AUTHORITY_LOST
+            assert result.outcome.code == MotionOutcome.AUTHORITY_LOST, result.outcome
             # Drain the command subscription after the terminal result; delivery
             # on another DDS topic need not precede delivery of the action result.
             probe.wait_for(

@@ -28,7 +28,9 @@ compilation, jamais commités.
 
 Chaîne de commande, toutes les 20 ms : `motion.c` (rotation, translation, `goto` en trois temps,
 même loi et mêmes sémantiques que le HAL simulé) → `drive.c` (feedforward cinématique + PI sur
-v mesurée par les codeuses et ω mesurée par le gyro) → vitesses des SERVO42D. Estimation, à
+v mesurée par les codeuses et ω mesurée par le gyro, comparées à la consigne de la période
+qu'elles mesurent : une rampe n'est pas une erreur de gain, et le PI ne porte pas le robot
+au-delà des plafonds en fin d'accélération) → vitesses des SERVO42D. Estimation, à
 1 kHz : `odometry.c`, EKF à 8 états `[x, y, θ, biais gyro, échelle gyro, échelle codeuses,
 écart gauche/droite, entraxe codeuses]`. Le gyro donne le cap ; les codeuses ne corrigent que
 les erreurs du gyro (à l'arrêt, puis par fenêtres de 200 ms avec rejet χ² du patinage). La pose

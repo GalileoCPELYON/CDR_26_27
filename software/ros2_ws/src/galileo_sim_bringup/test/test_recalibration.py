@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Gazebo acceptance of a mid-game recalibration stopped short of its wall."""
+"""Gazebo acceptance of mid-game recalibrations: the robot's own edge, then one stopped short."""
 
 import os
 from pathlib import Path
@@ -77,7 +77,36 @@ def _spawn_mast() -> None:
     )
 
 
-def run_false_contact() -> None:
+def dock_the_nearest_edge(probe: SimulationProbe, recalibrate: ActionClient) -> None:
+    """From the yellow start, the robot chooses the west edge, a few cm away (ADR-055)."""
+    docked: list[int] = []
+
+    def feedback(message: RecalibrateAt.Impl.FeedbackMessage) -> None:
+        if message.feedback.step == RecalibrateAt.Feedback.STEP_DOCK:
+            docked.append(message.feedback.wall)
+
+    goal = RecalibrateAt.Goal()
+    goal.mode = RecalibrateAt.Goal.MODE_NEAREST_WALL
+    handle = wait_goal(
+        probe, recalibrate.send_goal_async(goal, feedback_callback=feedback), timeout=5.0)
+    assert handle.accepted
+    result = wait_goal(probe, handle.get_result_async(), timeout=60.0).result
+    assert result.outcome.code == MotionOutcome.SUCCEEDED, (
+        result.outcome.code, result.outcome.detail)
+    assert docked == [int(Wall.WEST)], docked
+    probe.wait_for(
+        lambda: probe.localization is not None
+        and probe.localization.correction_revision >= result.correction_revision,
+        5.0, 'the corrected estimate',
+    )
+    state = probe.localization
+    assert state is not None and state.valid
+    believed, truth = believed_pose(probe), true_pose(probe)
+    error = abs(believed.x - truth.x)
+    assert error <= state.error_bound_x + 0.01, (error, state.error_bound_x)
+
+
+def run_recalibrations() -> None:
     config = load_project_config(*installed_config_paths())
     rclpy.init()
     probe = SimulationProbe(config.field.start_pose('yellow'))
@@ -88,8 +117,10 @@ def run_false_contact() -> None:
             lambda: probe.localization is not None and probe.true_pose is not None,
             10.0, 'the estimate and the truth',
         )
+        dock_the_nearest_edge(probe, recalibrate)
         _spawn_mast()
         goal = RecalibrateAt.Goal()
+        goal.mode = RecalibrateAt.Goal.MODE_AT_PLACE
         goal.approach.x, goal.approach.y, goal.approach.theta = APPROACH
         goal.wall = int(Wall.WEST)
         handle = wait_goal(probe, recalibrate.send_goal_async(goal), timeout=5.0)
@@ -119,7 +150,7 @@ def run_false_contact() -> None:
 
 
 class TestRecalibration(unittest.TestCase):
-    """Dock west mid-game with a post in the way."""
+    """Dock the edge the robot chooses, then west with a post in the way."""
 
-    def test_a_false_contact_is_undone(self) -> None:
-        run_false_contact()
+    def test_the_nearest_edge_then_a_false_contact_undone(self) -> None:
+        run_recalibrations()

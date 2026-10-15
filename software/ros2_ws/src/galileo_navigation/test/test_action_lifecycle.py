@@ -24,6 +24,7 @@ from typing import Any, Coroutine, Optional
 
 from action_msgs.msg import GoalStatus
 from galileo_config.body import Footprint, rectangle
+from galileo_config.docking import DockingTable
 from galileo_config.field_map import Rectangle
 from galileo_config.geometry import Pose
 from galileo_config.walls import Wall
@@ -54,7 +55,13 @@ def _node(**members: Any) -> Any:
         '_obstacles': [], '_passing': PASSING, '_footprint': CHASSIS, **members})
     node._await = lambda *args: Navigation._await(node, *args)
     node._final_turn_problem = lambda *args: Navigation._final_turn_problem(node, *args)
+    node._follow = lambda *args: Navigation._follow(node, *args)
     return node
+
+
+def _goal(target: Pose) -> Any:
+    """Stand in for a route goal handle, its feedback dropped."""
+    return SimpleNamespace(publish_feedback=lambda _: None, request=SimpleNamespace(target=target))
 
 
 def test_missing_response_has_a_hard_deadline() -> None:
@@ -172,7 +179,7 @@ def test_failed_wall_departure_never_sends_a_waypoint() -> None:
     state = LocalizationState()
     state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.125, -1.5707963267948966
     state.last_contact_wall = int(Wall.SOUTH)
-    goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.2, 0.6, 0.0)))
+    goal = _goal(Pose(1.2, 0.6, 0.0))
     sent = []
 
     async def depart(*_: Any) -> tuple[int, str]:
@@ -228,12 +235,11 @@ def test_successful_wall_departure_replans_from_observed_pose() -> None:
         _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
         _drive_departure=depart,
         _await_departure_pose=lambda *args: Navigation._await_departure_pose(node, *args),
-        _publish_feedback=lambda *_: None,
         _drive_waypoint=drive,
         get_logger=lambda: SimpleNamespace(info=lambda _: None),
     )
     node._clear_wall = lambda *args: Navigation._clear_wall(node, *args)
-    goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.0, 1.4, 0.0)))
+    goal = _goal(Pose(1.0, 1.4, 0.0))
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
 
     code, _ = _run(Navigation._drive_route(node, goal, tx))
@@ -387,10 +393,10 @@ def test_a_route_without_a_clear_path_moves_nothing() -> None:
         _field_length=3.0, _field_width=2.0, _obstacles=[STONES],
         _footprint_radius=0.1665, _route_config=RouteConfig(0.05, 0.25),
         _clear_wall=lambda *_: _returns((Pose(1.0, 0.9, 0.0), None)),
-        _publish_feedback=lambda *_: None, _drive_waypoint=drive,
+        _drive_waypoint=drive,
         get_logger=lambda: SimpleNamespace(info=lambda _: None),
     )
-    goal = SimpleNamespace(request=SimpleNamespace(target=Pose(1.4, 0.9, 0.0)))
+    goal = _goal(Pose(1.4, 0.9, 0.0))
     code, detail = _run(Navigation._drive_route(
         node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0)))
     assert code == MotionOutcome.NO_ROUTE and 'from stones' in detail
@@ -571,3 +577,65 @@ def test_a_held_stack_widens_the_room_routes_keep() -> None:
     # An unset load is never read as a body.
     Navigation._on_load(node, _load(LoadState.UNKNOWN, 0.125))
     assert node._footprint_radius == pytest.approx(math.hypot(0.245, 0.16))
+
+
+def _wall_node(
+    state: LocalizationState, load: int, obstacles: list[Any],
+) -> tuple[Any, list[Pose]]:
+    """Build a node that approaches a wall from ``state``, recording its waypoints."""
+    sent: list[Pose] = []
+
+    async def drive(_goal: Any, waypoint: Pose, _tx: RouteTransaction) -> tuple[int, str]:
+        sent.append(waypoint)
+        return MotionOutcome.SUCCEEDED, 'ok'
+
+    here = Pose(state.pose.x, state.pose.y, state.pose.theta)
+    node = _node(
+        _tick=lambda *_: None, _snapshot=lambda: state,
+        _load=SimpleNamespace(state=load), _obstacles=obstacles,
+        _field_length=3.0, _field_width=2.0, _footprint_radius=CHASSIS.radius,
+        _docking=DockingTable(3.0, 2.0, 0.125, {wall: (0.2, 1.8 if wall in (
+            Wall.EAST, Wall.WEST) else 2.8) for wall in Wall}),
+        _clear_wall=lambda *_: _returns((here, None)), _drive_waypoint=drive,
+        get_logger=lambda: SimpleNamespace(info=lambda _: None),
+    )
+    return node, sent
+
+
+def _located(x: float, y: float, bound: float = 0.0) -> LocalizationState:
+    state = LocalizationState()
+    state.pose.x, state.pose.y = x, y
+    state.error_bound_x = state.error_bound_y = bound
+    return state
+
+
+def test_a_wall_approach_faces_the_nearest_edge_and_says_which() -> None:
+    feedback: list[Any] = []
+    node, sent = _wall_node(_located(1.5, 0.45, 0.02), LoadState.EMPTY, [])
+    goal = SimpleNamespace(publish_feedback=feedback.append)
+    code, _, choice = _run(Navigation._drive_wall_approach(
+        node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0)))
+    assert code == MotionOutcome.SUCCEEDED and choice is not None
+    assert choice.wall is Wall.SOUTH
+    # Turning room and the envelope from the edge, straight below the robot.
+    assert sent[-1] == pytest.approx(Pose(1.5, CHASSIS.radius + 0.02, -math.pi / 2.0))
+    assert feedback and all(message.wall == int(Wall.SOUTH) for message in feedback)
+
+
+def test_no_wall_is_approached_while_carrying() -> None:
+    node, sent = _wall_node(_located(1.5, 0.45), LoadState.CARRYING, [])
+    code, detail, choice = _run(Navigation._drive_wall_approach(
+        node, _goal(Pose(0., 0., 0.)), RouteTransaction('session', 0, time.monotonic() + 1.0)))
+    assert code == MotionOutcome.NO_ROUTE and 'hold stones' in detail
+    assert choice is None and not sent
+
+
+def test_without_a_dockable_edge_nothing_moves() -> None:
+    # A ring of stones around the robot: every edge lies beyond it.
+    ring = [Rectangle((1.5, 1.0 + dy), (1.2, 0.05), 0.0) for dy in (-0.4, 0.4)] + [
+        Rectangle((1.5 + dx, 1.0), (0.05, 0.85), 0.0) for dx in (-0.6, 0.6)]
+    node, sent = _wall_node(_located(1.5, 1.0), LoadState.EMPTY, ring)
+    code, detail, choice = _run(Navigation._drive_wall_approach(
+        node, _goal(Pose(0., 0., 0.)), RouteTransaction('session', 0, time.monotonic() + 1.0)))
+    assert code == MotionOutcome.NO_ROUTE and detail.startswith('no dockable edge')
+    assert choice is None and not sent

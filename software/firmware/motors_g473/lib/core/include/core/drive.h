@@ -37,6 +37,8 @@ typedef struct {
     drive_config_t cfg;
     float i_v;
     float i_w;
+    float last_v;                /* command of the period just measured */
+    float last_w;
 } drive_t;
 
 drive_config_t drive_default_config(float wheel_radius_m, float wheel_separation_m);

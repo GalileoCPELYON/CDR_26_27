@@ -48,6 +48,8 @@ RESERVED = frozenset({
 # Docking and backing off a wall, on top of reaching the approach: an
 # allowance, since the contact distance is not known in advance.
 RECALIBRATION_ALLOWANCE = 3.0
+# A recalibration that names no place docks the nearest edge it can (ADR-055).
+NEAREST_WALL = ''
 
 
 class Kind(Enum):
@@ -266,6 +268,8 @@ def parse_sequences(text: str, file: str = '') -> List[Sequence]:
 
 def _leaf(action: Action) -> str:
     kind = action.kind
+    if kind is Kind.RECALIBRATE and action.target == NEAREST_WALL:
+        return f'<{kind.value}/>'
     if kind in (Kind.GO, Kind.RECALIBRATE):
         attributes = f'target="{html.escape(action.target)}"'
     elif kind in STONE_ROLES:
@@ -361,6 +365,8 @@ def sequence_problems(
         found.append(f'{where} : aucune action')
     for index, action in enumerate(sequence.actions, start=1):
         step = f'{where}, action {index}'
+        if action.kind is Kind.RECALIBRATE and action.target == NEAREST_WALL:
+            continue
         if action.kind in PLACED:
             parameter = action.parameter
             if parameter and parameter not in sequence.parameters:
@@ -438,9 +444,15 @@ def bind(actions: List[Action], given: Mapping[str, str]) -> List[Action]:
     ]
 
 
+def _drives_to_place(action: Action) -> bool:
+    """Return whether ``action`` drives to a place it names."""
+    return action.kind is Kind.GO or (
+        action.kind is Kind.RECALIBRATE and action.target != NEAREST_WALL)
+
+
 def route(actions: List[Action]) -> List[str]:
     """Places the actions drive to, in order."""
-    return [action.target for action in actions if action.kind in (Kind.GO, Kind.RECALIBRATE)]
+    return [action.target for action in actions if _drives_to_place(action)]
 
 
 def carried(
@@ -457,7 +469,7 @@ def carried(
             value = pumps[action.actuator].positions.get(action.position)
             if value is not None:
                 (on.add if value > 0.0 else on.discard)(action.actuator)
-        elif action.kind in (Kind.GO, Kind.RECALIBRATE):
+        elif _drives_to_place(action):
             found.append(bool(on))
     return found
 
@@ -488,6 +500,14 @@ def _perform(
         return 0.0
     # A pump on may hold a stone: slower, and wider to turn (ADR-047).
     motion = motion.under(robot.actuators)
+    if action.kind is Kind.RECALIBRATE and action.target == NEAREST_WALL:
+        # Where navigation would dock among the initial stones; the match
+        # may choose otherwise, with stones moved.
+        dock = motion.roads.nearest_dock(here) if motion.roads is not None else None
+        if dock is None:
+            return RECALIBRATION_ALLOWANCE
+        robot.pose = dock
+        return leg_duration(here, dock, motion) + RECALIBRATION_ALLOWANCE
     if action.kind in (Kind.GO, Kind.RECALIBRATE):
         target = places.get(action.target)
         if target is None:
@@ -551,6 +571,8 @@ def describe(action: Action) -> str:
     if kind is Kind.ROTATE:
         return f'Tourner de {math.degrees(action.value):+.0f}°'
     if kind is Kind.RECALIBRATE:
+        if action.target == NEAREST_WALL:
+            return 'Se recaler contre le mur le plus proche'
         return f'Se recaler depuis {action.target}'
     if kind is Kind.FLAG:
         return f'{"Lever" if action.raised else "Baisser"} le drapeau {action.flag}'

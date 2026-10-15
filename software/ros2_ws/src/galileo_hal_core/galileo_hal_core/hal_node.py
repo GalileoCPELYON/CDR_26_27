@@ -105,6 +105,9 @@ class HalNode(Node):
         # Latched by a backend fault no acknowledgement may clear, such as a
         # measurement clock that went backwards: only a restart recovers.
         self._source_reset = False
+        # Why the last right to drive would run out, when not merely for want
+        # of renewal: the drive stops on its own at that instant (ADR-022).
+        self._grant_bound: Optional[Outcome] = None
         self._state_lock = threading.Lock()
         self._publication_lock = threading.Lock()
         self._action_lock = threading.Lock()
@@ -660,13 +663,25 @@ class HalNode(Node):
             step = run.step()
             if isinstance(step, Outcome):
                 self._stop()
-                return step
+                return self._expiry_cause(step)
             self._grant(moving=True)
             if now - last_feedback >= self._config.feedback_period:
                 feedback(step)
                 last_feedback = now
             await self._sleep(self._config.control_period)
         return Outcome(MotionOutcome.INTERNAL_ERROR, 'ROS context stopped')
+
+    def _expiry_cause(self, outcome: Outcome) -> Outcome:
+        """Name the bound that ended a right to drive the drive saw run out."""
+        # The drive stops on its own once its right runs out, a little before
+        # the HAL's deadline, and may say so before the HAL sees that deadline
+        # pass. A right the HAL bounded by the lease, a permit or the action
+        # deadline ran out for that reason, not for a silent link.
+        with self._state_lock:
+            bound = self._grant_bound
+        if outcome.code == MotionOutcome.TRANSPORT_LOST and bound is not None:
+            return bound
+        return outcome
 
     @staticmethod
     def _load_changed() -> Outcome:
@@ -710,11 +725,19 @@ class HalNode(Node):
                 or (self._motion.reserved
                     and self._motion.interrupted(self._authority.generation))
             )
-            valid_until = min(
-                now + self._config.command_timeout,
-                self._authority.deadline(now),
-                self._motion.deadline,
+            valid_until, bound = min(
+                (now + self._config.command_timeout, None),
+                (self._authority.deadline(now), Outcome(
+                    MotionOutcome.AUTHORITY_LOST,
+                    'motion ownership or a safety permit expired',
+                )),
+                (self._motion.deadline, Outcome(
+                    MotionOutcome.TIMEOUT, 'total monotonic action deadline exceeded',
+                )),
+                key=lambda candidate: candidate[0],
             )
+            if not inhibited:
+                self._grant_bound = bound
             self._backend.grant(self._authority.session, valid_until, not inhibited)
 
     def _stop(self) -> None:
@@ -750,12 +773,19 @@ class HalNode(Node):
                 return response
             duration -= age
         with self._state_lock:
+            now = time.monotonic()
+            before = self._authority.causes(now)
             response.accepted, response.detail = self._authority.set_permit(
                 request.session_id, request.source, int(request.sequence),
-                bool(request.allowed), duration, time.monotonic(),
+                bool(request.allowed), duration, now,
             )
+            changed = self._authority.causes(now) != before
         if response.accepted and not request.allowed:
             self._stop()
+        if changed:
+            # The actuators and the match read the permission from this
+            # status: a withdrawal or a grant must not wait for the next period.
+            self._publish_health()
         return response
 
     async def _on_initialize_pose(self, request: Any, response: Any) -> Any:

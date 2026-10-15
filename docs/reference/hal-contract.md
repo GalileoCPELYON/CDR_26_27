@@ -75,6 +75,9 @@ autre perte d'autorité, `AUTHORITY_LOST`. Un actionneur n'est pas retenu par
 la seule perception. `HalStatus.inhibit_causes` expose les sources bloquantes ;
 `motion_permitted` combine celles-ci, les défauts et l'e-stop. Ce champ n'est pas
 une garantie de disponibilité : l'admission vérifie aussi la pose et la propriété.
+Un accord ou un retrait qui change les sources bloquantes publie `hal/status`
+aussitôt, sans attendre la période : les actionneurs et le match y lisent la
+permission.
 
 ## Accostage sans capteur de contact
 
@@ -323,7 +326,7 @@ et `Mechanisms` (carte actionneurs), définis dans
 | `estimate()` | Pose locale continue, correction `map -> odom`, révision, enveloppe, dernier contact, datés à la mesure et cohérents entre eux |
 | `nominal_limits` | Profil propre de la carte (vitesses, accélérations), que le cœur ne peut qu'abaisser |
 | `begin(motion, limits)` puis `step()` | Un mouvement à la fois, sous `limits` freinage compris, avancé à chaque période jusqu'à son `MotionOutcome` ; une correction retournée n'est répondue qu'une fois publiée |
-| `grant(session, valid_until, allowed)` | Droit de rouler jusqu'à une échéance monotone, que la carte applique seule ; `allowed=false` arrête tout de suite |
+| `grant(session, valid_until, allowed)` | Droit de rouler jusqu'à une échéance monotone, que la carte applique seule ; `allowed=false` arrête tout de suite. Une carte arrêtée faute de droit répond `TRANSPORT_LOST` ; le cœur le lit `AUTHORITY_LOST` ou `TIMEOUT` quand c'est la lease, une permission ou le budget de l'action qui bornait ce droit, puisque la carte s'arrête un peu avant que le cœur ne voie l'échéance passer |
 | `declare_pose(pose, bounds)` | Correction réécrite, enveloppe déclarée, contact oublié, révision incrémentée |
 | `admission_error(motion, estimate)` | Limites propres à la carte, par exemple la portée d'accostage |
 | `Mechanisms.command` / `measure` | Cible d'un actionneur, position mesurée en boucle fermée |
