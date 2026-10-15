@@ -10,8 +10,12 @@
   free: it borders the corner of the start sequence, 75 mm from its south
   staging. The flag `stack_held` takes a stack only with empty hands; one
   that could not be set down goes to the next wall. The tour plays while
-  more than 15 s remain, a step that fails being skipped; then back to
-  "start" (E.3: the robot ends stopped inside the throne room).
+  more than 15 s remain, a step that fails being skipped; then the lift
+  rises and the robot goes back to "start" (E.3: it ends stopped inside the
+  throne room). The time limit can stop a take or a build with the plate
+  down and the rows still sucking a stack that stands on the table: turning
+  would then drag it and end blocked, so the lift first raises the plate,
+  and the stack with it, carried home.
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -81,6 +85,9 @@
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>
       </Fallback>
+      <ForceSuccess>
+        <MoveActuator actuator="lift" position="carry"/>
+      </ForceSuccess>
       <RetryUntilSuccessful num_attempts="3">
         <NavigateTo target="start"/>
       </RetryUntilSuccessful>

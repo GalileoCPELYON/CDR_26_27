@@ -1708,6 +1708,10 @@ carrière centrale sud. Le mur nord part de la carrière extérieure nord s'il
 reste 40 s. Le mur sud reste libre : il borde le coin de la séquence de départ,
 à 75 mm de son accostage sud. Construit, il empêcherait de la rejouer tant que
 la table crue n'est pas remise à zéro. Le retour à la salle du trône est gardé.
+Il commence par lever l'ascenseur : la marge de temps peut couper une prise ou
+une pose plaque en bas, rangées encore aspirantes sur une pile posée sur la
+table ; pivoter la traînerait et finirait bloqué. Levée, la pile rentre
+portée, la table crue la compte tenue ; mains vides, lever ne change rien.
 
 **Simulation.** La carte actionneurs simulée publie où en est chaque mécanisme
 sur `sim/actuators/<nom>`, ponté vers Gazebo. `lift_joint` suit sa position

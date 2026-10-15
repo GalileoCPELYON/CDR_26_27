@@ -229,7 +229,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   sur une zone de mur (`BuildWall`) : mur diagonal sud, mur avant (carrière
   intérieure sud réessayée si bloquée, sinon centrale sud), mur nord s'il
   reste 40 s. Drapeau `stack_held` pour ne prendre une pile que les mains
-  vides. Retour dans la salle du trône, marge de 20 s. Aucun point n'est
+  vides. Retour dans la salle du trône, marge de 15 s, ascenseur levé
+  d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
+  la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation

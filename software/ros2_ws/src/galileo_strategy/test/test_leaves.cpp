@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -1075,6 +1076,85 @@ TEST(MoveActuator, EachLeafKeepsItsOwnResultAndCancellation)
   first.haltTree();
   EXPECT_EQ(original->reason, Failure::kStopped);
   EXPECT_EQ(robot.actuator_operations.at("arm")->state, MotionStatus::kSucceeded);
+}
+
+// The places of the walls theme its match tree names (points.yaml), each
+// serving its element; the poses do not matter to the tree.
+PointTable walls_points()
+{
+  const std::vector<std::string> names{
+    "start", "quarry_south_outer", "wall_south_diagonal", "quarry_south_inner",
+    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north"};
+  std::map<Side, std::vector<std::string>> elements;
+  std::vector<std::string> roles;
+  for (const auto & name : names) {
+    const bool quarry = name.rfind("quarry_", 0) == 0;
+    const bool wall = name.rfind("wall_", 0) == 0;
+    elements[Side::kYellow].push_back(quarry ? name : wall ? "yellow_" + name : "");
+    elements[Side::kBlue].push_back(quarry ? name : wall ? "blue_" + name : "");
+    roles.push_back(quarry ? "quarry" : wall ? "wall" : "");
+  }
+  std::vector<Pose> yellow, blue;
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    yellow.push_back({0.25 + 0.1 * static_cast<double>(i), 1.0, 0.0});
+    blue.push_back({2.75 - 0.1 * static_cast<double>(i), 1.0, 3.14});
+  }
+  return PointTable(names, {{Side::kYellow, yellow}, {Side::kBlue, blue}}, {}, elements, roles);
+}
+
+TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
+{
+  // The time limit falls with the stack set down on the wall zone and the
+  // rows still sucking: turning would drag it and end blocked, so the lift
+  // raises it before the robot drives home.
+  FakeRobot robot;
+  robot.table = walls_points();
+  robot.actuator_table = ActuatorTable{{
+    {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
+    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}}}};
+  const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
+  std::vector<std::string> sequences;
+  for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {
+    sequences.push_back(file.path().string());
+  }
+  Playbook playbook(&robot, (theme / "tree.xml").string(), sequences, robot.table);
+  auto tree = playbook.match_tree();
+  const auto lowered = [&robot]() {
+      return std::count(
+        robot.actuator_moves.begin(), robot.actuator_moves.end(),
+        std::make_pair(std::string("lift"), std::string("down")));
+    };
+  // Every move succeeds until the second lowering, the first wall's: the
+  // first took the stack.
+  for (int ticks = 0; lowered() < 2; ++ticks) {
+    ASSERT_LT(ticks, 200) << "the first wall is never set down";
+    ASSERT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+    for (auto * operation : {robot.motion.get(), robot.stone_operation.get()}) {
+      if (operation) {
+        operation->state = MotionStatus::kSucceeded;
+      }
+    }
+    for (auto & [actuator, operation] : robot.actuator_operations) {
+      if (lowered() < 2 || actuator != "lift") {
+        operation->state = MotionStatus::kSucceeded;
+      }
+    }
+    robot.clock += 0.5;
+  }
+  const auto visited = robot.sent.size();
+  robot.clock = 86.0;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(robot.actuator_cancels, std::vector<std::string>{"lift"});
+  EXPECT_EQ(
+    robot.actuator_moves.back(), std::make_pair(std::string("lift"), std::string("carry")));
+  EXPECT_EQ(robot.sent.size(), visited) << "home only once the stack is lifted";
+  for (const auto & move : robot.actuator_moves) {
+    EXPECT_NE(move.second, "release") << "the stack is never let go off its wall";
+  }
+  robot.actuator_operations.at("lift")->state = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  ASSERT_EQ(robot.sent.size(), visited + 1);
+  EXPECT_DOUBLE_EQ(robot.sent.back().x, 0.25);
 }
 
 TEST(Playbook, RejectsConflictingParallelResourcesIncludingNestedBranches)
