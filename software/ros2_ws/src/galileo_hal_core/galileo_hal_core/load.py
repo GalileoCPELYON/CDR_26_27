@@ -74,12 +74,15 @@ class LoadTracker:
         self._carrying = carrying
         self.state: int = LoadState.UNKNOWN if vacuums else LoadState.EMPTY
         self.revision = 0
+        # A pump on its way, on or off: what it carries is about to change.
+        self.settling = False
 
     def observe(self, reports: Iterable[Report]) -> bool:
         """Take the latest actuator report; return whether the state changed."""
         holds = pumps_hold(reports, self._vacuums)
         if holds is None:
             return False
+        self.settling = any(moving for name, _, moving in reports if name in self._vacuums)
         state = LoadState.CARRYING if holds else LoadState.EMPTY
         if state == self.state:
             return False

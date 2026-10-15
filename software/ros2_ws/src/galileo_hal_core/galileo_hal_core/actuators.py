@@ -96,6 +96,9 @@ class ActuatorBank:
             name: config.positions[config.initial] for name, config in self._configs.items()
         }
         self._moves: Dict[str, Move] = {}
+        # Open-loop commands whose goal ended before their travel did: the
+        # board carries them out all the same, until then.
+        self._travels: Dict[str, float] = {}
         self._last_ident = 0
 
     @property
@@ -103,7 +106,7 @@ class ActuatorBank:
         return tuple(self._configs)
 
     def moving(self, actuator: str) -> bool:
-        return actuator in self._moves
+        return actuator in self._moves or actuator in self._travels
 
     def measured(self, actuator: str) -> bool:
         """Return whether the board measures this actuator (closed loop)."""
@@ -134,6 +137,7 @@ class ActuatorBank:
         """Command ``target``; the move it replaces, if any, ends preempted."""
         config = self._configs[actuator]
         previous = self._moves.pop(actuator, None)
+        self._travels.pop(actuator, None)
         replaced = None if previous is None else Ending(
             previous, Code.PREEMPTED, 'replaced by a newer goal', self.reported(actuator),
         )
@@ -152,6 +156,9 @@ class ActuatorBank:
 
     def settle(self, now: float) -> List[Ending]:
         """End the moves that are over: reached, carried out or blocked."""
+        for name, finishes in list(self._travels.items()):
+            if now >= finishes:
+                del self._travels[name]
         endings = []
         for name, move in list(self._moves.items()):
             config = self._configs[name]
@@ -195,9 +202,12 @@ class ActuatorBank:
 
     def _halt(self, move: Move, code: Code, detail: str) -> Ending:
         # Only a measured mechanism can be told to stay where it is; an
-        # open-loop command already sent is carried out by the board.
+        # open-loop command already sent is carried out by the board, which
+        # keeps moving until its travel is over: a pump venting still holds.
         if self._configs[move.actuator].feedback:
             self._hold(move.actuator)
+        else:
+            self._travels[move.actuator] = move.finishes
         return Ending(move, code, detail, self.reported(move.actuator))
 
     def _hold(self, actuator: str) -> None:

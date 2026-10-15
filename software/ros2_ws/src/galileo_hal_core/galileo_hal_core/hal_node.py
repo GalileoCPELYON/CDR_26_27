@@ -22,6 +22,7 @@ import time
 from typing import Any, Callable, List, Optional, Tuple
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from galileo_config.body import MotionLimits
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_core.admission import (
@@ -99,8 +100,8 @@ class HalNode(Node):
             self._config.vacuums, self._config.empty_footprint,
             self._config.loaded_footprint, self._config.carrying,
         )
-        # The load an admitted motion was checked against: it must still hold
-        # when the motion starts, and all along it.
+        # The load an admitted motion was checked against, then the one it
+        # started under: it must hold all along the motion.
         self._admitted_load = -1
         # Latched by a backend fault no acknowledgement may clear, such as a
         # measurement clock that went backwards: only a restart recovers.
@@ -573,14 +574,7 @@ class HalNode(Node):
         try:
             with self._state_lock:
                 self._motion.start(timeout, time.monotonic())
-                body = self._load.body(self._backend.nominal_limits)
-                changed = self._load.revision != self._admitted_load
-            if changed:
-                outcome = self._load_changed()
-            else:
-                outcome = await self._supervise(
-                    goal_handle, self._backend.begin(motion, body.limits), feedback,
-                )
+            outcome = await self._supervise(goal_handle, motion, feedback)
             if outcome.revision is not None and not await self._await_published_correction(
                 outcome.revision,
             ):
@@ -607,11 +601,19 @@ class HalNode(Node):
         finally:
             self._finish_motion()
 
-    async def _supervise(self, goal_handle: Any, run: MotionRun, feedback: Feedback) -> Outcome:
-        """Step the backend's motion while every contract condition still holds."""
+    async def _supervise(self, goal_handle: Any, motion: Motion, feedback: Feedback) -> Outcome:
+        """Begin the motion once the load is settled, then step it while the contract holds."""
+        run: Optional[MotionRun] = None
         last_feedback = -math.inf
         while rclpy.ok():
+            limits: Optional[MotionLimits] = None
             with self._state_lock:
+                if run is None and not self._load.settling:
+                    limits, load_changed = self._settle_admitted_load()
+                else:
+                    load_changed = (
+                        run is not None and self._load.revision != self._admitted_load
+                    )
                 now = time.monotonic()
                 self._authority.refresh(now)
                 authority_lost = (
@@ -626,7 +628,6 @@ class HalNode(Node):
                 estop_generation_changed = (
                     self._motion.estop_generation != self._motion.reserved_estop_generation
                 )
-                load_changed = self._load.revision != self._admitted_load
             if load_changed:
                 return self._load_changed()
             if authority_lost and preempted:
@@ -660,6 +661,12 @@ class HalNode(Node):
             now = time.monotonic()
             if now >= self._motion.deadline:
                 return Outcome(MotionOutcome.TIMEOUT, 'total monotonic action deadline exceeded')
+            if run is None:
+                if limits is None:
+                    # A pump still switching: the drive has not been told anything yet.
+                    await self._sleep(self._config.control_period)
+                    continue
+                run = self._backend.begin(motion, limits)
             step = run.step()
             if isinstance(step, Outcome):
                 self._stop()
@@ -682,6 +689,16 @@ class HalNode(Node):
         if outcome.code == MotionOutcome.TRANSPORT_LOST and bound is not None:
             return bound
         return outcome
+
+    def _settle_admitted_load(self) -> Tuple[MotionLimits, bool]:
+        """Return the caps a motion starts under, and whether its admission no longer holds."""
+        # A row venting when the motion was admitted, a stack let go as the
+        # match ends, may finish while the motion waits to start: dropping a
+        # load only shrinks the footprint the admission checked, so the
+        # motion starts empty. Anything else changed what was checked.
+        held = self._load.revision == self._admitted_load or self._load.state == LoadState.EMPTY
+        self._admitted_load = self._load.revision
+        return self._load.body(self._backend.nominal_limits).limits, not held
 
     @staticmethod
     def _load_changed() -> Outcome:

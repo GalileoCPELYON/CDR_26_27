@@ -59,3 +59,13 @@ def test_a_robot_without_a_gripper_never_carries() -> None:
         LoadTracker(PUMPS, EMPTY, LOADED, None)
     with pytest.raises(ValueError, match='contain'):
         LoadTracker(PUMPS, LOADED, EMPTY, CARRYING)
+
+
+def test_a_pump_on_its_way_leaves_the_load_settling() -> None:
+    tracker = LoadTracker(PUMPS, EMPTY, LOADED, CARRYING)
+    tracker.observe([('low', 1.0, False), ('high', 0.0, False)])
+    assert tracker.state == LoadState.CARRYING and not tracker.settling
+    assert not tracker.observe([('low', 0.0, True), ('high', 0.0, False), ('lift', 0.0, True)])
+    assert tracker.settling
+    assert tracker.observe([('low', 0.0, False), ('high', 0.0, False), ('lift', 0.0, True)])
+    assert tracker.state == LoadState.EMPTY and not tracker.settling

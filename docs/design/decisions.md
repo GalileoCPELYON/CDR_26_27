@@ -1870,6 +1870,17 @@ une empreinte dynamique, que RViz affiche telle quelle.
   pompe allumée ne réussit qu'une fois `hal/status.load` à `CARRYING` : ce qui
   suit roule déjà prudemment. Une charge qui change pendant un mouvement
   l'arrête (`INTERNAL_ERROR`). `TakeStack` accoste donc avant d'aspirer.
+- **Une charge qui s'établit.** Une rangée en route, vers allumée ou
+  éteinte, laisse la charge **en cours** : un mouvement admis pendant ce
+  temps attend, dans son propre délai et sans rien commander, que plus
+  aucune pompe ne bouge, puis démarre sous la charge établie, à vide si
+  elle a lâché (l'empreinte ne fait que rétrécir) ; toute autre bascule
+  reste `INTERNAL_ERROR`. Une pompe en boucle ouverte dont le goal est
+  annulé ou interrompu reste en mouvement jusqu'au bout de sa course, la
+  carte exécutant la commande déjà partie, et `actuators/state` publie tout
+  début ou fin de mouvement aussitôt, avant la réponse du goal. Cas d'usage :
+  la garde de fin de match annule la relâche de `BuildWall` et lance aussitôt
+  le retour au départ ; il partait chargé et finissait `fault` en route.
 - **Consommateurs.** La navigation prend rayon et bande dans `robot/load`, et
   n'est prête qu'une fois la charge connue. La perception y lit le corps
   (la pile devient l'avant) et freine au plus au plafond d'accélération : sa
