@@ -78,6 +78,14 @@ class MatchProbe(ContractProbe):
     def in_state(self, state: int) -> bool:
         return self.match is not None and self.match.state == state
 
+    def armable(self) -> bool:
+        # Both views: the match's own, which decides, and the HAL status this
+        # probe reads, so that what follows the arming is judged on a status
+        # published after it, not on an older one still in hand.
+        status = self.status
+        return (self.in_state(MatchState.PREPARING) and not self.match.arm_blockers
+                and status is not None and status.motion_permitted)
+
     def held_by_match(self) -> bool:
         status = self.status
         return (status is not None and not status.motion_permitted
@@ -85,6 +93,12 @@ class MatchProbe(ContractProbe):
 
     def seconds(self) -> float:
         return self.get_clock().now().nanoseconds * 1e-9
+
+
+def _arm(probe: MatchProbe) -> None:
+    probe.wait_for(probe.armable, PERMIT_SETTLE + 2.0, 'an armable match')
+    armed = probe.call(probe.arm, Trigger.Request())
+    assert armed.success, armed.message
 
 
 def _side(probe: MatchProbe, side: int) -> bool:
@@ -113,15 +127,12 @@ def run_match() -> None:
     rclpy.init()
     probe = MatchProbe()
     try:
-        probe.wait_for(
-            lambda: probe.in_state(MatchState.PREPARING) and not probe.match.arm_blockers,
-            40.0, 'an armable match',
-        )
+        probe.wait_for(probe.armable, 40.0, 'an armable match')
         assert _side(probe, BLUE)
         probe.wait_for(lambda: probe.match.side == BLUE, 2.0, 'blue side')
         assert _side(probe, YELLOW)
 
-        assert probe.call(probe.arm, Trigger.Request()).success
+        _arm(probe)
         probe.wait_for(lambda: probe.in_state(MatchState.ARMED), 2.0, 'armed')
         probe.wait_for(probe.held_by_match, PERMIT_SETTLE, 'motion withheld while armed')
         assert not _side(probe, BLUE), 'an armed robot must not change side'
@@ -132,7 +143,7 @@ def run_match() -> None:
             lambda: probe.status is not None and probe.status.motion_permitted,
             PERMIT_SETTLE, 'motion granted again once disarmed',
         )
-        assert probe.call(probe.arm, Trigger.Request()).success
+        _arm(probe)
 
         _cord(probe, inserted=False)
         probe.wait_for(lambda: probe.in_state(MatchState.RUNNING), 2.0, 'the start')

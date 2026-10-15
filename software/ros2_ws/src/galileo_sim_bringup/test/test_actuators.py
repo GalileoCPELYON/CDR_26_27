@@ -183,10 +183,14 @@ def run_actuators() -> None:
         assert _move(probe, actuators, 'lift', 'down').code == Result.REFUSED
         probe.call_estop(False)
         # Armed, nobody touches the robot (rules H.1): its actuators neither.
+        # The permission seen granted again first: the withdrawal awaited next
+        # is then the arming's, not the emergency stop's still in hand.
         probe.wait_for(
-            lambda: not match[0].arm_blockers, 10.0, 'armable again after the stop',
+            lambda: probe.status.motion_permitted and not match[0].arm_blockers,
+            10.0, 'armable again after the stop',
         )
-        assert _trigger(probe, 'match/arm').success
+        armed_match = _trigger(probe, 'match/arm')
+        assert armed_match.success, armed_match.message
         probe.wait_for(lambda: not probe.status.motion_permitted, 2.0, 'the match permit off')
         armed = _move(probe, actuators, 'lift', 'down')
         assert armed.code == Result.REFUSED and 'permitted' in armed.detail, armed.detail
@@ -212,6 +216,10 @@ def run_actuators() -> None:
         # Set down on the front wall: resting on the table, one on another,
         # inside the zone, and let go, since the robot backed away without them.
         assert loads[-1].state == LoadState.CARRYING
+        # The base seen at rest after the take, so that the motion awaited next
+        # is the way to the wall, not the take's last one still in hand.
+        probe.wait_for(lambda: not (probe.status.motion_active or probe.status.lease_id),
+                       5.0, 'the base at rest after the take')
         goal = RunSequence.Goal()
         goal.sequence, goal.parameters, goal.places = 'BuildWall', ['place'], ['wall_front']
         building = wait_goal(probe, sequences.send_goal_async(goal), timeout=5.0)
