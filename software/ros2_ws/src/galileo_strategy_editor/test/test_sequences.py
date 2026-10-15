@@ -151,7 +151,7 @@ def test_a_recalibration_without_a_place_docks_the_nearest_edge() -> None:
     assert read.editable and read.actions == dock.actions
     # Nothing to check, nothing to draw: the edge is chosen in the match.
     assert sequence_problems(dock, PLACES, WALLS, ACTUATORS) == []
-    assert route(dock.actions) == ['tour_a']
+    assert route(dock.actions or []) == ['tour_a']
     assert describe(nearest) == 'Se recaler contre le mur le plus proche'
     # Timed to where navigation would dock among the initial stones: from
     # the middle of the west half, the west edge, straight ahead.
