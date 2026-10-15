@@ -2033,8 +2033,11 @@ Il restait à écrire le côté Pi, `galileo_hal_can`, sous `galileo_hal_core`
   seule, faute de droit de rouler.
 - **Mouvements.** Un mouvement sans réponse est renvoyé sous le même `txn`,
   puis finit `TRANSPORT_LOST`. Un droit de rouler expiré sur la carte donne
-  `TRANSPORT_LOST`, un refus ou une panne de la carte `INTERNAL_ERROR` avec sa
-  cause. `Recalibrate` est refusé à l'admission tant que le catalogue n'a pas
+  `TRANSPORT_LOST`, sauf quand la lease, une permission ou le budget de
+  l'action bornait ce droit : la carte s'arrête alors `grant_margin` avant
+  l'échéance et peut le dire avant que le HAL ne la voie passer ; c'est cette
+  borne qui a fini le mouvement (`AUTHORITY_LOST`, `TIMEOUT`). Un refus ou une
+  panne de la carte donne `INTERNAL_ERROR` avec sa cause. `Recalibrate` est refusé à l'admission tant que le catalogue n'a pas
   ses trames, et tout mouvement l'est quand le heartbeat signale un moteur
   hors ligne.
 

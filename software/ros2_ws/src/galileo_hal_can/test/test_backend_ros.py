@@ -30,7 +30,7 @@ from galileo_hal_can.board import LinkError
 from galileo_hal_core.hal_node import HalNode
 from galileo_interfaces.action import GoToPose, Recalibrate, Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
-from galileo_interfaces.srv import InitializePose
+from galileo_interfaces.srv import InitializePose, MotionLease
 from hal_harness import arguments, Harness, START
 import pytest
 import rclpy
@@ -142,6 +142,33 @@ def test_an_emergency_stop_stops_the_board_at_once(harness: FakeBoardHarness) ->
     assert result.outcome.code == MotionOutcome.ESTOPPED
     harness.wait_for(lambda: harness.board.state == 'stopped', 'the board stopped')
     assert harness.board.cause == 'revoked'
+
+
+def test_a_right_to_drive_bounded_by_the_lease_ends_with_the_lease() -> None:
+    """The board stops before the lease runs out: the lease ended it, not the link."""
+    # A wide margin makes the board stop well before the HAL sees the lease
+    # deadline pass, which a 5 ms margin leaves to the scheduling.
+    rclpy.init(args=arguments(**{'can.grant_margin': 0.2}))
+    harness = FakeBoardHarness()
+    try:
+        harness.ready()
+        assert harness.status is not None
+        lease = harness.client.create_client(MotionLease, 'motion/lease')
+        assert lease.wait_for_service(timeout_sec=3.0)
+        request = MotionLease.Request()
+        request.operation = MotionLease.Request.ACQUIRE
+        request.session_id = harness.status.session_id
+        request.duration = 0.6
+        grant = harness.result(lease.call_async(request))
+        assert grant.accepted, grant.detail
+        goal = Translate.Goal()
+        goal.distance, goal.lease_id = -1.0, grant.lease_id
+        result = _send(harness, harness.translate, goal)
+        assert result.outcome.code == MotionOutcome.AUTHORITY_LOST, result.outcome
+        assert harness.board.cause == 'expired'
+    finally:
+        harness.close()
+        rclpy.shutdown()
 
 
 def _dock(harness: FakeBoardHarness, wall: int = Recalibrate.Goal.WALL_WEST) -> Any:
