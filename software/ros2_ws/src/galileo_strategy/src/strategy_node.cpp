@@ -259,7 +259,15 @@ public:
     goal.approach.x = approach.x;
     goal.approach.y = approach.y;
     goal.approach.theta = approach.theta;
+    goal.mode = RecalibrateAction::Goal::MODE_AT_PLACE;
     goal.wall = static_cast<std::uint8_t>(wall);
+    return send_motion<RecalibrateAction>(recalibrate_, goal);
+  }
+
+  OperationPtr start_nearest_recalibration() override
+  {
+    RecalibrateAction::Goal goal;
+    goal.mode = RecalibrateAction::Goal::MODE_NEAREST_WALL;
     return send_motion<RecalibrateAction>(recalibrate_, goal);
   }
 

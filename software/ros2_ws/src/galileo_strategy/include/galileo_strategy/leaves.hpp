@@ -84,8 +84,9 @@ protected:
   OperationPtr begin() override;
 };
 
-// Recalibrate from a named place that names its edge (ADR-032). Fails on a
-// contact galileo_localization judged unbelievable, which it has undone.
+// Recalibrate from a named place that names its edge (ADR-032), or, without
+// a target, against the nearest edge the robot can dock (ADR-055). Fails on
+// a contact galileo_localization judged unbelievable, which it has undone.
 class Recalibrate : public MotionLeaf
 {
 public:
@@ -227,9 +228,9 @@ std::vector<std::string> targets_without_wall(
 // "actuator.position". Both are literals: a sequence parameter is a place.
 std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorTable & actuators);
 
-// Places the tree drives to (NavigateTo, and Recalibrate's approach),
-// sequences included, in the order the tree visits them: what the operator
-// screen draws as the route.
+// Places the tree drives to (NavigateTo, and Recalibrate's approach when
+// it names one), sequences included, in the order the tree visits them: what
+// the operator screen draws as the route.
 std::vector<std::string> navigation_targets(BT::Tree & tree);
 
 // Resources two parallel branches may command at the same time.

@@ -40,6 +40,7 @@ from galileo_strategy_editor.sequences import (
     file_name,
     groups,
     Kind,
+    NEAREST_WALL,
     PARAMETER_NAME,
     parse_sequences,
     PLACED,
@@ -1325,10 +1326,8 @@ class EditorWindow(QWidget):
         if kind is Kind.GO:
             choices.places = parameters + [HOME_DEFAULT, *self._points]
         elif kind is Kind.RECALIBRATE:
-            choices.places = parameters + [name for name in self._points if name in self._walls]
-            if not choices.places:
-                self._say('Aucun lieu ne nomme de mur : poser d’abord un lieu de recalage.')
-                return None
+            choices.places = [NEAREST_WALL] + parameters + [
+                name for name in self._points if name in self._walls]
         elif kind in STONE_ROLES:
             roles = self._roles()
             choices.places = parameters + [
@@ -1464,7 +1463,7 @@ class EditorWindow(QWidget):
         if sequence is not None:
             return [(action.target, str(index + 1))
                     for index, action in enumerate(self._preview(sequence))
-                    if action.kind in (Kind.GO, Kind.RECALIBRATE)]
+                    if action.target and action.kind in (Kind.GO, Kind.RECALIBRATE)]
         if self._plan is None:
             return []
         return [

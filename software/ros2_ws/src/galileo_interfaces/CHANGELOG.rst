@@ -14,6 +14,9 @@ Forthcoming
 * Add ActuatorStates, published by the HAL on actuators/state.
 * Add MotionOutcome.NO_ROUTE: navigation finds no route clear of the initial stones.
 * Add GameState, GameElement and MoveStones: the table the robot believes, from its own actions.
+* Add ApproachWall: navigation faces the nearest edge it can dock (ADR-055).
+* Breaking: RecalibrateAt gains a mode, zero refused; MODE_NEAREST_WALL lets
+  navigation choose the edge. Its feedback names the edge being docked.
 
 0.2.0 (2026-09-11)
 ------------------

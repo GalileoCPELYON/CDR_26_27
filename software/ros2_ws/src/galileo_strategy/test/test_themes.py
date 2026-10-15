@@ -44,9 +44,10 @@ def test_every_named_place_exists_and_fits_on_the_table(theme: str) -> None:
     literal = {target for target in targets if not target.startswith('{')}
     assert literal, f'{theme} never moves'
     assert literal <= set(names), f'{theme} names unknown places {literal - set(names)}'
+    # Without a target, the robot docks the nearest edge it can (ADR-055).
     recalibrations = {
         node.get('target') for tree in trees for node in tree.iter('Recalibrate')
-        if not str(node.get('target')).startswith('{')
+        if node.get('target') and not str(node.get('target')).startswith('{')
     }
     assert recalibrations <= walled, f'{theme} recalibrates from {recalibrations - walled}'
 

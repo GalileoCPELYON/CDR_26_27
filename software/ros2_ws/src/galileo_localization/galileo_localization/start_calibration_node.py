@@ -16,7 +16,8 @@
 Dock table edges above the HAL and navigation contracts, judging every contact.
 
 Two actions share the docking and its judgement: the on-demand start sequence
-(ADR-025) and one recalibration during the match (ADR-032).
+(ADR-025) and one recalibration during the match (ADR-032), against an edge
+the caller names or one navigation chooses (ADR-055).
 """
 
 from __future__ import annotations
@@ -30,7 +31,13 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from action_msgs.msg import GoalStatus
 from galileo_config.geometry import is_finite_pose, is_pose_within_field, Pose
 from galileo_config.walls import Wall
-from galileo_interfaces.action import CalibrateStart, NavigateTo, Recalibrate, RecalibrateAt
+from galileo_interfaces.action import (
+    ApproachWall,
+    CalibrateStart,
+    NavigateTo,
+    Recalibrate,
+    RecalibrateAt,
+)
 from galileo_interfaces.msg import LocalizationState, MotionOutcome
 from galileo_interfaces.srv import InitializePose, MotionLease
 from galileo_localization.sequence import (
@@ -116,6 +123,7 @@ class StartCalibration(Node):
         self._lease_client = self.create_client(MotionLease, 'motion/lease')
         self._recalibrate = ActionClient(self, Recalibrate, 'motion/recalibrate')
         self._navigate = ActionClient(self, NavigateTo, 'navigation/navigate_to')
+        self._approach_wall = ActionClient(self, ApproachWall, 'navigation/approach_wall')
         self.create_subscription(
             LocalizationState, 'localization/state', self._on_localization,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
@@ -262,7 +270,8 @@ class StartCalibration(Node):
         if not (self._initialize.service_is_ready()
                 and self._lease_client.service_is_ready()
                 and self._recalibrate.server_is_ready()
-                and self._navigate.server_is_ready()):
+                and self._navigate.server_is_ready()
+                and self._approach_wall.server_is_ready()):
             return
         self._servers = [
             ActionServer(
@@ -290,11 +299,17 @@ class StartCalibration(Node):
         return self._claim()
 
     def _admit_recalibration(self, request: RecalibrateAt.Goal) -> GoalResponse:
-        approach = Pose(request.approach.x, request.approach.y, request.approach.theta)
-        if (request.wall not in {int(wall) for wall in Wall} or not is_pose_within_field(
-            approach, self._field_length, self._field_width, self._footprint_radius,
-        ) or not math.isfinite(request.timeout) or request.timeout < 0.0
+        if (not math.isfinite(request.timeout) or request.timeout < 0.0
                 or self._snapshot() is None):
+            return GoalResponse.REJECT
+        if request.mode == RecalibrateAt.Goal.MODE_NEAREST_WALL:
+            # Navigation chooses the edge and where to dock it from.
+            return self._claim()
+        approach = Pose(request.approach.x, request.approach.y, request.approach.theta)
+        if (request.mode != RecalibrateAt.Goal.MODE_AT_PLACE
+                or request.wall not in {int(wall) for wall in Wall}
+                or not is_pose_within_field(
+                    approach, self._field_length, self._field_width, self._footprint_radius)):
             return GoalResponse.REJECT
         return self._claim()
 
@@ -411,14 +426,21 @@ class StartCalibration(Node):
 
     async def _run_recalibration(self, run: SequenceRun) -> Tuple[int, str]:
         request = run.goal.request
-        wall = Wall(request.wall)
         run.session = self._require_state().session_id
         self._recalibration_feedback(run, RecalibrateAt.Feedback.STEP_REACH_APPROACH)
-        approach = Pose(request.approach.x, request.approach.y, request.approach.theta)
-        code, detail = await self._navigate_to(run, approach)
-        if code != MotionOutcome.SUCCEEDED:
-            return code, f'{wall.name} approach: {detail}'
-        self._recalibration_feedback(run, RecalibrateAt.Feedback.STEP_DOCK)
+        if request.mode == RecalibrateAt.Goal.MODE_NEAREST_WALL:
+            code, detail, reply = await self._navigation(
+                run, self._approach_wall, ApproachWall.Goal(), 'wall approach')
+            if code != MotionOutcome.SUCCEEDED:
+                return code, f'nearest edge approach: {detail}'
+            wall = Wall(reply.wall)
+        else:
+            wall = Wall(request.wall)
+            approach = Pose(request.approach.x, request.approach.y, request.approach.theta)
+            code, detail = await self._navigate_to(run, approach)
+            if code != MotionOutcome.SUCCEEDED:
+                return code, f'{wall.name} approach: {detail}'
+        self._recalibration_feedback(run, RecalibrateAt.Feedback.STEP_DOCK, wall)
         # Mid-match the heading has drifted since the start: the published
         # envelope, not the start sequence's agreement, bounds its correction.
         before, after, problem = await self._dock(run, wall, heading_already_fixed=False)
@@ -606,20 +628,27 @@ class StartCalibration(Node):
         )
 
     async def _navigate_to(self, run: SequenceRun, target: Pose) -> Tuple[int, str]:
+        goal = NavigateTo.Goal()
+        goal.target.x, goal.target.y, goal.target.theta = target.x, target.y, target.theta
+        code, detail, _ = await self._navigation(run, self._navigate, goal, 'navigation')
+        return code, detail
+
+    async def _navigation(
+        self, run: SequenceRun, client: Any, goal: Any, label: str,
+    ) -> Tuple[int, str, Any]:
+        """Run one navigation goal from the state this node last observed."""
         # Navigation reads the same state through its own subscription and may
         # not have seen the revision this node just observed. Its rejection is
         # ambiguous, so it is retried only within one transport budget.
         retry_until = time.monotonic() + self._transport_timeout
         while True:
             state = self._require_state()
-            goal = NavigateTo.Goal()
-            goal.target.x, goal.target.y, goal.target.theta = target.x, target.y, target.theta
             goal.expected_session_id = run.session
             goal.min_correction_revision = state.correction_revision
             goal.timeout = max(0.1, run.deadline - time.monotonic())
-            code, detail, result = await self._delegate(run, self._navigate, goal, 'navigation')
+            code, detail, result = await self._delegate(run, client, goal, label)
             if result is not None or time.monotonic() >= retry_until:
-                return code, detail
+                return code, detail, result
             await self._wait(None, 0.05)
 
     async def _delegate(
@@ -687,9 +716,10 @@ class StartCalibration(Node):
         return settled
 
     @staticmethod
-    def _recalibration_feedback(run: SequenceRun, step: int) -> None:
+    def _recalibration_feedback(run: SequenceRun, step: int, wall: int = 0) -> None:
         message = RecalibrateAt.Feedback()
         message.step = step
+        message.wall = int(wall)
         run.goal.publish_feedback(message)
 
     def _feedback(
