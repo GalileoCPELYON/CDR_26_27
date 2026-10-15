@@ -10,7 +10,7 @@
   free: it borders the corner of the start sequence, 75 mm from its south
   staging. The flag `stack_held` takes a stack only with empty hands; one
   that could not be set down goes to the next wall. The tour plays while
-  more than 20 s remain, a step that fails being skipped; then back to
+  more than 15 s remain, a step that fails being skipped; then back to
   "start" (E.3: the robot ends stopped inside the throne room).
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
@@ -18,7 +18,7 @@
     <Sequence>
       <Fallback name="tour_while_time_remains">
         <ReactiveSequence>
-          <TimeRemainingAbove seconds="20"/>
+          <TimeRemainingAbove seconds="15"/>
           <Sequence name="tour">
             <ForceSuccess>
               <Sequence>
