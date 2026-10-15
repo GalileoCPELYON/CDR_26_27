@@ -163,12 +163,16 @@ OperationPtr Rotate::begin()
 BT::PortsList Recalibrate::providedPorts()
 {
   return with_reason(
-    {BT::InputPort<std::string>("target", "named place that names its edge")});
+    {BT::InputPort<std::string>(
+        "target", "", "named place that names its edge; none: the nearest edge")});
 }
 
 OperationPtr Recalibrate::begin()
 {
   const auto target = required_input<std::string>(*this, "target");
+  if (target.empty()) {
+    return robot_->start_nearest_recalibration();
+  }
   const auto side = robot_->side();
   const auto pose = robot_->points().find(side, target);
   const auto wall = robot_->points().wall(side, target);
@@ -430,6 +434,10 @@ std::vector<PlaceLeaf> place_leaves(BT::Tree & tree)
       const auto & ports = static_cast<const BT::TreeNode *>(node)->config().input_ports;
       const auto port = ports.find("target");
       const auto written = port == ports.end() ? std::string() : port->second;
+      if (written.empty() && dynamic_cast<Recalibrate *>(node) != nullptr) {
+        // No place: the nearest edge, chosen in the match (ADR-055).
+        return;
+      }
       const bool parameter = BT::TreeNode::isBlackboardPointer(written);
       const auto resolved = node->getInput<std::string>("target");
       leaves.push_back({node, resolved ? resolved.value() : written, parameter});

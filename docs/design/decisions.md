@@ -2540,3 +2540,61 @@ la parité est l'étape suivante (faite, voir l'amendement).
   profil `stress` celui d'un robot non étalonné que la routine sans recalage
   doit manquer d'au moins 0,07 m. Sur le robot réel, l'étalonnage des roues
   folles et du gyro dira ce que vaut r.
+
+## ADR-055 — Le robot choisit le mur de son recalage
+
+**Contexte.** ADR-032 recale depuis un lieu du thème qui nomme son bord
+(`wall:`). Il faut poser ce lieu à la main, et le vérifier au chargement
+contre les seules pierres initiales : un lieu accepté au chargement peut être
+refusé en match, quand une tour ou un mur construit entre-temps le serre
+(un lieu sud à 0,182 m du mur diagonal construit juste avant, pour 0,195 m de
+rayon de pivotement). Le choix doit se faire en match, avec la règle qui y
+sera appliquée.
+
+**Décision.** Une feuille `Recalibrate` **sans `target`** recale contre le bord
+que le robot choisit lui-même.
+
+- **Une géométrie, `galileo_config.docking`** : plage d'accostage d'un bord,
+  bande d'accostage (la largeur du robot, de l'approche jusqu'au bord) et
+  choix du bord (`choose_wall`). Les vérifications de chargement des lieux
+  `wall:` et des étapes de la séquence de départ s'en servent aussi.
+- **Exécutée par la navigation**, action `navigation/approach_wall`
+  (`ApproachWall`). Elle seule tient à la fois les pierres crues
+  (`game/state`), la charge (`robot/load`) et son planificateur : le choix se
+  fait sur les obstacles et avec les routes qu'elle exécutera, au moment de
+  partir. Pour chaque bord, le point d'approche se tient au rayon de
+  pivotement plus la borne d'erreur de position (`LocalizationState`) du bord,
+  le robot doit pouvoir y pivoter où qu'il soit dans son enveloppe, dans la
+  plage d'accostage, au rayon de pivotement des pierres, bande d'accostage
+  libre ; on part de la projection du robot sur le bord et on glisse le long
+  de celui-ci par pas de 1 cm. Le bord retenu est celui du **trajet le plus
+  court** (`plan_route`). Aucun bord, ou robot qui porte peut-être une pile
+  (ADR-047 : c'est elle qui toucherait) : `NO_ROUTE`, rien ne bouge, et le
+  détail dit pourquoi pour chaque bord ; la stratégie lit `refused`.
+- **Accostage et jugement inchangés**, par `galileo_localization` :
+  `RecalibrateAt` prend un `mode` (zéro refusé, ADR-023) : `MODE_AT_PLACE`
+  (ADR-032) ou `MODE_NEAREST_WALL`, qui demande l'approche à la navigation puis
+  accoste le bord qu'elle a retenu et juge le contact comme avant (normale et
+  cap corrigés, jamais la tangentielle ; contact incohérent annulé). Le
+  feedback `STEP_DOCK` nomme le bord.
+- **La forme avec lieu reste** : elle sert les accostages voulus à un endroit
+  précis (acceptation de l'annulation, mât posé près du mur ouest).
+- **Éditeur** : « Le mur le plus proche (choisi en match) » ; la ligne du temps
+  le chronomètre avec `choose_wall` sur les pierres initiales, enveloppe nulle,
+  sans le dessiner : le match peut choisir autrement.
+
+**Raisons.** Une seule règle, celle du moment de l'exécution ; ADR-021 tient :
+la navigation choisit **où** se placer, jamais **quand** recaler, ni ne juge le
+contact. Le trajet plutôt que la distance au bord : un bord proche mais
+derrière une carrière coûte plus qu'un bord plus lointain à découvert.
+
+**Limites.** Pas d'accostage le long d'une pierre posée entre deux pas du
+glissement (1 cm). L'éditeur ne voit pas les constructions du plan. Les
+adversaires ne comptent pas : la perception arrête le robot devant eux
+(ADR-038) et un contact sur eux est annulé (ADR-032).
+
+**Alternatives écartées.** Le choix dans `galileo_localization` : il lui
+faudrait les pierres crues, la charge et la marge de passage de la navigation,
+une seconde copie. Le choix dans `galileo_strategy` : la stratégie ne voit ni
+la pose fine ni les obstacles. Une carte des « bons » lieux de recalage dans
+`field.yaml` : statique, elle ne verrait pas les constructions du match.

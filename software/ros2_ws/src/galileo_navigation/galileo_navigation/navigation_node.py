@@ -24,6 +24,7 @@ from typing import Any, Awaitable, Callable, List, Optional, Tuple
 
 from action_msgs.msg import GoalStatus
 from galileo_config.body import Footprint
+from galileo_config.docking import choose_wall, DockingTable, WallChoice
 from galileo_config.field_map import Circle, Obstacle, Rectangle
 from galileo_config.geometry import (
     is_finite_pose,
@@ -32,7 +33,9 @@ from galileo_config.geometry import (
     Pose,
 )
 from galileo_config.routes import leg_keeps_clear, NoRoute, plan_route
+from galileo_config.walls import Wall
 from galileo_interfaces.action import (
+    ApproachWall,
     GoToPose,
     NavigateRotate,
     NavigateTo,
@@ -155,8 +158,11 @@ class Navigation(Node):
                      'route.contact_reach', 'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
-                     'lease_duration', 'admission_wait'):
+                     'lease_duration', 'admission_wait', 'robot.bumper_offset'):
             self.declare_parameter(name, 0.0, read_only)
+        for wall in Wall:
+            for bound in ('min', 'max'):
+                self.declare_parameter(f'docking.{wall.name.lower()}.{bound}', 0.0, read_only)
 
     def _load_parameters(self) -> None:
         def value(name: str) -> float:
@@ -186,6 +192,13 @@ class Navigation(Node):
         if self._lease_duration > MotionLease.Request.MAX_DURATION:
             raise ValueError('lease_duration exceeds MotionLease.MAX_DURATION')
         validate_route_config(self._route_config)
+        # Where the HAL admits docking each edge: the choice of the edge to
+        # recalibrate against keeps to it (ADR-055).
+        self._docking = DockingTable(
+            self._field_length, self._field_width, value('robot.bumper_offset'),
+            {wall: (value(f'docking.{wall.name.lower()}.min'),
+                    value(f'docking.{wall.name.lower()}.max')) for wall in Wall},
+        )
 
     def _on_game(self, message: GameState) -> None:
         self._obstacles = obstacles_of(message)
@@ -270,6 +283,8 @@ class Navigation(Node):
              self._admit_translation),
             (NavigateRotate, 'navigation/rotate', self._execute_rotation,
              self._admit_rotation),
+            (ApproachWall, 'navigation/approach_wall', self._execute_wall_approach,
+             self._admit_wall_approach),
         ):
             self._servers.append(ActionServer(
                 self, kind, name, execute_callback=execute, goal_callback=admit,
@@ -286,6 +301,18 @@ class Navigation(Node):
                 or not self._footprint.turn_fits(
                     target, 0.0, self._field_length, self._field_width)
                 or not math.isfinite(request.timeout) or request.timeout < 0.0):
+            return GoalResponse.REJECT
+        state = self._snapshot()
+        if state is None or state.correction_revision < request.min_correction_revision:
+            return GoalResponse.REJECT
+        if request.expected_session_id and request.expected_session_id != state.session_id:
+            return GoalResponse.REJECT
+        return self._claim()
+
+    def _admit_wall_approach(self, request: ApproachWall.Goal) -> GoalResponse:
+        # Which edge, if any, is judged once the lease is held: the refusal
+        # then says why, for each edge.
+        if not math.isfinite(request.timeout) or request.timeout < 0.0:
             return GoalResponse.REJECT
         state = self._snapshot()
         if state is None or state.correction_revision < request.min_correction_revision:
@@ -451,9 +478,9 @@ class Navigation(Node):
                 self._faulted = True
         return settled
 
-    async def _execute_route(self, goal_handle: Any) -> NavigateTo.Result:
-        request = goal_handle.request
-
+    @staticmethod
+    def _epoch_check(request: Any) -> Callable[[LocalizationState], bool]:
+        """Return whether a state is older than, or foreign to, what the goal expects."""
         def epoch_changed(state: LocalizationState) -> bool:
             return bool(
                 state.correction_revision < request.min_correction_revision
@@ -461,8 +488,28 @@ class Navigation(Node):
                     and state.session_id != request.expected_session_id)
             )
 
+        return epoch_changed
+
+    async def _execute_route(self, goal_handle: Any) -> NavigateTo.Result:
         return await self._execute(
-            goal_handle, NavigateTo.Result(), self._drive_route, epoch_changed,
+            goal_handle, NavigateTo.Result(), self._drive_route,
+            self._epoch_check(goal_handle.request),
+        )
+
+    async def _execute_wall_approach(self, goal_handle: Any) -> ApproachWall.Result:
+        result = ApproachWall.Result()
+
+        async def drive(goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
+            code, detail, choice = await self._drive_wall_approach(goal, tx)
+            if choice is not None:
+                result.wall = int(choice.wall)
+                result.approach.x, result.approach.y, result.approach.theta = (
+                    choice.approach.x, choice.approach.y, choice.approach.theta,
+                )
+            return code, detail
+
+        return await self._execute(
+            goal_handle, result, drive, self._epoch_check(goal_handle.request),
         )
 
     async def _execute_translation(self, goal_handle: Any) -> NavigateTranslate.Result:
@@ -548,13 +595,54 @@ class Navigation(Node):
             )
         except NoRoute as error:
             return MotionOutcome.NO_ROUTE, str(error)
+        return await self._follow(goal, tx, start, route, NavigateTo.Feedback())
+
+    async def _drive_wall_approach(
+        self, goal: Any, tx: RouteTransaction,
+    ) -> Tuple[int, str, Optional[WallChoice]]:
+        """Face the nearest edge that can be docked, by the shortest route (ADR-055)."""
+        self._tick(tx, goal)
+        if self._load is None or self._load.state != LoadState.EMPTY:
+            # The HAL would refuse the docking: a held stack, not the plate,
+            # would meet the edge (ADR-047). Nothing moves.
+            return (MotionOutcome.NO_ROUTE,
+                    'the gripper may hold stones: no edge can be docked', None)
+        start, failure = await self._clear_wall(goal, tx)
+        if failure is not None:
+            return (*failure, None)
+        state = self._snapshot()
+        assert state is not None and self._footprint is not None
+        try:
+            choice = choose_wall(
+                self._docking, start, self._obstacles or [], self._footprint_radius,
+                self._passing, self._footprint.half_width,
+                (state.error_bound_x, state.error_bound_y),
+            )
+        except NoRoute as error:
+            return MotionOutcome.NO_ROUTE, str(error), None
+        self.get_logger().info(
+            f'Docking {choice.wall.name} from ({choice.approach.x:.3f}, '
+            f'{choice.approach.y:.3f}), {choice.length:.2f} m away')
+        feedback = ApproachWall.Feedback()
+        feedback.wall = int(choice.wall)
+        code, detail = await self._follow(goal, tx, start, list(choice.route), feedback)
+        return code, detail, choice
+
+    async def _follow(
+        self, goal: Any, tx: RouteTransaction, start: Pose, route: List[Pose], feedback: Any,
+    ) -> Tuple[int, str]:
+        """Drive a planned route waypoint by waypoint, reporting each on ``feedback``."""
         problem = self._final_turn_problem(start, route)
         if problem:
             return MotionOutcome.NO_ROUTE, problem
         self.get_logger().info(f'Route planned: {len(route)} waypoint(s)')
         for index, waypoint in enumerate(route):
             self._tick(tx, goal)
-            self._publish_feedback(goal, index, route, waypoint)
+            feedback.waypoint_index, feedback.waypoint_count = index, len(route)
+            feedback.waypoint.x, feedback.waypoint.y, feedback.waypoint.theta = (
+                waypoint.x, waypoint.y, waypoint.theta,
+            )
+            goal.publish_feedback(feedback)
             code, detail = await self._drive_waypoint(goal, waypoint, tx)
             if code != MotionOutcome.SUCCEEDED:
                 return code, f'waypoint {index + 1}/{len(route)}: {detail}'
@@ -706,16 +794,6 @@ class Navigation(Node):
                 f'layer terminated with status {status}',
             )
         return code, detail
-
-    def _publish_feedback(
-        self, goal: Any, index: int, route: List[Pose], waypoint: Pose,
-    ) -> None:
-        message = NavigateTo.Feedback()
-        message.waypoint_index, message.waypoint_count = index, len(route)
-        message.waypoint.x, message.waypoint.y, message.waypoint.theta = (
-            waypoint.x, waypoint.y, waypoint.theta,
-        )
-        goal.publish_feedback(message)
 
     async def _recover(self, _request: Any, response: Any) -> Any:
         with self._route_lock:

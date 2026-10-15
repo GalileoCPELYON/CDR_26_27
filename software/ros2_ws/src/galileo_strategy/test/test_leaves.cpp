@@ -91,6 +91,11 @@ public:
     walls.push_back(wall);
     return started();
   }
+  OperationPtr start_nearest_recalibration() override
+  {
+    ++nearest;
+    return started();
+  }
   const ActuatorTable & actuators() const override {return actuator_table;}
   OperationPtr start_actuator(const std::string & actuator, const std::string & position) override
   {
@@ -112,6 +117,7 @@ public:
   std::vector<Pose> sent;
   std::vector<std::pair<std::string, double>> moves;
   std::vector<int> walls;
+  int nearest = 0;
   int cancels = 0;
   ActuatorTable actuator_table{{{"arm", {"up", "down"}}, {"vacuum", {"idle", "suction"}}}};
   std::vector<std::pair<std::string, std::string>> actuator_moves;
@@ -386,6 +392,35 @@ TEST(Recalibrate, APlaceWithoutEdgeFails)
   auto tree = tree_from("<Recalibrate target=\"tour_a\"/>", robot, factory);
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::FAILURE);
   EXPECT_EQ(targets_without_wall(tree, robot.table), std::vector<std::string>{"tour_a"});
+}
+
+TEST(Recalibrate, WithoutATargetDocksTheNearestEdge)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><Recalibrate/><NavigateTo target=\"tour_a\"/></Sequence>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(robot.nearest, 1);
+  EXPECT_TRUE(robot.walls.empty());
+  // Nothing to check at load, nothing to draw: no place is named.
+  EXPECT_TRUE(unknown_targets(tree, robot.table).empty());
+  EXPECT_TRUE(targets_without_wall(tree, robot.table).empty());
+  EXPECT_EQ(navigation_targets(tree), std::vector<std::string>{"tour_a"});
+  robot.motion->state = MotionStatus::kSucceeded;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+}
+
+TEST(Recalibrate, WithoutADockableEdgeFailsRefused)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Fallback><Recalibrate/><FailedBecause reason=\"refused\"/></Fallback>", robot, factory);
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+  robot.motion->state = MotionStatus::kFailed;
+  robot.motion->reason = Failure::kRefused;
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
 }
 
 // Writes XML files for one test and removes them after it.

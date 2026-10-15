@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Dict, List, Optional
 
-from galileo_strategy_editor.sequences import Action, FLAG_NAME, Kind, STONE_ROLES
+from galileo_strategy_editor.sequences import Action, FLAG_NAME, Kind, NEAREST_WALL, STONE_ROLES
 from python_qt_binding.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -50,7 +50,8 @@ EXPLAINED = {
     Kind.CONTACT: 'Avance jusqu’à toucher ce qui est devant (une pile de carrière), '
                   'sans aller plus loin que la distance donnée.',
     Kind.ROTATE: 'Angles vus du côté jaune ; le côté bleu est miroité.',
-    Kind.RECALIBRATE: 'Seuls les lieux qui nomment leur mur conviennent.',
+    Kind.RECALIBRATE: 'Le robot choisit le mur le plus proche qu’il peut accoster, '
+                      'ou se recale depuis un lieu qui nomme son mur.',
     Kind.FLAG: 'Un drapeau se relit dans les décisions des étapes du plan.',
     Kind.TAKE: 'Ne commande rien : dit à la table crue ce que le robot vient de prendre.',
     Kind.PUT: 'Ne commande rien : dit à la table crue ce que le robot vient de poser.',
@@ -62,7 +63,8 @@ CONTACT_REACH_CM = (1.0, 15.0)
 class ActionChoices:
     """What the theme offers an action: places, actuator positions, known flags."""
 
-    # Parameters first, written "{name}", then the theme's places that fit.
+    # Parameters first, written "{name}", then the theme's places that fit;
+    # NEAREST_WALL, for a recalibration, lets the robot choose.
     places: List[str] = field(default_factory=list)
     actuators: Dict[str, List[str]] = field(default_factory=dict)
     flags: List[str] = field(default_factory=list)
@@ -88,9 +90,12 @@ class ActionDialog(QDialog):
             note.setWordWrap(True)
             form.addRow(note)
         self.place = QComboBox()
-        self.place.addItems(choices.places)
+        for place in choices.places:
+            self.place.addItem(
+                'Le mur le plus proche (choisi en match)' if place == NEAREST_WALL else place,
+                place)
         if current.target in choices.places:
-            self.place.setCurrentText(current.target)
+            self.place.setCurrentIndex(choices.places.index(current.target))
         self.number = QDoubleSpinBox()
         self.count = QSpinBox()
         self.direction = QComboBox()
@@ -177,10 +182,11 @@ class ActionDialog(QDialog):
     def action(self) -> Action:
         """Return the action the dialog shows."""
         kind, together = self._kind, self.together.isChecked()
+        place = str(self.place.currentData() or '')
         if kind in (Kind.GO, Kind.RECALIBRATE):
-            return Action(kind, target=self.place.currentText(), with_previous=together)
+            return Action(kind, target=place, with_previous=together)
         if kind in STONE_ROLES:
-            return Action(kind, target=self.place.currentText(),
+            return Action(kind, target=place,
                           value=float(self.count.value()), with_previous=together)
         if kind is Kind.ACTUATOR:
             return Action(kind, actuator=self.actuator.currentText(),

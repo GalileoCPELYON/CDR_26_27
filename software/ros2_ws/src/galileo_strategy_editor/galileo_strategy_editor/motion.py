@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 import math
 from pathlib import Path
@@ -25,6 +25,7 @@ from typing import List, Mapping, Optional, Tuple
 from ament_index_python.packages import get_package_share_directory
 from galileo_config.body import MotionLimits
 from galileo_config.configuration import ProjectConfig
+from galileo_config.docking import choose_wall, DockingTable
 from galileo_config.field_map import Rectangle
 from galileo_config.geometry import normalize_angle, Pose
 from galileo_config.routes import NoRoute, plan_route
@@ -48,6 +49,9 @@ class Roads:
     passing: float
     length: float
     width: float
+    # The edges a recalibration may dock, and the band it sweeps (ADR-055).
+    docking: Optional[DockingTable] = field(default=None, compare=False)
+    half_width: float = 0.0
 
     @classmethod
     def of(cls, config: ProjectConfig, carrying: bool = False) -> 'Roads':
@@ -57,11 +61,28 @@ class Roads:
         footprint = config.loaded_footprint if carrying else config.robot.empty_footprint
         return cls(config.field.game_map.stone_groups, footprint.radius,
                    min(footprint.half_width + passing_margin(), footprint.radius),
-                   config.field.length_x, config.field.width_y)
+                   config.field.length_x, config.field.width_y,
+                   config.field.docking_table(config.robot.bumper_offset),
+                   footprint.half_width)
 
     def waypoints(self, start: Pose, target: Pose) -> List[Pose]:
         """Return the waypoints navigation would drive from ``start`` to ``target``."""
         return list(_waypoints(self, start, target))
+
+    def nearest_dock(self, start: Pose) -> Optional[Pose]:
+        """
+        Return where navigation would dock the nearest edge from, among these stones.
+
+        None when no edge can be docked, or when nothing is known of the
+        edges. The envelope is taken as nil: an optimistic estimate.
+        """
+        if self.docking is None:
+            return None
+        try:
+            return choose_wall(self.docking, start, self.obstacles, self.turning,
+                               self.passing, self.half_width, (0.0, 0.0)).approach
+        except NoRoute:
+            return None
 
 
 # Every repaint and every timeline estimate asks again for the same legs.

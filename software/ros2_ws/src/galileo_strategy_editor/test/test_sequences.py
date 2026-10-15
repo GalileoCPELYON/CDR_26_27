@@ -18,7 +18,11 @@ import math
 from pathlib import Path
 from types import MappingProxyType
 
-from galileo_config.configuration import ActuatorConfig
+from galileo_config.configuration import (
+    ActuatorConfig,
+    installed_config_paths,
+    load_project_config,
+)
 from galileo_config.geometry import Pose
 from galileo_strategy_editor.motion import Motion
 from galileo_strategy_editor.sequences import (
@@ -27,8 +31,11 @@ from galileo_strategy_editor.sequences import (
     describe,
     file_name,
     Kind,
+    NEAREST_WALL,
     parse_sequences,
+    perform,
     render_sequence,
+    Robot,
     route,
     Sequence,
     sequence_problems,
@@ -133,6 +140,26 @@ def test_a_sequence_in_another_shape_is_callable_but_left_as_written() -> None:
     )
     assert [s.name for s in two] == ['A', 'B'] and not any(s.editable for s in two)
     assert parse_sequences('not xml') == []
+
+
+def test_a_recalibration_without_a_place_docks_the_nearest_edge() -> None:
+    nearest = Action(Kind.RECALIBRATE, target=NEAREST_WALL)
+    dock = Sequence('Dock', [], [Action(Kind.GO, target='tour_a'), nearest])
+    text = render_sequence(dock)
+    assert '<Recalibrate/>' in text
+    (read,) = parse_sequences(text, 'dock.xml')
+    assert read.editable and read.actions == dock.actions
+    # Nothing to check, nothing to draw: the edge is chosen in the match.
+    assert sequence_problems(dock, PLACES, WALLS, ACTUATORS) == []
+    assert route(dock.actions or []) == ['tour_a']
+    assert describe(nearest) == 'Se recaler contre le mur le plus proche'
+    # Timed to where navigation would dock among the initial stones: from
+    # the middle of the west half, the west edge, straight ahead.
+    motion = MOTION.on(load_project_config(*installed_config_paths()))
+    robot = Robot(Pose(0.4, 1.0, 0.0), {})
+    assert perform([nearest], robot, PLACES, motion, ACTUATORS) > 0.0
+    assert robot.pose.theta == pytest.approx(math.pi)
+    assert robot.pose.y == pytest.approx(1.0)
 
 
 def test_file_names_follow_the_sequence_names() -> None:

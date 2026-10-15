@@ -25,13 +25,13 @@ from types import MappingProxyType
 from typing import Any, Dict, List, Mapping, Tuple
 
 from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
+from galileo_config.docking import DockingTable
 from galileo_config.field_map import (
     Circle,
     FieldMap,
     load_field_map,
     point_distance,
     Rectangle,
-    segment_distance,
 )
 from galileo_config.geometry import is_pose_within_field, Pose, reflect_pose
 from galileo_config.walls import (
@@ -138,6 +138,11 @@ class FieldConfig:
     def wall_contact(self, wall: Wall, bumper_offset: float) -> WallContact:
         """Return the pose constraint a flush contact on ``wall`` produces."""
         return _wall_contact(self.length_x, self.width_y, wall, bumper_offset)
+
+    def docking_table(self, bumper_offset: float) -> DockingTable:
+        """Return the edges and their docking spans, for a robot of ``bumper_offset``."""
+        return DockingTable(self.length_x, self.width_y, bumper_offset, MappingProxyType({
+            Wall[name.upper()]: span for name, span in self.docking.items()}))
 
 
 @dataclass(frozen=True)
@@ -267,22 +272,15 @@ class RobotConfig:
         ]
 
 
-def _docking_blocked(field: FieldConfig, robot: RobotConfig, pose: Pose, wall: Wall) -> bool:
-    """
-    Return whether docking ``wall`` from ``pose`` would drive into initial stones.
-
-    The robot turns on the spot to face the edge, then drives straight until
-    its bumper touches it: the band it sweeps is its width, up to the edge.
-    """
-    contact = field.wall_contact(wall, robot.bumper_offset)
-    reach = robot.bumper_offset * (
-        math.cos(contact.heading) if contact.axis is ContactAxis.X
-        else math.sin(contact.heading))
-    edge = (contact.coordinate + reach, pose.y) if contact.axis is ContactAxis.X else (
-        pose.x, contact.coordinate + reach)
-    half_width = robot.footprint['width_y'] / 2.0
-    return any(segment_distance(group, (pose.x, pose.y), edge) < half_width
-               for group in field.game_map.stone_groups)
+def _docking_problem(field: FieldConfig, robot: RobotConfig, pose: Pose, wall: Wall) -> str:
+    """Return why ``wall`` cannot be docked from ``pose`` before the match, or nothing."""
+    table = field.docking_table(robot.bumper_offset)
+    if not table.within_span(wall, pose):
+        return f'faces {wall.name} outside its docking span'
+    if not table.corridor_clear(
+            wall, pose, field.game_map.stone_groups, robot.empty_footprint.half_width):
+        return f'docks {wall.name} through initial stones'
+    return ''
 
 
 @dataclass(frozen=True)
@@ -337,10 +335,16 @@ class ProjectConfig:
             **self.load_parameters(),
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
-            'robot.bumper_offset': self.robot.bumper_offset,
+            **self.docking_parameters(),
             'start_pose.x': start.x,
             'start_pose.y': start.y,
             'start_pose.theta': start.theta,
+        }
+
+    def docking_parameters(self) -> Dict[str, float]:
+        """Return the contact face and the docking span of each edge, as ROS parameters."""
+        return {
+            'robot.bumper_offset': self.robot.bumper_offset,
             **{f'docking.{wall}.{bound}': span[index]
                for wall, span in self.field.docking.items()
                for index, bound in enumerate(('min', 'max'))},
@@ -374,14 +378,16 @@ class ProjectConfig:
         return values
 
     def navigation_parameters(self) -> Dict[str, float]:
-        """Return the table bounds navigation needs, and nothing else."""
-        # Navigation validates targets against the same field the HAL does; it
-        # has no business knowing the starting pose or the docking profile.
-        # The stones to drive around come from game/state (ADR-042), what the
-        # robot occupies from robot/load (ADR-047).
+        """Return the table bounds and docking spans navigation needs, and nothing else."""
+        # Navigation validates targets against the same field the HAL does,
+        # and chooses the edge a recalibration docks where the HAL will
+        # admit it (ADR-055); it has no business knowing the starting pose or
+        # the docking profile. The stones to drive around come from
+        # game/state (ADR-042), what the robot occupies from robot/load (ADR-047).
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
+            **self.docking_parameters(),
         }
 
     def game_parameters(self) -> Dict[str, Any]:
@@ -482,17 +488,9 @@ class ProjectConfig:
             if problem:
                 raise ValueError(f'{points_path}: point {name!r} {problem}')
         for name, wall in walls.items():
-            lower, upper = self.field.docking[wall.name.lower()]
-            contact = self.field.wall_contact(wall, self.robot.bumper_offset)
-            pose = yellow[name]
-            tangent = pose.y if contact.axis is ContactAxis.X else pose.x
-            if not lower <= tangent <= upper:
-                raise ValueError(
-                    f'{points_path}: point {name!r} faces {wall.name} outside its docking span',
-                )
-            if _docking_blocked(self.field, self.robot, pose, wall):
-                raise ValueError(
-                    f'{points_path}: point {name!r} docks {wall.name} through initial stones')
+            problem = _docking_problem(self.field, self.robot, yellow[name], wall)
+            if problem:
+                raise ValueError(f'{points_path}: point {name!r} {problem}')
         values: Dict[str, Any] = {'points.names': list(yellow)}
         for side in ('yellow', 'blue'):
             poses = [
@@ -990,13 +988,9 @@ def _validate_start_sequence(field: FieldConfig, robot: RobotConfig) -> None:
                 staging, field.length_x, field.width_y, robot.footprint_radius,
             ):
                 raise ValueError(f'{side} {wall.name} staging pose has no turning clearance')
-            lower, upper = field.docking[wall.name.lower()]
-            contact = field.wall_contact(wall, robot.bumper_offset)
-            tangent = staging.y if contact.axis is ContactAxis.X else staging.x
-            if not lower <= tangent <= upper:
-                raise ValueError(f'{side} {wall.name} staging pose is outside its docking span')
-            if _docking_blocked(field, robot, staging, wall):
-                raise ValueError(f'{side} {wall.name} staging pose docks through initial stones')
+            problem = _docking_problem(field, robot, staging, wall)
+            if problem:
+                raise ValueError(f'{side} {wall.name} staging pose {problem}')
     axes = {
         field.wall_contact(wall, robot.bumper_offset).axis
         for wall, _ in field.yellow_calibration

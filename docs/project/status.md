@@ -250,6 +250,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
   rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
   pose d'avant restaurée, à moins de 5 cm de la vérité.
+  **Recalage à mur choisi** (ADR-055) : `<Recalibrate/>` sans lieu ; la
+  navigation (`navigation/approach_wall`) retient le bord accostable de plus
+  court trajet sur les pierres crues, refuse en charge ou sans bord
+  (`refused`), puis la localisation accoste et juge comme avant. L'éditeur le
+  propose et le chronomètre sur les pierres initiales.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
   match l'empreinte entière dans la salle du trône, jugé sur la vérité
   terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.
