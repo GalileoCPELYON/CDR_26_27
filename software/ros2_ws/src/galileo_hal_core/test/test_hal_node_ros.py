@@ -412,6 +412,38 @@ def test_a_load_caught_during_a_motion_ends_it(harness: Harness) -> None:
     assert harness.board.speed == 0.0
 
 
+def test_a_motion_admitted_while_a_row_vents_starts_once_it_has_let_go(
+    harness: Harness,
+) -> None:
+    """The match ends during a release: the way home waits for the valves, then runs empty."""
+    harness.ready()
+    harness.carrying(True)
+    harness.pump = (0.0, True)
+    time.sleep(0.2)
+    handle = _translate(harness, -0.1)
+    assert handle.accepted
+    time.sleep(0.3)
+    assert harness.board.limits == [] and harness.board.speed == 0.0
+    harness.pump = (0.0, False)
+    reply = harness.result(handle.get_result_async())
+    assert reply.result.outcome.code == MotionOutcome.SUCCEEDED
+    assert harness.board.limits == [NOMINAL]
+
+
+def test_a_motion_waiting_on_the_pumps_can_be_canceled(harness: Harness) -> None:
+    harness.ready()
+    harness.carrying(True)
+    harness.pump = (0.0, True)
+    time.sleep(0.2)
+    handle = _translate(harness, -0.1)
+    assert handle.accepted
+    harness.result(handle.cancel_goal_async())
+    reply = harness.result(handle.get_result_async())
+    assert reply.result.outcome.code == MotionOutcome.CANCELED
+    assert harness.board.limits == []
+    harness.carrying(False)
+
+
 def test_a_correction_is_published_before_the_goal_answers(harness: Harness) -> None:
     harness.ready()
     goal = Recalibrate.Goal()

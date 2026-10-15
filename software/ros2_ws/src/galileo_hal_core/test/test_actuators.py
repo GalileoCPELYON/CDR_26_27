@@ -138,9 +138,30 @@ def test_an_interruption_ends_every_move_holding_what_is_measured() -> None:
     endings = {e.move.actuator: e for e in bank.interrupt('armed')}
     assert {e.code for e in endings.values()} == {Code.INTERRUPTED}
     assert bank.commands['arm'] == 1.3 and board.sent[-1] == ('arm', 1.3)
-    # The pump command already went out: an open-loop board carries it out.
+    # The pump command already went out: an open-loop board carries it out,
+    # and moves until its travel is over.
     assert bank.commands['vacuum'] == 1.0
-    assert not bank.moving('arm') and not bank.moving('vacuum')
+    assert not bank.moving('arm') and bank.moving('vacuum')
+    assert bank.settle(0.24) == [] and bank.moving('vacuum')
+    assert bank.settle(0.26) == [] and not bank.moving('vacuum')
+
+
+def test_a_canceled_pump_vents_to_the_end_of_its_travel() -> None:
+    """A row let go as the match ends still holds its stone until its valve opens."""
+    bank, _ = _bank()
+    bank.start('vacuum', 1.0, now=0.0)
+    bank.settle(0.3)
+    release, _ = bank.start('vacuum', 0.0, now=1.0)
+    ending = bank.cancel(release.ident)
+    assert ending is not None and ending.code is Code.CANCELED
+    assert bank.commands['vacuum'] == 0.0 and bank.moving('vacuum')
+    assert bank.settle(1.24) == [] and bank.moving('vacuum')
+    assert bank.settle(1.26) == [] and not bank.moving('vacuum')
+    # A newer goal takes over what is left of the travel.
+    bank.start('vacuum', 1.0, now=2.0)
+    bank.cancel(bank.start('vacuum', 0.0, now=2.1)[0].ident)
+    move, _ = bank.start('vacuum', 1.0, now=2.2)
+    assert bank.settle(2.46)[0].move == move and not bank.moving('vacuum')
 
 
 def test_cancel_ends_only_its_own_move() -> None:

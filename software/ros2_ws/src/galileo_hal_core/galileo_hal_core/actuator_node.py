@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, FrozenSet, Mapping, Optional, Tuple
 
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuators import ActuatorBank, Code, Ending, Mechanisms
@@ -75,6 +75,9 @@ class ActuatorNode(Node):
         self._status: Optional[HalStatus] = None
         self._status_received = -1.0
         self._last_feedback = 0.0
+        # What actuators/state last said was moving: a move that starts or
+        # ends is published at once, before its goal answers (ADR-047).
+        self._published_moving: FrozenSet[str] = frozenset()
         # Moves in flight: the goal waiting on each, and its verdict to come.
         self._pending: Dict[int, Tuple[Any, Future[Ending]]] = {}
         self.create_subscription(
@@ -172,6 +175,7 @@ class ActuatorNode(Node):
         move, replaced = self._bank.start(request.actuator, target, time.monotonic())
         if replaced is not None:
             self._conclude(replaced)
+        self._publish_state()
         verdict: Future[Ending] = Future()
         self._pending[move.ident] = (goal_handle, verdict)
         self.get_logger().info(f'{request.actuator} -> {what}')
@@ -246,6 +250,8 @@ class ActuatorNode(Node):
         endings = self._bank.interrupt(refusal) if refusal else self._bank.settle(now)
         for ending in endings:
             self._conclude(ending)
+        if self._moving() != self._published_moving:
+            self._publish_state()
         if now - self._last_feedback >= FEEDBACK_PERIOD:
             self._last_feedback = now
             self._publish_state()
@@ -254,7 +260,11 @@ class ActuatorNode(Node):
                 feedback.value = self._bank.reported(goal_handle.request.actuator)
                 goal_handle.publish_feedback(feedback)
 
+    def _moving(self) -> FrozenSet[str]:
+        return frozenset(name for name in self._bank.names if self._bank.moving(name))
+
     def _publish_state(self) -> None:
+        self._published_moving = self._moving()
         message = ActuatorStates()
         message.stamp = self.get_clock().now().to_msg()
         for name in self._bank.names:
