@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 
 extern "C" {
@@ -49,6 +50,8 @@ TEST(Drive, KinematicsOfAStraightLineAndAPivot)
 TEST(Drive, FeedforwardAloneWhenMeasurementMatches)
 {
     auto d = make();
+    // The measure of a period answers the command sent the period before.
+    drive_step(&d, 0.3f, 0.5f, 0.0f, 0.0f, 0.02f);
     const drive_output_t o = drive_step(&d, 0.3f, 0.5f, 0.3f, 0.5f, 0.02f);
     float l, r;
     drive_kinematics(&d.cfg, 0.3f, 0.5f, &l, &r);
@@ -68,6 +71,25 @@ TEST(Drive, IntegratorRemovesAWheelRadiusError)
     // Residual: the 1 rpm quantisation of the SERVO42D speed command.
     EXPECT_NEAR(p.v, 0.3, 0.004);
     EXPECT_NEAR(p.w, 0.2, 0.03);
+}
+
+TEST(Drive, ARampIsNotAGainErrorAndEndsAtItsSpeed)
+{
+    auto d = make();
+    Plant p;
+    // Accelerated to a cap, as the motion law does: each period measures the
+    // speed the previous command gave, exactly.
+    drive_output_t o{};
+    float v = 0.0f;
+    for (int i = 0; i < 100; i++) {
+        v = std::min(v + 0.4f * 0.02f, 0.2f);
+        const double measured = p.v;
+        o = drive_step(&d, v, 0.0f, static_cast<float>(measured), 0.0f, 0.02f);
+        p.apply(o);
+        // Never past the commanded speed by more than the 1 rpm quantisation.
+        EXPECT_LE(p.v, v + 2 * kPi * kR / 60 + 1e-6) << i;
+    }
+    EXPECT_NEAR(d.i_v, 0.0f, 1e-3f);
 }
 
 TEST(Drive, ZeroCommandIsAStopAndClearsTheIntegrators)
