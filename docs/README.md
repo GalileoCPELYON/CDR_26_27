@@ -39,6 +39,8 @@ les commandes de lancement.
 - [Roadmap](project/roadmap.md) — phases, jalons et risques à venir.
 - [Conventions](project/conventions.md) — règles de contribution et sources de
   vérité.
+- [Audit ROS 2](project/audit-ros2.md) — défauts, duplications et sur-ingénierie
+  relevés, avec plan de remédiation ; mis à jour sur place.
 
 ## Règles d’entretien
 
