@@ -146,6 +146,10 @@ qui fait perdre un match.
 `LocalizationState` (et que `odom` concorde avec la pose publiée), soit
 supprimer la sonde morte.
 
+*Statut* : **corrigé** — `_check_rep105_chain` vérifie au départ, robot
+arrêté, que le TF `map→odom` concorde avec `LocalizationState.map_from_odom`
+et que `map→odom ∘ odom` redonne la pose publiée.
+
 ## 4. Problèmes réels
 
 ### R1 — Reset de l'IHM en course : la séquence peut survivre au reset
@@ -164,6 +168,10 @@ place. Des appuis répétés lancent des fils concurrents qui courent vers
 `PREPARING` (`strategy_node.cpp:443-446`), jamais en match ; l'arrêt d'urgence
 reste disponible. `operator_node.py` n'a aucun test (seuls l'écran et le modèle
 d'écran en ont).
+
+*Statut* : **corrigé** — une annulation demandée avant l'acceptation est
+appliquée dès l'acceptation, et un seul reset tourne à la fois
+(`test_operator_node.py`, premiers tests du nœud).
 
 ### R2 — Conflits de pierres parallèles validés partout puis mal vécus
 
@@ -209,6 +217,12 @@ message explicite (`strategy_node.cpp:447-449`). Défauts résiduels réels : un
 envoi qui lève ou une réponse d'acceptation qui n'arrive **jamais** rend la
 quarantaine définitive, et rien n'est journalisé quand elle commence.
 
+*Statut* : **journalisation corrigée** — `Operations::poll` rend les
+ressources qui entrent en quarantaine, et le nœud l'écrit une fois en erreur.
+La quarantaine sur un envoi qui lève reste **voulue** : elle est testée
+(`TransportExceptionsAreBoundedAndDoNotReleaseUnknownGoals`), car on ne sait
+pas si le goal est parti.
+
 ### R4 — `galileo_game` peut mourir sans que rien ne le signale (nuancé)
 
 La navigation remplace ses obstacles à chaque message (`navigation_node.py:203-204`)
@@ -250,7 +264,8 @@ cohérents. Le seul cas où la garde retombe sur `before` (une autre correction
 entre la capture et le contact) ne peut pas survenir sous la lease de la
 séquence.
 
-Reste un vrai manque : aucun test ne couvre ce chemin.
+Reste un vrai manque : aucun test ne couvre ce chemin. *Statut* : **couvert**
+par `test_docking_envelope.py`.
 
 ### R6 — `declare_pose` CAN bloque l'exécuteur (borné, assumé)
 
@@ -536,8 +551,8 @@ Corrigés : firmware, perception, `game` (ci-dessous).
   entre perception et match (R7).
 - **Permis non lus** (ex-R7) : perception et match appellent
   `SetMotionPermit` sans lire la réponse ; un refus reste invisible.
-- **`_superseded` non testé** (ex-R5) : le chemin est correct mais aucun test
-  ne le couvre.
+- ~~**`_superseded` non testé** (ex-R5)~~ : couvert par
+  `test_docking_envelope.py`.
 - **Couplages de test** : l'éditeur parse ses propres messages d'erreur par
   regex (`editor_window.py:1389-1392,1606,1664-1670`), sans test sur le chemin
   séquence ; `operator_node.py` (583 lignes, R1 compris) n'a aucun test.
@@ -617,18 +632,18 @@ de calibration odo/gyro en sont un prérequis.
 
 1. ~~Navigation : ne verrouiller que sur réconciliation échouée~~ (fait) ;
    brancher `navigation/recover` sur l'IHM (C1).
-2. IHM : poser phase et goal atomiquement à l'envoi, rendre l'annulation
-   effective en `SENDING`, un seul fil de reset (R1).
-3. Moteur : ~~`StoneLeaf → {"game"}` dans `conflicting_resources`~~ (fait) ;
-   quarantaine qui **journalise** son début
-   et sa cause, et borne le cas « envoi qui lève / acceptation jamais reçue »
-   — sans la lever automatiquement, elle protège d'un mouvement lancé avant
-   l'arrêt confirmé du précédent (R2, R3).
+2. ~~IHM : rendre l'annulation effective en `SENDING`, un seul fil de reset
+   (R1)~~ (fait).
+3. Moteur : ~~`StoneLeaf → {"game"}` dans `conflicting_resources` ;
+   quarantaine qui journalise son début (R2, R3)~~ (fait). Elle reste en
+   place sans levée automatique : elle protège d'un mouvement lancé avant
+   l'arrêt confirmé du précédent.
 4. ~~`game` critique dans le bringup ; non-vide vérifié (R4)~~ (fait). Pas
    de budget d'âge sur un topic latché publié sur changement.
-5. Configuration : ~~validation des formes par rôle (R8)~~ (fait) ; test du chemin
-   `_superseded` (ex-R5, § 6) — **ne pas** le supprimer.
-6. Suite de contrat : vérifier TF `map→odom` et cohérence `odom`/pose (C3).
+5. ~~Configuration : validation des formes par rôle (R8) ; test du chemin
+   `_superseded` (ex-R5, § 6)~~ (fait).
+6. ~~Suite de contrat : vérifier TF `map→odom` et cohérence `odom`/pose
+   (C3)~~ (fait).
 
 ### Phase B — Sources uniques
 
