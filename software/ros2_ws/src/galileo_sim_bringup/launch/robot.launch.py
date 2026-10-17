@@ -715,6 +715,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (match, 'match exited'),
         # Its grant too: a blind robot must not drive.
         (perception, 'perception exited'),
+        # Its table is what routes keep off: a silent one would leave
+        # navigation steering around stones that have since moved.
+        (game, 'game exited'),
         (opponents, 'simulated opponents exited'),
         (entity_bridge, 'simulation entity bridge exited'),
         (strategy, 'strategy exited'),
