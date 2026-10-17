@@ -566,12 +566,13 @@ class Navigation(Node):
             code, detail = MotionOutcome.INTERNAL_ERROR, str(error)
             self.get_logger().error(f'Motion failed internally: {error}')
         finally:
+            # Only a dialogue left unreconciled locks new routes (_settle does
+            # it); a lost reply whose motion was stopped and lease handed back
+            # fails this motion alone.
             if tx is not None and not await self._settle(tx):
                 code = MotionOutcome.TRANSPORT_LOST
                 detail = 'motion authority expired; navigation requires explicit recovery'
             with self._route_lock:
-                if code == MotionOutcome.TRANSPORT_LOST:
-                    self._faulted = True
                 self._route_active = False
         if code == MotionOutcome.SUCCEEDED:
             goal_handle.succeed()
