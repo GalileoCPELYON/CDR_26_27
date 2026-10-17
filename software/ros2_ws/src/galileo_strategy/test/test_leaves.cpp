@@ -739,6 +739,13 @@ TEST(Playbook, StonesMoveOnlyFromQuarriesAndOntoTowersOrWalls)
   EXPECT_THROW(build("<PutStones place=\"quarry_center_south\"/>"), std::invalid_argument);
   EXPECT_THROW(build("<PutStones place=\"start\"/>"), std::invalid_argument);
   EXPECT_THROW(build("<PutStones place=\"nowhere\"/>"), std::invalid_argument);
+  // One record of stones at a time: the game channel takes no second one.
+  EXPECT_THROW(
+    build(
+      "<Parallel success_count=\"2\" failure_count=\"1\">"
+      "<TakeStones place=\"quarry_center_south\"/><PutStones place=\"tower_south\"/>"
+      "</Parallel>"),
+    std::invalid_argument);
 }
 
 TEST(Playbook, AnActuatorMoveRobotYamlDoesNotDescribeStopsTheStartup)
