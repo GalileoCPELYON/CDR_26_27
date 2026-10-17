@@ -377,6 +377,17 @@ def test_a_tool_leads_back_to_the_tools_page(
     window.hide()
 
 
+def test_the_tools_page_asks_navigation_to_rearm(application: QApplication) -> None:
+    asked: List[str] = []
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        recover_navigation=lambda: asked.append('recover'),
+    )
+    window.go_to(Page.TOOLS)
+    window.recover.click()
+    assert asked == ['recover']
+
+
 def test_playing_a_sequence_sends_its_places(application: QApplication) -> None:
     played: List[object] = []
     stopped: List[object] = []

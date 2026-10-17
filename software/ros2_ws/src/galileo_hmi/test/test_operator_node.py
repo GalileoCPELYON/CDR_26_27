@@ -73,6 +73,20 @@ def test_an_accepted_sequence_is_not_canceled_unasked() -> None:
     assert handle.cancels == 1
 
 
+def _reply(success: bool, message: str) -> Any:
+    """Stand in for a completed Trigger call."""
+    response = SimpleNamespace(success=success, message=message)
+    return SimpleNamespace(result=lambda: response)
+
+
+def test_the_navigation_rearm_reply_is_shown() -> None:
+    node = _node(Phase.IDLE)
+    node._on_recovered(_reply(True, 'reconciled and idle'))
+    assert node._sequence.notice == 'Navigation réarmée.'
+    node._on_recovered(_reply(False, 'HAL is not idle'))
+    assert node._sequence.notice == 'Réarmement de la navigation refusé : HAL is not idle'
+
+
 def test_repeated_resets_start_a_single_one() -> None:
     node = _node(Phase.SENDING)
     started: List[Side] = []

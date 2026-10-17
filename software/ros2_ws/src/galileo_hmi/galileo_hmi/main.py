@@ -59,6 +59,7 @@ def main() -> None:
         play_sequence=node.play_sequence,
         stop_sequence=node.stop_sequence,
         move_actuator=node.move_actuator,
+        recover_navigation=node.recover_navigation,
     )
 
     def refresh() -> None:

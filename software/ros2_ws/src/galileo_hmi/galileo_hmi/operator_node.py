@@ -139,6 +139,9 @@ class OperatorNode(Node):
         self._start_cord = self.create_client(SimSetStartCord, 'sim/start_cord')
         self._calibrate = ActionClient(self, CalibrateStart, 'localization/calibrate_start')
         self._estop = self.create_client(EmergencyStop, 'emergency_stop')
+        # After a dialogue with the HAL it could not reconcile, navigation
+        # refuses every route until asked to check the HAL is idle again.
+        self._recover = self.create_client(Trigger, 'navigation/recover')
         # Served only by the simulation (the operator's hands in Gazebo). On
         # the real robot it never answers, and the operator moves the robot.
         self._place = self.create_client(SimPlaceRobot, 'sim/place_robot')
@@ -333,6 +336,17 @@ class OperatorNode(Node):
             self._new_match.call_async(Trigger.Request()).add_done_callback(
                 self._on_new_match,
             )
+
+    def recover_navigation(self) -> None:
+        """Ask navigation to rearm; it does so only once the HAL is idle."""
+        if not self._recover.service_is_ready():
+            self._notify('Réarmement de la navigation : service indisponible')
+            return
+        self._recover.call_async(Trigger.Request()).add_done_callback(self._on_recovered)
+
+    def _on_recovered(self, future: Any) -> None:
+        if self._on_match_reply(future, 'Réarmement de la navigation refusé'):
+            self._notify('Navigation réarmée.')
 
     def _set_cord(self, inserted: bool) -> None:
         if not self._start_cord.service_is_ready():

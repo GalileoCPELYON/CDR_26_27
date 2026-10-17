@@ -269,8 +269,11 @@ bornée. Annulation ou exception conserve les handles nécessaires à l'arrêt d
 mouvement délégué. Si le dialogue ne peut être réconcilié, le client cesse les
 renouvellements et attend la borne d'expiration indépendante avant de libérer
 son slot. Il rapporte `TRANSPORT_LOST` et verrouille les nouvelles routes.
+Une réponse perdue dont le mouvement a été arrêté et la lease rendue échoue
+le seul mouvement en `TRANSPORT_LOST`, sans verrouiller.
 `navigation/recover` (`std_srvs/Trigger`) ne réarme qu'après pose fraîche et
 confirmation HAL sans mouvement ni lease ; il ne reprend jamais une route.
+L'opérateur l'appelle depuis l'écran (Outils → « Réarmer la navigation »).
 
 Une pose périmée arrête la route. Une session ou révision qui change pendant
 l'exécution produit `POSE_CHANGED`. Les résultats HAL sont conservés ; les
