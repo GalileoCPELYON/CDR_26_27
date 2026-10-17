@@ -100,7 +100,7 @@ réussie, répondre `TRANSPORT_LOST` sans verrouiller ; brancher
 
 *Statut* : **verrou corrigé** — seul `_settle()` en échec verrouille désormais
 (`test_action_lifecycle.py`, deux tests sur `_execute`). `navigation/recover`
-reste sans appelant.
+est appelé depuis l'écran (Outils → « Réarmer la navigation »).
 
 ### C2 — La CI ne compile ni ne teste le firmware
 
@@ -630,8 +630,8 @@ de calibration odo/gyro en sont un prérequis.
 
 ### Phase A — Sûreté et correction (sans changement de conception)
 
-1. ~~Navigation : ne verrouiller que sur réconciliation échouée~~ (fait) ;
-   brancher `navigation/recover` sur l'IHM (C1).
+1. ~~Navigation : ne verrouiller que sur réconciliation échouée ; brancher
+   `navigation/recover` sur l'IHM (C1)~~ (fait).
 2. ~~IHM : rendre l'annulation effective en `SENDING`, un seul fil de reset
    (R1)~~ (fait).
 3. Moteur : ~~`StoneLeaf → {"game"}` dans `conflicting_resources` ;
