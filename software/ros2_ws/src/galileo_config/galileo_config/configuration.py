@@ -32,6 +32,7 @@ from galileo_config.field_map import (
     load_field_map,
     point_distance,
     Rectangle,
+    STONE_HOLDERS,
 )
 from galileo_config.geometry import is_pose_within_field, Pose, reflect_pose
 from galileo_config.walls import (
@@ -47,8 +48,6 @@ import yaml  # type: ignore[import-untyped]
 # In points.<side>.wall, a place that names no edge to recalibrate against;
 # galileo_strategy reads the same value (ADR-032).
 NO_WALL = -1
-# Map roles whose elements hold stones during play (ADR-042).
-STONE_HOLDERS = ('quarry', 'tower', 'wall')
 # Roles stones are put on: a place serving one is reached carrying (ADR-047).
 PUT_ROLES = ('tower', 'wall')
 

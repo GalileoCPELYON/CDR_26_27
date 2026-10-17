@@ -27,6 +27,9 @@ Point = Tuple[float, float]
 EPSILON = 1e-9
 # A shared quarry's copy on the blue half.
 MIRROR_SUFFIX = '_mirror'
+# Map roles whose elements hold stones during play (ADR-042). galileo_game
+# describes them as a circle or a rectangle, never a polygon.
+STONE_HOLDERS = ('quarry', 'tower', 'wall')
 
 
 @dataclass(frozen=True)
@@ -345,6 +348,8 @@ def load_field_map(
     seeds.extend(MapZone(name, value['role'], 'yellow', _shape(value['shape']), value['source'])
                  for name, value in values['team_zones'].items())
     for seed in seeds:
+        if seed.role in STONE_HOLDERS and isinstance(seed.shape, Polygon):
+            raise ValueError(f'{seed.name}: a {seed.role} must be a circle or a rectangle')
         for side in ('yellow', 'blue'):
             zones.append(MapZone(f'{side}_{seed.name}', seed.role, side,
                                  seed.shape if side == 'yellow' else reflect(seed.shape, length),

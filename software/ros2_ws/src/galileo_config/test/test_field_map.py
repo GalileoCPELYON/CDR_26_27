@@ -126,6 +126,9 @@ def test_layout_is_immutable() -> None:
         vertices=[[0, 0], [0.4, 0.4], [0, 0.4], [0.4, 0]]),
     lambda d: d['game_map']['team_zones']['courtyard']['shape'].update(
         vertices=[[0, 0], [0.4, 0], [0.4, 0.4], [0, 0]]),
+    # Legal for the schema, but galileo_game holds no polygonal stone holder.
+    lambda d: d['game_map']['team_zones']['wall_front'].update(
+        shape={'type': 'polygon', 'vertices': [[1, 1], [1.2, 1], [1.2, 1.1]]}),
     lambda d: d['game_map']['quarries']['quarry_center_south'].update(mirror_x=True),
     lambda d: d['game_map']['quarries']['quarry_south_outer'].update(center=[0.02, 0.055]),
     lambda d: d['game_map']['quarries']['quarry_south_outer'].update(center=[1.25, 0.055]),
