@@ -91,3 +91,5 @@ def test_inconsistent_elements_are_refused() -> None:
         Table([Element('a', 'tower', Circle((1, 1), 0.1), 0)] * 2)
     with pytest.raises(ValueError, match='same number'):
         load_elements(lambda key: ['a', 'b'] if key == 'names' else [])
+    with pytest.raises(ValueError, match='no element'):
+        load_elements(lambda key: [])

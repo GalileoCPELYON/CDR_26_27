@@ -571,6 +571,11 @@ std::vector<std::string> conflicting_resources(BT::Tree & tree)
       if (dynamic_cast<MoveActuator *>(node)) {
         return {"actuator/" + required_input<std::string>(*node, "actuator")};
       }
+      // Every record of stones goes through the one game channel: a second
+      // one in parallel would be refused at run time.
+      if (dynamic_cast<StoneLeaf *>(node)) {
+        return {"game"};
+      }
       if (auto * control = dynamic_cast<BT::ControlNode *>(node)) {
         std::set<std::string> resources;
         const bool parallel = node->registrationName() == "Parallel" ||

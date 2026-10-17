@@ -132,6 +132,54 @@ def test_lost_admission_is_inhibited_until_lease_expiry_and_recovery() -> None:
     assert node._faulted
 
 
+def _executing_node(settled: bool) -> Any:
+    """Build a node whose motion loses one reply, then settles or not."""
+    state = LocalizationState()
+    state.session_id = 'session'
+
+    async def acquire(_goal: Any, tx: RouteTransaction) -> None:
+        tx.lease = 'lease'
+
+    async def settle(_tx: RouteTransaction) -> bool:
+        if not settled:
+            node._faulted = True
+        return settled
+
+    node: Any = SimpleNamespace(
+        _snapshot=lambda: state, _route_timeout=90.0, _route_lock=threading.Lock(),
+        _route_active=True, _faulted=False, _acquire=acquire, _settle=settle,
+        _outcome=Navigation._outcome,
+    )
+    return node
+
+
+async def _lose_renewal(_goal: Any, _tx: RouteTransaction) -> Any:
+    """Drive a motion whose lease renewal reply never arrives."""
+    raise RouteStopped(MotionOutcome.TRANSPORT_LOST, 'lease renewal response lost')
+
+
+def _route_goal() -> Any:
+    """Stand in for a goal handle with the default route budget."""
+    return SimpleNamespace(request=SimpleNamespace(timeout=0.0), abort=lambda: None)
+
+
+def test_a_lost_reply_reconciled_fails_the_motion_but_not_navigation() -> None:
+    node = _executing_node(settled=True)
+    result = _run(Navigation._execute(node, _route_goal(), NavigateTo.Result(), _lose_renewal))
+    assert result.outcome.code == MotionOutcome.TRANSPORT_LOST
+    assert not node._faulted and not node._route_active
+    assert Navigation._claim(node) == GoalResponse.ACCEPT
+
+
+def test_an_unreconciled_dialogue_locks_navigation_until_recovery() -> None:
+    node = _executing_node(settled=False)
+    result = _run(Navigation._execute(node, _route_goal(), NavigateTo.Result(), _lose_renewal))
+    assert result.outcome.code == MotionOutcome.TRANSPORT_LOST
+    assert 'explicit recovery' in result.outcome.detail
+    assert node._faulted
+    assert Navigation._claim(node) == GoalResponse.REJECT
+
+
 def test_rejection_does_not_claim_an_obstacle() -> None:
     reply: Future[Any] = Future()
     reply.set_result(SimpleNamespace(accepted=False))

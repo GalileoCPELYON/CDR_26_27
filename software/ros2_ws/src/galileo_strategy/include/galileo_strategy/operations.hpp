@@ -19,6 +19,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "galileo_strategy/robot.hpp"
 
@@ -44,7 +45,9 @@ public:
   Failure failure() const override {return failure_;}
   void cancel() override;
   void dispatch();
-  void poll();
+  // True once, when an unconfirmed stop outlives its budget: the resource
+  // stays held until a late result arrives.
+  bool poll();
   void accepted(std::function<void()> cancel);
   void complete(Failure failure);
   void transport_error();
@@ -76,7 +79,8 @@ class Operations
 public:
   Operations(ActionRun::Clock clock, ActionBudgets budgets);
   OperationPtr start(const std::string & resource, ActionRun::Start send);
-  void poll();
+  // Resources that have just entered quarantine, for the node to say so.
+  std::vector<std::string> poll();
   void cancel_all();
   bool settled() const;
   bool finished() const;

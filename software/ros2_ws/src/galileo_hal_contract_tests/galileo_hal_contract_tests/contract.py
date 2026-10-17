@@ -274,6 +274,23 @@ def run_hal_contract(
     return _run_recalibration_contract(probe, configured_start, geometry, resolution)
 
 
+def _check_rep105_chain(probe: ContractProbe) -> None:
+    """Check, at rest, that map→odom and odom agree with the public pose (ADR-012)."""
+    probe.wait_for(
+        lambda: probe.map_from_odom is not None and probe.odom_pose is not None,
+        5.0, 'map→odom on tf and an odom pose',
+    )
+    assert probe.map_from_odom is not None and probe.odom_pose is not None
+    assert probe.localization is not None and probe.pose is not None
+    declared = probe.localization.map_from_odom
+    assert math.hypot(probe.map_from_odom[0] - declared.x,
+                      probe.map_from_odom[1] - declared.y) <= 0.01
+    assert abs(_angle_error(probe.map_from_odom[2], declared.theta)) <= 0.01
+    chained = _compose(probe.map_from_odom, probe.odom_pose)
+    assert math.hypot(chained[0] - probe.pose[0], chained[1] - probe.pose[1]) <= 0.01
+    assert abs(_angle_error(chained[2], probe.pose[2])) <= 0.01
+
+
 def _run_motion_contract(
     probe: ContractProbe,
     configured_start: Mapping[str, float],
@@ -290,6 +307,7 @@ def _run_motion_contract(
         probe.pose[1] - configured_start['y'],
     ) <= 0.02
     assert abs(_angle_error(probe.pose[2], configured_start['theta'])) <= 0.03
+    _check_rep105_chain(probe)
 
     for client in (
         probe.goto,

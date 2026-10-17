@@ -143,6 +143,7 @@ class OperatorWindow(QWidget):
         ),
         stop_sequence: Callable[[], None] = lambda: None,
         move_actuator: Callable[[str, str, float], None] = lambda *_: None,
+        recover_navigation: Callable[[], None] = lambda: None,
     ) -> None:
         super().__init__()
         self.setWindowTitle('Galileo')
@@ -180,7 +181,7 @@ class OperatorWindow(QWidget):
             Page.STRATEGY: self._strategy_page(),
             Page.CALIBRATION: self._calibration_page(cancel_sequence, reset),
             Page.MATCH: self._match_page(),
-            Page.TOOLS: self._tools_page(),
+            Page.TOOLS: self._tools_page(recover_navigation),
             Page.MAP: self._map_page(),
             Page.SEQUENCES: self._sequences_page(stop_sequence),
             Page.ACTUATORS: self._actuators_page(),
@@ -405,7 +406,7 @@ class OperatorWindow(QWidget):
         self._table_slots[Page.MAP] = (body, 1)
         return page
 
-    def _tools_page(self) -> QWidget:
+    def _tools_page(self, recover_navigation: Callable[[], None]) -> QWidget:
         page = QWidget()
         self.tiles: Dict[Page, QPushButton] = {}
         layout = QVBoxLayout(page)
@@ -421,6 +422,11 @@ class OperatorWindow(QWidget):
             self.tiles[tool] = tile
             layout.addWidget(tile)
         layout.addStretch(1)
+        # Navigation refuses every route after a dialogue with the HAL it could
+        # not reconcile; it rearms only if the HAL confirms it is idle.
+        self.recover = _button('Réarmer la navigation')
+        self.recover.clicked.connect(recover_navigation)
+        layout.addWidget(self.recover)
         return page
 
     def _sequences_page(self, stop_sequence: Callable[[], None]) -> QWidget:

@@ -36,6 +36,9 @@ NUMBERS = ('x', 'y', 'yaw', 'length', 'width', 'radius')
 def load_elements(values: Any) -> List[Element]:
     """Build the elements from the parallel arrays of galileo_config.game_parameters."""
     names = list(values('names'))
+    # No element would mean no stone to keep off (ADR-041): a missing map.
+    if not names:
+        raise ValueError('elements.names lists no element')
     columns = {key: list(values(key)) for key in ('roles', 'stones', 'shapes', *NUMBERS)}
     if any(len(column) != len(names) for column in columns.values()):
         raise ValueError('elements.* must all list the same number of elements')

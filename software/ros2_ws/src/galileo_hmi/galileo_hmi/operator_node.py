@@ -93,6 +93,10 @@ class OperatorNode(Node):
         self._robot = RobotState()
         self._sequence = SequenceState()
         self._goal: Any = None
+        # A cancel asked before the goal is accepted, applied on acceptance.
+        self._cancel_pending = False
+        # One reset at a time: repeated presses join the one under way.
+        self._resetting = False
         self._scan: Optional[ScanSnapshot] = None
         self._match: Optional[MatchState] = None
         self._strategy: Optional[StrategyState] = None
@@ -135,6 +139,9 @@ class OperatorNode(Node):
         self._start_cord = self.create_client(SimSetStartCord, 'sim/start_cord')
         self._calibrate = ActionClient(self, CalibrateStart, 'localization/calibrate_start')
         self._estop = self.create_client(EmergencyStop, 'emergency_stop')
+        # After a dialogue with the HAL it could not reconcile, navigation
+        # refuses every route until asked to check the HAL is idle again.
+        self._recover = self.create_client(Trigger, 'navigation/recover')
         # Served only by the simulation (the operator's hands in Gazebo). On
         # the real robot it never answers, and the operator moves the robot.
         self._place = self.create_client(SimPlaceRobot, 'sim/place_robot')
@@ -299,6 +306,7 @@ class OperatorNode(Node):
                 return
             session = self._robot.session_id
             self._sequence = SequenceState(phase=Phase.SENDING, session_id=session)
+            self._cancel_pending = False
         future = self._calibrate.send_goal_async(goal, feedback_callback=self._on_feedback)
         future.add_done_callback(self._on_goal_response)
 
@@ -328,6 +336,17 @@ class OperatorNode(Node):
             self._new_match.call_async(Trigger.Request()).add_done_callback(
                 self._on_new_match,
             )
+
+    def recover_navigation(self) -> None:
+        """Ask navigation to rearm; it does so only once the HAL is idle."""
+        if not self._recover.service_is_ready():
+            self._notify('Réarmement de la navigation : service indisponible')
+            return
+        self._recover.call_async(Trigger.Request()).add_done_callback(self._on_recovered)
+
+    def _on_recovered(self, future: Any) -> None:
+        if self._on_match_reply(future, 'Réarmement de la navigation refusé'):
+            self._notify('Navigation réarmée.')
 
     def _set_cord(self, inserted: bool) -> None:
         if not self._start_cord.service_is_ready():
@@ -364,23 +383,31 @@ class OperatorNode(Node):
 
     def reset(self, side: Side) -> None:
         """Stop the sequence, put the robot back near its corner, clear the screen."""
+        with self._lock:
+            if self._resetting:
+                return
+            self._resetting = True
         self.cancel_sequence()
         threading.Thread(target=self._finish_reset, args=(side,), daemon=True).start()
 
     def _finish_reset(self, side: Side) -> None:
-        deadline = time.monotonic() + RESET_TIMEOUT
-        while time.monotonic() < deadline:
+        try:
+            deadline = time.monotonic() + RESET_TIMEOUT
+            while time.monotonic() < deadline:
+                with self._lock:
+                    busy = self._sequence.phase in (Phase.SENDING, Phase.RUNNING)
+                if not busy:
+                    break
+                time.sleep(0.1)
+            else:
+                self._notify('Réinitialisation : la séquence ne s’est pas arrêtée à temps.')
+                return
             with self._lock:
-                busy = self._sequence.phase in (Phase.SENDING, Phase.RUNNING)
-            if not busy:
-                break
-            time.sleep(0.1)
-        else:
-            self._notify('Réinitialisation : la séquence ne s’est pas arrêtée à temps.')
-            return
-        with self._lock:
-            self._sequence = SequenceState()
-        self._place_robot(side)
+                self._sequence = SequenceState()
+            self._place_robot(side)
+        finally:
+            with self._lock:
+                self._resetting = False
 
     def _place_robot(self, side: Side) -> None:
         if not self._place.service_is_ready():
@@ -524,6 +551,9 @@ class OperatorNode(Node):
         """Ask the running sequence to stop; the result reports CANCELED."""
         with self._lock:
             goal = self._goal
+            # Not accepted yet: cancel it the moment it is.
+            if goal is None and self._sequence.phase is Phase.SENDING:
+                self._cancel_pending = True
         if goal is not None:
             goal.cancel_goal_async()
 
@@ -544,7 +574,10 @@ class OperatorNode(Node):
         with self._lock:
             self._goal = handle
             self._sequence = replace(self._sequence, phase=Phase.RUNNING)
+            cancel, self._cancel_pending = self._cancel_pending, False
         handle.get_result_async().add_done_callback(self._on_result)
+        if cancel:
+            handle.cancel_goal_async()
 
     def _on_feedback(self, message: Any) -> None:
         feedback = message.feedback

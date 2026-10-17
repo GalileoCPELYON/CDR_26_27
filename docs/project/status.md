@@ -200,7 +200,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en
   direct, positions nommées, ajustement pas à pas dans les bornes, valeurs à
-  recopier dans `robot.yaml`). Nœud de l'écran vérifié contre le bringup
+  recopier dans `robot.yaml`), et le bouton « Réarmer la navigation »
+  (`navigation/recover`, réponse affichée). Nœud de l'écran vérifié contre le bringup
   Gazebo ; logique d'affichage et boutons testés hors écran.
 - **Commandes de stratégie** (ADR-037) : suivi individuel des résultats et des
   annulations ; conflits de ressources parallèles refusés au chargement et à
