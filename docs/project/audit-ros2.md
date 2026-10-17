@@ -2,7 +2,8 @@
 
 > Page d'audit vivante, mise à jour sur place lors des prochains passages. Les
 > constats corrigés migrent vers les pages canoniques concernées ; l'historique
-> détaillé reste dans Git. Instantané : octobre 2026.
+> détaillé reste dans Git. Instantané : octobre 2026, contre-vérifié point par
+> point le 17 octobre 2026 (§ 2, « Contre-vérification »).
 
 ## 1. Résumé
 
@@ -11,16 +12,20 @@ ADR verrouillées — est saine et remarquablement testée. Les défauts relevé
 sont pas des défauts de conception : ce sont surtout des **dérives et des
 duplications aux coutures entre paquets**, plus quelques trous de robustesse
 réels. Le risque de durabilité principal est la multiplication des sources de
-vérité : loi de mouvement en trois ou quatre exemplaires, validation de
-stratégie en quatre endroits, logique de lease en deux copies, paramètres du
-contrat hébergés dans le paquet de simulation.
+vérité : loi de mouvement en deux implémentations (Python et C) aux constantes
+recopiées, règles de stratégie partiellement redites hors du moteur, logique de
+lease en deux copies qui ont déjà divergé, paramètres du contrat hébergés dans
+le paquet de simulation.
 
-Trois défauts critiques :
+Deux défauts critiques :
 
 1. la navigation se verrouille **définitivement** sur un incident transitoire
    du HAL (C1) ;
-2. la CI ne compile ni ne teste **jamais** le firmware (C2) ;
-3. la suite de contrat ne vérifie pas la chaîne TF `map→odom` (C3).
+2. la CI ne compile ni ne teste **jamais** les tests unitaires ni la cible du
+   firmware (C2).
+
+La suite de contrat ne vérifie pas la chaîne TF `map→odom` (C3) : trou de
+couverture réel, rétrogradé en « réel » à la contre-vérification.
 
 Au-delà de ces constats, la **direction générale** — les virages à trancher
 avant le robot réel — est en § 7, et le plan de remédiation proposé en § 8.
@@ -53,6 +58,12 @@ avant le robot réel — est en § 7, et le plan de remédiation proposé en § 
   divergence « d'accélération au premier pas » entre `controller.py` et
   `motion.c` n'existe pas ; `_reset_command` remet commande et horodatage à zéro
   des deux côtés (`controller.py:373-375`, `motion.c:91-96`).
+- **Contre-vérification (17 octobre 2026)** : chaque constat a été relu contre
+  le code. Chaque section porte désormais un *Verdict* : **confirmé**,
+  **nuancé** (le défaut existe, le mécanisme ou la portée décrits étaient
+  inexacts), **rétrogradé** ou **réfuté**. Bilan : C1, C2, R1, R6, R8, O1-O3,
+  O5, O7, O9 confirmés ; C3 rétrogradé ; R2, R3, R4, O4, O6, O8 nuancés ; R5 et
+  l'essentiel de R7 réfutés. Les points mineurs non relus sont signalés.
 
 ## 3. Défauts critiques
 
@@ -74,9 +85,22 @@ ne verrouiller que si le dialogue ne peut être réconcilié
 (`docs/reference/hal-contract.md:265-273`). Incohérence au passage : un timeout
 de route de 90 s (`:418-419`) ne verrouille pas, une réponse perdue si.
 
+*Verdict* : **confirmé**. Le verrou dépend du code de sortie
+(`code == TRANSPORT_LOST`, `:573-574`), pas du résultat de `_settle()`. Deux
+chemins de plus y mènent : un `TRANSPORT_LOST` renvoyé par le HAL lui-même
+(perte de la carte, `hal_node.py:689`) et propagé tel quel (ADR-021), et
+l'expiration de renouvellement `:438-441` (`transport_timeout` = 0,5 s,
+`navigation.yaml:22`). La localisation, qui porte la même logique (O5), ne
+verrouille pas (`start_calibration_node.py:694-716`) : les deux copies ont
+divergé sur ce point précis.
+
 *Direction* : ne verrouiller que si `_settle()` échoue ; après réconciliation
 réussie, répondre `TRANSPORT_LOST` sans verrouiller ; brancher
 `navigation/recover` (IHM, et/ou réarmement après une requête d'état fraîche).
+
+*Statut* : **verrou corrigé** — seul `_settle()` en échec verrouille désormais
+(`test_action_lifecycle.py`, deux tests sur `_execute`). `navigation/recover`
+reste sans appelant.
 
 ### C2 — La CI ne compile ni ne teste le firmware
 
@@ -93,11 +117,16 @@ casser `app/`, `bsp/`, la liaison croisée ou un de ses tests et la CI reste
 verte ; la première compilation complète se ferait sur une machine de
 développeur.
 
+*Verdict* : **confirmé**, avec une précision de portée : `lib/core` est
+compilé en CI par `galileo_sim_motors` et **exercé en comportement** par les
+acceptances `hal:=firmware` (`ros.yml:92`). Restent hors CI : `core_tests`,
+`app/`, `bsp/`, la liaison croisée et les tests `vcan`.
+
 *Direction* : un job CI qui configure et compile le preset `host`, exécute
 `core_tests`, et (au choix) la compilation croisée ; épingler les dépendances
-externes (voir § 6).
+externes par empreinte (voir § 6).
 
-### C3 — La suite de contrat ne vérifie pas la chaîne TF `map→odom`
+### C3 — La suite de contrat ne vérifie pas la chaîne TF `map→odom` (rétrogradé : réel)
 
 `galileo_hal_contract_tests/galileo_hal_contract_tests/contract.py:143-144`
 déclare `odom_pose` et `map_from_odom`, remplis par les callbacks (`:185-189`,
@@ -106,6 +135,12 @@ consommé (`:623-647`), qui est un champ du message, pas la sonde ; la
 souscription `tf` (`:160`) n'alimente que ces attributs morts. Conséquence : un
 HAL qui cesse de diffuser `map→odom` — le contrat REP-105, ADR-012 — passe la
 suite, et l'`odom` publiée n'est jamais comparée à `localization/state`.
+
+*Verdict* : **confirmé, rétrogradé en « réel »**. Les repères de `odom` sont
+bien vérifiés (`odom_frames_valid`, `contract.py:181-184,283-287`) ; seules les
+**valeurs** (TF `map→odom`, pose `odom`) ne le sont pas. Aucun autre test ne
+lit `tf`. C'est un trou de couverture d'une chaîne implémentée, pas un défaut
+qui fait perdre un match.
 
 *Direction* : soit vérifier que le TF `map→odom` existe et concorde avec
 `LocalizationState` (et que `odom` concorde avec la pose publiée), soit
@@ -125,6 +160,11 @@ les armes sans rien nettoyer (`:370-380`) ; l'écran et le robot restent en
 place. Des appuis répétés lancent des fils concurrents qui courent vers
 `_place_robot` (`:385-393`, appelé hors exécuteur).
 
+*Verdict* : **confirmé**, portée précisée : les séquences ne se jouent qu'en
+`PREPARING` (`strategy_node.cpp:443-446`), jamais en match ; l'arrêt d'urgence
+reste disponible. `operator_node.py` n'a aucun test (seuls l'écran et le modèle
+d'écran en ont).
+
 ### R2 — Conflits de pierres parallèles validés partout puis mal vécus
 
 `conflicting_resources` (`galileo_strategy/src/leaves.cpp:563-593`) ne connaît
@@ -132,12 +172,22 @@ que `MotionLeaf` (« motion ») et `MoveActuator` ; `StoneLeaf` ne déclare aucu
 ressource. L'éditeur (`galileo_strategy_editor/galileo_strategy_editor/sequences.py:395-406`)
 vérifie déplacements, contact isolé et actionneur double — pas les pierres. Au
 runtime, toutes les opérations de pierres partagent la ressource `"game"`
-(`galileo_strategy/src/strategy_node.cpp:302`) : la deuxième est mise en file
-(`operations.cpp:142-148`), la troisième échoue en `refused`
-(`operations.cpp:135-147`, feuilles `leaves.cpp:99,201,243`). Une séquence
-écrite en parallèle passe le chargement et se dégrade en match.
+(`galileo_strategy/src/strategy_node.cpp:302`). Une séquence écrite en
+parallèle passe le chargement et se dégrade en match.
 
-### R3 — Quarantaine permanente et silencieuse d'une ressource
+*Verdict* : **nuancé**. Le mécanisme décrit à l'origine (« la deuxième est mise
+en file, la troisième refusée ») est inexact : `Operations::start`
+(`operations.cpp:142-147`) ne met en file que derrière une opération **en cours
+d'arrêt** (préemption). Deux feuilles de pierres en parallèle : la deuxième est
+**refusée immédiatement** (`nullptr` → `kRefused`, `leaves.cpp:241-243`). Le
+trou de validation est réel ; l'usage (deux enregistrements de pierres en
+parallèle) est peu probable dans un arbre réaliste.
+
+*Statut* : **corrigé** — `conflicting_resources` attribue `"game"` à
+`StoneLeaf` ; le chargement refuse deux feuilles de pierres en parallèle,
+l'éditeur l'hérite par `--validate-only`. Aucun thème existant n'en avait.
+
+### R3 — Quarantaine d'une ressource : voulue, mais muette et parfois sans issue (nuancé)
 
 `ActionRun::poll` (`operations.cpp:119-122`) pose `kFault` sans `settled_` : le
 canal reste occupé et tout `start` ultérieur renvoie `nullptr` (`:135-154`).
@@ -148,7 +198,18 @@ lève (`strategy_node.cpp:378`), ne peut plus recevoir d'annulation — la
 quarantaine est alors **définitive pour la session**. Le test de transport ne
 couvre que le cas favorable (`test/test_action_transport.py:166-189`).
 
-### R4 — `game/state` cru éternellement
+*Verdict* : **nuancé**. La quarantaine est **voulue et testée**
+(`test/test_operations.cpp:103-121`,
+`LostStopFailsWithinBudgetAndQuarantinesTheResource`) : on ne renvoie pas de
+mouvement tant que l'arrêt du précédent n'est pas confirmé. Elle se lève dès
+qu'un résultat tardif arrive ; une acceptation tardive est annulée
+(`operations.cpp:42-53`). La première feuille rapporte `fault` ; seules les
+suivantes rapportent `refused`. En préparation, `run_sequence` refuse avec un
+message explicite (`strategy_node.cpp:447-449`). Défauts résiduels réels : un
+envoi qui lève ou une réponse d'acceptation qui n'arrive **jamais** rend la
+quarantaine définitive, et rien n'est journalisé quand elle commence.
+
+### R4 — `galileo_game` peut mourir sans que rien ne le signale (nuancé)
 
 La navigation remplace ses obstacles à chaque message (`navigation_node.py:203-204`)
 sans budget d'âge — contrairement à la pose, au statut HAL, au scan. `game`
@@ -160,15 +221,36 @@ réponse perdue) compte double. Enfin, `elements.*` vide est accepté
 (`game_node.py:36-56`) et désactive silencieusement l'évitement des pierres
 (ADR-041).
 
-### R5 — `_superseded` : une garde inversée (logique morte)
+*Verdict* : **nuancé**. `game/state` est **latché et publié sur changement**
+seulement (`game_node.py:90-128`) : un budget d'âge n'a pas de sens sans
+battement de cœur, et la navigation s'y abonne en latché
+(`navigation_node.py:145`). Le défaut réel est la **vivacité** : `game` absent
+de la liste `critical`. Le double comptage suppose un renvoi : la stratégie ne
+renvoie jamais un enregistrement (`strategy_node.cpp:307`) ; seul un arbre qui
+réessaie après une réponse perdue compterait double. Liste d'éléments vide :
+configuration fautive, mineur.
 
-`start_calibration_node.py:472-488` : `before` est capturé avant l'accostage ;
-`_superseded` reçoit l'état précédant le dernier saut de révision
-(`:236-239`). La condition `superseded.correction_revision == before.correction_revision`
-ne peut être vraie que si **aucune** correction n'est intervenue — l'affectation
-est alors un no-op ; dans le cas qu'elle semble viser (une correction
-intervenant entre la capture et le contact), elle est fausse et l'enveloppe
-périmée est utilisée. Corriger la garde ou supprimer le champ.
+*Statut* : **corrigé** — `game` est critique dans le bringup simulation, et
+`load_elements` refuse une table sans élément. Le double comptage reste ouvert.
+
+### R5 — `_superseded` : garde correcte (réfuté)
+
+*Verdict* : **réfuté — ne pas supprimer ce champ.** Le constat d'origine
+(« garde inversée, affectation no-op ») est faux. `before` est capturé à la
+révision N avant l'accostage (`start_calibration_node.py:472`) ; la correction
+d'accostage fait passer la révision à N+1, et `_on_localization` garde alors
+dans `_superseded` le **dernier état à la révision N** (`:236-239`). Dans ce
+cas nominal, la condition est vraie et l'affectation **n'est pas un no-op** :
+l'enveloppe croît avec le chemin parcouru à révision constante
+(`galileo_hal_sim/uncertainty.py`, croissance `per_metre * path`), si bien que
+le dernier état avant correction porte l'enveloppe et la pose **au moment du
+contact** — celles contre lesquelles le contact doit être jugé. Revenir à
+`before` resserrerait l'enveloppe et ferait rejeter à tort des contacts
+cohérents. Le seul cas où la garde retombe sur `before` (une autre correction
+entre la capture et le contact) ne peut pas survenir sous la lease de la
+séquence.
+
+Reste un vrai manque : aucun test ne couvre ce chemin.
 
 ### R6 — `declare_pose` CAN bloque l'exécuteur (borné, assumé)
 
@@ -181,7 +263,11 @@ l'attente, ni odométrie, ni e-stop, ni renouvellement de lease. Le commentaire
 du backend l'assume (« the robot stands still meanwhile ») ; à revoir le jour
 où la déclaration pourra tomber en mouvement.
 
-### R7 — Renouvellement de permis `match` sur un statut gelé
+*Verdict* : **confirmé** (`reply_timeout: 0.05`, `attempts: 3`), impact faible
+tant que la déclaration ne sert qu'à `InitializePose` à l'arrêt ; l'arrêt
+d'urgence matériel reste primaire.
+
+### R7 — Renouvellement de permis `match` sur un statut gelé (réfuté pour l'essentiel)
 
 `match._send_permit` (`galileo_match/galileo_match/match_node.py:158-172`) lit
 `self._status` sans contrôle de fraîcheur — alors que `_observations` (`:125`)
@@ -190,6 +276,14 @@ vérifie `STATUS_MAX_AGE` (0,5 s, dupliqué de `perception_node.py:47`). Un
 périmée. De plus, perception comme match appellent `SetMotionPermit` sans lire
 la réponse (`call_async` sans callback) : un refus de renouvellement reste
 invisible tant que la subvention précédente court.
+
+*Verdict* : **réfuté pour l'essentiel, rétrogradé en mineur.** `_send_permit`
+ne lit dans le statut que `session_id` ; ce qu'il accorde
+(`self._cycle.motion_allowed`) découle des observations **fraîches**
+(`_observations`, `:125`). Le HAL juge la session : un permis pour une session
+périmée est refusé par lui, et un HAL mort n'a plus de service prêt. Reste
+seulement l'observabilité : la réponse n'est pas lue, et
+`STATUS_MAX_AGE`/`_to_time` sont dupliqués (§ 6).
 
 ### R8 — Une forme valide au schéma fait planter le chargement
 
@@ -201,19 +295,32 @@ propre, dans `game_parameters()` (`configuration.py:395-411`), appelé au
 bringup (`robot.launch.py:594`). Au passage, toute forme non cercle est
 étiquetée `'rectangle'` (`configuration.py:408-409`).
 
+*Verdict* : **confirmé, latent** : le schéma accepte `polygon` pour les rôles
+`wall` et `tower` (`field.schema.json:235-241,320`) ; `Polygon` n'a ni
+`center` ni `size` (`field_map.py:61`). `galileo_game` ne connaît de toute
+façon que cercle et rectangle (`game_node.py:47-53`).
+
+*Statut* : **corrigé** — `load_field_map` refuse une carrière, une tour ou un
+mur polygonal avec un message clair ; `STONE_HOLDERS` vit désormais dans
+`field_map.py` (source unique, réimportée par `configuration.py`).
+
 ## 5. Sur-ingénierie et duplication
 
-### O1 — La loi de mouvement existe en trois ou quatre exemplaires
+### O1 — La loi de mouvement existe en deux implémentations aux constantes recopiées
 
-`controller.py` (simulation), `motion.c` (firmware), `motion.py` (éditeur,
-`galileo_strategy_editor/galileo_strategy_editor/motion.py`), et les constantes
-de `motion.c:8-25` recopient **littéralement** celles de `hal_sim.yaml:13-25,
-51-55` sans aucun test ni génération ne liant les deux — alors que l'ADR-052
-promet « même loi sim et firmware ». Divergence vérifiée : le firmware borne la
-vitesse de freinage **par le bas** (`motion.c:218,286`, plancher SERVO42D
-1 rpm), le simulateur non (`controller.py:246-251,312-317`) ; sim et réel
-arrivent différemment sur les derniers millimètres de chaque mouvement. Chaque
-réglage se décide deux ou trois fois et peut être oublié une fois.
+`controller.py` (simulation) et `motion.c` (firmware) implémentent la loi ; les
+constantes de `motion.c:8-25` recopient **littéralement** celles de
+`hal_sim.yaml:13-25, 51-55` sans aucun test ni génération ne liant les deux —
+alors que l'ADR-052 promet « même loi sim et firmware ». Divergence vérifiée :
+le firmware borne la vitesse de freinage **par le bas** (`motion.c:218,286`,
+plancher SERVO42D 1 rpm), le simulateur non (`controller.py:246-251,312-317`) ;
+sim et réel arrivent différemment sur les derniers millimètres de chaque
+mouvement. Chaque réglage se décide deux fois et peut être oublié une fois.
+
+*Verdict* : **confirmé**, décompte corrigé : `motion.py` de l'éditeur n'est pas
+une troisième copie de la loi mais un **estimateur de durée** optimiste pour la
+frise ; il lit ses limites dans `hal_sim.yaml` — donc dans la copie simulation,
+pas dans celle du firmware.
 
 ### O2 — Deux piles de simulation complètes pour la carte moteurs
 
@@ -228,6 +335,10 @@ devient le chemin de référence et la pile mouvement/odométrie de `SimBackend`
 est gelée ou retirée, soit on la conserve et on l'épingle par des vecteurs de
 test partagés avec `motion.c`.
 
+*Verdict* : **confirmé** ; le défaut `hal:=sim` est un choix explicite de
+l'ADR-054, donc une décision en attente plutôt qu'un oubli. Elle conditionne
+O1 et O3 : à trancher **avant** la phase B (§ 8).
+
 ### O3 — Les paramètres du contrat vivent dans le paquet de simulation
 
 `hal_core` déclare ses entrées (`hal_core/configuration.py:37-44`) mais n'a
@@ -238,7 +349,12 @@ extrait à la main pour le chemin CAN, verrouillé par un test
 **vrai** robot à l'endroit évident ne fait donc rien ; `galileo_robot_bringup`
 n'a aucun chemin propre vers ces valeurs.
 
-### O4 — La validation de stratégie existe en quatre endroits, et diverge déjà
+*Verdict* : **confirmé**, transitoire assumé : le commentaire de
+`_contract_parameters` (`robot.launch.py:164-165`) dit que ces valeurs restent
+au HAL simulé « jusqu'au départ de sa partie mouvement (ADR-054) » ; le
+bringup robot n'est encore qu'un échec honnête.
+
+### O4 — Des règles de stratégie redites hors du moteur (nuancé)
 
 1. diagnostics rapides de l'éditeur (`galileo_strategy_editor/galileo_strategy_editor/theme.py:538-579`,
    `sequences.py:343-433`) ;
@@ -246,9 +362,16 @@ n'a aucun chemin propre vers ces valeurs.
 3. `galileo_config.strategy_parameters` (`galileo_config/galileo_config/configuration.py:453-517`) ;
 4. règles réimplémentées dans les tests (`galileo_strategy/test/test_themes.py:25-80`).
 
-R2 en est la preuve : la règle des pierres n'existe dans aucune des copies.
 Chaque nouvelle règle doit être portée deux à quatre fois, en deux langages,
 sans rien qui impose aux copies de rester d'accord.
+
+*Verdict* : **nuancé, surestimé**. Le point 2 n'est pas une copie :
+`validation.py` lance le moteur lui-même (`strategy --validate-only`) —
+c'est déjà la source unique que préconise T4. Le point 3 est le chargeur des
+lieux (`points.yaml`), pas une règle d'arbre. Les vraies redites sont les
+diagnostics rapides de l'éditeur et une partie de `test_themes.py` (drapeaux,
+cibles), qui le dit (« say so before a build »). R2 n'est pas une preuve de
+divergence : la règle manque **au moteur** lui-même, donc partout.
 
 ### O5 — La logique de lease et de transaction de pose est dupliquée
 
@@ -271,15 +394,26 @@ déclaration de paramètres en lecture seule (`_declare_parameters`) dont la
 liste codée en dur côté navigation (`navigation_node.py:157-161`) diverge déjà
 du `FLOAT_PARAMETERS` côté localisation (`start_calibration_node.py:142`).
 
+*Verdict* : **confirmé** : `_snapshot`, `_freshness` et `_advertise_when_ready`
+sont aux **mêmes lignes** dans les deux fichiers (`:243`, `:251`, `:267`) ;
+cadences identiques dans les deux YAML. Nouvelle divergence relevée : la
+navigation verrouille après une réconciliation échouée (C1), la localisation
+non.
+
 ### O6 — `robot.launch.py` (927 lignes) est un quatrième chargeur de configuration
 
 Il lit les YAML d'autres paquets par clés codées en dur (`:149-184`), aligne 24
-blocs `Node(...)` presque identiques, et réassigne `startup` trois fois
-(`:802-836`) : avec `hal:=firmware lidar:=rendered`, la garde de spawn est
-remplacée en silence par celle du warm-up, la correction reposant sur un fait
-implicite (« aucun scan ne peut exister avant le spawn »). Bornes de placement
-littérales (`:268-273`) alors que l'enveloppe est lue ailleurs ; `world_name`
-littéral (`:455`) alors que le monde est généré.
+blocs `Node(...)` presque identiques, et choisit `startup` en trois branches
+(`:802-836`) : avec `hal:=firmware lidar:=rendered`, la garde de warm-up
+remplace celle du spawn, la correction reposant sur un fait implicite
+(« aucun scan ne peut exister avant le spawn »). `world_name` littéral (`:455`)
+alors que le monde est généré.
+
+*Verdict* : **nuancé**. Le remplacement n'est pas silencieux : la branche
+firmware est explicitement `if firmware and not lidar` ; seul le fait implicite
+mérite un commentaire ou un test. Les « bornes de placement littérales »
+(`:268-273`) sont les bornes d'un départ exact (0,01) ou inconnu (diagonale,
+π), pas une copie de l'enveloppe : retiré.
 
 ### O7 — Surface publique sans consommateur
 
@@ -295,14 +429,17 @@ littéral (`:455`) alors que le monde est généré.
   `LoadState.state`, et les consommateurs se répartissent entre les deux
   (`galileo_hal_core/galileo_hal_core/actuator_node.py:219` contre la
   navigation) ;
-- le codec `i32` (`galileo_can_catalog/galileo_can_catalog/catalog.py:53`)
-  n'est utilisé par aucune trame ;
 - la feuille `IsSide` (`leaves.cpp:404`) n'est utilisée par aucun thème et
   n'est pas authorable dans l'éditeur (`sequences.py:43`) ;
 - tout le feedback de `NavigateTo` et `ApproachWall` (`waypoint_index`,
   `waypoint_count`, `waypoint`, `wall`) est rempli
   (`navigation_node.py:641-642`) et lu par personne : surface morte, ou
   affichage promis jamais câblé.
+
+*Verdict* : **confirmé**, sauf le codec `i32` (`catalog.py:53`), retiré de la
+liste : c'est une entrée de la table des types entiers, pas une surface
+publique. `IsSide` est seulement **réservé** comme nom dans l'éditeur
+(`sequences.py:43`), et n'est utilisé que par ses tests.
 
 ### O8 — Éditeur : objet-dieu, publication dans l'install d'autrui
 
@@ -312,10 +449,16 @@ et publication. `_publish_installed` (`:746-770`) écrit dans l'arbre
 (`:736-744`) ; le garde `samefile` couvre `--symlink-install`, mais seuls
 `sequences/` sont nettoyés (les fichiers périmés restent), et l'appel depuis
 `save()` (`:711`) n'est pas gardé : une `OSError` devient une trace Qt non
-capturée avec `_dirty` resté vrai. Le round-trip `points.yaml` est destructeur
-sans garde équivalente à celle du XML : `dump_points` (`theme.py:196-216`)
-réécrit un fichier canonique et les clés inconnues d'un fichier écrit à la main
-disparaissent sans avertissement (`load_points`, `:169-193`).
+capturée avec `_dirty` resté vrai. `dump_points` (`theme.py:196-216`)
+réécrit un fichier canonique : les commentaires et la mise en forme d'un
+`points.yaml` écrit à la main disparaissent sans avertissement.
+
+*Verdict* : **nuancé**. Pas de perte de **clés** inconnues :
+`points.schema.json` interdit les propriétés additionnelles, un fichier valide
+n'en a pas ; seuls commentaires et forme se perdent. Les fichiers périmés hors
+`sequences/` sont improbables (un thème n'a que `points.yaml` et `tree.xml` à
+sa racine). L'`OSError` non capturée et l'objet-dieu (1731 lignes) sont
+confirmés.
 
 ### O9 — Économie de la CI
 
@@ -327,7 +470,19 @@ séquentiellement (`colcon test` sans `-j`, `:120-121`) : un ralentissement se
 termine en job tué sans verdict utile. La construction d'image arm64 sous QEMU
 (`:29-30`) recouvre ce que les runners natifs arm font déjà (`:45`, `:89`).
 
+*Verdict* : **confirmé** ; les 4320 s sont la somme des **plafonds** des 11
+acceptances d'un job (chaque job ne joue qu'un des deux chemins HAL), pas une
+durée typique — le risque est un job tué sans verdict sur un runner lent.
+
 ## 6. Points mineurs
+
+*Contre-vérification* : confirmés à la relecture — assertions nues, croissance
+de `_retired_sessions` (une entrée par session HAL : négligeable),
+commentaires périmés, `STEP_COLOURS`, `MapSource.basis`, branches
+`gripper is None`, double prédicat d'accostage (`<` contre `<=`), absence de
+test de `operator_node.py`. Non relus : attribution `_expiry_cause`,
+covariance, types miroirs, IHM `_notify`/`_jog_target`, regex de l'éditeur.
+Corrigés : firmware, perception, `game` (ci-dessous).
 
 - **Assertions nues dans des chemins d'exécution** :
   `navigation_node.py:614,656,693` — disparaissent sous `python -O` et
@@ -343,19 +498,25 @@ termine en job tué sans verdict utile. La construction d'image arm64 sous QEMU
   (`uncertainty.py:109-118`, `board.py:53,358-362`) et le cœur **remplace** le
   bloc twist par des littéraux (`hal_node.py:260-264`) — accumulation de
   constantes au même endroit pour deux moitiés du même message.
-- **Perception** : le contrôle non-négatif de démarrage couvre la pose de
-  montage du LiDAR (`perception_node.py:49-63,81-85`) — un `yaw` mécaniquement
-  plausible ferait refuser le nœud.
-- **`game`** : `int(columns['stones'][index])` tronque un compte fractionnaire
-  sans rien dire (`game_node.py:55`).
+- **Perception** : le contrôle non-négatif de démarrage couvre toute la pose
+  de montage du LiDAR (`lidar.x`, `lidar.y`, `lidar.yaw` ;
+  `perception_node.py:49-63,81-85`) — un LiDAR monté en arrière, à droite ou
+  tourné dans le sens horaire ferait refuser le nœud. Latent : le montage
+  actuel est centré (`robot.yaml`, `x: 0.0`, `y: 0.0`).
+- **`game`** : `int(columns['stones'][index])` (`game_node.py:55`) — sans
+  objet en pratique : les comptes viennent d'un `Counter` (entiers).
 - **Types miroirs** : `guard.Body`/`body_of` (`galileo_perception/galileo_perception/guard.py:27-41`,
   un appelant `perception_node.py:162`) redéclarent `Footprint` ;
   `planner.RouteConfig` (`planner.py:26-48`) enveloppe deux flottants lus une
   fois.
-- **Firmware** : `motors_core.cmake:19-21,38-42` pointe vers le workspace ROS
-  par chemin relatif (configuration impossible depuis `software/firmware`
-  seul) ; googletest et le HAL STM32 sont tirés par **tags mutables**
-  (`tests/CMakeLists.txt:5-8`, `cmake/stm32cube.cmake:12-23`) sans empreinte.
+- **Firmware** : googletest et le HAL STM32 sont tirés par **tags de version
+  exacts** (`v1.15.2`, `v1.2.7`… ; `tests/CMakeLists.txt:5-8`,
+  `cmake/stm32cube.cmake:12-23`) mais sans empreinte de commit : un tag
+  déplacé en amont passerait inaperçu. Le chemin relatif de
+  `motors_core.cmake:19-21,38-42` vers `galileo_config` et
+  `galileo_can_catalog` n'est **pas** un défaut : c'est le même monorepo,
+  et ce sont des variables de cache surchargeables (constat d'origine
+  retiré).
 - **Commentaires périmés** : `MotionOutcome.msg:16-17` dit `PREEMPTED` réservé
   « Phase 3 » alors que `hal_node.py:635` l'émet ; `software/tools/run_docker.sh:4`
   pointe vers `docs/status.md`, qui n'existe pas.
@@ -373,6 +534,10 @@ termine en job tué sans verdict utile. La construction d'image arm64 sous QEMU
   `docking.py:51-57`) — un intervalle de largeur nulle passe l'un et pas
   l'autre. `_to_time`, `STATUS_MAX_AGE` et le contrôle de permis sont dupliqués
   entre perception et match (R7).
+- **Permis non lus** (ex-R7) : perception et match appellent
+  `SetMotionPermit` sans lire la réponse ; un refus reste invisible.
+- **`_superseded` non testé** (ex-R5) : le chemin est correct mais aucun test
+  ne le couvre.
 - **Couplages de test** : l'éditeur parse ses propres messages d'erreur par
   regex (`editor_window.py:1389-1392,1606,1664-1670`), sans test sur le chemin
   séquence ; `operator_node.py` (583 lignes, R1 compris) n'a aucun test.
@@ -416,7 +581,9 @@ catalogue, firmware et HAL ensemble (ADR-053). À chaque fois, 2 à 4 copies
 divergentes doivent rester d'accord (O1, O4, O5). Directions : session/pose
 partagée entre navigation et localisation, validation de stratégie à source
 unique (le moteur ; l'éditeur l'appelle), loi de mouvement portée par un seul
-artefact.
+artefact. La validation de stratégie a déjà sa source unique (le moteur,
+appelé par l'éditeur à l'enregistrement, O4) : il s'agit d'y ajouter les
+règles manquantes plutôt que de les redire ailleurs.
 
 ### T5 — Le poids est dans les outils, pas dans le robot
 
@@ -448,20 +615,25 @@ de calibration odo/gyro en sont un prérequis.
 
 ### Phase A — Sûreté et correction (sans changement de conception)
 
-1. Navigation : ne verrouiller que sur réconciliation échouée ; brancher
-   `navigation/recover` sur l'IHM (C1).
+1. ~~Navigation : ne verrouiller que sur réconciliation échouée~~ (fait) ;
+   brancher `navigation/recover` sur l'IHM (C1).
 2. IHM : poser phase et goal atomiquement à l'envoi, rendre l'annulation
    effective en `SENDING`, un seul fil de reset (R1).
-3. Moteur : `StoneLeaf → {"game"}` dans `conflicting_resources` + règle
-   éditeur ; quarantaine qui journalise, rapporte `fault` et se lève en
-   `PREPARING` (R2, R3).
-4. `game` : budget d'âge sur `game/state`, non-vide vérifié, `game` critique
-   (R4).
-5. Configuration : validation des formes par rôle (R8) ; corriger ou supprimer
-   `_superseded` (R5).
+3. Moteur : ~~`StoneLeaf → {"game"}` dans `conflicting_resources`~~ (fait) ;
+   quarantaine qui **journalise** son début
+   et sa cause, et borne le cas « envoi qui lève / acceptation jamais reçue »
+   — sans la lever automatiquement, elle protège d'un mouvement lancé avant
+   l'arrêt confirmé du précédent (R2, R3).
+4. ~~`game` critique dans le bringup ; non-vide vérifié (R4)~~ (fait). Pas
+   de budget d'âge sur un topic latché publié sur changement.
+5. Configuration : ~~validation des formes par rôle (R8)~~ (fait) ; test du chemin
+   `_superseded` (ex-R5, § 6) — **ne pas** le supprimer.
 6. Suite de contrat : vérifier TF `map→odom` et cohérence `odom`/pose (C3).
 
 ### Phase B — Sources uniques
+
+L'item 10 conditionne les items 7 et 8 (quelle pile porte la loi et les
+paramètres du contrat) : le trancher en premier.
 
 7. `galileo_hal_core/config/hal_contract.yaml` pour les timings du contrat ;
    supprimer le filtre du launch (O3).
@@ -485,7 +657,7 @@ de calibration odo/gyro en sont un prérequis.
 
 ### Phase D — Nettoyage de la surface morte
 
-15. Retirer ou consommer : `IsSide`, `i32`, `MotionLease.remaining`, sonde TF
+15. Retirer ou consommer : `IsSide`, `MotionLease.remaining`, sonde TF
     morte, `perception/obstacles` (ou le documenter comme en attente), résoudre
     la duplication `HalStatus.load`/`LoadState`, `SetLeds` (constantes ou hors
     des interfaces), feedback de `NavigateTo`/`ApproachWall`, commentaires
@@ -521,4 +693,9 @@ de calibration odo/gyro en sont un prérequis.
 - **Séparation IHM** : logique d'écran pure, testée sans Qt ; arrêt de l'écran
   sans effet sur le reste.
 - **Garde-fous du moteur BT** : halt des enfants, drapeaux lus-sans-écriture
-  refusés, ressources parallèles couvertes par les tests existants.
+  refusés, ressources parallèles de mouvement et d'actionneurs couvertes par
+  les tests existants (pas les pierres, R2) ; quarantaine d'une ressource à
+  l'arrêt non confirmé testée (`test_operations.cpp:103-121`).
+- **Garde `_superseded` de la localisation** : correcte (R5 réfuté).
+- **Validation de stratégie à l'enregistrement** : l'éditeur appelle le moteur
+  (`validation.py`, `--validate-only`).
