@@ -108,18 +108,20 @@ void ActionRun::complete(Failure failure)
   }
 }
 
-void ActionRun::poll()
+bool ActionRun::poll()
 {
   if (settled_ || !sent_) {
-    return;
+    return false;
   }
   if (!stopping_ && clock_() >= deadline_) {
     stop(accepted_ ? Failure::kTimeout : Failure::kFault);
   }
-  if (stopping_ && clock_() >= stop_deadline_) {
+  if (stopping_ && status_ == MotionStatus::kRunning && clock_() >= stop_deadline_) {
     failure_ = Failure::kFault;
     status_ = MotionStatus::kFailed;
+    return true;
   }
+  return false;
 }
 
 Operations::Operations(ActionRun::Clock clock, ActionBudgets budgets)
@@ -153,11 +155,12 @@ OperationPtr Operations::start(const std::string & resource, ActionRun::Start se
   return operation;
 }
 
-void Operations::poll()
+std::vector<std::string> Operations::poll()
 {
+  std::vector<std::string> quarantined;
   for (auto & [resource, channel] : channels_) {
-    if (channel.active) {
-      channel.active->poll();
+    if (channel.active && channel.active->poll()) {
+      quarantined.push_back(resource);
     }
     if (channel.queued) {
       if (channel.queued->settled()) {
@@ -171,6 +174,7 @@ void Operations::poll()
       }
     }
   }
+  return quarantined;
 }
 
 void Operations::cancel_all()

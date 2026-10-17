@@ -16,6 +16,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "galileo_strategy/operations.hpp"
@@ -42,10 +43,10 @@ struct Harness
     sent.at(index)->accepted([this]() {++cancels;});
   }
 
-  void advance(double seconds)
+  std::vector<std::string> advance(double seconds)
   {
     now += seconds;
-    operations.poll();
+    return operations.poll();
   }
 };
 
@@ -107,7 +108,10 @@ TEST(Operations, LostStopFailsWithinBudgetAndQuarantinesTheResource)
   h.accept();
   first->cancel();
   auto queued = h.start();
-  h.advance(2.1);
+  EXPECT_TRUE(h.advance(1.0).empty());
+  // Said once, when the stop outlives its budget, not at every tick.
+  EXPECT_EQ(h.advance(1.1), std::vector<std::string>{"motion"});
+  EXPECT_TRUE(h.advance(0.1).empty());
   EXPECT_EQ(first->failure(), Failure::kFault);
   EXPECT_EQ(queued->failure(), Failure::kFault);
   EXPECT_TRUE(h.operations.finished());

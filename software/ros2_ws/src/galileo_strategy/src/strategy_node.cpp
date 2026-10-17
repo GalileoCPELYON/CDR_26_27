@@ -528,7 +528,11 @@ private:
 
   void tick()
   {
-    operations_.poll();
+    for (const auto & resource : operations_.poll()) {
+      RCLCPP_ERROR(
+        get_logger(), "%s: stop unconfirmed within its budget; held until its result arrives",
+        resource.c_str());
+    }
     if (sequence_) {
       tick_sequence();
       return;
