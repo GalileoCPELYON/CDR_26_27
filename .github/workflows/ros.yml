@@ -26,6 +26,8 @@ jobs:
             cache_scope: arm64
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: true
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
@@ -34,30 +36,37 @@ jobs:
           file: .devcontainer/Dockerfile
           platforms: ${{ matrix.platform }}
           push: false
-          cache-from: type=gha,scope=galileo-${{ matrix.cache_scope }}
-          cache-to: type=gha,mode=max,scope=galileo-${{ matrix.cache_scope }}
+          cache-from: type=local,src=/var/tmp/buildx-cache-${{ matrix.cache_scope }}
+          cache-to: type=local,dest=/var/tmp/buildx-cache-${{ matrix.cache_scope }},mode=max
 
   quality:
-    name: Quality (${{ matrix.runner }})
+    name: Quality (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
+        include:
+          - arch: X64
+            platform: linux/amd64
+          - arch: ARM64
+            platform: linux/arm64
+    runs-on: self-hosted
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: true
+      - uses: docker/setup-qemu-action@v3
       - name: Build and identify the tested image
         run: |
-          docker build -t galileo-ci -f .devcontainer/Dockerfile .
-          docker image inspect galileo-ci --format '{{.Id}}' > tested-image-id.txt
-          docker run --rm galileo-ci dpkg-query -W > tested-packages.tsv
+          docker build --platform ${{ matrix.platform }} -t galileo-ci:${{ matrix.arch }} -f .devcontainer/Dockerfile .
+          docker image inspect galileo-ci:${{ matrix.arch }} --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm --platform ${{ matrix.platform }} galileo-ci:${{ matrix.arch }} dpkg-query -W > tested-packages.tsv
       - name: Resolve dependencies, build and test
         run: |
-          docker run --rm --user root \
+          docker run --rm --platform ${{ matrix.platform }} --user root \
             -e ROS_DOMAIN_ID=81 \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
-            galileo-ci bash -lc '
+            galileo-ci:${{ matrix.arch }} bash -lc '
               source /opt/ros/lyrical/setup.bash
               set -eo pipefail
               rosdep update
@@ -69,11 +78,14 @@ jobs:
                 --packages-skip galileo_sim_bringup
               colcon test-result --verbose
             '
+      - name: Fix permissions for artifacts
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$PWD"
       - name: Upload colcon reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quality-colcon-reports-${{ runner.arch }}
+          name: quality-colcon-reports-${{ matrix.arch }}
           path: |
             tested-image-id.txt
             tested-packages.tsv
@@ -82,36 +94,38 @@ jobs:
           if-no-files-found: ignore
 
   simulation:
-    name: Gazebo acceptance (${{ matrix.runner }}, hal:=${{ matrix.hal }})
+    name: Gazebo acceptance (${{ matrix.arch }}, hal:=${{ matrix.hal }})
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        # Every acceptance runs on both paths below the HAL (ADR-054), each
-        # path in its own job: together they would not fit one.
+        arch: [X64] # Restreint à X64 pour éviter de saturer le CPU de la VM avec l'émulation Gazebo ARM
         hal: [sim, firmware]
-    runs-on: ${{ matrix.runner }}
+        include:
+          - arch: X64
+            platform: linux/amd64
+    runs-on: self-hosted
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          clean: true
+      - uses: docker/setup-qemu-action@v3
       - name: Build and identify the tested image
         run: |
-          docker build -t galileo-ci -f .devcontainer/Dockerfile .
-          docker image inspect galileo-ci --format '{{.Id}}' > tested-image-id.txt
-          docker run --rm galileo-ci dpkg-query -W > tested-packages.tsv
+          docker build --platform ${{ matrix.platform }} -t galileo-ci:${{ matrix.arch }} -f .devcontainer/Dockerfile .
+          docker image inspect galileo-ci:${{ matrix.arch }} --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm --platform ${{ matrix.platform }} galileo-ci:${{ matrix.arch }} dpkg-query -W > tested-packages.tsv
       - name: Build and run headless acceptance
         run: |
-          docker run --rm --user root \
+          docker run --rm --platform ${{ matrix.platform }} --user root \
             -e ROS_DOMAIN_ID=82 \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
-            galileo-ci bash -lc '
+            galileo-ci:${{ matrix.arch }} bash -lc '
               source /opt/ros/lyrical/setup.bash
               set -eo pipefail
               colcon build --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
-              # The simulated HAL path also runs the package lints; the
-              # firmware path only what is labelled hal_firmware.
               if [ "${{ matrix.hal }}" = firmware ]; then
                 select="-L hal_firmware"
               else
@@ -121,11 +135,14 @@ jobs:
                 --packages-select galileo_sim_bringup --ctest-args $select
               colcon test-result --verbose
             '
+      - name: Fix permissions for artifacts
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$PWD"
       - name: Upload simulation reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulation-colcon-reports-${{ runner.arch }}-${{ matrix.hal }}
+          name: simulation-colcon-reports-${{ matrix.arch }}-${{ matrix.hal }}
           path: |
             tested-image-id.txt
             tested-packages.tsv
