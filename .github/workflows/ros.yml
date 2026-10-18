@@ -11,76 +11,143 @@ concurrency:
   group: ros-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  COLCON_WORKERS: 2
+  CMAKE_BUILD_PARALLEL_LEVEL: 2
+
 jobs:
   container-platforms:
     name: Dev image (${{ matrix.platform }})
     runs-on: self-hosted
     timeout-minutes: 45
+
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - platform: linux/amd64
             cache_scope: amd64
           - platform: linux/arm64
             cache_scope: arm64
+
     steps:
       - uses: actions/checkout@v4
         with:
           clean: true
+
       - uses: docker/setup-qemu-action@v3
+
       - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+
+      - name: Prepare BuildKit cache
+        run: |
+          mkdir -p /var/tmp/buildx-cache-${{ matrix.cache_scope }}
+          mkdir -p /var/tmp/buildx-cache-${{ matrix.cache_scope }}-new
+
+      - name: Build development image
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: .devcontainer/Dockerfile
           platforms: ${{ matrix.platform }}
           push: false
           cache-from: type=local,src=/var/tmp/buildx-cache-${{ matrix.cache_scope }}
-          cache-to: type=local,dest=/var/tmp/buildx-cache-${{ matrix.cache_scope }},mode=max
+          cache-to: type=local,dest=/var/tmp/buildx-cache-${{ matrix.cache_scope }}-new,mode=max
+
+      - name: Rotate BuildKit cache
+        if: success()
+        run: |
+          CACHE="/var/tmp/buildx-cache-${{ matrix.cache_scope }}"
+          NEW="${CACHE}-new"
+
+          if [ -d "$NEW" ] && [ -n "$(ls -A "$NEW" 2>/dev/null)" ]; then
+            rm -rf "${CACHE}-old"
+            if [ -d "$CACHE" ]; then
+              mv "$CACHE" "${CACHE}-old"
+            fi
+            mv "$NEW" "$CACHE"
+            rm -rf "${CACHE}-old"
+          fi
 
   quality:
     name: Quality (${{ matrix.arch }})
+    runs-on: self-hosted
+    timeout-minutes: 30
+
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - arch: X64
             platform: linux/amd64
           - arch: ARM64
             platform: linux/arm64
-    runs-on: self-hosted
-    timeout-minutes: 30
+
     steps:
       - uses: actions/checkout@v4
         with:
           clean: true
+
       - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
       - name: Build and identify the tested image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: ${{ matrix.platform }}
+          tags: galileo-ci:${{ matrix.arch }}
+          load: true
+          cache-from: type=local,src=/var/tmp/buildx-cache-${{ matrix.arch == 'X64' && 'amd64' || 'arm64' }}
+          cache-to: type=local,dest=/var/tmp/buildx-cache-${{ matrix.arch == 'X64' && 'amd64' || 'arm64' }}-quality,mode=max
+
+      - name: Record image metadata
         run: |
-          docker build --platform ${{ matrix.platform }} -t galileo-ci:${{ matrix.arch }} -f .devcontainer/Dockerfile .
-          docker image inspect galileo-ci:${{ matrix.arch }} --format '{{.Id}}' > tested-image-id.txt
-          docker run --rm --platform ${{ matrix.platform }} galileo-ci:${{ matrix.arch }} dpkg-query -W > tested-packages.tsv
+          docker image inspect galileo-ci:${{ matrix.arch }} \
+            --format '{{.Id}}' > tested-image-id.txt
+
+          docker run --rm --platform ${{ matrix.platform }} \
+            galileo-ci:${{ matrix.arch }} dpkg-query -W \
+            > tested-packages.tsv
+
       - name: Resolve dependencies, build and test
         run: |
           docker run --rm --platform ${{ matrix.platform }} --user root \
             -e ROS_DOMAIN_ID=81 \
-            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
+            -e COLCON_WORKERS="$COLCON_WORKERS" \
+            -e CMAKE_BUILD_PARALLEL_LEVEL="$CMAKE_BUILD_PARALLEL_LEVEL" \
+            -v "$PWD:/workspace" \
+            -w /workspace/software/ros2_ws \
             galileo-ci:${{ matrix.arch }} bash -lc '
-              source /opt/ros/lyrical/setup.bash
               set -eo pipefail
+              source /opt/ros/lyrical/setup.bash
+
               rosdep update
               rosdep check --from-paths src --ignore-src
-              colcon build --event-handlers console_direct+ \
+
+              colcon build \
+                --parallel-workers "$COLCON_WORKERS" \
+                --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
+
               source install/setup.bash
-              colcon test --event-handlers console_direct+ \
+
+              colcon test \
+                --parallel-workers "$COLCON_WORKERS" \
+                --event-handlers console_direct+ \
                 --packages-skip galileo_sim_bringup
+
               colcon test-result --verbose
             '
+
       - name: Fix permissions for artifacts
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" "$PWD"
+
       - name: Upload colcon reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -95,49 +162,86 @@ jobs:
 
   simulation:
     name: Gazebo acceptance (${{ matrix.arch }}, hal:=${{ matrix.hal }})
+    runs-on: self-hosted
+    timeout-minutes: 45
+
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        arch: [X64] # Restreint à X64 pour éviter de saturer le CPU de la VM avec l'émulation Gazebo ARM
+        arch: [X64]
         hal: [sim, firmware]
         include:
           - arch: X64
             platform: linux/amd64
-    runs-on: self-hosted
-    timeout-minutes: 45
+
     steps:
       - uses: actions/checkout@v4
         with:
           clean: true
+
       - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
       - name: Build and identify the tested image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: linux/amd64
+          tags: galileo-ci:${{ matrix.arch }}
+          load: true
+          cache-from: type=local,src=/var/tmp/buildx-cache-amd64
+          cache-to: type=local,dest=/var/tmp/buildx-cache-amd64-simulation,mode=max
+
+      - name: Record image metadata
         run: |
-          docker build --platform ${{ matrix.platform }} -t galileo-ci:${{ matrix.arch }} -f .devcontainer/Dockerfile .
-          docker image inspect galileo-ci:${{ matrix.arch }} --format '{{.Id}}' > tested-image-id.txt
-          docker run --rm --platform ${{ matrix.platform }} galileo-ci:${{ matrix.arch }} dpkg-query -W > tested-packages.tsv
+          docker image inspect galileo-ci:${{ matrix.arch }} \
+            --format '{{.Id}}' > tested-image-id.txt
+
+          docker run --rm --platform linux/amd64 \
+            galileo-ci:${{ matrix.arch }} dpkg-query -W \
+            > tested-packages.tsv
+
       - name: Build and run headless acceptance
         run: |
-          docker run --rm --platform ${{ matrix.platform }} --user root \
+          docker run --rm --platform linux/amd64 --user root \
             -e ROS_DOMAIN_ID=82 \
-            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
+            -e COLCON_WORKERS="$COLCON_WORKERS" \
+            -e CMAKE_BUILD_PARALLEL_LEVEL="$CMAKE_BUILD_PARALLEL_LEVEL" \
+            -v "$PWD:/workspace" \
+            -w /workspace/software/ros2_ws \
             galileo-ci:${{ matrix.arch }} bash -lc '
-              source /opt/ros/lyrical/setup.bash
               set -eo pipefail
-              colcon build --event-handlers console_direct+ \
+              source /opt/ros/lyrical/setup.bash
+
+              colcon build \
+                --parallel-workers "$COLCON_WORKERS" \
+                --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
+
               source install/setup.bash
+
               if [ "${{ matrix.hal }}" = firmware ]; then
                 select="-L hal_firmware"
               else
                 select="-LE hal_firmware"
               fi
-              colcon test --event-handlers console_direct+ \
-                --packages-select galileo_sim_bringup --ctest-args $select
+
+              colcon test \
+                --parallel-workers "$COLCON_WORKERS" \
+                --event-handlers console_direct+ \
+                --packages-select galileo_sim_bringup \
+                --ctest-args $select
+
               colcon test-result --verbose
             '
+
       - name: Fix permissions for artifacts
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" "$PWD"
+
       - name: Upload simulation reports
         if: always()
         uses: actions/upload-artifact@v4
