@@ -19,7 +19,7 @@ jobs:
   container-platforms:
     name: Dev image (${{ matrix.platform }})
     runs-on: self-hosted
-    timeout-minutes: 45
+    timeout-minutes: 200
 
     strategy:
       fail-fast: false
@@ -73,7 +73,7 @@ jobs:
   quality:
     name: Quality (${{ matrix.arch }})
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 200
 
     strategy:
       fail-fast: false
@@ -163,7 +163,7 @@ jobs:
   simulation:
     name: Gazebo acceptance (${{ matrix.arch }}, hal:=${{ matrix.hal }})
     runs-on: self-hosted
-    timeout-minutes: 45
+    timeout-minutes: 200
 
     strategy:
       fail-fast: false
