@@ -52,3 +52,17 @@ def test_delayed_or_old_session_commands_cannot_restart_the_drive() -> None:
     CommandWatchdog._on_command(node, message)
     assert outputs[-1] == 0.0
     assert node._session == 'second'
+
+
+def test_expiry_stops_the_drive_before_warning() -> None:
+    events = []
+    node: Any = SimpleNamespace(
+        _timeout=0.15, _deadline=time.monotonic() - 0.01, _expired=False,
+        _last_command_nonzero=True,
+        _publish_stop=lambda: events.append('stop'),
+        get_logger=lambda: SimpleNamespace(warning=lambda _: events.append('warning')),
+    )
+    CommandWatchdog._stop_when_expired(node)
+    assert events == ['stop', 'warning']
+    CommandWatchdog._stop_when_expired(node)
+    assert events == ['stop', 'warning', 'stop']
