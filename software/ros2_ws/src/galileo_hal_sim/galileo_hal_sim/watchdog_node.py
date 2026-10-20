@@ -121,6 +121,9 @@ class CommandWatchdog(Node):
         # the bridge re-matches would leave the robot running.
         if time.monotonic() < self._deadline:
             return
+        # The stop leaves before the warning: rclpy reads the caller's source
+        # to log, which cost 40 to 70 ms on the CI runner on a first call.
+        self._publish_stop()
         if not self._expired:
             self._expired = True
             if self._last_command_nonzero:
@@ -129,7 +132,6 @@ class CommandWatchdog(Node):
                     f'{self._timeout:.3f}s; forcing simulated stop'
                 )
             self._last_command_nonzero = False
-        self._publish_stop()
 
     def _publish_stop(self) -> None:
         self._publisher.publish(Twist())
