@@ -1309,6 +1309,11 @@ L'étape reste sous son `ForceSuccess` : ne pas jouer ou échouer quand même la
 fait sauter, sans arrêter le tour (ADR-030). Une étape de remplacement ne
 décide rien elle-même.
 
+Le retour peut commencer par **un actionneur mis en place**, sous son propre
+`ForceSuccess` entre le tour et `RetryUntilSuccessful` : il se joue quelle
+que soit la fin du tour, marge de temps comprise, ce qu'aucune étape ne peut
+faire. Le thème `walls` y lève l'ascenseur (ADR-044).
+
 La **mémoire du match** est un jeu de drapeaux booléens nommés, sur le
 blackboard **racine** (`flag_<nom>`) : `SetFlag` les écrit, `FlagIs` les lit,
 un drapeau jamais levé vaut baissé. Une séquence lève un drapeau pour dire à

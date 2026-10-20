@@ -281,7 +281,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Celles écrites à la main restent appelables et ne sont pas réécrites.
   **Décisions** par étape (fenêtre de l'étape) et action **Drapeau** dans les
   séquences (ADR-036), relues à l'identique ; la barre de temps grise les
-  étapes que le temps ou les drapeaux écarteraient. Les
+  étapes que le temps ou les drapeaux écarteraient. **Fin de match** : lieu
+  et marge du retour, et un actionneur mis en place avant de rouler, même
+  quand le temps a coupé une étape (thème `walls` : ascenseur levé) ;
+  vérifié, compté dans la barre de temps et dans la charge portée, relu à
+  l'identique. Les
   séquences du thème démo sont des sorties de l'éditeur, relues à
   l'identique. Testé hors écran, gestes compris.
 - **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du

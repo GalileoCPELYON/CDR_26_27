@@ -25,12 +25,15 @@ from galileo_config.configuration import ActuatorConfig
 from galileo_config.geometry import Pose
 from galileo_strategy_editor.motion import leg_duration, Motion
 from galileo_strategy_editor.sequences import (
+    Action,
+    actuator_problem,
     bind,
     call_problems,
     carried,
     FLAG_NAME,
     flags_set,
     initial_actuators,
+    Kind,
     perform,
     Robot,
     route,
@@ -58,6 +61,8 @@ RETRY_WAIT = 2.0
 
 # (flag, raised): a flag of the match memory standing raised or lowered.
 FlagState = Tuple[str, bool]
+# (actuator, position): an actuator put in one of its named positions (ADR-033).
+ActuatorMove = Tuple[str, str]
 
 
 @dataclass(frozen=True)
@@ -158,12 +163,25 @@ class Plan:
 
     The tour runs while more than ``home_margin`` seconds remain, a step that
     fails being skipped (an opponent in the way must not end the tour); then
-    the robot drives to ``home`` (rules E.3).
+    an actuator may be moved, its failure skipped too, and the robot drives to
+    ``home`` (rules E.3).
     """
 
     steps: List[Step] = field(default_factory=list)
     home: str = HOME_DEFAULT
     home_margin: float = 25.0
+    # Moved however the tour ended, the margin included: the walls theme
+    # raises its lift, so that a stack the margin caught on the table comes
+    # home carried instead of anchoring the robot.
+    before_home: Optional[ActuatorMove] = None
+
+
+def home_moves(plan: Plan) -> List[Action]:
+    """Return what the plan does before driving home, as sequence actions."""
+    if plan.before_home is None:
+        return []
+    actuator, position = plan.before_home
+    return [Action(Kind.ACTUATOR, actuator=actuator, position=position)]
 
 
 def load_points(text: str) -> Dict[str, Pose]:
@@ -316,6 +334,8 @@ def parse_tree(text: str) -> Optional[Plan]:
     home = root.find('.//RetryUntilSuccessful/NavigateTo')
     if tour is None or margin is None or home is None:
         return None
+    move = root.find('./BehaviorTree/Sequence/ForceSuccess/MoveActuator')
+    before_home = None if move is None else (move.get('actuator', ''), move.get('position', ''))
     steps = []
     for wrapper in tour:
         if wrapper.tag == 'AlwaysSuccess' and wrapper.get('name') == EMPTY_TOUR:
@@ -328,7 +348,8 @@ def parse_tree(text: str) -> Optional[Plan]:
         home_margin = float(str(margin.get('seconds')))
     except ValueError:
         return None
-    plan = Plan(steps=steps, home=str(home.get('target')), home_margin=home_margin)
+    plan = Plan(steps=steps, home=str(home.get('target')), home_margin=home_margin,
+                before_home=before_home)
     # Recognizing a few descendants is insufficient: anything omitted by the
     # model must make the whole tree read-only, including legacy semantics.
     return plan if same_structure(text, render_tree(plan)) else None
@@ -381,11 +402,19 @@ def render_tree(plan: Plan) -> str:
     steps = '\n'.join(
         f'            {line}' for step in plan.steps for line in _step_lines(step)
     ) or f'            <AlwaysSuccess name="{EMPTY_TOUR}"/>'
+    moved, move = '', ''
+    if plan.before_home is not None:
+        actuator, position = plan.before_home
+        moved = f'\n  First, however the tour ended, {actuator} goes to "{position}".'
+        move = f"""      <ForceSuccess>
+        <MoveActuator actuator="{actuator}" position="{position}"/>
+      </ForceSuccess>
+"""
     return f"""<?xml version="1.0"?>
 <!--
   Written by {GENERATED_MARK}: the tour plays while more than
   {plan.home_margin:g} s remain, a step that fails being skipped; then back to
-  "{plan.home}" (2027 rules, E.3: the robot ends stopped inside the throne room).
+  "{plan.home}" (2027 rules, E.3: the robot ends stopped inside the throne room).{moved}
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -399,7 +428,7 @@ def render_tree(plan: Plan) -> str:
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>
       </Fallback>
-      <RetryUntilSuccessful num_attempts="3">
+{move}      <RetryUntilSuccessful num_attempts="3">
         <NavigateTo target="{plan.home}"/>
       </RetryUntilSuccessful>
     </Sequence>
@@ -468,6 +497,7 @@ def estimate(
         if cut_at is None and clock > duration - plan.home_margin:
             cut_at = index
             break
+    clock += perform(home_moves(plan), robot, places, motion, actuators)
     home = places.get(plan.home, start)
     return Timing(
         tuple(ends), clock + leg_duration(robot.pose, home, motion.under(robot.actuators)),
@@ -507,6 +537,7 @@ def plan_carried(
                 found.extend(carried(bind(sequence.actions, step.given), pumps or {}, on))
         elif not step.is_wait:
             found.append(bool(on))
+    carried(home_moves(plan), pumps or {}, on)
     return found + [bool(on)]
 
 
@@ -540,6 +571,7 @@ def problems(
     sequences: Optional[Mapping[str, Sequence]] = None,
     walls: Optional[Mapping[str, str]] = None,
     roles: Optional[Mapping[str, str]] = None,
+    actuators: Optional[Mapping[str, ActuatorConfig]] = None,
 ) -> List[str]:
     """Plan inconsistencies the engine would reject at startup."""
     sequences, walls, roles = sequences or {}, walls or {}, roles or {}
@@ -574,6 +606,10 @@ def problems(
                 found.append(f'{where} : rien ne lève ni ne baisse le drapeau « {flag} »')
     if plan.home not in known:
         found.append(f'retour : lieu inconnu « {plan.home} »')
+    if plan.before_home is not None:
+        problem = actuator_problem(*plan.before_home, actuators or {})
+        if problem:
+            found.append(f'avant le retour : {problem}')
     if not math.isfinite(plan.home_margin) or plan.home_margin < 0.0:
         found.append('la marge de retour doit être positive')
     return found

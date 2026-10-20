@@ -54,6 +54,7 @@ from galileo_strategy_editor.sequences import (
 )
 from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
+    ActuatorMove,
     dump_points,
     estimate,
     flags_raised,
@@ -133,6 +134,7 @@ ACTION_MENU = (
     ('Mémoire du match', (Kind.FLAG, Kind.TAKE, Kind.PUT)),
 )
 NO_ELEMENT = '(aucun)'
+NOTHING_BEFORE_HOME = 'ne rien bouger'
 STYLE = """
 QPushButton#primary { background: #1565c0; color: white; font-weight: bold;
                       padding: 5px 18px; border-radius: 4px; border: none; }
@@ -322,6 +324,12 @@ class EditorWindow(QWidget):
         self.margin_spin = QDoubleSpinBox()
         self.margin_spin.setRange(0.0, self._config.field.match_duration)
         self.margin_spin.setSuffix(' s')
+        self.before_home_box = QComboBox()
+        self.before_home_box.setToolTip(
+            'Joué même si le temps a coupé une étape : l’ascenseur levé rapporte '
+            'une pile restée sous les ventouses au lieu d’y ancrer le robot')
+        # What each entry of before_home_box puts in place, in its order.
+        self._home_moves: List[Optional[ActuatorMove]] = []
         self.timeline_bar = TimelineBar()
         self.timeline = QLabel()
         self.timeline.setWordWrap(True)
@@ -439,9 +447,11 @@ class EditorWindow(QWidget):
             'Double-clic sur une étape : la modifier. Glisser pour réordonner. '
             'Les numéros sont ceux de la table.'))
         home = QGroupBox('Fin de match')
-        QHBoxLayout(home).addLayout(_row(
+        home_layout = QVBoxLayout(home)
+        home_layout.addLayout(_row(
             QLabel('Rentrer à'), self.home_box, QLabel('quand il reste moins de'),
             self.margin_spin, None))
+        home_layout.addLayout(_row(QLabel('Avant de rouler :'), self.before_home_box, None))
         layout.addWidget(home)
         timing = QGroupBox('Durée estimée')
         timing_layout = QVBoxLayout(timing)
@@ -516,6 +526,8 @@ class EditorWindow(QWidget):
             lambda: self.edit_step_options(self.steps.currentRow()))
         self.home_box.activated.connect(lambda _: self._set_home(self.home_box.currentText()))
         self.margin_spin.valueChanged.connect(self._set_margin)
+        self.before_home_box.activated.connect(lambda _: self._set_before_home(
+            self._home_moves[self.before_home_box.currentIndex()]))
         self.timeline_bar.stepClicked.connect(self._pick_step)
         self.tabs.currentChanged.connect(lambda _: self.refresh())
         self.sequence_list.currentRowChanged.connect(self._on_sequence_row)
@@ -667,6 +679,7 @@ class EditorWindow(QWidget):
         roles = self._roles()
         found = problems(
             self._plan, self._points, self._sequences, self._walls, roles,
+            self._config.robot.actuators,
         ) if self._plan is not None else []
         places = {HOME_DEFAULT: self._config.field.start_pose('yellow'), **self._points}
         for sequence in self._sequences.values():
@@ -1136,6 +1149,12 @@ class EditorWindow(QWidget):
             self._plan.home_margin = float(value)
             self._changed()
 
+    def _set_before_home(self, move: Optional[ActuatorMove]) -> None:
+        if self._plan is not None and move != self._plan.before_home:
+            self._checkpoint()
+            self._plan.before_home = move
+            self._changed()
+
     # -- sequences --------------------------------------------------------------
 
     def _current(self) -> Optional[Sequence]:
@@ -1594,11 +1613,12 @@ class EditorWindow(QWidget):
         self.custom_label.setVisible(not editable)
         for widget in (self.steps, self.add_step_button, self.up_button, self.down_button,
                        self.remove_step_button, self.options_button, self.home_box,
-                       self.margin_spin):
+                       self.margin_spin, self.before_home_box):
             widget.setEnabled(editable)
         current = self.steps.currentRow() if step_row is None else step_row
         self.steps.clear()
         self.home_box.clear()
+        self.before_home_box.clear()
         if self._plan is None or timing is None:
             return
         wrong: Dict[int, List[str]] = {}
@@ -1630,6 +1650,16 @@ class EditorWindow(QWidget):
         self.home_box.addItems([HOME_DEFAULT, *self._points])
         self.home_box.setCurrentText(self._plan.home)
         self.margin_spin.setValue(self._plan.home_margin)
+        # One already in the tree stays shown even if robot.yaml lost it.
+        self._home_moves = [None, *dict.fromkeys([
+            *((name, position) for name, config in self._config.robot.actuators.items()
+              for position in config.positions),
+            *([self._plan.before_home] if self._plan.before_home is not None else [])])]
+        self.before_home_box.addItems([
+            NOTHING_BEFORE_HOME if move is None
+            else describe(Action(Kind.ACTUATOR, actuator=move[0], position=move[1]))
+            for move in self._home_moves])
+        self.before_home_box.setCurrentIndex(self._home_moves.index(self._plan.before_home))
 
     def _fill_sequences(self, action_row: Optional[int], found: List[str]) -> None:
         self.sequence_list.clear()

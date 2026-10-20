@@ -22,7 +22,7 @@ from typing import Optional
 from galileo_config import installed_config_paths, load_project_config
 from galileo_config.geometry import Pose
 from galileo_strategy_editor.motion import Roads
-from galileo_strategy_editor.sequences import parse_sequences
+from galileo_strategy_editor.sequences import Action, Kind, parse_sequences, Sequence
 from galileo_strategy_editor.theme import (
     dump_points,
     estimate,
@@ -58,19 +58,69 @@ def test_the_walls_theme_is_editable() -> None:
         sequence.name: sequence for path in sorted((WALLS_THEME / 'sequences').glob('*.xml'))
         for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name)
     }
-    game_map = load_project_config(*installed_config_paths()).field.game_map
+    config = load_project_config(*installed_config_paths())
     roles = {
-        name: game_map.element(element, 'yellow').role  # type: ignore[union-attr]
+        name: config.field.game_map.element(element, 'yellow').role  # type: ignore[union-attr]
         for name, element in load_anchors(
             (WALLS_THEME / 'points.yaml').read_text(encoding='utf-8')).items()
     }
-    assert problems(plan, points, sequences, roles=roles) == []
+    assert problems(
+        plan, points, sequences, roles=roles, actuators=config.robot.actuators) == []
 
 
 def test_render_then_parse_gives_the_same_plan() -> None:
     plan = Plan([Step(target='a'), Step(seconds=2.5), Step(target='b')], 'a', 30.0)
     assert parse_tree(render_tree(plan)) == plan
     assert parse_tree(render_tree(Plan())) == Plan()
+    raised = Plan([Step(target='a')], 'a', 30.0, before_home=('lift', 'carry'))
+    assert parse_tree(render_tree(raised)) == raised
+
+
+def test_the_return_first_moves_its_actuator_whatever_ended_the_tour() -> None:
+    text = render_tree(Plan([Step(target='a')], before_home=('lift', 'carry')))
+    lines = [line.strip() for line in text.splitlines()]
+    start = lines.index('<AlwaysSuccess name="give_up_the_tour"/>')
+    assert lines[start:start + 6] == [
+        '<AlwaysSuccess name="give_up_the_tour"/>',
+        '</Fallback>',
+        '<ForceSuccess>',
+        '<MoveActuator actuator="lift" position="carry"/>',
+        '</ForceSuccess>',
+        '<RetryUntilSuccessful num_attempts="3">',
+    ]
+    move = '<MoveActuator actuator="lift" position="carry"/>'
+    for broken in (
+        text.replace(move, move + move),
+        text.replace(' position="carry"', ''),
+        text.replace('<ForceSuccess>\n        ' + move + '\n      </ForceSuccess>', move),
+    ):
+        assert parse_tree(broken) is None
+
+
+def test_the_move_before_home_is_checked_timed_and_carried() -> None:
+    config = load_project_config(*installed_config_paths())
+    actuators = config.robot.actuators
+    plan = Plan([Step(seconds=1.0)])
+    assert problems(replace(plan, before_home=('lift', 'carry')), {}, actuators=actuators) == []
+    assert problems(replace(plan, before_home=('lift', 'top')), {}, actuators=actuators) == [
+        'avant le retour : lift n’a pas de position « top »']
+    assert problems(replace(plan, before_home=('arm', 'up')), {}, actuators=actuators) == [
+        'avant le retour : actionneur inconnu « arm »']
+    lift = actuators['lift']
+    raised = estimate(
+        replace(plan, before_home=('lift', 'carry')), {}, START, MOTION, 100.0,
+        actuators=actuators)
+    still = estimate(plan, {}, START, MOTION, 100.0, actuators=actuators)
+    assert raised.home_arrival - still.home_arrival == pytest.approx(
+        lift.travel_time(lift.positions[lift.initial], lift.positions['carry']))
+    pumps = {name: actuators[name] for name in MOTION.on(config).pumps}
+    pump = next(iter(pumps))
+    holding = {'Hold': Sequence('Hold', actions=[
+        Action(Kind.ACTUATOR, actuator=pump, position='suction')])}
+    plan = Plan([Step(sequence='Hold')])
+    assert plan_carried(plan, holding, pumps) == [False, True]
+    assert plan_carried(
+        replace(plan, before_home=(pump, 'release')), holding, pumps) == [False, False]
 
 
 def test_points_survive_a_round_trip() -> None:
