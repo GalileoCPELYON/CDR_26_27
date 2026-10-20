@@ -17,8 +17,10 @@ Réglages Proxmox de la VM, tous nécessaires :
 
 - `cpu: host` : sans lui (`x86-64-v2-AES`, le défaut), la VM n'a pas l'AVX et
   Gazebo, DART et llvmpipe ralentissent ;
-- `scsi0: …,iothread=1,discard=on,ssd=1` : `discard` rend au pool thin les
-  blocs que la VM libère (`fstrim.timer`, actif) ;
+- `scsi0: …,cache=writeback,iothread=1,discard=on,ssd=1` : `writeback` laisse
+  la RAM de l'hôte absorber les écritures du disque dur (les flush de la VM
+  restent honorés) ; `discard` rend au pool thin les blocs que la VM libère
+  (`fstrim.timer`, actif) ;
 - la partition racine occupe tout le disque, swap en fichier (`/swapfile`).
 
 Le runner est **persistant** : il garde le cache Docker d'un job à l'autre, si
