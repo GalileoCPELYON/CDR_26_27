@@ -73,6 +73,7 @@ ssh -t runner@192.168.1.24 sudo /tmp/ci_runner/setup.sh
 | Symptôme | Où regarder |
 |---|---|
 | Jobs « Queued » sans fin | runner hors ligne : `journalctl -u 'actions.runner.*' -n 50` ; disque plein : `df -h /`, `docker system df` |
+| Jobs « Queued » alors que le runner est en ligne | job fantôme : le runner exécute encore un job que GitHub a déjà annulé, faute d'avoir reçu l'annulation (dernier « Running job » de `journalctl -u 'actions.runner.*'` sans « completed », ce job « cancelled » côté GitHub) ; `sudo systemctl restart 'actions.runner.*'` |
 | Checkout en `EACCES` | fichiers root dans `_work` laissés par une ancienne version du workflow : `sudo rm -rf ~runner/actions-runner/_work/CDR_26_27` |
 | Acceptance qui échoue sur un motif de fraîcheur (« odometry age », « safety permit expired ») | un autre processus charge la machine : `docker ps`, `uptime` ; voir la limite « machine chargée » de `status.md` |
 
