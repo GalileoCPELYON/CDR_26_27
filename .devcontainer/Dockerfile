@@ -15,7 +15,9 @@ RUN apt-get update \
         ros-lyrical-python-qt-binding \
         ros-lyrical-rmw-cyclonedds-cpp \
         ros-lyrical-robot-state-publisher \
-        ros-lyrical-ros-gz \
+        ros-lyrical-ros-gz-bridge \
+        ros-lyrical-ros-gz-interfaces \
+        ros-lyrical-ros-gz-sim \
         ros-lyrical-xacro \
         sudo \
     && rm -rf /var/lib/apt/lists/*

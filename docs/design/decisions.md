@@ -2613,3 +2613,44 @@ faudrait les pierres crues, la charge et la marge de passage de la navigation,
 une seconde copie. Le choix dans `galileo_strategy` : la stratégie ne voit ni
 la pose fine ni les obstacles. Une carte des « bons » lieux de recalage dans
 `field.yaml` : statique, elle ne verrait pas les constructions du match.
+
+## ADR-056 — La CI tourne sur un runner x64 auto-hébergé ; l'arm64 se teste nativement
+
+**Contexte.** La CI jouait chaque suite sur les runners hébergés de GitHub,
+`amd64` et `arm64`. Le plafond de dépense du compte a arrêté tout job
+(octobre 2026). Le passage sur une VM Proxmox x64 de l'équipe a gardé l'arm64
+en l'émulant par QEMU : plus de 3 h 20 pour la seule qualité, coupée par le
+délai du job, une construction d'image arm64 en échec dans `apt-get`, et des
+images et caches qui ont rempli le disque jusqu'à arrêter le runner.
+
+**Décision.** `.github/workflows/ros.yml` tourne sur **un runner x64
+auto-hébergé, persistant**, un job à la fois, provisionné depuis le dépôt
+(`software/tools/ci_runner/`, [référence](../reference/ci-runner.md)).
+
+- **Trois jobs** : qualité (build et tests hors Gazebo), puis l'acceptance
+  Gazebo sur chacun des deux chemins (ADR-054).
+- **Déclenchée** par un push sur `main`, une pull request ou à la main, et
+  seulement si le workspace ROS, son image ou le workflow changent.
+- **Image** construite sur le cache du démon Docker, avec l'UID du runner ;
+  conteneurs étiquetés et lancés avec `--init`, supprimés par les hooks du
+  runner s'ils survivent à leur job.
+- **L'arm64 n'est plus dans la CI.** Les Mac Apple Silicon de l'équipe le
+  testent nativement : la suite complète dans l'image `galileo-ci` y est déjà
+  la référence (README). En Phase 4, le Pi 5 rejoindra la CI comme second
+  runner, étiqueté `arm64`, pour l'image robot et les tests hors Gazebo.
+
+**Raisons.** Un runner émulé ne finit pas et ne dit rien du Pi ; un runner
+hébergé coûte des minutes que le compte n'a plus. Un runner persistant garde
+le cache Docker : l'image de 6 Go n'est reconstruite que lorsque
+`.devcontainer/` change.
+
+**Limites.** Un job à la fois sur un disque dur : un push qui touche le
+workspace occupe le runner pendant toute la suite. Entre deux runs sur Mac,
+une régression propre à l'arm64 passe inaperçue jusqu'à la Phase 4.
+
+**Alternatives écartées.** L'arm64 émulé par QEMU : des heures, sans rien
+prouver du Pi. Les runners `ubuntu-24.04-arm` hébergés : des minutes payantes
+sur un dépôt privé, et le plafond est déjà atteint. Une VM éphémère restaurée
+par Proxmox après chaque job : elle perd le cache Docker et reconstruit
+l'image à chaque job. La construction multiplateforme `buildx` par job : un
+builder et trois copies de cache par job, ceux qui ont rempli le disque.
