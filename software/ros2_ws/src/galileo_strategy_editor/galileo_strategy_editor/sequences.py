@@ -340,6 +340,18 @@ def _stone_problem(kind: Kind, place: str, roles: Mapping[str, str]) -> Optional
     return f'{where}, il faut {wanted}'
 
 
+def actuator_problem(
+    actuator: str, position: str, actuators: Mapping[str, ActuatorConfig],
+) -> Optional[str]:
+    """Say why ``actuator`` cannot be put in ``position`` (ADR-033), or None."""
+    config = actuators.get(actuator)
+    if config is None:
+        return f'actionneur inconnu « {actuator} »'
+    if position not in config.positions:
+        return f'{actuator} n’a pas de position « {position} »'
+    return None
+
+
 def sequence_problems(
     sequence: Sequence, places: Mapping[str, Pose], walls: Mapping[str, str],
     actuators: Mapping[str, ActuatorConfig], roles: Optional[Mapping[str, str]] = None,
@@ -390,12 +402,9 @@ def sequence_problems(
         elif action.kind is Kind.FLAG and not FLAG_NAME.match(action.flag):
             found.append(f'{step} : drapeau « {action.flag} » mal nommé')
         elif action.kind is Kind.ACTUATOR:
-            config = actuators.get(action.actuator)
-            if config is None:
-                found.append(f'{step} : actionneur inconnu « {action.actuator} »')
-            elif action.position not in config.positions:
-                found.append(
-                    f'{step} : {action.actuator} n’a pas de position « {action.position} »')
+            problem = actuator_problem(action.actuator, action.position, actuators)
+            if problem:
+                found.append(f'{step} : {problem}')
     for group in groups(sequence.actions):
         if sum(action.kind in MOTIONS for action in group) > 1:
             found.append(f'{where} : deux déplacements en même temps')

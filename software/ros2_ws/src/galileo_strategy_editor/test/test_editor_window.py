@@ -213,6 +213,20 @@ def test_every_change_can_be_undone_and_redone(editor: EditorWindow) -> None:
     assert editor.redo_button.isEnabled()
 
 
+def test_the_return_can_first_raise_the_lift(editor: EditorWindow, tmp_path: Path) -> None:
+    box = editor.before_home_box
+    assert box.currentText() == 'ne rien bouger'
+    index = box.findText('lift → carry')
+    assert index > 0
+    box.setCurrentIndex(index)
+    box.activated.emit(index)
+    assert editor.save()
+    plan = parse_tree((tmp_path / 'demo' / 'tree.xml').read_text(encoding='utf-8'))
+    assert plan is not None and plan.before_home == ('lift', 'carry')
+    editor.undo()
+    assert editor.before_home_box.currentText() == 'ne rien bouger'
+
+
 def test_the_plan_follows_a_drag_of_its_steps(editor: EditorWindow) -> None:
     item = editor.steps.takeItem(0)
     editor.steps.addItem(item)
