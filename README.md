@@ -170,10 +170,14 @@ ponts, ce qui en fait le meilleur outil de diagnostic quand la suite complète
 
 ### Ce que la CI ajoute, et ce qu'elle ne prouve pas
 
-La CI rejoue la même suite sur runners `amd64` **et `arm64` natifs**, et
-construit l'image de développement sur les deux architectures. Elle ne dit en
-revanche rien du Raspberry Pi 5 réel — ni temps réel, ni mémoire, ni bus CAN.
-Cette vérification-là demande la cible et appartient à la Phase 4.
+La CI rejoue la même suite, dans la même image, sur un runner `amd64`
+auto-hébergé : qualité, puis l'acceptance Gazebo sur chacun des deux chemins
+sous le HAL (ADR-056, [runner de CI](docs/reference/ci-runner.md)). Elle ne
+se lance que si `software/`, `.devcontainer/` ou le workflow changent.
+L'`arm64` n'y est pas : la commande ci-dessus, lancée sur un Mac Apple
+Silicon, le teste nativement. La CI ne dit rien non plus du Raspberry Pi 5
+réel — ni temps réel, ni mémoire, ni bus CAN. Cette vérification-là demande
+la cible et appartient à la Phase 4.
 
 ## Démarrer le POC
 

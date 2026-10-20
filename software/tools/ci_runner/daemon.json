@@ -1,0 +1,15 @@
+{
+  "log-driver": "local",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  },
+  "builder": {
+    "gc": {
+      "enabled": true,
+      "defaultReservedSpace": "10GB",
+      "defaultMaxUsedSpace": "25GB",
+      "defaultMinFreeSpace": "15GB"
+    }
+  }
+}

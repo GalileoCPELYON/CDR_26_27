@@ -1,8 +1,21 @@
 name: ROS 2 foundation
 
+# One self-hosted x64 runner, one job at a time (ADR-056,
+# docs/reference/ci-runner.md): only a change to the ROS workspace, its image
+# or this workflow starts it. arm64 is tested natively, off this runner.
 on:
   push:
+    branches: [main]
+    paths:
+      - 'software/**'
+      - '.devcontainer/**'
+      - '.github/workflows/ros.yml'
   pull_request:
+    paths:
+      - 'software/**'
+      - '.devcontainer/**'
+      - '.github/workflows/ros.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,147 +25,69 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  COLCON_WORKERS: 2
+  CI_IMAGE: galileo-ci:local
+  # Building is not timing-sensitive and gets the VM; tests keep two workers.
+  BUILD_WORKERS: 8
   CMAKE_BUILD_PARALLEL_LEVEL: 2
 
 jobs:
-  container-platforms:
-    name: Dev image (${{ matrix.platform }})
-    runs-on: self-hosted
-    timeout-minutes: 200
-
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - platform: linux/amd64
-            cache_scope: amd64
-          - platform: linux/arm64
-            cache_scope: arm64
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          clean: true
-
-      - uses: docker/setup-qemu-action@v3
-
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Prepare BuildKit cache
-        run: |
-          mkdir -p /var/tmp/buildx-cache-${{ matrix.cache_scope }}
-          mkdir -p /var/tmp/buildx-cache-${{ matrix.cache_scope }}-new
-
-      - name: Build development image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: .devcontainer/Dockerfile
-          platforms: ${{ matrix.platform }}
-          push: false
-          cache-from: type=local,src=/var/tmp/buildx-cache-${{ matrix.cache_scope }}
-          cache-to: type=local,dest=/var/tmp/buildx-cache-${{ matrix.cache_scope }}-new,mode=max
-
-      - name: Rotate BuildKit cache
-        if: success()
-        run: |
-          CACHE="/var/tmp/buildx-cache-${{ matrix.cache_scope }}"
-          NEW="${CACHE}-new"
-
-          if [ -d "$NEW" ] && [ -n "$(ls -A "$NEW" 2>/dev/null)" ]; then
-            rm -rf "${CACHE}-old"
-            if [ -d "$CACHE" ]; then
-              mv "$CACHE" "${CACHE}-old"
-            fi
-            mv "$NEW" "$CACHE"
-            rm -rf "${CACHE}-old"
-          fi
-
   quality:
-    name: Quality (${{ matrix.arch }})
-    runs-on: self-hosted
-    timeout-minutes: 200
-
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - arch: X64
-            platform: linux/amd64
-          - arch: ARM64
-            platform: linux/arm64
-
+    name: Quality
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          clean: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-qemu-action@v3
-
-      - uses: docker/setup-buildx-action@v3
-
+      # Built with the runner's uid: nothing the container writes in the
+      # workspace belongs to root. The daemon's cache makes it a no-op when
+      # .devcontainer/ has not changed.
       - name: Build and identify the tested image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: .devcontainer/Dockerfile
-          platforms: ${{ matrix.platform }}
-          tags: galileo-ci:${{ matrix.arch }}
-          load: true
-          cache-from: type=local,src=/var/tmp/buildx-cache-${{ matrix.arch == 'X64' && 'amd64' || 'arm64' }}
-          cache-to: type=local,dest=/var/tmp/buildx-cache-${{ matrix.arch == 'X64' && 'amd64' || 'arm64' }}-quality,mode=max
-
-      - name: Record image metadata
         run: |
-          docker image inspect galileo-ci:${{ matrix.arch }} \
-            --format '{{.Id}}' > tested-image-id.txt
+          docker build --tag "$CI_IMAGE" \
+            --build-arg USER_UID="$(id -u)" --build-arg USER_GID="$(id -g)" \
+            --file .devcontainer/Dockerfile .
+          docker image inspect "$CI_IMAGE" --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm "$CI_IMAGE" dpkg-query -W > tested-packages.tsv
 
-          docker run --rm --platform ${{ matrix.platform }} \
-            galileo-ci:${{ matrix.arch }} dpkg-query -W \
-            > tested-packages.tsv
-
+      # --init: a cancelled job stops its container instead of leaving bash
+      # as an unkillable PID 1; the runner hooks remove any survivor by label.
       - name: Resolve dependencies, build and test
         run: |
-          docker run --rm --platform ${{ matrix.platform }} --user root \
-            -e ROS_DOMAIN_ID=81 \
-            -e COLCON_WORKERS="$COLCON_WORKERS" \
-            -e CMAKE_BUILD_PARALLEL_LEVEL="$CMAKE_BUILD_PARALLEL_LEVEL" \
-            -v "$PWD:/workspace" \
-            -w /workspace/software/ros2_ws \
-            galileo-ci:${{ matrix.arch }} bash -lc '
+          docker run --rm --init --label galileo.ci \
+            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-quality" \
+            -e ROS_DOMAIN_ID=81 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
+            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
+            "$CI_IMAGE" bash -lc '
               set -eo pipefail
               source /opt/ros/lyrical/setup.bash
-
               rosdep update
               rosdep check --from-paths src --ignore-src
-
-              colcon build \
-                --parallel-workers "$COLCON_WORKERS" \
+              colcon build --parallel-workers "$BUILD_WORKERS" \
                 --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
-
               source install/setup.bash
-
-              colcon test \
-                --parallel-workers "$COLCON_WORKERS" \
+              colcon test --parallel-workers 2 \
                 --event-handlers console_direct+ \
                 --packages-skip galileo_sim_bringup
-
-              colcon test-result --verbose
+              colcon test-result --verbose | tee test-result.txt
             '
 
-      - name: Fix permissions for artifacts
-        if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" "$PWD"
+      - name: Summarize test results
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### Quality'
+            echo '```'
+            cat software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload colcon reports
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: quality-colcon-reports-${{ matrix.arch }}
+          name: quality-colcon-reports
+          retention-days: 14
           path: |
             tested-image-id.txt
             tested-packages.tsv
@@ -160,93 +95,71 @@ jobs:
             software/ros2_ws/build/**/test_results
           if-no-files-found: ignore
 
-  simulation:
-    name: Gazebo acceptance (${{ matrix.arch }}, hal:=${{ matrix.hal }})
-    runs-on: self-hosted
-    timeout-minutes: 200
-
+  acceptance:
+    name: Gazebo acceptance (hal:=${{ matrix.hal }})
+    runs-on: [self-hosted, Linux, X64]
+    # A backstop: every acceptance has its own timeout in
+    # galileo_sim_bringup/CMakeLists.txt.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
-        arch: [X64]
+        # Every acceptance runs on both paths below the HAL (ADR-054), each
+        # path in its own job.
         hal: [sim, firmware]
-        include:
-          - arch: X64
-            platform: linux/amd64
-
     steps:
-      - uses: actions/checkout@v4
-        with:
-          clean: true
-
-      - uses: docker/setup-qemu-action@v3
-
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build and identify the tested image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: .devcontainer/Dockerfile
-          platforms: linux/amd64
-          tags: galileo-ci:${{ matrix.arch }}
-          load: true
-          cache-from: type=local,src=/var/tmp/buildx-cache-amd64
-          cache-to: type=local,dest=/var/tmp/buildx-cache-amd64-simulation,mode=max
-
-      - name: Record image metadata
         run: |
-          docker image inspect galileo-ci:${{ matrix.arch }} \
-            --format '{{.Id}}' > tested-image-id.txt
-
-          docker run --rm --platform linux/amd64 \
-            galileo-ci:${{ matrix.arch }} dpkg-query -W \
-            > tested-packages.tsv
+          docker build --tag "$CI_IMAGE" \
+            --build-arg USER_UID="$(id -u)" --build-arg USER_GID="$(id -g)" \
+            --file .devcontainer/Dockerfile .
+          docker image inspect "$CI_IMAGE" --format '{{.Id}}' > tested-image-id.txt
+          docker run --rm "$CI_IMAGE" dpkg-query -W > tested-packages.tsv
 
       - name: Build and run headless acceptance
         run: |
-          docker run --rm --platform linux/amd64 --user root \
-            -e ROS_DOMAIN_ID=82 \
-            -e COLCON_WORKERS="$COLCON_WORKERS" \
-            -e CMAKE_BUILD_PARALLEL_LEVEL="$CMAKE_BUILD_PARALLEL_LEVEL" \
-            -v "$PWD:/workspace" \
-            -w /workspace/software/ros2_ws \
-            galileo-ci:${{ matrix.arch }} bash -lc '
+          docker run --rm --init --label galileo.ci \
+            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance-${{ matrix.hal }}" \
+            -e ROS_DOMAIN_ID=82 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
+            -e HAL=${{ matrix.hal }} \
+            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
+            "$CI_IMAGE" bash -lc '
               set -eo pipefail
               source /opt/ros/lyrical/setup.bash
-
-              colcon build \
-                --parallel-workers "$COLCON_WORKERS" \
+              colcon build --parallel-workers "$BUILD_WORKERS" \
                 --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
-
               source install/setup.bash
-
-              if [ "${{ matrix.hal }}" = firmware ]; then
+              # The simulated HAL path also runs the package lints; the
+              # firmware path only what is labelled hal_firmware.
+              if [ "$HAL" = firmware ]; then
                 select="-L hal_firmware"
               else
                 select="-LE hal_firmware"
               fi
-
-              colcon test \
-                --parallel-workers "$COLCON_WORKERS" \
-                --event-handlers console_direct+ \
-                --packages-select galileo_sim_bringup \
-                --ctest-args $select
-
-              colcon test-result --verbose
+              colcon test --event-handlers console_direct+ \
+                --packages-select galileo_sim_bringup --ctest-args $select
+              colcon test-result --verbose | tee test-result.txt
             '
 
-      - name: Fix permissions for artifacts
-        if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" "$PWD"
+      - name: Summarize test results
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### Gazebo acceptance, hal:=${{ matrix.hal }}'
+            echo '```'
+            cat software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload simulation reports
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: simulation-colcon-reports-${{ matrix.arch }}-${{ matrix.hal }}
+          name: simulation-colcon-reports-${{ matrix.hal }}
+          retention-days: 14
           path: |
             tested-image-id.txt
             tested-packages.tsv

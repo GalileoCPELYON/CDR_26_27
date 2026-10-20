@@ -360,9 +360,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   pour un écran 800 × 480 : rail d'étapes numérotées avec leur état (Couleur,
   Stratégie, Recalage, Match, forcé une fois armé), outil Carte, arrêt toujours
   au même endroit ; thème sombre imposé, indépendant du bureau. Pas encore de cycle de match ni de lancement sur le robot réel.
-- Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
-  headless sur runners natifs `amd64`/`arm64` et construction de l’image
-  multiarchitecture. La CI archive l’ID de l’image et son inventaire de paquets.
+- Dev Container Lyrical multiarchitecture, testé nativement en `arm64` sur
+  les Mac Apple Silicon. CI sur un runner `amd64` auto-hébergé (ADR-056) :
+  qualité, puis acceptance headless sur chacun des deux chemins ; elle archive
+  l’ID de l’image et son inventaire de paquets. Ni l'`arm64` ni le Pi n'y sont
+  testés.
 - Bringup paramétrable par namespace, frames préfixées et partition Gazebo
   isolée ; test live d’expiration de propriété dans un namespace imbriqué.
 

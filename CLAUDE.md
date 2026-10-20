@@ -133,7 +133,7 @@
     │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
     ├── firmware/                   # projets STM32 (hors colcon)
     │   └── motors_g473/  actuators_g0b1/  match_io_g0b1/   # codec CAN à générer au build (ADR-048)
-    └── tools/                      # docker, sim, futurs route_editor + calibration odo/gyro
+    └── tools/                      # docker, sim, runner de CI (ci_runner/), futurs route_editor + calibration odo/gyro
 ```
 
 ## 7. Index des documents
