@@ -31,9 +31,9 @@ réévalue le cap vers la cible à partir de la pose courante pendant toute la
 translation. Il borne les variations des vitesses linéaire et angulaire et
 freine vers la cible elle-même ; la tolérance d'arrivée dit seulement s'il y a
 un mouvement à faire et si un arrêt (blocage, dépassement) compte comme une
-arrivée (ADR-052). Le firmware moteur devra respecter ces
-propriétés avec des limites calibrées sur le châssis ; les nombres de
-`hal_sim.yaml` ne sont que provisoires. Un arrêt de sûreté coupe immédiatement
+arrivée (ADR-052). Le firmware moteur porte ces propriétés, en simulation
+comme sur le robot (ADR-057) ; les nombres de son profil (`robot.motion` de
+`robot.yaml`) ne sont que provisoires, à calibrer sur le châssis. Un arrêt de sûreté coupe immédiatement
 la commande, sans rampe. Les futurs parcours avec changements de direction
 demanderont une primitive de trajectoire continue avant d'ajouter des points
 intermédiaires traversants.
@@ -105,10 +105,10 @@ L'odométrie locale reste continue. L'enveloppe d'erreur est agrandie du déplac
 de la pose nominale pour conserver toutes les positions admises avant
 l'inférence. Aucune confiance supplémentaire n'est créée par un simple blocage.
 
-Le profil de simulation est explicite dans `hal_sim.yaml` : approche 0,12 m/s,
-portée maximale 0,50 m plus marge 0,20 m, fenêtre normale 0,18 m et angulaire
-0,15 rad. Ces valeurs sont provisoires et propres à ce modèle ; elles ne
-constituent pas une calibration du robot réel.
+Le profil d'accostage de la carte est explicite dans `robot.yaml`
+(`robot.docking`) : approche 0,12 m/s, portée maximale 0,50 m plus marge
+0,20 m, fenêtre normale 0,18 m et angulaire 0,15 rad. Ces valeurs sont
+provisoires ; elles ne constituent pas une calibration du robot réel.
 
 Pour rejoindre un coin : accoster un bord, **reculer suffisamment pour libérer
 le rayon de rotation**, rejoindre l'approche du bord perpendiculaire, puis
@@ -288,16 +288,16 @@ sans reprendre un mouvement et acquitte les défauts récupérables, mais pas un
 reset de source. L'arrêt matériel futur reste distinct.
 
 Les timestamps publics et le détecteur de progression utilisent l'horloge de
-mesure ROS ; `hal_sim` et navigation utilisent donc `use_sim_time=true`. Les
+mesure ROS ; le HAL et la navigation utilisent donc `use_sim_time=true` en
+simulation. Les
 budgets d'action et de route, leases, watchdogs et âges de réception utilisent
 le temps monotone indépendant. Une pause de Gazebo n'arrête pas ces protections.
 
-Le watchdog simulation reçoit un `DriveCommand` privé : session, séquence,
-expiration monotone absolue et vitesses. Un paquet retardé ne peut pas prolonger
-sa validité. La limite est 150 ms, réduite à l'expiration de la lease, des
-permissions et du mouvement. Le watchdog maintient zéro après expiration et
-rejette les anciennes sessions. Ce temps monotone partagé est propre aux
-processus du même hôte de simulation ; ce n'est pas un format de trame CAN.
+La carte moteurs ne roule que sous un droit de rouler (`drive_grant`) de
+durée relative, compté depuis sa réception : 150 ms (`command_timeout` de
+`hal_contract.yaml`), réduits à l'expiration de la lease, des permissions et du
+mouvement. Un HAL qui se tait laisse la carte s'arrêter seule (ADR-048,
+ADR-050), en simulation comme sur le robot.
 
 Toute sortie d'action publie zéro. `SUCCEEDED` et `CONTACT_INFERRED` terminent
 avec le statut ROS succeeded ; `CANCELED` avec canceled ; les autres échecs avec

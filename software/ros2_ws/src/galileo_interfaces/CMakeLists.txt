@@ -15,7 +15,6 @@ set(msg_files
   "msg/MotionOutcome.msg"
   "msg/HalStatus.msg"
   "msg/LocalizationState.msg"
-  "msg/DriveCommand.msg"
   "msg/StartCord.msg"
   "msg/MatchState.msg"
   "msg/SequenceInfo.msg"

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate robot_params.h from galileo_config/config/robot.yaml.
 
-robot.yaml stays the single source of truth for the geometry (conventions:
-"une seule source de vérité pour les constantes"); the firmware build turns
-the values it needs into a header instead of copying them by hand.
+robot.yaml stays the single source of truth for the geometry and the motion
+and docking profiles (conventions: "une seule source de vérité pour les
+constantes", ADR-057); the firmware build turns the values it needs into a
+header instead of copying them by hand.
 
 Only the keys listed in WANTED are read. PyYAML is used when available; a
 minimal parser for nested "key: scalar" mappings covers machines without it.
@@ -11,12 +12,23 @@ minimal parser for nested "key: scalar" mappings covers machines without it.
 import argparse
 import sys
 
+MOTION = (
+    "v_max", "w_max", "v_min", "w_min", "k_lin", "k_ang", "linear_accel_max",
+    "angular_accel_max", "translation_heading_w_max", "dist_tolerance",
+    "angle_tolerance", "stall_window", "min_linear_progress", "min_angular_progress",
+)
+DOCKING = (
+    "approach_speed", "contact_window", "contact_progress", "contact_margin",
+    "max_approach", "max_contact_error", "max_heading_error",
+)
 WANTED = {
     ("robot", "odometry", "wheel_diameter"): "ROBOT_ODOM_WHEEL_DIAMETER_M",
     ("robot", "odometry", "wheel_separation"): "ROBOT_ODOM_WHEEL_SEPARATION_M",
     ("robot", "odometry", "encoder_ticks_per_rev"): "ROBOT_ODOM_TICKS_PER_REV",
     ("robot", "drive", "wheel_radius"): "ROBOT_DRIVE_WHEEL_RADIUS_M",
     ("robot", "drive", "wheel_separation"): "ROBOT_DRIVE_WHEEL_SEPARATION_M",
+    **{("robot", "motion", key): f"ROBOT_MOTION_{key.upper()}" for key in MOTION},
+    **{("robot", "docking", key): f"ROBOT_DOCKING_{key.upper()}" for key in DOCKING},
 }
 
 

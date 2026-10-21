@@ -3,17 +3,18 @@
 #include <math.h>
 
 #include "core/odometry.h"
+#include "robot_params.h"
 
 dock_config_t dock_default_config(void)
 {
     dock_config_t d = {
-        .approach_speed = 0.12f,
-        .contact_window_ms = 400u,
-        .contact_progress = 0.004f,
-        .contact_margin = 0.20f,
-        .max_approach = 0.50f,
-        .max_contact_error = 0.18f,
-        .max_heading_error = 0.15f,
+        .approach_speed = ROBOT_DOCKING_APPROACH_SPEED,
+        .contact_window_ms = (uint32_t)(ROBOT_DOCKING_CONTACT_WINDOW * 1000.0f + 0.5f),
+        .contact_progress = ROBOT_DOCKING_CONTACT_PROGRESS,
+        .contact_margin = ROBOT_DOCKING_CONTACT_MARGIN,
+        .max_approach = ROBOT_DOCKING_MAX_APPROACH,
+        .max_contact_error = ROBOT_DOCKING_MAX_CONTACT_ERROR,
+        .max_heading_error = ROBOT_DOCKING_MAX_HEADING_ERROR,
     };
     return d;
 }

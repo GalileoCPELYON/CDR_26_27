@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 from pathlib import Path
 import subprocess
 import time
@@ -181,35 +180,27 @@ def assert_gazebo_spawn(expected: Pose, tolerance: float = 0.005) -> None:
 # drift: a calibrated robot hardly drifts over their short routes (ADR-019).
 ODOMETRY_STRESS = {'odometry_stress': 'true'}
 
-# What turns the wheels below the HAL, as the bringup reads it (ADR-054): the
-# simulated HAL, or the motor board's firmware under galileo_hal_can.
-FIRMWARE = os.environ.get('GALILEO_SIM_HAL', 'sim') == 'firmware'
 # The executable of the HAL serving the contract, as /proc shows its command.
-HAL_COMMAND = b'/galileo_hal_can/hal_can ' if FIRMWARE else b'/galileo_hal_sim/hal_sim '
+HAL_COMMAND = b'/galileo_hal_can/hal_can '
 
 
 def distance_scale(stress: bool = False) -> float:
     """Return by how much the robot's odometry over-reads a distance."""
-    if FIRMWARE:
-        # The casters are smaller than the firmware believes.
-        path = Path(get_package_share_directory('galileo_sim_motors'), 'config', 'sensors.yaml')
-        with open(path, encoding='utf-8') as stream:
-            profile = yaml.safe_load(stream)['stress' if stress else 'calibrated']
-        return 1.0 / float(profile['caster_scale'])
-    return hal_parameter('odometry', 'distance_scale', stress=stress)
+    # The casters are smaller than the firmware believes (ADR-054).
+    path = Path(get_package_share_directory('galileo_sim_motors'), 'config', 'sensors.yaml')
+    with open(path, encoding='utf-8') as stream:
+        profile = yaml.safe_load(stream)['stress' if stress else 'calibrated']
+    return 1.0 / float(profile['caster_scale'])
 
 
 def stall_window(probe: SimulationProbe) -> float:
     """
     Return how long the running HAL's motions may stall before ending blocked.
 
-    Asked of the HAL serving the contract, so that only the backend under test
-    answers: the motor board's own window, which galileo_hal_can read from it
-    (motors_stall), or the simulated HAL's configured one.
+    Asked of the HAL serving the contract: the motor board's own window,
+    which galileo_hal_can read from it (motors_stall).
     """
-    node, name = (
-        ('hal_can', 'board.stall_window') if FIRMWARE else ('hal_sim', 'safety.stall_window')
-    )
+    node, name = 'hal_can', 'board.stall_window'
     client = probe.create_client(GetParameters, f'{node}/get_parameters')
     try:
         assert client.wait_for_service(timeout_sec=5.0), f'{node} serves no parameters'
@@ -221,22 +212,6 @@ def stall_window(probe: SimulationProbe) -> float:
     value = response.values[0]
     assert value.type == ParameterType.PARAMETER_DOUBLE, f'{node} has no {name}'
     return float(value.double_value)
-
-
-def hal_parameter(*path: str, stress: bool = False) -> float:
-    """Read a value the HAL is actually configured with."""
-    def lookup(name: str) -> object:
-        config_path = Path(get_package_share_directory('galileo_hal_sim'), 'config', name)
-        with open(config_path, encoding='utf-8') as stream:
-            value = yaml.safe_load(stream)['/**/hal_sim']['ros__parameters']
-        for key in path:
-            value = value[key]
-        return value
-
-    # The stress file overrides only the odometry model, as the launch layers it.
-    if stress and path[0] == 'odometry':
-        return float(lookup('odometry_stress.yaml'))  # type: ignore[arg-type]
-    return float(lookup('hal_sim.yaml'))  # type: ignore[arg-type]
 
 
 def believed_pose(probe: SimulationProbe) -> Pose:

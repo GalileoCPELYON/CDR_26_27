@@ -15,9 +15,10 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ### Phase 1 — Le robot bouge en simulation — **POC implémenté**
 - `galileo_description` : URDF minimal (boîte englobante + 2 roues + frame LiDAR), raffiné ensuite.
 - `galileo_simulation` : monde Gazebo = table 3×2.
-- `galileo_hal_sim` : implémente `GoToPose`/`Rotate`/`Translate`, e-stop,
-  frames REP-105 et watchdog en **imitant le 3 temps**. `Recalibrate` reste
-  volontairement non servi jusqu'à une implémentation fidèle.
+- `galileo_hal_sim` : implémentait `GoToPose`/`Rotate`/`Translate`, e-stop,
+  frames REP-105 et watchdog en **imitant le 3 temps**, puis `Recalibrate`.
+  Remplacé depuis par le firmware de la carte moteurs dans Gazebo (ADR-054,
+  ADR-057) ; il n'émule plus que les cartes sans firmware.
 - *Jalon* : un `GoToPose` envoyé → le modèle se déplace en sim.
 
 ### Phase 2 — Navigation de base — **implémentée**
@@ -72,12 +73,11 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - **Firmware dans la simulation — fait pour la carte moteurs** (ADR-051,
   ADR-054) : `lib/core` compilé pour le PC (`motors_host`) face au HAL sur
   `vcan`, puis hébergé dans Gazebo par `galileo_sim_motors`, au pas de la
-  simulation, sous `galileo_hal_can` inchangé (`hal:=firmware`). Toute la
-  suite d'acceptance Gazebo y passe, comme sous le HAL simulé, qui reste le
-  défaut, et la CI la joue sur les deux chemins. Reste : **retirer de
-  `galileo_hal_sim`** mouvement, estimation et accostage, dont le firmware
-  devient la seule implémentation ; actionneurs et tirette y restent tant que
-  les cartes G0B1 n'ont pas de firmware.
+  simulation, sous `galileo_hal_can` inchangé. C'est la seule carte moteurs
+  de la simulation (ADR-057) : mouvement, estimation et accostage n'existent
+  plus que dans le firmware, profils dans `robot.yaml`. Actionneurs et tirette
+  restent émulés par `galileo_hal_sim` tant que les cartes G0B1 n'ont pas de
+  firmware.
   Renode reste le banc du binaire ARM et du BSP réel ; `motors_host` sur
   `vcan` n'est toujours pas dans la CI.
 - *Bascule* : le bringup robot lance `galileo_hal_can` sur SocketCAN, le backend que la simulation emploie déjà face au firmware → **zéro ligne changée au-dessus**.

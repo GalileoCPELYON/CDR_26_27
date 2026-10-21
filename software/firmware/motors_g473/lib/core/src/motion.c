@@ -3,24 +3,25 @@
 #include <math.h>
 
 #include "core/odometry.h"
+#include "robot_params.h"
 
 motion_config_t motion_default_config(void)
 {
     motion_config_t c = {
-        .v_max = 0.4f,
-        .w_max = 2.0f,
-        .v_min = 0.03f,
-        .w_min = 0.06f,
-        .k_lin = 1.5f,
-        .k_ang = 3.0f,
-        .linear_accel_max = 0.8f,
-        .angular_accel_max = 4.0f,
-        .translation_heading_w_max = 0.5f,
-        .dist_tolerance = 0.015f,
-        .angle_tolerance = 0.02f,
-        .stall_window_ms = 600u,
-        .min_linear_progress = 0.005f,
-        .min_angular_progress = 0.02f,
+        .v_max = ROBOT_MOTION_V_MAX,
+        .w_max = ROBOT_MOTION_W_MAX,
+        .v_min = ROBOT_MOTION_V_MIN,
+        .w_min = ROBOT_MOTION_W_MIN,
+        .k_lin = ROBOT_MOTION_K_LIN,
+        .k_ang = ROBOT_MOTION_K_ANG,
+        .linear_accel_max = ROBOT_MOTION_LINEAR_ACCEL_MAX,
+        .angular_accel_max = ROBOT_MOTION_ANGULAR_ACCEL_MAX,
+        .translation_heading_w_max = ROBOT_MOTION_TRANSLATION_HEADING_W_MAX,
+        .dist_tolerance = ROBOT_MOTION_DIST_TOLERANCE,
+        .angle_tolerance = ROBOT_MOTION_ANGLE_TOLERANCE,
+        .stall_window_ms = (uint32_t)(ROBOT_MOTION_STALL_WINDOW * 1000.0f + 0.5f),
+        .min_linear_progress = ROBOT_MOTION_MIN_LINEAR_PROGRESS,
+        .min_angular_progress = ROBOT_MOTION_MIN_ANGULAR_PROGRESS,
     };
     return c;
 }

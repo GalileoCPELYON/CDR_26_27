@@ -3,7 +3,7 @@
 <package format="3">
   <name>galileo_sim_bringup</name>
   <version>0.2.0</version>
-  <description>Entry point simulation : Gazebo, description, bridges, et le HAL simulé ou le firmware de la carte moteurs sous galileo_hal_can.</description>
+  <description>Entry point simulation : Gazebo, description, bridges, le firmware de la carte moteurs sous galileo_hal_can, et les cartes sans firmware émulées par galileo_hal_sim.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
 

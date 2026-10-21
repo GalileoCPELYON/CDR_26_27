@@ -1,5 +1,4 @@
-// Ported from galileo_hal_sim/test/test_recalibration.py: the board judges a
-// contact with the semantics the simulated HAL was accepted with (ADR-053).
+// The board judges a contact (ADR-020, ADR-022, ADR-053).
 #include <gtest/gtest.h>
 
 #include <cmath>

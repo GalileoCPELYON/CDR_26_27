@@ -17,6 +17,8 @@ Forthcoming
 * Add ApproachWall: navigation faces the nearest edge it can dock (ADR-055).
 * Breaking: RecalibrateAt gains a mode, zero refused; MODE_NEAREST_WALL lets
   navigation choose the edge. Its feedback names the edge being docked.
+* Remove the simulation-private DriveCommand: the motor board's firmware turns
+  the wheels in Gazebo and its own right to drive expires (ADR-057).
 
 0.2.0 (2026-09-11)
 ------------------
