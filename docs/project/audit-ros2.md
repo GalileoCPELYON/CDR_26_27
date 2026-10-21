@@ -527,7 +527,8 @@ Corrigés : firmware, perception, `game` (ci-dessous).
 - **Firmware** : googletest et le HAL STM32 sont tirés par **tags de version
   exacts** (`v1.15.2`, `v1.2.7`… ; `tests/CMakeLists.txt:5-8`,
   `cmake/stm32cube.cmake:12-23`) mais sans empreinte de commit : un tag
-  déplacé en amont passerait inaperçu. Le chemin relatif de
+  déplacé en amont passerait inaperçu. *Corrigé* : archives épinglées par
+  SHA-256 (item 13). Le chemin relatif de
   `motors_core.cmake:19-21,38-42` vers `galileo_config` et
   `galileo_can_catalog` n'est **pas** un défaut : c'est le même monorepo,
   et ce sont des variables de cache surchargeables (constat d'origine
@@ -650,14 +651,18 @@ de calibration odo/gyro en sont un prérequis.
 L'item 10 conditionne les items 7 et 8 (quelle pile porte la loi et les
 paramètres du contrat) : le trancher en premier.
 
-7. `galileo_hal_core/config/hal_contract.yaml` pour les timings du contrat ;
-   supprimer le filtre du launch (O3).
-8. Loi de mouvement : une autorité (génération depuis le YAML, sur le
+7. ~~`galileo_hal_core/config/hal_contract.yaml` pour les timings du contrat ;
+   supprimer le filtre du launch (O3)~~ (fait, ADR-057).
+8. ~~Loi de mouvement : une autorité (génération depuis le YAML, sur le
    précédent du catalogue CAN, ou vecteurs de test partagés) ; corriger la
-   divergence de vitesse minimale ; réutiliser côté éditeur (O1).
+   divergence de vitesse minimale ; réutiliser côté éditeur (O1)~~ (fait,
+   ADR-057 : profils dans `robot.yaml`, compilés dans le firmware et lus par
+   l'éditeur ; la loi Python et sa divergence ont disparu).
 9. Helper de session lease/pose partagé par navigation et localisation (O5).
-10. Trancher le sort de la pile mouvement/odométrie de `SimBackend` —
-    **discussion ADR explicite requise** (O2, règle CLAUDE.md § 6).
+10. ~~Trancher le sort de la pile mouvement/odométrie de `SimBackend` —
+    **discussion ADR explicite requise** (O2, règle CLAUDE.md § 6)~~
+    (fait : ADR-057, le firmware seule carte moteurs de la simulation, avec
+    les items 7 et 8).
 11. Découper `robot.launch.py` en sous-launches ; déplacer les lectures de
     configuration chez les propriétaires (O6).
 12. Éditeur : extraire `_publish_installed` avec gestion d'erreur et purge ;
@@ -665,8 +670,11 @@ paramètres du contrat) : le trancher en premier.
 
 ### Phase C — CI et firmware
 
-13. Job firmware : preset `host` + `core_tests` + compilation croisée ;
-    épingler les dépendances externes (C2).
+13. ~~Job firmware : preset `host` + `core_tests` + compilation croisée ;
+    épingler les dépendances externes (C2)~~ (fait : job `Firmware`, tests PC
+    sous ASan/UBSan, compilation croisée et Renode dans l'image
+    `.devcontainer/firmware/` ; googletest et CMSIS/HAL épinglés par SHA-256
+    d'archive ; restent hors CI les tests `vcan`).
 14. Consommer le cache buildx partout, retirer ou restreindre QEMU, budget de
     timeout honnête ou ctest parallèle (O9).
 
@@ -680,8 +688,10 @@ paramètres du contrat) : le trancher en premier.
 
 ### Phase E — Trajectoire, avant le matériel
 
-16. Basculer `hal:=firmware` en défaut de simulation dès qu'il est stable
-    (ADR) ; figer le périmètre de `galileo_hal_sim` (T1, item 10).
+16. ~~Basculer `hal:=firmware` en défaut de simulation dès qu'il est stable
+    (ADR) ; figer le périmètre de `galileo_hal_sim` (T1, item 10)~~ (fait,
+    ADR-057 : seul chemin ; `galileo_hal_sim` réduit aux cartes sans
+    firmware).
 17. Geler les fonctions de l'éditeur et de l'écran ; garder la sémantique
     côté moteur (T5).
 18. Page de politique de temps et helpers partagés (T6).

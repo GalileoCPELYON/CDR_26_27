@@ -27,7 +27,6 @@ from typing import Any
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 import xacro
-import yaml  # type: ignore[import-untyped]
 
 
 def _launch_module() -> Any:
@@ -79,22 +78,6 @@ def test_authoritative_config_generates_valid_models() -> None:
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings=config.robot_xacro_mappings(),
     )
-    drive = next(
-        plugin for plugin in robot.getElementsByTagName('plugin')
-        if plugin.getAttribute('name') == 'gz::sim::systems::DiffDrive'
-    )
-    hal_config = Path(
-        get_package_share_directory('galileo_hal_sim'), 'config', 'hal_sim.yaml',
-    )
-    control = yaml.safe_load(hal_config.read_text(encoding='utf-8'))[
-        '/**/hal_sim'
-    ]['ros__parameters']['control']
-    for axis in ('linear', 'angular'):
-        gazebo_cap = float(drive.getElementsByTagName(
-            f'max_{axis}_acceleration',
-        )[0].firstChild.nodeValue)
-        assert control[f'{axis}_accel_max'] <= gazebo_cap
-
     launch = _launch_module()
     launch._add_initial_stones(world, config, simulation_share)
     stones = {
@@ -242,8 +225,8 @@ def test_robot_stack_waits_for_a_warm_renderer() -> None:
     assert len(actions) == 1 and actions[0] is not stack[0]
 
 
-def test_the_firmware_path_turns_the_wheels_with_the_motor_board() -> None:
-    """hal:=firmware: the board in place of the DiffDrive, its sensors from sensors.yaml."""
+def test_the_motor_board_turns_the_wheels() -> None:
+    """The firmware drives the wheels (ADR-057), its sensors wrong as sensors.yaml says."""
     config = load_project_config(*installed_config_paths())
     launch = _launch_module()
     profile = launch._sensor_profile(stress=True)
@@ -252,14 +235,12 @@ def test_the_firmware_path_turns_the_wheels_with_the_motor_board() -> None:
                      'urdf', 'galileo.urdf.xacro'),
         mappings={
             **config.robot_xacro_mappings(),
-            'motor_board': 'true',
             'motor_board_bus': 'galileo-motors-test',
             **{name: str(value) for name, value in profile.items()},
         },
     )
     plugins = {plugin.getAttribute('name'): plugin
                for plugin in robot.getElementsByTagName('plugin')}
-    assert 'gz::sim::systems::DiffDrive' not in plugins
     board = plugins['galileo_sim_motors::MotorBoard']
 
     def value(tag: str) -> str:
@@ -274,20 +255,6 @@ def test_the_firmware_path_turns_the_wheels_with_the_motor_board() -> None:
         robot_path.write_text(robot.toxml(), encoding='utf-8')
         subprocess.run(['gz', 'sdf', '-k', str(robot_path)], check=True,
                        capture_output=True, text=True, timeout=10.0)
-
-
-def test_the_hal_over_the_firmware_keeps_the_contract_timings() -> None:
-    """The simulated HAL's periods and deadlines, read from hal_sim.yaml, hold on CAN too."""
-    launch = _launch_module()
-    path = Path(get_package_share_directory('galileo_hal_sim'), 'config', 'hal_sim.yaml')
-    timings = launch._contract_parameters(str(path))
-    section = yaml.safe_load(path.read_text(encoding='utf-8'))['/**/hal_sim']['ros__parameters']
-    assert timings == {
-        'control.period': section['control']['period'],
-        'control.feedback_period': section['control']['feedback_period'],
-        'safety.odom_stale_timeout': section['safety']['odom_stale_timeout'],
-        **{f'timeout.{name}': value for name, value in section['timeout'].items()},
-    }
 
 
 def test_the_robot_stack_waits_for_the_motor_board() -> None:

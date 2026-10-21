@@ -1,8 +1,9 @@
 name: ROS 2 foundation
 
 # One self-hosted x64 runner, one job at a time (ADR-056,
-# docs/reference/ci-runner.md): only a change to the ROS workspace, its image
-# or this workflow starts it. arm64 is tested natively, off this runner.
+# docs/reference/ci-runner.md): only a change to software/ (ROS workspace and
+# firmware), their images or this workflow starts it. arm64 is tested
+# natively, off this runner.
 on:
   push:
     branches: [main]
@@ -26,6 +27,7 @@ concurrency:
 
 env:
   CI_IMAGE: galileo-ci:local
+  FIRMWARE_IMAGE: galileo-firmware-ci:local
   # Building is not timing-sensitive and gets the VM; tests keep two workers.
   BUILD_WORKERS: 8
   CMAKE_BUILD_PARALLEL_LEVEL: 2
@@ -51,11 +53,13 @@ jobs:
 
       # --init: a cancelled job stops its container instead of leaving bash
       # as an unkillable PID 1; the runner hooks remove any survivor by label.
-      # Builds run niced: the other runner may be in a Gazebo acceptance.
+      # --cpu-shares: when both runners are busy, a Gazebo acceptance gets the
+      # CPU first; its freshness thresholds are the ones that fail on a load.
       - name: Resolve dependencies, build and test
         run: |
           docker run --rm --init --label "galileo.ci=${{ runner.name }}" \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-quality" \
+            --cpu-shares 256 \
             -e ROS_DOMAIN_ID=81 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
@@ -63,14 +67,14 @@ jobs:
               source /opt/ros/lyrical/setup.bash
               rosdep update
               rosdep check --from-paths src --ignore-src
-              nice -n 10 colcon build --parallel-workers "$BUILD_WORKERS" \
+              colcon build --parallel-workers "$BUILD_WORKERS" \
                 --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
               colcon test --parallel-workers 2 \
                 --event-handlers console_direct+ \
                 --packages-skip galileo_sim_bringup
-              # The acceptance jobs run offline: the lints of galileo_sim_bringup
+              # The acceptance job runs offline: the lints of galileo_sim_bringup
               # (xmllint fetches its schema) run here.
               colcon test --event-handlers console_direct+ \
                 --packages-select galileo_sim_bringup --ctest-args -L linter
@@ -100,18 +104,60 @@ jobs:
             software/ros2_ws/build/**/test_results
           if-no-files-found: ignore
 
+  firmware:
+    name: Firmware
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The firmware's own toolchain, without ROS (.devcontainer/firmware/):
+      # GCC, ARM GCC, Ninja and Renode, the latter pinned by checksum.
+      - name: Build the firmware image
+        run: |
+          docker build --tag "$FIRMWARE_IMAGE" \
+            --file .devcontainer/firmware/Dockerfile .devcontainer/firmware
+
+      # As the runner's user, with a writable home for Renode: nothing the
+      # container writes in the workspace belongs to another user.
+      - name: Test on the PC, cross-build, run the ARM binary in Renode
+        run: |
+          docker run --rm --init --label "galileo.ci=${{ runner.name }}" \
+            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-firmware" \
+            --cpu-shares 256 \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD:/workspace" -w /workspace/software/firmware/motors_g473 \
+            "$FIRMWARE_IMAGE" bash -c '
+              set -eo pipefail
+              mkdir -p build
+              {
+                cmake --preset host-asan
+                cmake --build --preset host-asan
+                ctest --preset host-asan
+                cmake --preset fw-debug
+                cmake --build --preset fw-debug
+                python3 renode/run_renode_tests.py --renode renode
+              } 2>&1 | tee build/ci-result.txt
+            '
+
+      - name: Summarize test results
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### Firmware'
+            echo '```'
+            grep -E "tests passed|tests failed|FAIL|checks? passed|Memory region|FLASH|RAM" \
+              software/firmware/motors_g473/build/ci-result.txt 2>/dev/null \
+              || echo 'No result: the build failed.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   acceptance:
-    name: Gazebo acceptance (hal:=${{ matrix.hal }})
+    name: Gazebo acceptance
     runs-on: [self-hosted, Linux, X64]
     # A backstop: every acceptance has its own timeout in
     # galileo_sim_bringup/CMakeLists.txt.
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # Every acceptance runs on both paths below the HAL (ADR-054), each
-        # path in its own job.
-        hal: [sim, firmware]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -124,30 +170,23 @@ jobs:
           docker run --rm "$CI_IMAGE" dpkg-query -W > tested-packages.tsv
 
       # No network: Gazebo and DDS stay on the container's loopback. On the
-      # shared Docker bridge, two acceptances at once find each other's world.
+      # shared Docker bridge, two Gazebo at once find each other's world.
       - name: Build and run headless acceptance
         run: |
           docker run --rm --init --label "galileo.ci=${{ runner.name }}" \
-            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance-${{ matrix.hal }}" \
+            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance" \
             --network none \
             -e ROS_DOMAIN_ID=82 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
-            -e HAL=${{ matrix.hal }} \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
               set -eo pipefail
               source /opt/ros/lyrical/setup.bash
-              nice -n 10 colcon build --parallel-workers "$BUILD_WORKERS" \
+              colcon build --parallel-workers "$BUILD_WORKERS" \
                 --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
-              # Lints run in Quality, online.
-              if [ "$HAL" = firmware ]; then
-                select="-L hal_firmware"
-              else
-                select="-LE hal_firmware|linter"
-              fi
               colcon test --event-handlers console_direct+ \
-                --packages-select galileo_sim_bringup --ctest-args $select
+                --packages-select galileo_sim_bringup --ctest-args -LE linter
               colcon test-result --verbose | tee test-result.txt
             '
 
@@ -155,7 +194,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           {
-            echo '### Gazebo acceptance, hal:=${{ matrix.hal }}'
+            echo '### Gazebo acceptance'
             echo '```'
             cat software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
             echo '```'
@@ -165,7 +204,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: simulation-colcon-reports-${{ matrix.hal }}
+          name: simulation-colcon-reports
           retention-days: 14
           path: |
             tested-image-id.txt

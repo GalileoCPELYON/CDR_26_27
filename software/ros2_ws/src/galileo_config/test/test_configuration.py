@@ -192,6 +192,21 @@ def test_wheels_sticking_out_of_the_footprint_are_refused(tmp_path: Path) -> Non
         load_project_config(_write_field(tmp_path, clear_the_corner), str(changed_path))
 
 
+def test_the_motor_board_profiles_come_from_robot_yaml(tmp_path: Path) -> None:
+    """The one source of the profiles the firmware compiles (ADR-057)."""
+    field_path, robot_path = installed_config_paths()
+    with open(robot_path, encoding='utf-8') as stream:
+        document = yaml.safe_load(stream)
+    robot = load_project_config(field_path, robot_path).robot
+    assert dict(robot.motion) == document['robot']['motion']
+    assert dict(robot.docking) == document['robot']['docking']
+    del document['robot']['docking']
+    changed_path = tmp_path / 'changed_robot.yaml'
+    changed_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    with pytest.raises(ValueError, match='docking'):
+        load_project_config(field_path, str(changed_path))
+
+
 def test_the_robot_is_one_the_general_rules_homologate() -> None:
     """Chassis, emergency stop, beacon mast and the LiDAR in it (rules F.3, F.6)."""
     robot = load_project_config(*installed_config_paths()).robot

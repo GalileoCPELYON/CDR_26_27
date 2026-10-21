@@ -32,13 +32,13 @@ odometry sample. `robot_state_publisher` owns the fixed transforms from
 ## Simulation-private frames and topics
 
 Gazebo's model-pose odometry publisher emits the actual simulated chassis pose
-as `sim_odom` on `/sim/odom_raw`. This is deliberately not the differential-drive
-plugin's wheel-integrated estimate: contacts must stop pose progress so the HAL
-contract can report `BLOCKED`.
+as `sim_odom` on `/sim/odom_raw`, for the tests and the computed scan of the
+simulated opponents only.
 
-**This ground truth is never republished.** The simulation HAL integrates its
-increments through a configured error model (distance scale, gyro bias) and
-publishes the result, so the public estimate exhibits wheel-scale and gyro-bias
+**This ground truth is never republished.** The motor board's firmware, which
+drives the wheels in Gazebo (ADR-054, ADR-057), reads casters and a gyro that
+are wrong as `galileo_sim_motors/config/sensors.yaml` says, and its EKF learns
+what it can of them, so the public estimate exhibits caster-scale and gyro
 drift. This provisional model is not a complete real-sensor error model. The estimate starts at the origin of `odom`, and `map -> odom`
 carries the configured starting pose until a `Recalibrate` corrects it or an
 operator declares where the robot was placed.

@@ -214,6 +214,10 @@ class RobotConfig:
     mass: Mapping[str, float]
     caster: Mapping[str, float]
     lidar: Mapping[str, float]
+    # The motor board's motion and docking profiles, compiled into its
+    # firmware (ADR-057).
+    motion: Mapping[str, float] = MappingProxyType({})
+    docking: Mapping[str, float] = MappingProxyType({})
     # Beacon support mast holding the LiDAR, and the emergency stop button.
     mast: Mapping[str, float] = MappingProxyType({})
     emergency_stop: Mapping[str, float] = MappingProxyType({})
@@ -750,6 +754,8 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
         mass=_immutable_float_mapping(robot_values['mass']),
         caster=_immutable_float_mapping(robot_values['caster']),
         lidar=_immutable_float_mapping(robot_values['sensors']['lidar']),
+        motion=_immutable_float_mapping(robot_values['motion']),
+        docking=_immutable_float_mapping(robot_values['docking']),
         mast=_immutable_float_mapping(robot_values['mast']),
         emergency_stop=_immutable_float_mapping(robot_values['emergency_stop']),
         rules=_immutable_float_mapping(robot_doc['rules']),

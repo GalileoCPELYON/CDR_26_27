@@ -31,9 +31,9 @@ calibrated:
   gyro_bias_dps: 0.4
 
 # Robot non étalonné (odometry_stress:=true), pour les acceptances qui doivent
-# prouver qu'un recalage corrige une dérive réelle, comme odometry_stress.yaml
-# sous le HAL simulé : roues folles 2 % trop petites (distances) et entraxe
-# 0,53 % trop petit, si bien qu'elles sur-lisent les rotations de 1,5 %
+# prouver qu'un recalage corrige une dérive réelle : roues folles 2 % trop
+# petites (distances) et entraxe 0,53 % trop petit, si bien qu'elles
+# sur-lisent les rotations de 1,5 %
 # (0,9947 / 0,98), et un gyro qui sur-lit d'autant. Le demi-tour du dernier
 # tronçon de la routine de waypoints recalée coûte π × 1,5 % ≈ 0,046 rad, pour
 # une tolérance de 0,05 : à 2 %, elle en sort ; à 1 %, celle sans recalage ne

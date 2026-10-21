@@ -1,7 +1,7 @@
 # Liaison du HAL avec la carte moteurs sur le bus CAN (ADR-048). Seulement la
 # liaison : le profil de mouvement et les tolérances viennent de la carte
 # (motors_profile), les paramètres du contrat (périodes, fraîcheur, délais)
-# viennent du bringup, comme pour hal_sim.
+# de galileo_hal_core/config/hal_contract.yaml.
 /**/hal_can:
   ros__parameters:
     can:

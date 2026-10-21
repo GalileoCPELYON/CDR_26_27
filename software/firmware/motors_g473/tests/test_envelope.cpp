@@ -2,6 +2,7 @@
 // caster scale, a gyro bias and a gyro scale, each at its configured bound.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 

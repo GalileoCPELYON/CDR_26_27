@@ -4,8 +4,7 @@
  * rotate to the final heading. Also the single rotation and the straight
  * translation that keeps its initial heading.
  *
- * Same observable semantics as the simulated HAL (galileo_hal_sim
- * controller.py): proportional speed bounded by v_max / w_max and by the
+ * Proportional speed bounded by v_max / w_max and by the
  * braking speed sqrt(2 a d) towards the target itself, a minimum speed,
  * variations bounded by the acceleration limits, and BLOCKED when the
  * remaining distance or angle has not shrunk by a minimum progress within a
@@ -19,9 +18,9 @@
  * arrived too. The last stretch of a goto, within the distance tolerance,
  * runs straight along the heading.
  *
- * One deliberate difference: here the minimum speed also bounds the braking
- * speed. The SERVO42D take whole rpm; below about 1 rpm the wheels stop and
- * the stall window would end the motion short of its target.
+ * The minimum speed also bounds the braking speed. The SERVO42D take whole
+ * rpm; below about 1 rpm the wheels stop and the stall window would end the
+ * motion short of its target.
  *
  * Pure: poses in, body velocity commands out.
  */
@@ -102,8 +101,8 @@ typedef struct {
     uint32_t last_command_ms;
 } motion_t;
 
-/* Provisional values, the simulation's; the real ones are measured on the
- * robot (ADR-027). */
+/* The profile of robot.yaml (robot.motion, ADR-057), compiled into
+ * robot_params.h; provisional until measured on the robot (ADR-027). */
 motion_config_t motion_default_config(void);
 
 /* The profile lowered to a motion's pace caps, braking included: each limit

@@ -59,13 +59,12 @@ ARRIVAL = 0.03
 
 
 def generate_test_description() -> LaunchDescription:
-    """Launch the firmware path, half as fast as real time, the HAL killable."""
+    """Launch the simulation half as fast as real time, the HAL killable."""
     share = get_package_share_directory('galileo_sim_bringup')
     bringup = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'robot.launch.py')),
         launch_arguments={
             'gui': 'false',
-            'hal': 'firmware',
             'hal_critical': 'false',
             'real_time_factor': str(REAL_TIME_FACTOR),
         }.items(),

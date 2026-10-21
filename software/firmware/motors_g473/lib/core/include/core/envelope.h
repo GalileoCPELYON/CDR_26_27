@@ -4,9 +4,8 @@
  * them as they are; arming a match requires them small, so they must never
  * claim more than the sensors give.
  *
- * Same model as the simulated HAL (galileo_hal_sim uncertainty.py), whose
- * errors are systematic: a caster scale wrong by a fixed factor f and a gyro
- * bias b constant over a match. Their effect depends on where the robot went
+ * The errors it bounds are systematic: a caster scale wrong by a fixed
+ * factor f and a gyro bias b constant over a match. Their effect depends on where the robot went
  * more than on how far it drove: since the envelope was last set, with D the
  * displacement, M the displacement weighted by the time it happened and
  * theta0 the heading bound then, the position error grows by at most

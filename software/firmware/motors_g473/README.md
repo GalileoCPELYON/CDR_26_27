@@ -27,7 +27,7 @@ cmake/motors_core.cmake  codec, robot_params.h, lib/core et host/model, inclus a
 compilation, jamais commités.
 
 Chaîne de commande, toutes les 20 ms : `motion.c` (rotation, translation, `goto` en trois temps,
-même loi et mêmes sémantiques que le HAL simulé) → `drive.c` (feedforward cinématique + PI sur
+profil de `robot.yaml`, `robot.motion`) → `drive.c` (feedforward cinématique + PI sur
 v mesurée par les codeuses et ω mesurée par le gyro, comparées à la consigne de la période
 qu'elles mesurent : une rampe n'est pas une erreur de gain, et le PI ne porte pas le robot
 au-delà des plafonds en fin d'accélération) → vitesses des SERVO42D. Estimation, à
@@ -164,7 +164,7 @@ obstacle ; `vcan` n'a ni débit ni arbitrage ; le BSP réel n'est pas exercé (R
 
 Le paquet ROS `galileo_sim_motors` compile `lib/core` et `host/model` dans colcon (par
 `cmake/motors_core.cmake`) en un système Gazebo, `galileo_sim_motors::MotorBoard`, que le
-URDF pose sur le robot à la place du DiffDrive (ADR-054). Après chaque pas physique, il fait
+URDF pose sur le robot (ADR-054) : c'est la seule carte moteurs de la simulation (ADR-057). Après chaque pas physique, il fait
 un `app_tick` par milliseconde simulée : les vitesses des MKS commandent les joints des roues
 motrices, les roues folles et le gyro lisent le mouvement vrai du châssis, et leurs erreurs
 (`galileo_sim_motors/config/sensors.yaml`) font dériver l'EKF. Le bus robot est un bus de
@@ -172,7 +172,7 @@ datagrammes Unix que `galileo_hal_can` ouvre avec `can.channel: sim:<bus>` ; la 
 sort sur la sortie du serveur Gazebo, préfixée `[motors]`.
 
 ```sh
-ros2 launch galileo_sim_bringup robot.launch.py hal:=firmware     # depuis software/ros2_ws
+ros2 launch galileo_sim_bringup robot.launch.py     # depuis software/ros2_ws
 ```
 
 Actionneurs, ventouses, ascenseur et tirette restent ceux de `galileo_hal_sim`, faute de
@@ -184,16 +184,20 @@ d'impulsion d'erreur sur le bus ; le BSP réel n'est pas exercé.
 
 | Niveau | Quoi | Où |
 |---|---|---|
-| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (portage des tests du HAL simulé : rampes, freinage, blocage, plus court chemin ; arrêt sur la cible, pas au bord de la tolérance, ADR-052), accostage (budget, jugement du contact, correction), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense) | `tests/test_*.cpp` |
+| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (rampes, freinage, blocage, plus court chemin ; arrêt sur la cible, pas au bord de la tolérance, ADR-052), accostage (budget, jugement du contact, correction), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense) | `tests/test_*.cpp` |
 | Scénarios PC | carte complète en boucle fermée (`sim_robot`) : démarrage, self-test, conduite, perte d'un MKS, panne IMU → repli codeuses, expiration du lease, calibration refusée en mouvement… | `tests/test_app_scenarios.cpp` |
 | Mouvements PC | `goto`/`rot`/`tr` jusqu'à la pose vraie, roues motrices usées de 5 %, mur → BLOCKED en < 0,7 s, lease perdu → arrêt sans rampe, moteur perdu en route, `stop`, gyro faux de 3 % sur quatre tours de table | `tests/test_motion_scenarios.cpp` |
 | Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée, accostage contre un bord de la table (contact déduit avec correction et enveloppe élargie, `unconfirmed` hors zone, `no_contact`, refus hors budget, ordre correction → verdict → statut) | `tests/test_pi_link.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
 | Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé complet, recalage compris | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
-| Dans Gazebo | la carte sous `galileo_hal_can` dans le bringup simulation (`hal:=firmware`) : toute la suite d'acceptance, comme sous le HAL simulé (contrat HAL partagé et sûreté de la simulation, routine de waypoints avec et sans recalage, séquence de départ, faux contact annulé, match, stratégie, prise et dépose d'une pile, perception, deux couleurs) ; à la moitié du temps réel, mouvements réussis et arrêt seul quand le HAL meurt | `galileo_sim_bringup` (étiquette `hal_firmware` : `*_firmware`, `test_firmware_slow`, ADR-054) |
+| Dans Gazebo | la carte sous `galileo_hal_can` dans le bringup simulation : toute la suite d'acceptance (contrat HAL partagé et sûreté de la simulation, routine de waypoints avec et sans recalage, séquence de départ, faux contact annulé, match, stratégie, prise et dépose d'une pile, perception, deux couleurs) ; à la moitié du temps réel, mouvements réussis et arrêt seul quand le HAL meurt | `galileo_sim_bringup` (toute la suite, `test_firmware_slow` compris, ADR-054, ADR-057) |
 | Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, `boot_id` tiré par le RNG, 226 trames du catalogue/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression ; puis lien Pi ouvert, déclaration, console muette, translation sous droit de rouler et arrêt à son expiration ; absence de HardFault | `renode/run_renode_tests.py` (44 vérifications) |
 
-État au moment de l'écriture : 197 tests PC verts, ASan/UBSan propres ; mesuré avant le recalage
+En CI (job `Firmware` de `.github/workflows/ros.yml`, dans l'image `.devcontainer/firmware/`) :
+`host-asan` (unitaires, scénarios, protocole), compilation croisée `fw-debug`, puis
+`run_renode_tests.py` sur l'ELF obtenu. Le test `vcan` reste hors CI.
+
+État au moment de l'écriture : 200 tests PC verts, ASan/UBSan propres ; mesuré avant le recalage
 (ADR-053) : couverture de `lib/core` 97,3 % des lignes (86,7 % des branches), 44/44 vérifications Renode et la boucle fermée du
 viewer, FLASH 85 Ko en Debug (`-Og`, 79 Ko en MinSizeRel), RAM 16,5 Ko. Charge CPU mesurée sous
 Renode en régime établi : environ 4 millions d'instructions par seconde, soit quelques pour cent du
@@ -256,8 +260,8 @@ Ce que le firmware ajoute au catalogue :
   `pose` et `zero` (« the Pi link is open »), et ignore `alive`. `stop`, `status`,
   `selftest` et `cal` restent disponibles ; `stop` arrête aussi le mouvement du Pi
   (`stopped` / `revoked`). `status` affiche l'état du lien et ses compteurs.
-- **Enveloppe en repère table** (`lib/core/src/envelope.c`) : le modèle du HAL simulé
-  (échelle des codeuses, biais du gyro), plus l'échelle du gyro par radian tourné. Elle vaut
+- **Enveloppe en repère table** (`lib/core/src/envelope.c`) : échelle des codeuses et biais
+  du gyro (ADR-028), plus l'échelle du gyro par radian tourné. Elle vaut
   « n'importe où » jusqu'à la première déclaration du Pi, et à nouveau après une déclaration
   faite à la console.
 - Seules les bornes d'erreur saturent au maximum de leur champ. Toute autre valeur hors de son
@@ -265,7 +269,7 @@ Ce que le firmware ajoute au catalogue :
 
 ## Limites connues — à vérifier sur la carte réelle
 
-- **Réglages provisoires** : la loi de mouvement reprend les valeurs du HAL simulé (v_max
+- **Réglages provisoires** : les profils de mouvement et d'accostage de `robot.yaml` (v_max
   0,4 m/s, 0,8 m/s², tolérances 15 mm / 0,02 rad, fenêtre de blocage 0,6 s) ; les gains du PI et
   le modèle de bruit de l'EKF sont des estimations. Tout est à mesurer sur le robot.
 - **Échelle du gyro** : les codeuses n'observent que la différence entre l'erreur d'échelle du

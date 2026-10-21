@@ -35,21 +35,23 @@ reconstruirait à chaque fois.
   workflow changent. Un commit de CAO ou de documentation ne lance rien.
 - **`Quality`** : image, `rosdep check`, build, tests hors Gazebo et linters
   de tous les paquets.
-- **`Gazebo acceptance (hal:=sim)`** et **`(hal:=firmware)`** : build, puis
-  toute la suite d'acceptance sur un chemin (ADR-054).
+- **`Firmware`** : image du firmware (`.devcontainer/firmware/`, sans ROS),
+  tests PC de la carte moteurs sous ASan/UBSan, compilation croisée du
+  binaire STM32, puis ce binaire sous Renode. Lancé avec l'UID du runner.
+- **`Gazebo acceptance`** : build, puis toute la suite d'acceptance, sur le
+  firmware de la carte moteurs dans Gazebo (ADR-054, ADR-057).
 - **Image** : `docker build` sur le cache du démon, avec l'UID du runner, pour
   que rien de ce que le conteneur écrit dans le workspace n'appartienne à
   root.
 - **Conteneurs** : `--init` (un job annulé arrête son conteneur), étiquette
   `galileo.ci=<runner>` (les hooks d'un runner suppriment ses seuls
   survivants, jamais les conteneurs de l'autre).
-- **Deux jobs à la fois** : les acceptances tournent sans réseau
-  (`--network none`) ; sur le pont Docker partagé, deux Gazebo se découvrent
-  et le second refuse un monde du même nom ; les linters de
+- **Deux jobs à la fois** : l'acceptance tourne sans réseau
+  (`--network none`) ; sur le pont Docker partagé, deux Gazebo de deux runs se
+  découvrent et le second refuse un monde du même nom ; les linters de
   `galileo_sim_bringup` (`xmllint` télécharge son schéma) passent donc dans
-  `Quality`. Les builds colcon tournent en
-  priorité basse (`nice`), pour ne pas prendre le CPU d'une acceptance de
-  l'autre runner.
+  `Quality`. `Quality` et `Firmware` tournent à `--cpu-shares 256` : une
+  acceptance de l'autre runner est servie d'abord.
 - **Délais** : chaque acceptance a le sien dans
   `galileo_sim_bringup/CMakeLists.txt` ; celui du job n'est qu'un filet.
 - **Rapports** : résultat des tests dans le résumé du run, journaux et
@@ -96,6 +98,7 @@ puis relancer `setup.sh`, qui lui pose les hooks.
 |---|---|
 | Jobs « Queued » sans fin | runner hors ligne : `journalctl -u 'actions.runner.*' -n 50` ; disque plein : `df -h /`, `docker system df` |
 | Jobs « Queued » alors que le runner est en ligne | job fantôme : le runner exécute encore un job que GitHub a déjà annulé, faute d'avoir reçu l'annulation (dernier « Running job » de `journalctl -u 'actions.runner.*'` sans « completed », ce job « cancelled » côté GitHub) ; `sudo systemctl restart 'actions.runner.*'` |
+| Jobs « Queued » alors que le runner est en ligne et inactif | connexion au broker pendue : le dernier job est « completed », mais dans le plus récent `~runner/actions-runner/_diag/Runner_*.log`, la requête `broker.actions.githubusercontent.com/message` reste sans réponse depuis sa fin, puis finit en `timed out` et « Back off » bien après les 100 s prévues (vu le 21 octobre 2026 : 50 min) ; `sudo systemctl restart 'actions.runner.*'`, le job en attente part dans les secondes qui suivent |
 | Checkout en `EACCES` | fichiers root dans `_work` laissés par une ancienne version du workflow : `sudo rm -rf ~runner/actions-runner/_work/CDR_26_27` |
 | Acceptance qui échoue sur un motif de fraîcheur (« odometry age », « safety permit expired ») | un autre processus charge la machine : `docker ps`, `uptime` ; voir la limite « machine chargée » de `status.md` |
 
@@ -110,7 +113,8 @@ suivant reconstruit l'image.
 - **Deux jobs à la fois, mesurés pour deux acceptances** : les deux suites
   jouées ensemble, deux passes (octobre 2026), durent autant que seules
   (16–18 min), sans alerte de fraîcheur, pression CPU à 9 % au plus. Un
-  build pendant une acceptance n'a pas été mesuré : il tourne en `nice`.
+  build ou Renode pendant une acceptance n'a pas été mesuré : ils passent
+  après elle (`--cpu-shares`).
   Un troisième runner n'a pas de sens avant un SSD.
 - **Rien sur ce runner ne prouve le Pi** : ni arm64, ni mémoire, ni temps
   réel, ni bus CAN (ADR-056).

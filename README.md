@@ -45,7 +45,7 @@ virtuels (VMware SVGA3D notamment) affichent une vue 3D noire avec Ogre2.
 Le client est donc allégé pour le CPU (`galileo_simulation/gui/gui.config`) :
 rendu Ogre 1, vue 3D et statistiques seulement, sans ombres, texture de table
 en 1500 × 1000 et llvmpipe borné à deux threads. Surveiller le
-facteur temps réel affiché : s’il chute, le HAL et le watchdog manquent de CPU.
+facteur temps réel affiché : s’il chute, le HAL et la carte moteurs manquent de CPU.
 Sous macOS, cette transmission ne vise pas XQuartz : utiliser
 `software/tools/run_docker.sh` pour la GUI.
 
@@ -156,7 +156,7 @@ directement les exécuteurs sous-jacents depuis `software/ros2_ws` :
 ```bash
 # Un fichier de tests, ou un test précis.
 python3 -m pytest src/galileo_navigation/test/test_planner.py -q
-python3 -m pytest src/galileo_hal_sim/test -q -k recalibration
+python3 -m pytest src/galileo_hal_can/test -q -k docking
 
 # Un test de lancement Gazebo, avec toute la sortie des noeuds.
 python3 -m launch_testing.launch_test src/galileo_sim_bringup/test/test_sim_contract.py
@@ -164,8 +164,8 @@ python3 -m launch_testing.launch_test src/galileo_sim_bringup/test/test_waypoint
 ```
 
 Les tests de lancement démarrent un vrai Gazebo headless et pilotent le robot par
-le contrat public : leur sortie contient les journaux du HAL, du watchdog et des
-ponts, ce qui en fait le meilleur outil de diagnostic quand la suite complète
+le contrat public : leur sortie contient les journaux du HAL, de la carte moteurs
+et des ponts, ce qui en fait le meilleur outil de diagnostic quand la suite complète
 échoue.
 
 ### Ce que la CI ajoute, et ce qu'elle ne prouve pas
@@ -737,8 +737,9 @@ ci-dessus par `/team/robot`.
 
 Les topics `/sim/*` sont strictement privés au backend simulation. La
 configuration autoritaire se trouve dans `galileo_config/config/field.yaml` et
-`galileo_config/config/robot.yaml`; les réglages du contrôleur simulé et de son
-watchdog sont séparés dans `galileo_hal_sim/config/hal_sim.yaml`.
+`galileo_config/config/robot.yaml`, profils de mouvement et d'accostage de la
+carte moteurs compris ; les périodes et délais du contrat HAL sont dans
+`galileo_hal_core/config/hal_contract.yaml`.
 
 Le contrat v0.2 exige une reconstruction de tous les participants. Les limites
 actuelles et les capacités restant à valider sur matériel sont suivies dans

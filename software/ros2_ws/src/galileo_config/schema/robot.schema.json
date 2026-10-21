@@ -19,6 +19,8 @@
         "footprint",
         "drive",
         "odometry",
+        "motion",
+        "docking",
         "mass",
         "caster",
         "sensors",
@@ -35,6 +37,12 @@
         },
         "odometry": {
           "$ref": "#/definitions/odometry"
+        },
+        "motion": {
+          "$ref": "#/definitions/motion"
+        },
+        "docking": {
+          "$ref": "#/definitions/docking"
         },
         "mass": {
           "$ref": "#/definitions/mass"
@@ -215,6 +223,106 @@
         "encoder_ticks_per_rev": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v_max",
+        "w_max",
+        "v_min",
+        "w_min",
+        "k_lin",
+        "k_ang",
+        "linear_accel_max",
+        "angular_accel_max",
+        "translation_heading_w_max",
+        "dist_tolerance",
+        "angle_tolerance",
+        "stall_window",
+        "min_linear_progress",
+        "min_angular_progress"
+      ],
+      "properties": {
+        "v_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "w_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "v_min": {
+          "$ref": "#/definitions/positive"
+        },
+        "w_min": {
+          "$ref": "#/definitions/positive"
+        },
+        "k_lin": {
+          "$ref": "#/definitions/positive"
+        },
+        "k_ang": {
+          "$ref": "#/definitions/positive"
+        },
+        "linear_accel_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "angular_accel_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "translation_heading_w_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "dist_tolerance": {
+          "$ref": "#/definitions/positive"
+        },
+        "angle_tolerance": {
+          "$ref": "#/definitions/positive"
+        },
+        "stall_window": {
+          "$ref": "#/definitions/positive"
+        },
+        "min_linear_progress": {
+          "$ref": "#/definitions/positive"
+        },
+        "min_angular_progress": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "docking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approach_speed",
+        "contact_window",
+        "contact_progress",
+        "contact_margin",
+        "max_approach",
+        "max_contact_error",
+        "max_heading_error"
+      ],
+      "properties": {
+        "approach_speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "contact_window": {
+          "$ref": "#/definitions/positive"
+        },
+        "contact_progress": {
+          "$ref": "#/definitions/positive"
+        },
+        "contact_margin": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_approach": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_contact_error": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_heading_error": {
+          "$ref": "#/definitions/positive"
         }
       }
     },
