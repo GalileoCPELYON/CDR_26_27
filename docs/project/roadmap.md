@@ -78,8 +78,9 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   plus que dans le firmware, profils dans `robot.yaml`. Actionneurs et tirette
   restent émulés par `galileo_hal_sim` tant que les cartes G0B1 n'ont pas de
   firmware.
-  Renode reste le banc du binaire ARM et du BSP réel ; `motors_host` sur
-  `vcan` n'est toujours pas dans la CI.
+  Renode reste le banc du binaire ARM et du BSP réel, joué en CI avec les
+  tests PC et la compilation croisée ; `motors_host` sur `vcan` n'est
+  toujours pas dans la CI.
 - *Bascule* : le bringup robot lance `galileo_hal_can` sur SocketCAN, le backend que la simulation emploie déjà face au firmware → **zéro ligne changée au-dessus**.
 - Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `software/tools/`).
 - Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.

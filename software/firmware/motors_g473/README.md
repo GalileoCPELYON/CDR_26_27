@@ -193,6 +193,10 @@ d'impulsion d'erreur sur le bus ; le BSP réel n'est pas exercé.
 | Dans Gazebo | la carte sous `galileo_hal_can` dans le bringup simulation : toute la suite d'acceptance (contrat HAL partagé et sûreté de la simulation, routine de waypoints avec et sans recalage, séquence de départ, faux contact annulé, match, stratégie, prise et dépose d'une pile, perception, deux couleurs) ; à la moitié du temps réel, mouvements réussis et arrêt seul quand le HAL meurt | `galileo_sim_bringup` (toute la suite, `test_firmware_slow` compris, ADR-054, ADR-057) |
 | Binaire ARM | l'ELF réel sous Renode : bannière, 12 items de self-test, VBAT 24 V, `boot_id` tiré par le RNG, 226 trames du catalogue/s, enable/vitesse MKS via la console, arrêt à l'expiration du lease, odométrie d'un tour de roue codeuse, lecture gyro I2C, translation qui lance les roues puis s'arrête en BLOCKED faute de progression ; puis lien Pi ouvert, déclaration, console muette, translation sous droit de rouler et arrêt à son expiration ; absence de HardFault | `renode/run_renode_tests.py` (44 vérifications) |
 
+En CI (job `Firmware` de `.github/workflows/ros.yml`, dans l'image `.devcontainer/firmware/`) :
+`host-asan` (unitaires, scénarios, protocole), compilation croisée `fw-debug`, puis
+`run_renode_tests.py` sur l'ELF obtenu. Le test `vcan` reste hors CI.
+
 État au moment de l'écriture : 200 tests PC verts, ASan/UBSan propres ; mesuré avant le recalage
 (ADR-053) : couverture de `lib/core` 97,3 % des lignes (86,7 % des branches), 44/44 vérifications Renode et la boucle fermée du
 viewer, FLASH 85 Ko en Debug (`-Og`, 79 Ko en MinSizeRel), RAM 16,5 Ko. Charge CPU mesurée sous

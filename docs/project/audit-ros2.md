@@ -527,7 +527,8 @@ Corrigés : firmware, perception, `game` (ci-dessous).
 - **Firmware** : googletest et le HAL STM32 sont tirés par **tags de version
   exacts** (`v1.15.2`, `v1.2.7`… ; `tests/CMakeLists.txt:5-8`,
   `cmake/stm32cube.cmake:12-23`) mais sans empreinte de commit : un tag
-  déplacé en amont passerait inaperçu. Le chemin relatif de
+  déplacé en amont passerait inaperçu. *Corrigé* : archives épinglées par
+  SHA-256 (item 13). Le chemin relatif de
   `motors_core.cmake:19-21,38-42` vers `galileo_config` et
   `galileo_can_catalog` n'est **pas** un défaut : c'est le même monorepo,
   et ce sont des variables de cache surchargeables (constat d'origine
@@ -669,8 +670,11 @@ paramètres du contrat) : le trancher en premier.
 
 ### Phase C — CI et firmware
 
-13. Job firmware : preset `host` + `core_tests` + compilation croisée ;
-    épingler les dépendances externes (C2).
+13. ~~Job firmware : preset `host` + `core_tests` + compilation croisée ;
+    épingler les dépendances externes (C2)~~ (fait : job `Firmware`, tests PC
+    sous ASan/UBSan, compilation croisée et Renode dans l'image
+    `.devcontainer/firmware/` ; googletest et CMSIS/HAL épinglés par SHA-256
+    d'archive ; restent hors CI les tests `vcan`).
 14. Consommer le cache buildx partout, retirer ou restreindre QEMU, budget de
     timeout honnête ou ctest parallèle (O9).
 

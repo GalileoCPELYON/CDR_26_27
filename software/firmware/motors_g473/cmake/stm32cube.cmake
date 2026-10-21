@@ -1,5 +1,6 @@
-# ST CMSIS + HAL for the STM32G4, fetched at pinned versions (or taken from
-# local clones: -DSTM32CUBE_G4_DIR=<dir containing the three repositories>).
+# ST CMSIS + HAL for the STM32G4, fetched at pinned versions, each archive
+# checked against its checksum: a tag moved upstream fails the build (or taken
+# from local clones: -DSTM32CUBE_G4_DIR=<dir containing the three repositories>).
 include(FetchContent)
 
 set(STM32CUBE_G4_DIR "" CACHE PATH "Local directory with cmsis_core, cmsis_device_g4, stm32g4xx_hal_driver")
@@ -10,17 +11,14 @@ if(STM32CUBE_G4_DIR)
     set(stm32g4xx_hal_driver_SOURCE_DIR "${STM32CUBE_G4_DIR}/stm32g4xx_hal_driver")
 else()
     FetchContent_Declare(cmsis_core
-        GIT_REPOSITORY https://github.com/STMicroelectronics/cmsis_core.git
-        GIT_TAG v5.9.0_20250520
-        GIT_SHALLOW TRUE)
+        URL https://github.com/STMicroelectronics/cmsis_core/archive/refs/tags/v5.9.0_20250520.tar.gz
+        URL_HASH SHA256=da3e50301da157f322dba1d63bab3851c7ac8d793e3b13d7f621270d130aebd3)
     FetchContent_Declare(cmsis_device_g4
-        GIT_REPOSITORY https://github.com/STMicroelectronics/cmsis_device_g4.git
-        GIT_TAG v1.2.6
-        GIT_SHALLOW TRUE)
+        URL https://github.com/STMicroelectronics/cmsis_device_g4/archive/refs/tags/v1.2.6.tar.gz
+        URL_HASH SHA256=a150d4b334610d8d8445385e9104d08aa7ae8c4e443b2a7dc6f19c9711d8bb4c)
     FetchContent_Declare(stm32g4xx_hal_driver
-        GIT_REPOSITORY https://github.com/STMicroelectronics/stm32g4xx_hal_driver.git
-        GIT_TAG v1.2.7
-        GIT_SHALLOW TRUE)
+        URL https://github.com/STMicroelectronics/stm32g4xx_hal_driver/archive/refs/tags/v1.2.7.tar.gz
+        URL_HASH SHA256=a1129cebc41e1edda1ba81cd3a43d91fcc8b508a1c318cde9f9f136aba50909f)
     FetchContent_MakeAvailable(cmsis_core cmsis_device_g4 stm32g4xx_hal_driver)
 endif()
 
