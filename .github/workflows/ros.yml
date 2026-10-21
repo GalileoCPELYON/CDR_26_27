@@ -70,7 +70,7 @@ jobs:
               colcon test --parallel-workers 2 \
                 --event-handlers console_direct+ \
                 --packages-skip galileo_sim_bringup
-              # The acceptance jobs run offline: galileo_sim_bringup's lints
+              # The acceptance jobs run offline: the lints of galileo_sim_bringup
               # (xmllint fetches its schema) run here.
               colcon test --event-handlers console_direct+ \
                 --packages-select galileo_sim_bringup --ctest-args -L linter
