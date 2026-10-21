@@ -5,7 +5,8 @@
 # garbage collector bounds the cache (daemon.json).
 set -euo pipefail
 
-mapfile -t leftovers < <(docker ps -aq --filter label=galileo.ci)
+# Two runners share the Docker daemon: only this runner's containers.
+mapfile -t leftovers < <(docker ps -aq --filter "label=galileo.ci=${RUNNER_NAME:?}")
 if [ "${#leftovers[@]}" -gt 0 ]; then
   docker rm -f "${leftovers[@]}"
 fi

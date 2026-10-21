@@ -2649,8 +2649,8 @@ hébergé coûte des minutes que le compte n'a plus. Un runner persistant garde
 le cache Docker : l'image de 6 Go n'est reconstruite que lorsque
 `.devcontainer/` change.
 
-**Limites.** Un job à la fois sur un disque dur : un push qui touche le
-workspace occupe le runner pendant toute la suite. Entre deux runs sur Mac,
+**Limites.** Peu de jobs à la fois, sur un disque dur : un push qui touche le
+workspace occupe les runners pendant toute la suite. Entre deux runs sur Mac,
 une régression propre à l'arm64 passe inaperçue jusqu'à la Phase 4.
 
 **Alternatives écartées.** L'arm64 émulé par QEMU : des heures, sans rien
@@ -2659,3 +2659,13 @@ sur un dépôt privé, et le plafond est déjà atteint. Une VM éphémère rest
 par Proxmox après chaque job : elle perd le cache Docker et reconstruit
 l'image à chaque job. La construction multiplateforme `buildx` par job : un
 builder et trois copies de cache par job, ceux qui ont rempli le disque.
+
+**Amendement (octobre 2026) : deux runners sur la VM.** Deux acceptances
+jouées ensemble, deux passes, durent autant que seules (16–18 min), sans
+alerte de fraîcheur, la pression CPU à 9 % au plus : la VM a la marge. Un
+second runner (`runnerGithub-2`) partage le démon Docker ; un run passe
+d'environ 46 min de jobs en série à la durée de son plus long chemin.
+Conditions : acceptances sans réseau (`--network none`), sinon deux Gazebo
+se découvrent sur le pont Docker et le second refuse un monde du même nom ;
+conteneurs étiquetés par runner, que seuls ses hooks suppriment ; builds
+colcon en `nice`, un build pendant une acceptance n'étant pas mesuré.

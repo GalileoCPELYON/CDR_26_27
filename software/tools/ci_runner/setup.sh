@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Provisions the self-hosted GitHub Actions runner VM (Debian 13) that runs
-# .github/workflows/ros.yml: clock, apt sources, Docker daemon and the
-# runner's job hooks (ADR-056, docs/reference/ci-runner.md).
+# .github/workflows/ros.yml: clock, apt sources, Docker daemon and the job
+# hooks of every runner registered on it, one per ~runner/actions-runner*
+# directory (ADR-056, docs/reference/ci-runner.md).
 #
 # Idempotent: run it again after any change in this directory, as root, on
 # the VM, while no job is running (it restarts Docker and the runner).
@@ -10,15 +11,20 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 runner_user="${RUNNER_USER:-runner}"
 runner_home="$(getent passwd "$runner_user" | cut -d: -f6)"
-runner_dir="${RUNNER_DIR:-$runner_home/actions-runner}"
 hooks_dir=/opt/galileo-ci
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "setup.sh must run as root" >&2
   exit 1
 fi
-if [ ! -f "$runner_dir/.runner" ]; then
-  echo "no configured runner in $runner_dir" >&2
+runner_dirs=()
+for dir in "$runner_home"/actions-runner*; do
+  if [ -f "$dir/.runner" ]; then
+    runner_dirs+=("$dir")
+  fi
+done
+if [ "${#runner_dirs[@]}" -eq 0 ]; then
+  echo "no configured runner in $runner_home/actions-runner*" >&2
   exit 1
 fi
 
@@ -48,12 +54,14 @@ fi
 install -d -m 0755 "$hooks_dir"
 install -m 0755 "$here/job_started.sh" "$here/job_completed.sh" "$hooks_dir/"
 
-env_file="$runner_dir/.env"
-touch "$env_file"
-sed -i '/^ACTIONS_RUNNER_HOOK_JOB_\(STARTED\|COMPLETED\)=/d' "$env_file"
-printf 'ACTIONS_RUNNER_HOOK_JOB_STARTED=%s\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=%s\n' \
-  "$hooks_dir/job_started.sh" "$hooks_dir/job_completed.sh" >> "$env_file"
-chown "$runner_user:" "$env_file"
+for dir in "${runner_dirs[@]}"; do
+  env_file="$dir/.env"
+  touch "$env_file"
+  sed -i '/^ACTIONS_RUNNER_HOOK_JOB_\(STARTED\|COMPLETED\)=/d' "$env_file"
+  printf 'ACTIONS_RUNNER_HOOK_JOB_STARTED=%s\nACTIONS_RUNNER_HOOK_JOB_COMPLETED=%s\n' \
+    "$hooks_dir/job_started.sh" "$hooks_dir/job_completed.sh" >> "$env_file"
+  chown "$runner_user:" "$env_file"
+done
 systemctl restart 'actions.runner.*.service'
 
-echo "runner provisioned: $(systemctl is-active 'actions.runner.*.service')"
+systemctl list-units --no-legend 'actions.runner.*.service'
