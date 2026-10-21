@@ -1,7 +1,9 @@
 # Mécanique — CAO SolidWorks
 
 CAO du robot principal, au format **SolidWorks 2026** : un fichier enregistré en
-2026 ne s'ouvre plus en 2025 ou avant.
+2026 ne s'ouvre plus en 2025 ou avant. Toute l'équipe ouvre et enregistre donc
+en **SolidWorks 2026** (décidé en équipe, octobre 2026) ; changer de version se
+décide en équipe et se fait d'un coup sur tout le dossier.
 
 `ROBOT.SLDASM` est la racine : tout fichier du dossier en est atteint.
 
