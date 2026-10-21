@@ -70,6 +70,10 @@ jobs:
               colcon test --parallel-workers 2 \
                 --event-handlers console_direct+ \
                 --packages-skip galileo_sim_bringup
+              # The acceptance jobs run offline: galileo_sim_bringup's lints
+              # (xmllint fetches its schema) run here.
+              colcon test --event-handlers console_direct+ \
+                --packages-select galileo_sim_bringup --ctest-args -L linter
               colcon test-result --verbose | tee test-result.txt
             '
 
@@ -136,12 +140,11 @@ jobs:
                 --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
-              # The simulated HAL path also runs the package lints; the
-              # firmware path only what is labelled hal_firmware.
+              # Lints run in Quality, online.
               if [ "$HAL" = firmware ]; then
                 select="-L hal_firmware"
               else
-                select="-LE hal_firmware"
+                select="-LE hal_firmware|linter"
               fi
               colcon test --event-handlers console_direct+ \
                 --packages-select galileo_sim_bringup --ctest-args $select

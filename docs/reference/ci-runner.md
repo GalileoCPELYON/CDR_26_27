@@ -33,7 +33,8 @@ reconstruirait à chaque fois.
 - **Déclencheurs** : push sur `main`, pull request, ou à la main
   (`workflow_dispatch`), seulement si `software/`, `.devcontainer/` ou le
   workflow changent. Un commit de CAO ou de documentation ne lance rien.
-- **`Quality`** : image, `rosdep check`, build, tests hors Gazebo.
+- **`Quality`** : image, `rosdep check`, build, tests hors Gazebo et linters
+  de tous les paquets.
 - **`Gazebo acceptance (hal:=sim)`** et **`(hal:=firmware)`** : build, puis
   toute la suite d'acceptance sur un chemin (ADR-054).
 - **Image** : `docker build` sur le cache du démon, avec l'UID du runner, pour
@@ -44,7 +45,9 @@ reconstruirait à chaque fois.
   survivants, jamais les conteneurs de l'autre).
 - **Deux jobs à la fois** : les acceptances tournent sans réseau
   (`--network none`) ; sur le pont Docker partagé, deux Gazebo se découvrent
-  et le second refuse un monde du même nom. Les builds colcon tournent en
+  et le second refuse un monde du même nom ; les linters de
+  `galileo_sim_bringup` (`xmllint` télécharge son schéma) passent donc dans
+  `Quality`. Les builds colcon tournent en
   priorité basse (`nice`), pour ne pas prendre le CPU d'une acceptance de
   l'autre runner.
 - **Délais** : chaque acceptance a le sien dans
