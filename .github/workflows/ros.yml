@@ -53,10 +53,13 @@ jobs:
 
       # --init: a cancelled job stops its container instead of leaving bash
       # as an unkillable PID 1; the runner hooks remove any survivor by label.
+      # --cpu-shares: when both runners are busy, a Gazebo acceptance gets the
+      # CPU first; its freshness thresholds are the ones that fail on a load.
       - name: Resolve dependencies, build and test
         run: |
-          docker run --rm --init --label galileo.ci \
+          docker run --rm --init --label "galileo.ci=${{ runner.name }}" \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-quality" \
+            --cpu-shares 256 \
             -e ROS_DOMAIN_ID=81 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
@@ -71,6 +74,10 @@ jobs:
               colcon test --parallel-workers 2 \
                 --event-handlers console_direct+ \
                 --packages-skip galileo_sim_bringup
+              # The acceptance job runs offline: the lints of galileo_sim_bringup
+              # (xmllint fetches its schema) run here.
+              colcon test --event-handlers console_direct+ \
+                --packages-select galileo_sim_bringup --ctest-args -L linter
               colcon test-result --verbose | tee test-result.txt
             '
 
@@ -115,8 +122,9 @@ jobs:
       # container writes in the workspace belongs to another user.
       - name: Test on the PC, cross-build, run the ARM binary in Renode
         run: |
-          docker run --rm --init --label galileo.ci \
+          docker run --rm --init --label "galileo.ci=${{ runner.name }}" \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-firmware" \
+            --cpu-shares 256 \
             --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -v "$PWD:/workspace" -w /workspace/software/firmware/motors_g473 \
             "$FIRMWARE_IMAGE" bash -c '
@@ -161,10 +169,13 @@ jobs:
           docker image inspect "$CI_IMAGE" --format '{{.Id}}' > tested-image-id.txt
           docker run --rm "$CI_IMAGE" dpkg-query -W > tested-packages.tsv
 
+      # No network: Gazebo and DDS stay on the container's loopback. On the
+      # shared Docker bridge, two Gazebo at once find each other's world.
       - name: Build and run headless acceptance
         run: |
-          docker run --rm --init --label galileo.ci \
+          docker run --rm --init --label "galileo.ci=${{ runner.name }}" \
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance" \
+            --network none \
             -e ROS_DOMAIN_ID=82 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
@@ -175,7 +186,7 @@ jobs:
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
               colcon test --event-handlers console_direct+ \
-                --packages-select galileo_sim_bringup
+                --packages-select galileo_sim_bringup --ctest-args -LE linter
               colcon test-result --verbose | tee test-result.txt
             '
 

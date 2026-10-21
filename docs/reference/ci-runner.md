@@ -1,7 +1,7 @@
 # Runner de CI auto-hébergé
 
-La CI (`.github/workflows/ros.yml`) tourne sur **un seul runner x64**, une VM
-Proxmox de l'équipe, un job à la fois (ADR-056). Cette page décrit la machine,
+La CI (`.github/workflows/ros.yml`) tourne sur **deux runners x64**, dans une
+même VM Proxmox de l'équipe, un job chacun (ADR-056). Cette page décrit la machine,
 son provisionnement et son exploitation ; l'état des suites vit dans
 [`status.md`](../project/status.md).
 
@@ -11,7 +11,7 @@ son provisionnement et son exploitation ; l'état des suites vit dans
 |---|---|
 | Hôte | Proxmox VE `pve7` (192.168.1.107), Xeon E5-2650 v2 (8 cœurs, 16 threads), 40 Go |
 | VM | `106` `Runner-github` (192.168.1.24), Debian 13, 12 vCPU, 32 Go, disque 64 Go |
-| Runner | service `actions.runner.GalileoCPELYON-CDR_26_27.runnerGithub`, utilisateur `runner`, persistant, étiquettes `self-hosted`, `Linux`, `X64` |
+| Runners | `runnerGithub` (`~runner/actions-runner`) et `runnerGithub-2` (`~runner/actions-runner-2`), services `actions.runner.GalileoCPELYON-CDR_26_27.<nom>`, utilisateur `runner`, persistants, étiquettes `self-hosted`, `Linux`, `X64` ; un seul démon Docker |
 
 Réglages Proxmox de la VM, tous nécessaires :
 
@@ -23,7 +23,7 @@ Réglages Proxmox de la VM, tous nécessaires :
   (`fstrim.timer`, actif) ;
 - la partition racine occupe tout le disque, swap en fichier (`/swapfile`).
 
-Le runner est **persistant** : il garde le cache Docker d'un job à l'autre, si
+Les runners sont **persistants** : ils gardent le cache Docker d'un job à l'autre, si
 bien que l'image de CI (≈ 6 Go) n'est reconstruite que lorsque
 `.devcontainer/` change. Une VM éphémère restaurée après chaque job la
 reconstruirait à chaque fois.
@@ -33,7 +33,8 @@ reconstruirait à chaque fois.
 - **Déclencheurs** : push sur `main`, pull request, ou à la main
   (`workflow_dispatch`), seulement si `software/`, `.devcontainer/` ou le
   workflow changent. Un commit de CAO ou de documentation ne lance rien.
-- **`Quality`** : image, `rosdep check`, build, tests hors Gazebo.
+- **`Quality`** : image, `rosdep check`, build, tests hors Gazebo et linters
+  de tous les paquets.
 - **`Firmware`** : image du firmware (`.devcontainer/firmware/`, sans ROS),
   tests PC de la carte moteurs sous ASan/UBSan, compilation croisée du
   binaire STM32, puis ce binaire sous Renode. Lancé avec l'UID du runner.
@@ -43,7 +44,14 @@ reconstruirait à chaque fois.
   que rien de ce que le conteneur écrit dans le workspace n'appartienne à
   root.
 - **Conteneurs** : `--init` (un job annulé arrête son conteneur), étiquette
-  `galileo.ci` (les hooks suppriment tout survivant).
+  `galileo.ci=<runner>` (les hooks d'un runner suppriment ses seuls
+  survivants, jamais les conteneurs de l'autre).
+- **Deux jobs à la fois** : l'acceptance tourne sans réseau
+  (`--network none`) ; sur le pont Docker partagé, deux Gazebo de deux runs se
+  découvrent et le second refuse un monde du même nom ; les linters de
+  `galileo_sim_bringup` (`xmllint` télécharge son schéma) passent donc dans
+  `Quality`. `Quality` et `Firmware` tournent à `--cpu-shares 256` : une
+  acceptance de l'autre runner est servie d'abord.
 - **Délais** : chaque acceptance a le sien dans
   `galileo_sim_bringup/CMakeLists.txt` ; celui du job n'est qu'un filet.
 - **Rapports** : résultat des tests dans le résumé du run, journaux et
@@ -58,9 +66,9 @@ enregistré vient de `software/tools/ci_runner/` :
 
 | Fichier | Rôle |
 |---|---|
-| `setup.sh` | idempotent, en root : une seule source apt Docker, horloge synchronisée (`systemd-timesyncd`), pas d'émulation QEMU, `daemon.json`, hooks, redémarrage du runner |
+| `setup.sh` | idempotent, en root : une seule source apt Docker, horloge synchronisée (`systemd-timesyncd`), pas d'émulation QEMU, `daemon.json`, hooks de chaque runner (`~runner/actions-runner*`), redémarrage des runners |
 | `daemon.json` | journaux bornés ; cache de build borné à 25 Go, 15 Go toujours libres |
-| `job_started.sh` | avant chaque job : supprime les conteneurs `galileo.ci` d'un job précédent |
+| `job_started.sh` | avant chaque job : supprime les conteneurs `galileo.ci=<ce runner>` d'un job précédent |
 | `job_completed.sh` | après chaque job, même annulé : idem, puis supprime les images détaguées |
 
 Après une modification de ce dossier, depuis le dépôt, sur une machine qui
@@ -70,6 +78,19 @@ atteint la VM, **quand aucun job ne tourne** :
 scp -r software/tools/ci_runner runner@192.168.1.24:/tmp/
 ssh -t runner@192.168.1.24 sudo /tmp/ci_runner/setup.sh
 ```
+
+Enregistrer un runner de plus (un compte **admin** du dépôt crée le jeton :
+Settings → Actions → Runners → New self-hosted runner), sur la VM, en
+`runner`, avec la version de `~/actions-runner/bin/Runner.Listener --version` :
+
+```bash
+mkdir ~/actions-runner-2 && cd ~/actions-runner-2
+curl -fsSL https://github.com/actions/runner/releases/download/v<version>/actions-runner-linux-x64-<version>.tar.gz | tar xz
+./config.sh --url https://github.com/GalileoCPELYON/CDR_26_27 --token <jeton> --name runnerGithub-2 --work _work --unattended
+sudo ./svc.sh install runner && sudo ./svc.sh start
+```
+
+puis relancer `setup.sh`, qui lui pose les hooks.
 
 ## Exploitation
 
@@ -89,7 +110,11 @@ suivant reconstruit l'image.
 - **Un disque dur 2,5″ à 5 400 tr/min** porte l'hôte et la VM : construction
   de l'image et build colcon sont limités par lui. Un SSD est l'amélioration
   la plus rentable.
-- **Un job à la fois** : un push qui touche le workspace occupe le runner
-  pendant les trois jobs, en série.
+- **Deux jobs à la fois, mesurés pour deux acceptances** : les deux suites
+  jouées ensemble, deux passes (octobre 2026), durent autant que seules
+  (16–18 min), sans alerte de fraîcheur, pression CPU à 9 % au plus. Un
+  build ou Renode pendant une acceptance n'a pas été mesuré : ils passent
+  après elle (`--cpu-shares`).
+  Un troisième runner n'a pas de sens avant un SSD.
 - **Rien sur ce runner ne prouve le Pi** : ni arm64, ni mémoire, ni temps
   réel, ni bus CAN (ADR-056).
