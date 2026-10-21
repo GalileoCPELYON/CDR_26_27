@@ -1,0 +1,14 @@
+# CAO SolidWorks : fichiers binaires, jamais fusionnés par git. En cas de
+# conflit, garder une version (git checkout --ours/--theirs) et refaire
+# l'autre modification dans SolidWorks.
+*.SLDPRT binary
+*.SLDASM binary
+*.SLDDRW binary
+*.sldprt binary
+*.sldasm binary
+*.slddrw binary
+# Échanges neutres : texte, mais une fusion ligne à ligne n'a pas de sens.
+*.STEP -merge -diff
+*.step -merge -diff
+*.STP  -merge -diff
+*.stp  -merge -diff

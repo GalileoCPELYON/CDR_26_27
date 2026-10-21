@@ -28,6 +28,16 @@ CAO du robot principal, au format **SolidWorks 2026** : un fichier enregistré e
   Interconnect, en pièces SolidWorks enregistrées ici.
 - **Nouveau fichier** : à partir des modèles de `_templates/` ; renseigner les
   propriétés Auteur, Matériau, Procédé, Référence fournisseur.
+- **Avant de pousser** : *Outils → Rechercher / Lister les références externes*
+  ne doit montrer que des chemins de `mechanical/`.
+
+## Git
+
+Les fichiers SolidWorks sont binaires : git ne les fusionne jamais
+(`.gitattributes`). On se prévient avant de modifier un fichier, on fait
+`git pull` avant d'ouvrir SolidWorks et on pousse dès la modification finie.
+En cas de conflit, garder une des deux versions (`git checkout --ours` ou
+`--theirs`) et refaire l'autre modification à la main.
 
 ## Squelette
 
