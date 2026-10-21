@@ -1,5 +1,4 @@
-// Ported from galileo_hal_sim/test/test_controller.py: the firmware machine
-// keeps the semantics the simulated HAL was accepted with (ADR-015).
+// The three-phase motion machine of the board (ADR-015, ADR-052).
 #include <gtest/gtest.h>
 
 #include <cmath>

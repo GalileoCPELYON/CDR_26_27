@@ -96,17 +96,11 @@ jobs:
           if-no-files-found: ignore
 
   acceptance:
-    name: Gazebo acceptance (hal:=${{ matrix.hal }})
+    name: Gazebo acceptance
     runs-on: [self-hosted, Linux, X64]
     # A backstop: every acceptance has its own timeout in
     # galileo_sim_bringup/CMakeLists.txt.
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # Every acceptance runs on both paths below the HAL (ADR-054), each
-        # path in its own job.
-        hal: [sim, firmware]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -121,9 +115,8 @@ jobs:
       - name: Build and run headless acceptance
         run: |
           docker run --rm --init --label galileo.ci \
-            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance-${{ matrix.hal }}" \
+            --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance" \
             -e ROS_DOMAIN_ID=82 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
-            -e HAL=${{ matrix.hal }} \
             -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
               set -eo pipefail
@@ -132,15 +125,8 @@ jobs:
                 --event-handlers console_direct+ \
                 --cmake-args -DCMAKE_BUILD_TYPE=Release
               source install/setup.bash
-              # The simulated HAL path also runs the package lints; the
-              # firmware path only what is labelled hal_firmware.
-              if [ "$HAL" = firmware ]; then
-                select="-L hal_firmware"
-              else
-                select="-LE hal_firmware"
-              fi
               colcon test --event-handlers console_direct+ \
-                --packages-select galileo_sim_bringup --ctest-args $select
+                --packages-select galileo_sim_bringup
               colcon test-result --verbose | tee test-result.txt
             '
 
@@ -148,7 +134,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           {
-            echo '### Gazebo acceptance, hal:=${{ matrix.hal }}'
+            echo '### Gazebo acceptance'
             echo '```'
             cat software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
             echo '```'
@@ -158,7 +144,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: simulation-colcon-reports-${{ matrix.hal }}
+          name: simulation-colcon-reports
           retention-days: 14
           path: |
             tested-image-id.txt

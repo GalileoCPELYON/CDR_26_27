@@ -15,10 +15,9 @@
   <xacro:arg name="sim_topic_prefix" default="/sim"/>
   <xacro:arg name="frame_prefix" default=""/>
   <xacro:arg name="lidar_sensor" default="false"/>
-  <!-- Ce qui fait tourner les roues : le DiffDrive de Gazebo sous le HAL
-       simulé, ou le firmware de la carte moteurs (ADR-054), avec le bus
-       robot simulé et les erreurs de ses capteurs. -->
-  <xacro:arg name="motor_board" default="false"/>
+  <!-- Ce qui fait tourner les roues : le firmware de la carte moteurs
+       (ADR-054, ADR-057), avec le bus robot simulé et les erreurs de ses
+       capteurs. -->
   <xacro:arg name="motor_board_bus" default=""/>
   <xacro:arg name="caster_scale" default="1.0"/>
   <xacro:arg name="caster_separation_scale" default="1.0"/>
@@ -405,33 +404,21 @@
   <gazebo reference="right_wheel"><mu1>1.0</mu1><mu2>1.0</mu2></gazebo>
 
   <gazebo>
-    <xacro:unless value="$(arg motor_board)">
-      <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-        <left_joint>left_wheel_joint</left_joint>
-        <right_joint>right_wheel_joint</right_joint>
-        <wheel_separation>${wheel_separation}</wheel_separation>
-        <wheel_radius>${wheel_radius}</wheel_radius>
-        <topic>$(arg sim_topic_prefix)/cmd_vel</topic>
-        <max_linear_acceleration>2.0</max_linear_acceleration>
-        <max_angular_acceleration>4.0</max_angular_acceleration>
-      </plugin>
-    </xacro:unless>
     <!-- Le firmware réel (lib/core) au pas de Gazebo : il pilote les roues,
          lit roues folles et gyro sur le châssis, et publie sur cmd_vel la
          vitesse qu'il demande aux moteurs, pour l'observation des tests. -->
-    <xacro:if value="$(arg motor_board)">
-      <plugin filename="galileo_motor_board_system" name="galileo_sim_motors::MotorBoard">
-        <left_joint>left_wheel_joint</left_joint>
-        <right_joint>right_wheel_joint</right_joint>
-        <bus>$(arg motor_board_bus)</bus>
-        <command_topic>$(arg sim_topic_prefix)/cmd_vel</command_topic>
-        <caster_scale>$(arg caster_scale)</caster_scale>
-        <caster_separation_scale>$(arg caster_separation_scale)</caster_separation_scale>
-        <gyro_scale>$(arg gyro_scale)</gyro_scale>
-        <gyro_bias_dps>$(arg gyro_bias_dps)</gyro_bias_dps>
-      </plugin>
-    </xacro:if>
-    <!-- Ground-truth chassis motion makes contacts observable to HAL stall logic. -->
+    <plugin filename="galileo_motor_board_system" name="galileo_sim_motors::MotorBoard">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <bus>$(arg motor_board_bus)</bus>
+      <command_topic>$(arg sim_topic_prefix)/cmd_vel</command_topic>
+      <caster_scale>$(arg caster_scale)</caster_scale>
+      <caster_separation_scale>$(arg caster_separation_scale)</caster_separation_scale>
+      <gyro_scale>$(arg gyro_scale)</gyro_scale>
+      <gyro_bias_dps>$(arg gyro_bias_dps)</gyro_bias_dps>
+    </plugin>
+    <!-- Ground truth of the chassis, never republished (ADR-019): for the
+         tests and the computed scan of the simulated opponents only. -->
     <plugin
       filename="gz-sim-odometry-publisher-system"
       name="gz::sim::systems::OdometryPublisher">
@@ -439,8 +426,8 @@
       <robot_base_frame>base_footprint</robot_base_frame>
       <odom_topic>$(arg sim_topic_prefix)/odom_raw</odom_topic>
       <dimensions>2</dimensions>
-      <!-- Publish every 50 Hz physics step so wall-time freshness remains
-           below 250 ms even when headless simulation runs below real time. -->
+      <!-- Every 50 Hz physics step, so that the computed scan follows the
+           robot even when headless simulation runs below real time. -->
       <odom_publish_frequency>50</odom_publish_frequency>
     </plugin>
   </gazebo>

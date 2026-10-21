@@ -12,7 +12,6 @@
   <depend>python_qt_binding</depend>
   <depend>python3-yaml</depend>
   <exec_depend>galileo_strategy</exec_depend>
-  <exec_depend>galileo_hal_sim</exec_depend>
   <exec_depend>galileo_navigation</exec_depend>
   <exec_depend>galileo_simulation</exec_depend>
 

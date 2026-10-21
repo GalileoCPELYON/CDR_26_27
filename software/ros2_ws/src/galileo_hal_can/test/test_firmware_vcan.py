@@ -306,7 +306,7 @@ def test_a_restarted_board_is_detected_by_its_boot_id(rig: Rig) -> None:
 
 
 def test_the_shared_hal_contract_holds_on_the_firmware() -> None:
-    """The contract hal_sim passes, wall contact included, from the yellow start."""
+    """The shared HAL contract, wall contact included, from the yellow start."""
     config = load_project_config(*installed_config_paths())
     parameters = config.hal_parameters('yellow')
     start = (parameters['start_pose.x'], parameters['start_pose.y'],

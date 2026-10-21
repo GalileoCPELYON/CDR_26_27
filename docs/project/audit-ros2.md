@@ -650,16 +650,18 @@ de calibration odo/gyro en sont un prérequis.
 L'item 10 conditionne les items 7 et 8 (quelle pile porte la loi et les
 paramètres du contrat) : le trancher en premier.
 
-7. `galileo_hal_core/config/hal_contract.yaml` pour les timings du contrat ;
-   supprimer le filtre du launch (O3).
-8. Loi de mouvement : une autorité (génération depuis le YAML, sur le
+7. ~~`galileo_hal_core/config/hal_contract.yaml` pour les timings du contrat ;
+   supprimer le filtre du launch (O3)~~ (fait, ADR-057).
+8. ~~Loi de mouvement : une autorité (génération depuis le YAML, sur le
    précédent du catalogue CAN, ou vecteurs de test partagés) ; corriger la
-   divergence de vitesse minimale ; réutiliser côté éditeur (O1).
+   divergence de vitesse minimale ; réutiliser côté éditeur (O1)~~ (fait,
+   ADR-057 : profils dans `robot.yaml`, compilés dans le firmware et lus par
+   l'éditeur ; la loi Python et sa divergence ont disparu).
 9. Helper de session lease/pose partagé par navigation et localisation (O5).
 10. ~~Trancher le sort de la pile mouvement/odométrie de `SimBackend` —
     **discussion ADR explicite requise** (O2, règle CLAUDE.md § 6)~~
-    (tranché : ADR-057, le firmware seule carte moteurs de la simulation ;
-    réalisation avec les items 7 et 8, en une PR).
+    (fait : ADR-057, le firmware seule carte moteurs de la simulation, avec
+    les items 7 et 8).
 11. Découper `robot.launch.py` en sous-launches ; déplacer les lectures de
     configuration chez les propriétaires (O6).
 12. Éditeur : extraire `_publish_installed` avec gestion d'erreur et purge ;
@@ -682,8 +684,10 @@ paramètres du contrat) : le trancher en premier.
 
 ### Phase E — Trajectoire, avant le matériel
 
-16. Basculer `hal:=firmware` en défaut de simulation dès qu'il est stable
-    (ADR) ; figer le périmètre de `galileo_hal_sim` (T1, item 10).
+16. ~~Basculer `hal:=firmware` en défaut de simulation dès qu'il est stable
+    (ADR) ; figer le périmètre de `galileo_hal_sim` (T1, item 10)~~ (fait,
+    ADR-057 : seul chemin ; `galileo_hal_sim` réduit aux cartes sans
+    firmware).
 17. Geler les fonctions de l'éditeur et de l'écran ; garder la sémantique
     côté moteur (T5).
 18. Page de politique de temps et helpers partagés (T6).

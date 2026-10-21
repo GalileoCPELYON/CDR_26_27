@@ -1,7 +1,6 @@
 /*
  * Docking against a table edge (ADR-018, ADR-020, ADR-022, ADR-053): the
- * board's own profile and the pure judgement of a contact. Same semantics as
- * the simulated HAL (galileo_hal_sim recalibration.py).
+ * board's own profile and the pure judgement of a contact.
  *
  * The robot faces the edge, then pushes towards it at the approach speed for
  * the distance it believes separates it from the edge plus a margin: that
@@ -50,7 +49,8 @@ typedef enum {
     DOCK_NO_CONTACT,
 } dock_verdict_t;
 
-/* Provisional, the simulation's (hal_sim.yaml); to be measured on the robot. */
+/* The profile of robot.yaml (robot.docking, ADR-057), compiled into
+ * robot_params.h; provisional until measured on the robot. */
 dock_config_t dock_default_config(void);
 
 /* The coordinate across the edge, and the one along it. */

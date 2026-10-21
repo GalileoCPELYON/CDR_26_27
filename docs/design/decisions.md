@@ -2662,11 +2662,10 @@ builder et trois copies de cache par job, ceux qui ont rempli le disque.
 
 ## ADR-057 — Le firmware, seule carte moteurs de la simulation
 
-> **Adoptée (octobre 2026), à réaliser** : audit ROS 2, item 10 (O2, T1).
-> Révise ADR-008, ADR-013 et ADR-054 (fin du choix `hal:=`) ; ADR-019 et
-> ADR-028 ne valent plus que par le firmware (`sensors.yaml`, `envelope.c`) ;
-> conditionne les items 7 et 8 de l'audit. Jusqu'à sa réalisation, l'état du
-> projet reste celui d'ADR-054.
+> **Adoptée et réalisée (octobre 2026)** : audit ROS 2, items 7, 8 et 10 (O1,
+> O2, O3, T1). Révise ADR-008, ADR-013 et ADR-054 (fin du choix `hal:=`) ;
+> ADR-019 et ADR-028 ne valent plus que par le firmware (`sensors.yaml`,
+> `envelope.c`).
 
 **Contexte.** ADR-054 a mis le vrai `lib/core` dans Gazebo et gardé
 `hal:=sim` par défaut, le temps de montrer l'écart entre les deux chemins ;
@@ -2715,14 +2714,17 @@ l'éditeur (`load_motion`), échelle de distance attendue des acceptances
   `galileo_hal_core/config/hal_contract.yaml`, lu par les deux bringups
   (item 7 de l'audit). Préalable à la suppression : sans lui, le HAL du
   firmware perd ses paramètres.
-- **Le profil de mouvement a une seule source** (item 8, O1) : une section
-  `robot.drive.motion` de `robot.yaml`, compilée dans `robot_params.h` par
-  `gen_robot_params.py` comme les dimensions, et lue par l'éditeur à travers
-  `galileo_config`. `robot.yaml` porte déjà les plafonds de charge
-  (`gripper.carrying`) et les dimensions compilées dans la carte ; un YAML
-  propre au firmware serait un fichier de plus à lire pour l'éditeur. Le Pi n'en a pas d'autre copie : le HAL
-  la lit déjà sur la carte (ADR-049). Les profils d'accostage et de blocage
-  suivent le même chemin.
+- **Les profils de la carte ont une seule source** (item 8, O1) : les
+  sections `robot.motion` (loi de mouvement et blocage) et `robot.docking`
+  (accostage) de `robot.yaml`, compilées dans `robot_params.h` par
+  `gen_robot_params.py` comme les dimensions, et lues par l'éditeur à travers
+  `galileo_config`. Des sections à part plutôt que `robot.drive.motion` :
+  `drive` reste une table de dimensions. `robot.yaml` porte déjà les plafonds
+  de charge (`gripper.carrying`) et les dimensions compilées dans la carte ;
+  un YAML propre au firmware serait un fichier de plus à lire pour l'éditeur.
+  Le Pi n'en a pas d'autre copie : le HAL les lit sur la carte (ADR-049).
+- **`DriveCommand` disparaît de `galileo_interfaces`** : seul le watchdog de
+  `cmd_vel` le recevait ; la carte a son propre droit de rouler.
 - **Les références du firmware à la pile Python** (`motion.h`, `dock.h`,
   `envelope.h`, `test_motion.cpp`, `test_dock.cpp`) deviennent historiques :
   elles sont réécrites pour décrire la sémantique elle-même, sans renvoyer à un
@@ -2736,6 +2738,15 @@ l'éditeur (`load_motion`), échelle de distance attendue des acceptances
   l'erreur de rotation simulée du profil `stress` (`gyro_scale` de
   `sensors.yaml`, provisoire ; celle de `calibrated` reste alignée sur
   `rotation_fraction` d'`envelope.c`).
+
+**Vérification.** Dans l'image `galileo-ci` (OrbStack, arm64), après un build
+propre : 868 tests hors Gazebo verts, dont `test_contract_file.py` (contrat et
+`galileo_config` règlent tout, chaque valeur a un seul propriétaire) et le
+chargement des profils de `robot.yaml` ; toute la suite `galileo_sim_bringup`
+verte en un passage, 13 acceptances et lints, 16,6 min. Tests PC du firmware
+(200) verts sous ASan/UBSan, dont la cohérence des profils compilés. Non
+vérifié : la compilation croisée STM32, faute de chaîne `arm-none-eabi` sur la
+machine de développement.
 
 **Ce qu'on gagne.** Une seule loi de mouvement, celle qui sera réglée sur le
 robot ; chaque acceptance Gazebo exerce le firmware livré. Environ 2 500

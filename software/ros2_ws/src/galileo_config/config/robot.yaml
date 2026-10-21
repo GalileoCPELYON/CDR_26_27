@@ -24,6 +24,38 @@ robot:
     wheel_separation: 0.200
     wheel_diameter: 0.060
     encoder_ticks_per_rev: 8000
+  # Profil de mouvement de la carte moteurs (ADR-052, ADR-057) : compilé dans
+  # le firmware (robot_params.h), qui l'annonce au HAL (motors_profile,
+  # motors_stall) ; l'éditeur de stratégie en chronomètre les trajets.
+  # Valeurs provisoires, à mesurer sur la mécanique.
+  motion:
+    v_max: 0.4
+    w_max: 2.0
+    v_min: 0.03
+    w_min: 0.06
+    k_lin: 1.5
+    k_ang: 3.0
+    linear_accel_max: 0.8
+    angular_accel_max: 4.0
+    translation_heading_w_max: 0.5
+    dist_tolerance: 0.015
+    angle_tolerance: 0.02
+    # Un mouvement qui n'a pas progressé d'autant pendant la fenêtre est bloqué.
+    stall_window: 0.6
+    min_linear_progress: 0.005
+    min_angular_progress: 0.02
+  # Profil d'accostage du recalage mur, propre à la carte (ADR-018, ADR-053) :
+  # le robot pousse la distance qu'il CROIT le séparer du bord, plus
+  # contact_margin, et c'est précisément cette croyance qui a dérivé. Les
+  # erreurs admises ne jugent que la plausibilité d'un contact.
+  docking:
+    approach_speed: 0.12
+    contact_window: 0.4
+    contact_progress: 0.004
+    contact_margin: 0.20
+    max_approach: 0.50
+    max_contact_error: 0.18
+    max_heading_error: 0.15
   mass:
     base: 5.0
     drive_wheel: 0.2

@@ -34,8 +34,8 @@ reconstruirait à chaque fois.
   (`workflow_dispatch`), seulement si `software/`, `.devcontainer/` ou le
   workflow changent. Un commit de CAO ou de documentation ne lance rien.
 - **`Quality`** : image, `rosdep check`, build, tests hors Gazebo.
-- **`Gazebo acceptance (hal:=sim)`** et **`(hal:=firmware)`** : build, puis
-  toute la suite d'acceptance sur un chemin (ADR-054).
+- **`Gazebo acceptance`** : build, puis toute la suite d'acceptance, sur le
+  firmware de la carte moteurs dans Gazebo (ADR-054, ADR-057).
 - **Image** : `docker build` sur le cache du démon, avec l'UID du runner, pour
   que rien de ce que le conteneur écrit dans le workspace n'appartienne à
   root.
