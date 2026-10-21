@@ -656,8 +656,10 @@ paramètres du contrat) : le trancher en premier.
    précédent du catalogue CAN, ou vecteurs de test partagés) ; corriger la
    divergence de vitesse minimale ; réutiliser côté éditeur (O1).
 9. Helper de session lease/pose partagé par navigation et localisation (O5).
-10. Trancher le sort de la pile mouvement/odométrie de `SimBackend` —
-    **discussion ADR explicite requise** (O2, règle CLAUDE.md § 6).
+10. ~~Trancher le sort de la pile mouvement/odométrie de `SimBackend` —
+    **discussion ADR explicite requise** (O2, règle CLAUDE.md § 6)~~
+    (tranché : ADR-057, le firmware seule carte moteurs de la simulation ;
+    réalisation avec les items 7 et 8, en une PR).
 11. Découper `robot.launch.py` en sous-launches ; déplacer les lectures de
     configuration chez les propriétaires (O6).
 12. Éditeur : extraire `_publish_installed` avec gestion d'erreur et purge ;

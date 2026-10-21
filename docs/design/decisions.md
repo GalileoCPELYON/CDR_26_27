@@ -2659,3 +2659,123 @@ sur un dépôt privé, et le plafond est déjà atteint. Une VM éphémère rest
 par Proxmox après chaque job : elle perd le cache Docker et reconstruit
 l'image à chaque job. La construction multiplateforme `buildx` par job : un
 builder et trois copies de cache par job, ceux qui ont rempli le disque.
+
+## ADR-057 — Le firmware, seule carte moteurs de la simulation
+
+> **Adoptée (octobre 2026), à réaliser** : audit ROS 2, item 10 (O2, T1).
+> Révise ADR-008, ADR-013 et ADR-054 (fin du choix `hal:=`) ; ADR-019 et
+> ADR-028 ne valent plus que par le firmware (`sensors.yaml`, `envelope.c`) ;
+> conditionne les items 7 et 8 de l'audit. Jusqu'à sa réalisation, l'état du
+> projet reste celui d'ADR-054.
+
+**Contexte.** ADR-054 a mis le vrai `lib/core` dans Gazebo et gardé
+`hal:=sim` par défaut, le temps de montrer l'écart entre les deux chemins ;
+« la parité est l'étape suivante, la suppression celle d'après ». La parité
+est faite : toute la suite d'acceptance passe sur les deux chemins, en CI.
+Il reste deux implémentations de la carte moteurs :
+
+- **Python**, dans `galileo_hal_sim` : `controller.py` (loi de mouvement),
+  `estimator.py` et `odometry.py` (estimation qui dérive), `recalibration.py`
+  (accostage), `uncertainty.py` (enveloppe), `backend.py` (le `MotionBackend`)
+  et `watchdog_node.py` (garde du DiffDrive) : environ 1 400 lignes, et
+  1 100 de tests.
+- **C**, dans `lib/core` : `motion.c`, `dock.c` (portage de
+  `recalibration.py`), `envelope.c` (même modèle que `uncertainty.py`), l'EKF,
+  et leurs 197 tests PC, dont `test_motion.cpp` et `test_dock.cpp` portés des
+  tests Python.
+
+Le firmware est ce qui tournera sur le robot ; le chemin Python est ce que le
+défaut, l'éditeur et les réglages voient. Rien ne lie les deux :
+`motion_default_config()` recopie à la main le bloc `control` de
+`hal_sim.yaml`, et ils divergent déjà (plancher de vitesse de freinage du
+firmware, absent en Python : O1). Chaque changement de loi (ADR-052, ADR-053)
+s'est fait deux fois, en deux langages. La CI joue la suite deux fois, en
+série sur le runner : 20 min sous `hal:=sim`, 21 min sous `hal:=firmware`,
+plus 7 min de qualité (dernier run vert de `main`, 20 octobre 2026, avant
+le runner d'ADR-056, qui ne prend lui aussi qu'un job à la fois).
+`hal_sim.yaml` sert aussi hors de son paquet : timings du contrat pour
+`galileo_hal_can` (`_contract_parameters`, O3), profil de vitesse de
+l'éditeur (`load_motion`), échelle de distance attendue des acceptances
+(`hal_parameter`), plafonds du DiffDrive (`test_sim_assets`).
+
+**Décision.**
+- **Un seul chemin.** Dans le bringup simulation, la carte moteurs est
+  toujours le firmware hébergé par `galileo_sim_motors::MotorBoard`, sous
+  `galileo_hal_can`. L'argument `hal`, `GALILEO_SIM_HAL`, le DiffDrive du
+  URDF, le watchdog de `cmd_vel` et les doublons `test_<nom>_firmware`
+  disparaissent ; les étiquettes `hal_sim`/`hal_firmware` et la matrice `hal`
+  de la CI aussi.
+- **`galileo_hal_sim` ne garde que les cartes sans firmware** : actionneurs,
+  ventouses et ascenseur (`mechanisms.py`, `actuators_node.py`), tirette
+  (`start_cord_node.py`). La pile mouvement et estimation est supprimée,
+  tests compris. La règle d'ADR-054 s'applique telle quelle aux cartes G0B1 :
+  dès qu'elles ont leur firmware, il entre dans Gazebo et leur émulation
+  Python part à son tour.
+- **Les timings du contrat quittent `hal_sim.yaml`** pour
+  `galileo_hal_core/config/hal_contract.yaml`, lu par les deux bringups
+  (item 7 de l'audit). Préalable à la suppression : sans lui, le HAL du
+  firmware perd ses paramètres.
+- **Le profil de mouvement a une seule source** (item 8, O1) : une section
+  `robot.drive.motion` de `robot.yaml`, compilée dans `robot_params.h` par
+  `gen_robot_params.py` comme les dimensions, et lue par l'éditeur à travers
+  `galileo_config`. `robot.yaml` porte déjà les plafonds de charge
+  (`gripper.carrying`) et les dimensions compilées dans la carte ; un YAML
+  propre au firmware serait un fichier de plus à lire pour l'éditeur. Le Pi n'en a pas d'autre copie : le HAL
+  la lit déjà sur la carte (ADR-049). Les profils d'accostage et de blocage
+  suivent le même chemin.
+- **Les références du firmware à la pile Python** (`motion.h`, `dock.h`,
+  `envelope.h`, `test_motion.cpp`, `test_dock.cpp`) deviennent historiques :
+  elles sont réécrites pour décrire la sémantique elle-même, sans renvoyer à un
+  fichier supprimé.
+- **Une seule PR, dans cet ordre** : `hal_contract.yaml` ; source unique du
+  profil, éditeur compris ; bascule et suppression ensemble, documentation
+  comprise (`CLAUDE.md`, état, feuille de route). Jamais de chemin `hal:=sim`
+  laissé en place sans CI ni défaut : ce serait du code mort.
+- **Marges : aucun changement préventif.** Les tolérances de mission ne
+  bougent pas. Si une acceptance devient intermittente, on revoit d'abord
+  l'erreur de rotation simulée du profil `stress` (`gyro_scale` de
+  `sensors.yaml`, provisoire ; celle de `calibrated` reste alignée sur
+  `rotation_fraction` d'`envelope.c`).
+
+**Ce qu'on gagne.** Une seule loi de mouvement, celle qui sera réglée sur le
+robot ; chaque acceptance Gazebo exerce le firmware livré. Environ 2 500
+lignes de moins. Une seule suite Gazebo en CI, soit une vingtaine de minutes de
+moins par run. O1 disparaît avec le Python au lieu d'être épinglé.
+
+**Ce qu'on perd, et risques.**
+- **Des marges minces, désormais sans autre chemin.** ADR-054 relève que le
+  cap de fin de séquence de départ va de 0,010 à 0,031 rad pour une borne
+  `calibrated` de 0,03, et que la routine de waypoints recalée finit de 0,041
+  à 0,049 rad pour une tolérance de 0,05 sous le profil `stress`. Ce sont
+  aujourd'hui les acceptances les plus proches de l'intermittence ; elles ne
+  seront plus doublées par un chemin optimiste.
+- **Linux seulement** : le bus simulé est en namespace Unix abstrait
+  (ADR-054). Tout le travail Gazebo passe déjà par le Dev Container.
+- **Une loi en C** : régler ou instrumenter le mouvement demande de
+  recompiler `lib/core` (déjà fait par colcon) et de lire du C plutôt que du
+  Python. C'est le code qui tournera sur la carte, et il se débogue sur PC
+  (`motors_host`, ASan/UBSan).
+- **Plus de comparaison possible** entre un HAL simulé et le firmware. Elle a
+  servi (ADR-054 y a trouvé le cap d'après demi-tour et l'ascenseur) ; la
+  comparaison utile est maintenant celle avec le robot réel.
+
+**Alternatives écartées.**
+- *Garder les deux piles, épinglées par des vecteurs de test partagés*
+  (option ouverte par O2) : chaque changement reste fait deux fois, et les
+  vecteurs n'épinglent que ce qu'ils couvrent ; la divergence du plancher de
+  vitesse s'est installée malgré une loi écrite une fois en Python puis
+  portée. La CI garde ses deux suites.
+- *Garder `hal:=sim` en option, hors défaut et hors CI* : du code non testé
+  dans `main`, que la prochaine évolution de la loi rendra faux sans que rien
+  ne le dise.
+- *Garder la pile Python comme oracle des tests du firmware* : les tests ont
+  déjà été portés ; l'oracle ne vérifierait que lui-même.
+- *Attendre la carte sur banc pour basculer* : le firmware doit pouvoir casser
+  la simulation dès maintenant, c'est ce qui le rend sûr le jour du banc.
+- *Basculer le défaut sans supprimer* : deux vérités moteur pour toujours
+  (T1), avec la fausse toujours entretenue.
+- *Élargir d'avance les tolérances, ou réordonner les manœuvres pour que le
+  dernier contact suive le demi-tour* : du travail contre une intermittence
+  qui ne s'est pas montrée.
+- *Trois PR* : chacune verte seule, mais trois runs de CI pour un changement
+  qui n'a de sens qu'entier.
