@@ -34,6 +34,9 @@ reconstruirait à chaque fois.
   (`workflow_dispatch`), seulement si `software/`, `.devcontainer/` ou le
   workflow changent. Un commit de CAO ou de documentation ne lance rien.
 - **`Quality`** : image, `rosdep check`, build, tests hors Gazebo.
+- **`Firmware`** : image du firmware (`.devcontainer/firmware/`, sans ROS),
+  tests PC de la carte moteurs sous ASan/UBSan, compilation croisée du
+  binaire STM32, puis ce binaire sous Renode. Lancé avec l'UID du runner.
 - **`Gazebo acceptance`** : build, puis toute la suite d'acceptance, sur le
   firmware de la carte moteurs dans Gazebo (ADR-054, ADR-057).
 - **Image** : `docker build` sur le cache du démon, avec l'UID du runner, pour

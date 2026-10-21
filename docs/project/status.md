@@ -51,7 +51,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Lien ouvert, la console ne pilote plus. Les trames `0x7F0`/`0x7F1` ont
   disparu. Testé sur PC face à un faux Pi, sous ASan/UBSan, et sous Renode
   sur le binaire ARM (lien, déclaration, mouvement sous droit de rouler, arrêt
-  à son expiration).
+  à son expiration) ; tout cela en CI, compilation croisée comprise.
 - **Recalage sur le catalogue** (ADR-053) : `motion_dock` envoie la géométrie
   du contact ; la carte se tourne vers le bord, pousse avec son propre profil
   d'accostage (`robot.docking` de `robot.yaml`), juge le blocage (`dock.c`) et, s'il est
@@ -364,7 +364,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   au même endroit ; thème sombre imposé, indépendant du bureau. Pas encore de cycle de match ni de lancement sur le robot réel.
 - Dev Container Lyrical multiarchitecture, testé nativement en `arm64` sur
   les Mac Apple Silicon. CI sur un runner `amd64` auto-hébergé (ADR-056) :
-  qualité, puis acceptance headless ; elle archive
+  qualité, firmware (tests PC, compilation croisée, Renode), puis acceptance
+  headless ; elle archive
   l’ID de l’image et son inventaire de paquets. Ni l'`arm64` ni le Pi n'y sont
   testés.
 - Bringup paramétrable par namespace, frames préfixées et partition Gazebo

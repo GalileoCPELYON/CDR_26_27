@@ -1,4 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
+# Fetched archives get the extraction time, so that a new checksum rebuilds.
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
 
 # One project, two builds (see CMakePresets.json):
 #  - cross build (toolchain cmake/arm-none-eabi.cmake): the STM32G473 firmware;
