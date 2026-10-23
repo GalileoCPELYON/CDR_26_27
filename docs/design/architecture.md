@@ -284,8 +284,9 @@ est une fonction pure, séparée de l'affichage Qt.
 
 Simulation uniquement : les mains de l'opérateur. Le service privé
 `sim/place_robot` téléporte le robot à une pose tirée au hasard près du coin de
-sa couleur, dans l'enveloppe que déclare la séquence de départ, et refuse
-pendant un mouvement. Le launch tire la pose d'apparition avec la même
+sa couleur, dans l'enveloppe que déclare la séquence de départ, et remet dans
+la même requête Gazebo chaque pierre à la pose où le monde l'a posée ; il
+refuse pendant un mouvement, et tant que le robot peut tenir une pierre. Le launch tire la pose d'apparition avec la même
 fonction. Jamais installé sur le robot.
 
 ### `galileo_hal_contract_tests`

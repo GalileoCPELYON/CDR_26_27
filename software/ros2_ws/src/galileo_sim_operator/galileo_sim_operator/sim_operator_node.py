@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulation-only operator hands: teleport the robot near its start corner."""
+"""Simulation-only operator hands: reset the robot near its corner and the stones."""
 
 from __future__ import annotations
 
@@ -23,9 +23,11 @@ import threading
 from typing import Any, Dict
 
 from galileo_config.geometry import is_finite_pose, Pose
-from galileo_interfaces.msg import HalStatus
+from galileo_interfaces.msg import HalStatus, LoadState
 from galileo_interfaces.srv import SimPlaceRobot
-from galileo_sim_operator.placement import hand_placement, set_pose_request
+from galileo_sim_operator.placement import (
+    hand_placement, parse_stones, set_pose_vector_request,
+)
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.experimental import EventsExecutor
@@ -46,6 +48,9 @@ class SimOperator(Node):
         self.declare_parameter('world', 'table', read_only)
         self.declare_parameter('model', 'galileo', read_only)
         self.declare_parameter('seed', '', read_only)
+        # One 'name x y z roll pitch yaw' line per stone the world stood,
+        # empty when the table has none.
+        self.declare_parameter('stones', '', read_only)
         for name in ('envelope.position_bound', 'envelope.heading_bound'):
             self.declare_parameter(name, 0.0, read_only)
         for side in SIDES.values():
@@ -70,24 +75,30 @@ class SimOperator(Node):
             if not is_finite_pose(pose):
                 raise ValueError(f'{side} corner placement must be finite')
             self._nominal[constant] = pose
+        self._stones = parse_stones(str(self.get_parameter('stones').value))
         self._draw = random.Random(str(self.get_parameter('seed').value) or None)
         self._lock = threading.Lock()
         self._status: Any = None
-        self.create_subscription(
-            HalStatus, 'hal/status', self._on_status,
-            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
-                       durability=DurabilityPolicy.TRANSIENT_LOCAL),
-        )
+        self._load: Any = None
+        state_qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                               durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(HalStatus, 'hal/status', self._on_status, state_qos)
+        self.create_subscription(LoadState, 'robot/load', self._on_load, state_qos)
         self.create_service(SimPlaceRobot, 'sim/place_robot', self._on_place)
 
     def _on_status(self, message: HalStatus) -> None:
         with self._lock:
             self._status = message
 
+    def _on_load(self, message: LoadState) -> None:
+        with self._lock:
+            self._load = message
+
     def _on_place(self, request: Any, response: Any) -> Any:
         response.success = False
         with self._lock:
             status = self._status
+            load = self._load
         if int(request.side) not in self._nominal:
             response.detail = 'unknown side'
             return response
@@ -96,6 +107,11 @@ class SimOperator(Node):
         if status is None or status.motion_active or status.lease_id:
             response.detail = 'the robot is moving or owned by a manoeuvre'
             return response
+        # A held stone is welded to the plate: standing it back on the table
+        # would tear it from the suction joint. The operator releases first.
+        if self._stones and (load is None or load.state != LoadState.EMPTY):
+            response.detail = 'the robot may hold a stone: release the pumps first'
+            return response
         pose = hand_placement(
             self._nominal[int(request.side)],
             self._position_bound, self._heading_bound, self._draw,
@@ -103,10 +119,10 @@ class SimOperator(Node):
         try:
             completed = subprocess.run(
                 [
-                    'gz', 'service', '-s', f'/world/{self._world}/set_pose',
-                    '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
+                    'gz', 'service', '-s', f'/world/{self._world}/set_pose_vector',
+                    '--reqtype', 'gz.msgs.Pose_V', '--reptype', 'gz.msgs.Boolean',
                     '--timeout', str(int(TELEPORT_TIMEOUT * 1000)),
-                    '--req', set_pose_request(self._model, pose),
+                    '--req', set_pose_vector_request(self._model, pose, self._stones),
                 ],
                 capture_output=True, text=True, timeout=TELEPORT_TIMEOUT + 1.0,
                 check=False,
@@ -121,7 +137,10 @@ class SimOperator(Node):
             ).strip()
             return response
         response.success = True
-        response.detail = f'robot placed near the {SIDES[int(request.side)]} corner'
+        response.detail = f'robot placed near the {SIDES[int(request.side)]} corner' + (
+            f', {len(self._stones)} stones back at their initial places'
+            if self._stones else ''
+        )
         response.pose.x, response.pose.y, response.pose.theta = pose.x, pose.y, pose.theta
         self.get_logger().info(
             f'Robot placed at x={pose.x:.3f} y={pose.y:.3f} theta={pose.theta:.3f}'
@@ -133,8 +152,8 @@ def main() -> None:
     """Serve the simulated operator's hands."""
     rclpy.init()
     node = SimOperator()
-    # A teleport blocks this single thread for at most its timeout; the only
-    # other callback keeps the latest HAL status, which nothing reads meanwhile.
+    # A teleport blocks this single thread for at most its timeout; the other
+    # callbacks keep the latest HAL status and load, which nothing reads meanwhile.
     executor = EventsExecutor()
     executor.add_node(node)
     try:

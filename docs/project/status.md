@@ -114,7 +114,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   réduction d'incertitude n'est revendiquée, sauf à la fin d'une séquence de
   départ réussie. Voir ADR-022 et ADR-028.
 - **Localisation cohérente** : pose table, correction, session, révision, date
-  source et enveloppes d'erreur dans `localization/state`. Les doublons ne
+  source et enveloppes d'erreur dans `localization/state`, publiée avec `odom`
+  et la TF à 25 Hz (`publication.period`, ADR-058). Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
 - **Navigation** : ligne droite exécutée en un seul `GoToPose` sous une lease,
   sans arrêt artificiel entre segments, tant qu'elle reste à l'écart des
@@ -354,7 +355,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   (`hmi:=true`) : état du HAL et pose, choix de la couleur, séquence de départ
   depuis le coin ou relance, étape en cours, échec traduit en consigne, arrêt
   logiciel et réarmement, réinitialisation. En simulation, changer d'équipe ou
-  réinitialiser repose le robot près du bon coin (`sim/place_robot`). Vue de
+  réinitialiser repose le robot près du bon coin et les pierres à leur place
+  initiale (`sim/place_robot`). Vue de
   dessus de la pose **estimée** (empreinte, cap, enveloppe d'erreur), dessinée
   sur l'image de la table que seul le bringup simulation fournit ; elle
   remplace le client Gazebo pour le travail courant sur machine sans GPU. Logique

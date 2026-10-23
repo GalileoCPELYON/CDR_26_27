@@ -14,7 +14,7 @@
 
 """Simulated actuator board: MoveActuator of galileo_hal_core, and its outputs."""
 
-from typing import List, Mapping
+from typing import Dict, List, Mapping, Tuple
 
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuator_node import ActuatorNode
@@ -28,6 +28,20 @@ from std_msgs.msg import Float64
 
 # The board's outputs, at the control rate of galileo_hal_core.
 OUTPUT_PERIOD = 0.02
+
+
+class Outputs:
+    """Which outputs Gazebo still has to hear: each message costs every subscriber."""
+
+    def __init__(self) -> None:
+        self._sent: Dict[str, Tuple[float, int]] = {}
+
+    def due(self, name: str, value: float, subscribers: int) -> bool:
+        """Return whether ``value`` goes out: it changed, or a new subscriber may lack it."""
+        if self._sent.get(name) == (value, subscribers):
+            return False
+        self._sent[name] = (value, subscribers)
+        return True
 
 
 def drive_outputs(node: Node, board: SimulatedMechanisms) -> None:
@@ -46,9 +60,15 @@ def drive_outputs(node: Node, board: SimulatedMechanisms) -> None:
         for name in board.values
     }
 
+    outputs = Outputs()
+
     def publish() -> None:
         for name, publisher in publishers.items():
-            publisher.publish(Float64(data=board.values[name]))
+            value = board.values[name]
+            # Gazebo holds the last command; a volatile subscriber that
+            # matched since gets it again.
+            if outputs.due(name, value, publisher.get_subscription_count()):
+                publisher.publish(Float64(data=value))
 
     node.create_timer(OUTPUT_PERIOD, publish, clock=Clock(clock_type=ClockType.STEADY_TIME))
 

@@ -12,6 +12,12 @@
       # Action feedback is observability, not part of the 50 Hz control path.
       # Keep it slow enough that reliable DDS clients cannot back-pressure safety.
       feedback_period: 0.25
+    # Pose publique (/odom, TF, localization/state) : une estimation de la
+    # carte sur deux (catalogue : 50 Hz). Chaque message coûte à chacun de ses
+    # abonnés ; 25 Hz laisse 40 ms d'âge, loin des fraîcheurs exigées
+    # (odom_stale_timeout, perception odom.max_age, navigation pose_timeout).
+    publication:
+      period: 0.04
     safety:
       odom_stale_timeout: 0.25
     timeout:

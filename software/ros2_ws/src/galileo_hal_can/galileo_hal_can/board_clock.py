@@ -18,17 +18,21 @@ The motor board's millisecond clock, read on the Pi.
 The board never learns the Pi's time (ADR-048): it stamps its measurements
 with its own 1 kHz tick, 16 bits in the estimate frames, 32 bits in its
 heartbeat. Here the 16-bit stamps are unwrapped against the heartbeat, and a
-board instant becomes ROS time through the smallest transit delay seen so far.
+board instant becomes ROS time through the smallest transit delay seen over
+the last WINDOW seconds.
 """
 
 from __future__ import annotations
 
-from typing import Optional
+from collections import deque
+from typing import Deque, Optional, Tuple
 
 WRAP = 1 << 16
-# How fast the offset may grow when the board clock runs slower than the Pi's:
-# two crystals differ by tens of ppm, this follows them with margin.
-DRIFT = 2e-4
+# How long the fastest transit is remembered, in seconds of the Pi's monotonic
+# clock. Over a robot's bus it holds a hundred frames, so one late frame never
+# moves the stamps; and a simulated ROS clock that lagged behind the board
+# (ADR-054) no longer keeps every stamp that much in the past for good.
+WINDOW = 2.0
 
 
 class BoardClock:
@@ -37,9 +41,9 @@ class BoardClock:
     def __init__(self) -> None:
         self._uptime: Optional[int] = None
         self._uptime_at = 0.0
-        # ROS seconds minus board seconds, at the fastest transit observed.
-        self._offset: Optional[float] = None
-        self._offset_at = 0.0
+        # (monotonic, ROS seconds minus board seconds) of the frames still in
+        # the window, candidates increasing: the first is the fastest transit.
+        self._candidates: Deque[Tuple[float, float]] = deque()
 
     @property
     def uptime(self) -> Optional[int]:
@@ -64,19 +68,19 @@ class BoardClock:
         """Learn from a frame stamped ``board_ms`` received at ``ros_now``."""
         if ros_now <= 0.0:
             # Simulated time before the first /clock (ADR-054): a zero is no
-            # reception time, and the lowest offset would be kept for ever.
+            # reception time, and would date every stamp from the epoch.
             return
         candidate = ros_now - board_ms * 1e-3
-        if self._offset is None:
-            self._offset = candidate
-        else:
-            # The lowest transit wins at once; a slower board clock is followed
-            # at most at DRIFT, so one late frame never moves the stamps.
-            self._offset = min(candidate, self._offset + DRIFT * (monotonic - self._offset_at))
-        self._offset_at = monotonic
+        # The lowest transit wins at once, and the current frame is always in
+        # the window: a stamp is never after the reception of its frame.
+        while self._candidates and self._candidates[-1][1] >= candidate:
+            self._candidates.pop()
+        self._candidates.append((monotonic, candidate))
+        while self._candidates[0][0] < monotonic - WINDOW:
+            self._candidates.popleft()
 
     def to_ros(self, board_ms: int) -> Optional[float]:
         """Return the ROS time of a board instant, or None before any observation."""
-        if self._offset is None:
+        if not self._candidates:
             return None
-        return board_ms * 1e-3 + self._offset
+        return board_ms * 1e-3 + self._candidates[0][1]
