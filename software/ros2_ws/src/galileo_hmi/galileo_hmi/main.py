@@ -27,7 +27,7 @@ from galileo_hmi.screen_model import present
 from python_qt_binding.QtCore import QTimer
 from python_qt_binding.QtWidgets import QApplication
 import rclpy
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.experimental import EventsExecutor
 
 
 # The display polls a snapshot rather than receiving ROS callbacks: Qt widgets
@@ -39,7 +39,9 @@ def main() -> None:
     """Run the screen until its window closes or ROS shuts down."""
     rclpy.init()
     node = OperatorNode()
-    executor = MultiThreadedExecutor(num_threads=2)
+    # Every call here completes in a callback, never blocks one: one thread,
+    # woken by events rather than rebuilding its wait set, is enough.
+    executor = EventsExecutor()
     executor.add_node(node)
     spinner = threading.Thread(target=executor.spin, daemon=True)
     spinner.start()

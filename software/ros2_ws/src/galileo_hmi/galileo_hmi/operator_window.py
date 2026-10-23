@@ -77,6 +77,10 @@ def _button(text: str, object_name: str = '') -> QPushButton:
 
 
 def _set_flag(widget: QWidget, name: str, value: object) -> None:
+    # A polish pass restyles the widget and its children even for the value
+    # it already has: the screen renders ten times a second.
+    if widget.property(name) == value:
+        return
     widget.setProperty(name, value)
     theme.restyle(widget)
 
@@ -628,14 +632,20 @@ class OperatorWindow(QWidget):
         )
         self.status.setText(text)
         self.status.setToolTip(view.status)
-        self.status.setStyleSheet(
+        # A style sheet or a polish pass restyles the widget even when nothing
+        # changed, ten times a second for nothing.
+        style = (
             f'color: {colour.name()}; background: rgba({colour.red()}, {colour.green()}, '
-            f'{colour.blue()}, 38);',
+            f'{colour.blue()}, 38);'
         )
+        if self.status.styleSheet() != style:
+            self.status.setStyleSheet(style)
         self._estop_active = view.estop_active
-        self.stop.setObjectName('rearm' if view.estop_active else 'stop')
-        self.stop.setText('Réarmer\nl’arrêt' if view.estop_active else 'ARRÊT')
-        theme.restyle(self.stop)
+        name = 'rearm' if view.estop_active else 'stop'
+        if self.stop.objectName() != name:
+            self.stop.setObjectName(name)
+            self.stop.setText('Réarmer\nl’arrêt' if view.estop_active else 'ARRÊT')
+            theme.restyle(self.stop)
 
     def _render_colour(self, view: ScreenView) -> None:
         if view.side is not None:
