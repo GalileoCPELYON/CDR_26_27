@@ -2426,7 +2426,12 @@ où le firmware n'entre jamais.
   honnête et non un mouvement faux. Avant le premier `/clock`, l'heure ROS
   vaut zéro : `BoardClock` n'en apprend plus rien, sans quoi le décalage le
   plus faible, faux, était gardé pour toujours et l'estimation n'était jamais
-  fraîche. `real_time_factor` (monde et bringup, 1 par défaut) permet de le
+  fraîche. Pour la même raison, le décalage est le plus petit transit des
+  **2 dernières secondes** (`WINDOW`), et non plus le minimum de tout l'historique :
+  un `/clock` reçu en retard par le HAL ne vieillit plus toutes les estimations
+  suivantes de ce retard (HAL `DEGRADED` « odometry is stale or invalid »,
+  navigation jamais prête), et sur le robot une trame lente ne bouge toujours
+  rien tant qu'une rapide reste dans la fenêtre. `real_time_factor` (monde et bringup, 1 par défaut) permet de le
   vérifier.
 - **Le bus robot simulé est un bus de datagrammes, en espace utilisateur.**
   Deux sockets Unix du namespace abstrait nommées d'après le bus,
