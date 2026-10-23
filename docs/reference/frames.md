@@ -60,7 +60,9 @@ The gripper plate is the `lift` link, on the prismatic `lift_joint` from
 `base_link` (ADR-044). No public `joint_states` is published yet, so
 `robot_state_publisher` does not broadcast it. In simulation, the actuator
 board publishes each mechanism on `/sim/actuators/<name>`, bridged to Gazebo,
-where the lift joint and the suction rows follow it.
+where the lift joint and the suction rows follow it. A value is sent when it
+changes and again when a subscriber appears; Gazebo holds the last one
+(ADR-058).
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, `/sim/cmd_vel` and
 `/sim/actuators/<name>` interfaces are below the HAL boundary. Higher packages consume public HAL
