@@ -75,7 +75,7 @@ PARAMETERS = {
     'carrying.linear_acceleration': 0.4, 'carrying.angular_acceleration': 2.0,
     'start_pose.x': START.x, 'start_pose.y': START.y, 'start_pose.theta': START.theta,
     'start_pose.position_bound': 0.01, 'start_pose.heading_bound': 0.01,
-    'control.period': PERIOD, 'control.feedback_period': 0.1,
+    'control.period': PERIOD, 'control.feedback_period': 0.1, 'publication.period': PERIOD,
     'safety.odom_stale_timeout': 0.25, 'command_timeout': 0.15,
     'timeout.rotate': 5.0, 'timeout.translate': 10.0,
     'timeout.go_to_pose': 10.0, 'timeout.recalibrate': 10.0,

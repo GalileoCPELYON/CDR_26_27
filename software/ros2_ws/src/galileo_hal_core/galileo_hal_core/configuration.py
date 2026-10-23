@@ -38,7 +38,8 @@ FLOAT_PARAMETERS = (
     'field.length_x', 'field.width_y', 'robot.bumper_offset',
     'start_pose.x', 'start_pose.y', 'start_pose.theta',
     'start_pose.position_bound', 'start_pose.heading_bound',
-    'control.period', 'control.feedback_period', 'safety.odom_stale_timeout',
+    'control.period', 'control.feedback_period', 'publication.period',
+    'safety.odom_stale_timeout',
     'command_timeout', 'timeout.rotate', 'timeout.translate',
     'timeout.go_to_pose', 'timeout.recalibrate',
 )
@@ -70,9 +71,11 @@ class HalConfiguration:
     # robot there can vouch for it (ADR-029).
     start_position_bound: float
     start_heading_bound: float
-    # Supervision period of an active motion and of the public pose.
+    # Supervision period of an active motion.
     control_period: float
     feedback_period: float
+    # Period of the public pose: /odom, TF and localization/state.
+    publication_period: float
     odom_stale_timeout: float
     command_timeout: float
     rotate_timeout: float
@@ -144,6 +147,7 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         start_heading_bound=float(value('start_pose.heading_bound')),
         control_period=float(value('control.period')),
         feedback_period=float(value('control.feedback_period')),
+        publication_period=float(value('publication.period')),
         odom_stale_timeout=float(value('safety.odom_stale_timeout')),
         command_timeout=float(value('command_timeout')),
         rotate_timeout=float(value('timeout.rotate')),
@@ -173,6 +177,7 @@ def validate_configuration(config: HalConfiguration) -> None:
         'start_pose.heading_bound': config.start_heading_bound,
         'control.period': config.control_period,
         'control.feedback_period': config.feedback_period,
+        'publication.period': config.publication_period,
         'safety.odom_stale_timeout': config.odom_stale_timeout,
         'command_timeout': config.command_timeout,
         'timeout.rotate': config.rotate_timeout,
@@ -186,6 +191,8 @@ def validate_configuration(config: HalConfiguration) -> None:
         raise ValueError(f"parameters must be positive: {', '.join(invalid)}")
     if config.control_period >= config.command_timeout:
         raise ValueError('control.period must be shorter than command_timeout')
+    if config.publication_period >= config.odom_stale_timeout:
+        raise ValueError('publication.period must be shorter than safety.odom_stale_timeout')
     if 2.0 * config.loaded_footprint.radius >= min(config.field_length, config.field_width):
         raise ValueError('robot footprint does not fit inside the field')
     if not config.loaded_footprint.contains(config.empty_footprint):

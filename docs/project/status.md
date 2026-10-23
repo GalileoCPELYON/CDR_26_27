@@ -114,7 +114,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   réduction d'incertitude n'est revendiquée, sauf à la fin d'une séquence de
   départ réussie. Voir ADR-022 et ADR-028.
 - **Localisation cohérente** : pose table, correction, session, révision, date
-  source et enveloppes d'erreur dans `localization/state`. Les doublons ne
+  source et enveloppes d'erreur dans `localization/state`, publiée avec `odom`
+  et la TF à 25 Hz (`publication.period`, ADR-058). Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
 - **Navigation** : ligne droite exécutée en un seul `GoToPose` sous une lease,
   sans arrêt artificiel entre segments, tant qu'elle reste à l'écart des

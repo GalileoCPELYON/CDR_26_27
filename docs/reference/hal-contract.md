@@ -227,6 +227,13 @@ transient-local, profondeur 1. Les données d'odométrie publiques sont reliable
 la source simulation est best-effort. Une donnée latched n'est pas nécessairement
 fraîche. Les consommateurs contrôlent **la date source et l'âge de réception**.
 
+`odom`, la TF et `localization/state` partent ensemble, à `publication.period`
+(`hal_contract.yaml`, 25 Hz : une estimation de la carte sur deux), distincte
+de `control.period` qui cadence les mouvements (ADR-058). Elle reste plus
+courte que `safety.odom_stale_timeout`, vérifié au chargement. Une correction
+part à l'échéance suivante, et l'action ne répond qu'une fois sa correction
+publiée.
+
 Le HAL ignore les doublons et les mesures réordonnées avant de rafraîchir son
 watchdog ou d'intégrer un incrément. Une quaternion invalide est refusée. Un
 retour d'horloge source de plus de 0,5 s verrouille un défaut de session ; le

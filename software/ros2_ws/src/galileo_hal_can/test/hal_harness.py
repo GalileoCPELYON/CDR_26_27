@@ -50,7 +50,7 @@ PARAMETERS = {
     'carrying.linear_acceleration': 0.4, 'carrying.angular_acceleration': 2.0,
     'start_pose.x': START[0], 'start_pose.y': START[1], 'start_pose.theta': START[2],
     'start_pose.position_bound': 0.01, 'start_pose.heading_bound': 0.01,
-    'control.period': 0.02, 'control.feedback_period': 0.1,
+    'control.period': 0.02, 'control.feedback_period': 0.1, 'publication.period': 0.04,
     # Wider than the robot's: the HAL, the fake board and its bus share one
     # process on a loaded CI machine, and a late grant would stop the board as
     # it must. Expiry itself is tested against the board, in test_board.py.

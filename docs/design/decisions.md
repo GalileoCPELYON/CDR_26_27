@@ -2806,3 +2806,73 @@ moins par run. O1 disparaît avec le Python au lieu d'être épinglé.
   qui ne s'est pas montrée.
 - *Trois PR* : chacune verte seule, mais trois runs de CI pour un changement
   qui n'a de sens qu'entier.
+
+## ADR-058 — Chaque message coûte à chacun de ses abonnés : pose publique à 25 Hz
+
+> **Adoptée et réalisée (octobre 2026).** Précise ADR-024 (le timer de la pose
+> publique) ; ne touche ni au catalogue CAN ni à la boucle de la carte.
+
+**Contexte.** Le robot tournera sur un Raspberry Pi 5, sans Gazebo. Mesuré
+dans une VM de développement (8 vCPU, Cyclone DDS loopback d'ADR-016, robot
+à l'arrêt), le CPU d'un nœud Python de la pile ne vient presque pas de son
+code : compteurs posés sur chaque timer et chaque abonnement, les callbacks de
+`hal_can` ne prennent que 6,7 % sur les 17,9 % de son thread principal, ceux
+de la navigation 0,8 % sur 5,1 %. Sur banc isolé, recevoir un message coûte
+~350 µs au thread de l'executor, callback vide compris (`raw=True` : ~250 µs),
+et en publier un ~400 µs vers un abonné, ~700 µs vers cinq : Cyclone sans
+multicast envoie l'échantillon à chacun. Construire les messages, lui, ne
+coûte que 10 à 40 µs. Le plus gros flux de la Pi est la pose publique :
+`localization/state` vers cinq nœuds (match, perception, navigation, séquence
+de départ, écran) qui n'en gardent tous que le dernier, plus `odom` et la TF,
+le tout à 50 Hz, au rythme de `control.period`. En simulation, `sim_actuators`
+renvoyait aussi ses quatre sorties à Gazebo 50 fois par seconde, inchangées.
+
+**Décision.**
+- **`publication.period`** (`hal_contract.yaml`, 0,04 s) cadence seule `odom`,
+  la TF et `localization/state` ; `control.period` (0,02 s) garde le pas des
+  mouvements et du droit de rouler. La carte continue d'estimer à 50 Hz : le
+  HAL en publie une estimation sur deux, sans doublon (ADR-024 inchangé). Elle
+  doit rester plus courte que `safety.odom_stale_timeout`, refusé au
+  chargement sinon. Les fraîcheurs des abonnés ne bougent pas : 40 ms d'âge
+  au plus, contre 250 ms (perception `odom.max_age`, HAL) et 500 ms
+  (navigation, séquence de départ). Le `reaction_time` de la perception
+  compte toujours une période HAL : 20 ms de plus dans ses 0,30 s.
+- **Simulation** : `sim_actuators` publie une sortie quand elle change, et à
+  nouveau quand un abonné apparaît (un pont volatile démarré après le premier
+  envoi ne l'aurait jamais reçue) ; Gazebo garde la dernière commande.
+
+**Mesure.** Même VM, robot à l'arrêt, CPU par thread sur 30 s : `hal_can`
+25,9 → 22,6 %, perception 12,6 → 10,9 %, match, navigation et séquence de
+départ −0,6 à −0,8 point chacun, `sim_actuators` 16,8 → 15,1 %, pont des
+mécanismes 15,5 → 6,7 %. Environ 8 % d'un cœur pour la pile du Pi, 17 % avec
+la simulation. Ce qui reste par nœud en simulation est surtout `/clock`
+(50 Hz vers 16 processus), absent du robot. À refaire sur le Pi 5.
+
+**Ce qu'on perd.** Une pose publique jusqu'à 20 ms plus vieille, pour la
+perception (décision d'arrêt sur odométrie), l'écran et la navigation ; une
+correction publiée jusqu'à 20 ms plus tard, donc une action de recalage qui
+répond d'autant plus tard.
+
+**Alternatives écartées.**
+- *Abonnements `raw=True`, désérialisés à la lecture* : ~30 % de gain par
+  message, dans chaque nœud, pour un coût dominé par le réveil de l'executor.
+- *Un topic décimé pour l'écran ou le match* : un second topic de pose, donc
+  deux autorités sur la même grandeur.
+- *S'abonner seulement pendant une manœuvre* : chaque création d'abonnement
+  repasse par la découverte, au moment où la fraîcheur compte.
+- *Fusionner les ponts Gazebo en un seul processus* : un participant DDS de
+  moins par pont, mais un pont qui tombe en `SIGSEGV` à l'arrêt emporterait
+  l'horloge (architecture §10).
+- *Un profil Fast DDS à grands tampons de socket* : corrige les pertes de
+  découverte d'une installation native en Fast DDS, mais introduit une seconde
+  configuration DDS ; la voie retenue est celle d'ADR-016 (README).
+
+**Vérification.** Dans la VM de développement, sous Cyclone DDS et hors
+Dev Container : `galileo_hal_core` (66, dont le refus d'une
+`publication.period` qui atteint `odom_stale_timeout` et le contrôle que
+`hal_contract.yaml` et `galileo_config` règlent tout), `galileo_hal_can` (56,
+7 sautés sans `vcan`), `galileo_hal_sim` (14, dont l'envoi au changement et à
+un nouvel abonné), contrat partagé, perception, navigation, séquence de départ,
+match et écran verts. Acceptances Gazebo vertes : `test_sim_contract`,
+`test_actuators`, `test_start_calibration` (deux couleurs), `test_perception`.
+Non rejouées ici : le reste de la suite `galileo_sim_bringup`, et la CI.

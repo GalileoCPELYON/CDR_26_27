@@ -162,7 +162,7 @@ class HalNode(Node):
         self._stop()
         self._publish_estop_state()
         self.create_timer(
-            self._config.control_period,
+            self._config.publication_period,
             self._publish_latest_public_pose,
             clock=self._steady_clock,
         )
