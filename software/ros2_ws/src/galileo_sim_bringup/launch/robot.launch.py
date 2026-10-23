@@ -131,10 +131,16 @@ def _remove_temporary_world(
     return []
 
 
-def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> None:
-    """Stand every stone of game_map at its initial place in the world document."""
+def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> str:
+    """
+    Stand every stone of game_map at its initial place in the world document.
+
+    Return one ``name x y z roll pitch yaw`` line per stone: the very pose the
+    world stood it at, which the operator's hands restore on a reset.
+    """
     template = os.path.join(simulation_share, 'worlds', 'stone.sdf')
     (table,) = world.getElementsByTagName('world')
+    placements = []
     for stone in config.field.game_map.initial_objects:
         model = xacro.process_file(template, mappings={
             'name': stone.name, 'x': str(stone.pose.x), 'y': str(stone.pose.y),
@@ -143,6 +149,11 @@ def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> None:
             'level': str(stone.level),
         }).getElementsByTagName('model')[0]
         table.appendChild(world.importNode(model, True))
+        pose = next(
+            child for child in model.childNodes if getattr(child, 'tagName', '') == 'pose'
+        )
+        placements.append(f'{stone.name} {pose.firstChild.data.strip()}')
+    return '\n'.join(placements)
 
 
 def _placement_envelope() -> tuple[float, float]:
@@ -262,8 +273,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'real_time_factor': str(real_time_factor),
         },
     )
+    stone_placements = ''
     if stones_value == 'true':
-        _add_initial_stones(world_document, config, simulation_share)
+        stone_placements = _add_initial_stones(world_document, config, simulation_share)
     # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
     # serves the contract over its bus (ADR-054, ADR-057). Unique to this
     # launch: a simulator still shutting down keeps its name.
@@ -708,6 +720,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[{
             'model': model_name,
             'seed': seed,
+            'stones': stone_placements,
             'envelope.position_bound': position_bound,
             'envelope.heading_bound': heading_bound,
             **{f'{side}.placement.{axis}': getattr(

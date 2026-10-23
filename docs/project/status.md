@@ -354,7 +354,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   (`hmi:=true`) : état du HAL et pose, choix de la couleur, séquence de départ
   depuis le coin ou relance, étape en cours, échec traduit en consigne, arrêt
   logiciel et réarmement, réinitialisation. En simulation, changer d'équipe ou
-  réinitialiser repose le robot près du bon coin (`sim/place_robot`). Vue de
+  réinitialiser repose le robot près du bon coin et les pierres à leur place
+  initiale (`sim/place_robot`). Vue de
   dessus de la pose **estimée** (empreinte, cap, enveloppe d'erreur), dessinée
   sur l'image de la table que seul le bringup simulation fournit ; elle
   remplace le client Gazebo pour le travail courant sur machine sans GPU. Logique

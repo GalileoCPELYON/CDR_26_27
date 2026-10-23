@@ -701,7 +701,7 @@ le PC contre la simulation, et en plein écran sur le Pi.
 - **Réinitialiser** : annule la séquence en cours, attend son arrêt et remet
   l'écran au départ. Il ne réarme jamais l'arrêt logiciel.
 - **En simulation seulement**, changer d'équipe ou réinitialiser repose aussi le
-  robot près du coin de la couleur, via le service privé `sim/place_robot` de
+  robot près du coin de la couleur et les pierres à leur place initiale, via le service privé `sim/place_robot` de
   `galileo_sim_operator` : les mains de l'opérateur dans Gazebo. Sur le robot
   réel, ce service n'existe pas et l'opérateur déplace le robot lui-même ;
   l'écran ne connaît pas Gazebo, il appelle le service seulement s'il répond.

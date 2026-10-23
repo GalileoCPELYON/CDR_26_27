@@ -16,9 +16,10 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import math
 import random
+from typing import Sequence, Tuple
 
 from galileo_config.geometry import normalize_angle, Pose
 
@@ -37,13 +38,69 @@ def hand_placement(
     )
 
 
-def set_pose_request(model: str, pose: Pose) -> str:
-    """Return the gz.msgs.Pose text request that teleports ``model`` to ``pose``."""
+@dataclass(frozen=True)
+class StonePlacement:
+    """Where the world document first stood one stone: its SDF ``<pose>``."""
+
+    name: str
+    x: float
+    y: float
+    z: float
+    roll: float
+    pitch: float
+    yaw: float
+
+
+def parse_stones(text: str) -> Tuple[StonePlacement, ...]:
+    """Read one ``name x y z roll pitch yaw`` stone placement per line."""
+    stones = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        name, *values = line.split()
+        if len(values) != 6:
+            raise ValueError(f'stone placement needs a name and six numbers: {line!r}')
+        numbers = [float(value) for value in values]
+        if not all(math.isfinite(number) for number in numbers):
+            raise ValueError(f'stone placement must be finite: {line!r}')
+        stones.append(StonePlacement(name, *numbers))
+    if len({stone.name for stone in stones}) != len(stones):
+        raise ValueError('stone names must be unique')
+    return tuple(stones)
+
+
+def _pose_fields(
+    name: str, position: Tuple[float, float, float], rpy: Tuple[float, float, float],
+) -> str:
     # Every quaternion component is written out: an omitted one defaults to
     # zero in protobuf, and an all-zero quaternion is not a rotation.
+    cr, sr = math.cos(rpy[0] / 2.0), math.sin(rpy[0] / 2.0)
+    cp, sp = math.cos(rpy[1] / 2.0), math.sin(rpy[1] / 2.0)
+    cy, sy = math.cos(rpy[2] / 2.0), math.sin(rpy[2] / 2.0)
     return (
-        f'name: "{model}" '
-        f'position: {{x: {pose.x:.6f} y: {pose.y:.6f} z: 0.0}} '
-        f'orientation: {{x: 0.0 y: 0.0 z: {math.sin(pose.theta / 2.0):.9f} '
-        f'w: {math.cos(pose.theta / 2.0):.9f}}}'
+        f'name: "{name}" '
+        f'position: {{x: {position[0]:.6f} y: {position[1]:.6f} z: {position[2]:.6f}}} '
+        f'orientation: {{x: {sr * cp * cy - cr * sp * sy:.9f} '
+        f'y: {cr * sp * cy + sr * cp * sy:.9f} '
+        f'z: {cr * cp * sy - sr * sp * cy:.9f} '
+        f'w: {cr * cp * cy + sr * sp * sy:.9f}}}'
     )
+
+
+def set_pose_request(model: str, pose: Pose) -> str:
+    """Return the gz.msgs.Pose text request that teleports ``model`` to ``pose``."""
+    return _pose_fields(model, (pose.x, pose.y, 0.0), (0.0, 0.0, pose.theta))
+
+
+def set_pose_vector_request(
+    model: str, pose: Pose, stones: Sequence[StonePlacement],
+) -> str:
+    """Return the gz.msgs.Pose_V text request that resets the table in one step."""
+    # One request, so one simulation step: the stones stand back at their
+    # initial places in the very step the robot lands in its corner.
+    entries = [set_pose_request(model, pose)] + [
+        _pose_fields(stone.name, (stone.x, stone.y, stone.z),
+                     (stone.roll, stone.pitch, stone.yaw))
+        for stone in stones
+    ]
+    return ' '.join(f'pose: {{{entry}}}' for entry in entries)
