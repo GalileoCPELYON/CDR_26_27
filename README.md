@@ -35,6 +35,15 @@ n’est pas visible depuis une autre machine, sauf à relancer avec
 Les paquets apt restent évolutifs ; la CI archive l’ID de l’image effectivement
 testée et l’inventaire des paquets. Ce n’est pas une reconstruction bit à bit.
 
+Hors conteneur (ROS installé sur la machine), reproduire ce choix avant de
+lancer quoi que ce soit : `ros-lyrical-rmw-cyclonedds-cpp` installé,
+`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` et
+`CYCLONEDDS_URI=file://<dépôt>/.devcontainer/cyclonedds.xml`. Sans eux, ROS
+prend Fast DDS en multicast : sur une VM chargée, des annonces de découverte
+se perdent, des réponses d’action n’arrivent jamais (`failed to send response`,
+séquence de départ en `TRANSPORT_LOST`) et `ros2 node list` ne voit qu’une
+partie du graphe.
+
 Avec VS Code et l’extension Dev Containers : ouvrir le dépôt, puis
 `Ctrl+Shift+P` → **Dev Containers: Reopen in Container**. Chaque terminal
 interactif du conteneur source ROS et, une fois construit, `software/ros2_ws/install`.
