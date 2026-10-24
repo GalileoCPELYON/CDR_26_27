@@ -13,7 +13,7 @@
   more than 15 s remain, a step that fails being skipped; then the lift
   rises and the robot goes back to "start" (E.3: it ends stopped inside the
   throne room). The time limit can stop a take or a build with the plate
-  down and the cups still sucking a stack that stands on the table: turning
+  down and the rows still sucking a stack that stands on the table: turning
   would then drag it and end blocked, so the lift first raises the plate,
   and the stack with it, carried home.
 -->

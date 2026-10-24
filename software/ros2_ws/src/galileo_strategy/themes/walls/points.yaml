@@ -5,14 +5,11 @@
 # its front face 75 mm from the stack; a wall place stands where the carried
 # stack (110 mm ahead of the gripper) lies on the wall zone, and leaves room
 # to turn with it (ADR-047): a stone counts with part of it in the zone.
-# quarry_south_inner stands 15 mm west of its stack: the loaded plate (half
-# width 0.175 m, ADR-059) backs straight off 0.195 m from the south centre
-# stack, and the approach leaves the robot a few millimetres either way.
 schema_version: 2
 points:
   quarry_south_outer: {x: 0.750, y: 0.310, theta: -1.5708, at: quarry_south_outer}
   wall_south_diagonal: {x: 0.548, y: 0.702, theta: -0.7854, at: wall_south_diagonal}
-  quarry_south_inner: {x: 1.235, y: 0.310, theta: -1.5708, at: quarry_south_inner}
+  quarry_south_inner: {x: 1.250, y: 0.310, theta: -1.5708, at: quarry_south_inner}
   quarry_center_south: {x: 1.245, y: 0.500, theta: 0.0000, at: quarry_center_south}
   wall_front: {x: 0.670, y: 1.000, theta: 0.0000, at: wall_front}
   quarry_north_outer: {x: 0.750, y: 1.690, theta: 1.5708, at: quarry_north_outer}

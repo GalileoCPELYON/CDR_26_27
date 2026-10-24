@@ -156,34 +156,6 @@ def gazebo_positions(names: Iterable[str]) -> Dict[str, Tuple[float, float, floa
     return found  # type: ignore[return-value]
 
 
-Pose3 = Tuple[Tuple[float, float, float], Tuple[float, float, float, float]]
-
-
-def pose_of(item: dict) -> Pose3:
-    """Return a pose/info entry as a position and a quaternion (x, y, z, w)."""
-    position, orientation = item.get('position', {}), item.get('orientation', {})
-    return (
-        (float(position.get('x', 0.0)), float(position.get('y', 0.0)),
-         float(position.get('z', 0.0))),
-        (float(orientation.get('x', 0.0)), float(orientation.get('y', 0.0)),
-         float(orientation.get('z', 0.0)), float(orientation.get('w', 1.0))),
-    )
-
-
-def gazebo_poses(names: Iterable[str]) -> Dict[str, Pose3]:
-    """
-    Read where the named models or links are, as a position and a quaternion.
-
-    A model is in the world; a link of the robot is in its model.
-    """
-    wanted = set(names)
-    found = {item['name']: pose_of(item) for item in _pose_info() if item.get('name') in wanted}
-    missing = wanted - set(found)
-    if missing:
-        raise AssertionError(f'Gazebo models {sorted(missing)} are absent from pose/info')
-    return found
-
-
 def within(rectangle: Rectangle, x: float, y: float) -> bool:
     """Return whether a table point lies on an oriented rectangle."""
     dx, dy = x - rectangle.center[0], y - rectangle.center[1]

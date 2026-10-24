@@ -329,8 +329,8 @@ def test_carrying_drives_slower_and_turns_wider() -> None:
     gripper = config.robot.gripper
     assert gripper is not None and motion.carrying is not None
     assert motion.pumps == gripper.vacuums
-    assert motion.under({'vacuum_low_left': 0.0}) is motion
-    loaded = motion.under({'vacuum_high_left': 1.0})
+    assert motion.under({'vacuum_low': 0.0}) is motion
+    loaded = motion.under({'vacuum_high': 1.0})
     assert (loaded.v_max, loaded.w_max, loaded.linear_accel, loaded.angular_accel) == (
         gripper.carrying.values)
     assert motion.roads is not None and loaded.roads is not None

@@ -77,52 +77,24 @@ def test_hal_parameters_contain_only_backend_neutral_values() -> None:
     assert parameters['field.length_x'] == 3.0
     assert 'robot.footprint_radius' not in parameters
     assert parameters['footprint.empty.x'] == [x for x, _ in config.robot.empty_footprint.vertices]
-    assert parameters['load.vacuums'] == [
-        'vacuum_low_left', 'vacuum_low_right', 'vacuum_high_left', 'vacuum_high_right',
-        'head_vacuum']
+    assert parameters['load.vacuums'] == ['vacuum_low', 'vacuum_middle', 'vacuum_high']
     assert parameters['start_pose.x'] == 0.25
 
 
-def test_a_held_stone_lies_across_the_plate_and_widens_the_turn() -> None:
-    """ADR-047, ADR-059: a stone deep and a stone long, a standing one off its column."""
+def test_a_held_stack_lies_across_the_plate_and_widens_the_turn() -> None:
+    """ADR-047: a stone deep and a stone long, up to cup_reach off the face."""
     config = load_project_config(*installed_config_paths())
     robot, loaded = config.robot, config.loaded_footprint
     gripper = robot.gripper
     assert gripper is not None
     length, width, _ = config.field.game_map.initial_objects[0].size
     assert loaded.front == pytest.approx(robot.bumper_offset + gripper.cup_reach + width)
-    # A stone standing on a column overhangs more than one lying across.
-    assert gripper.column_y + width / 2.0 > length / 2.0
-    assert loaded.half_width == pytest.approx(gripper.column_y + width / 2.0)
-    assert loaded.half_width == pytest.approx(0.175)
+    assert loaded.half_width == pytest.approx(length / 2.0)
     assert loaded.rear == pytest.approx(robot.rear_reach)
     assert loaded.contains(robot.empty_footprint)
     assert robot.footprint_radius == pytest.approx(0.195, abs=1e-3)
-    assert loaded.radius == pytest.approx(math.hypot(0.245, 0.175))
+    assert loaded.radius == pytest.approx(math.hypot(0.245, 0.16))
     assert config.turning_radius(True) == loaded.radius
-
-
-def test_a_stone_held_by_the_head_out_reaches_ahead_of_the_others() -> None:
-    """ADR-059: the loaded footprint, as far ahead as the head slides out."""
-    config = load_project_config(*installed_config_paths())
-    robot, loaded, reaching = config.robot, config.loaded_footprint, config.reaching_footprint
-    gripper = robot.gripper
-    assert gripper is not None
-    out = robot.actuators[gripper.head.x].positions['out']
-    _, width, _ = config.field.game_map.initial_objects[0].size
-    assert reaching.front == pytest.approx(loaded.front + out)
-    assert reaching.front == pytest.approx(
-        robot.bumper_offset + gripper.cup_reach + out + width)
-    assert (reaching.half_width, reaching.rear) == (loaded.half_width, loaded.rear)
-    assert reaching.contains(loaded)
-
-
-def test_without_a_gripper_nothing_widens_the_robot() -> None:
-    config = load_project_config(*installed_config_paths())
-    bare = replace(config, robot=replace(config.robot, gripper=None))
-    assert bare.loaded_footprint == bare.reaching_footprint == bare.robot.empty_footprint
-    assert not {'load.vacuums', 'load.reach', 'footprint.reaching.x'} & set(
-        bare.load_parameters())
 
 
 def test_carrying_caps_lower_the_drive() -> None:
@@ -133,18 +105,8 @@ def test_carrying_caps_lower_the_drive() -> None:
     assert [parameters[f'carrying.{name}'] for name in (
         'linear_speed', 'angular_speed', 'linear_acceleration', 'angular_acceleration',
     )] == list(gripper.carrying.values)
-    for name, footprint in (('loaded', config.loaded_footprint),
-                            ('reaching', config.reaching_footprint)):
-        assert parameters[f'footprint.{name}.x'] == [x for x, _ in footprint.vertices]
-        assert parameters[f'footprint.{name}.y'] == [y for _, y in footprint.vertices]
-
-
-def test_the_head_slide_tells_the_hal_whether_a_stone_reaches() -> None:
-    """ADR-059: reaching once the measured head_x is past half of its out position."""
-    config = load_project_config(*installed_config_paths())
-    parameters = config.load_parameters()
-    assert parameters['load.reach'] == 'head_x'
-    assert parameters['load.reach_threshold'] == pytest.approx(0.06)
+    assert parameters['footprint.loaded.x'] == [
+        x for x, _ in config.loaded_footprint.vertices]
 
 
 def test_a_wall_place_must_hold_the_carried_stack(tmp_path: Path) -> None:
@@ -261,46 +223,21 @@ def test_the_robot_is_one_the_general_rules_homologate() -> None:
 
 
 def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
-    """Plate cups on the first and the last stone, the head on the middle one."""
+    """One row of two cups per stone of a stack, the raised plate under 350 mm."""
     config = load_project_config(*installed_config_paths())
     robot, stones = config.robot, config.field.game_map.initial_objects
     gripper = robot.gripper
     assert gripper is not None
-    length, width, height = stones[0].size
-    assert [round(row.z / height - 0.5) for row in gripper.rows] == [0, 2]
-    assert 2.0 * gripper.column_y + gripper.cup_diameter <= length
-    assert gripper.column_y >= width
+    length, _, height = stones[0].size
+    assert [round(row.z / height - 0.5) for row in gripper.rows] == [0, 1, 2]
+    assert gripper.cup_spacing + gripper.cup_diameter <= length
     lift = robot.actuators[gripper.lift]
     assert gripper.bottom_z + gripper.height_z + lift.maximum <= robot.rules['max_height']
-    # A carried stack stays under 350 mm too.
-    assert 3 * height + lift.positions['carry'] <= robot.rules['max_height']
-    assert not any(robot.actuators[name].feedback for name in gripper.vacuums)
-    assert all(robot.actuators[name].feedback for name in gripper.head.axes)
-    assert round(robot.actuators[gripper.head.z].positions['middle'] / height - 0.5) == 1
-    assert len(set(gripper.vacuums)) == 5
-
-
-def test_the_head_and_the_plate_reach_the_urdf_as_mappings() -> None:
-    config = load_project_config(*installed_config_paths())
-    robot = config.robot
-    gripper = robot.gripper
-    assert gripper is not None
+    # A stack stays under 350 mm wherever the lift takes it.
+    assert 3 * height + lift.maximum + lift.tolerance <= robot.rules['max_height'] + 1e-9
+    assert not any(robot.actuators[row.vacuum].feedback for row in gripper.rows)
     mappings = config.robot_xacro_mappings()
-    assert not {'gripper_cup_spacing', 'gripper_rows_vacuum'} & set(mappings)
-    assert mappings['gripper_column_y'] == '0.12'
-    assert mappings['gripper_rows_z'] == repr([row.z for row in gripper.rows])
-    assert mappings['gripper_rows_left'] == repr(['vacuum_low_left', 'vacuum_high_left'])
-    assert mappings['gripper_rows_right'] == repr(['vacuum_low_right', 'vacuum_high_right'])
-    assert mappings['head_mass'] == '0.15'
-    assert mappings['head_cup_spacing'] == '0.05'
-    assert mappings['head_top_above_cups'] == '0.01'
-    assert mappings['head_vacuum'] == 'head_vacuum'
-    for axis in ('x', 'y', 'z', 'roll'):
-        actuator = robot.actuators[f'head_{axis}']
-        assert mappings[f'head_{axis}'] == f'head_{axis}'
-        assert float(mappings[f'head_{axis}_min']) == actuator.minimum
-        assert float(mappings[f'head_{axis}_max']) == actuator.maximum
-        assert float(mappings[f'head_{axis}_speed']) == actuator.speed
+    assert mappings['gripper_rows_vacuum'] == repr([row.vacuum for row in gripper.rows])
 
 
 @pytest.mark.parametrize('edit,problem', [
@@ -314,6 +251,14 @@ def test_the_head_and_the_plate_reach_the_urdf_as_mappings() -> None:
     (lambda r: r['robot']['sensors']['lidar'].update(visual_length=0.03), 'opening'),
     (lambda r: r['robot']['sensors']['lidar'].update(z=0.40), 'below the beacon'),
     (lambda r: r['robot']['actuators']['lift'].update(max=0.06), 'raised plate top'),
+    (lambda r: r['robot']['actuators']['lift'].update(max=0.02), 'stack raised'),
+    (lambda r: r['robot']['gripper']['rows'][0].update(z=0.12), 'stone 1'),
+    (lambda r: r['robot']['gripper']['rows'].pop(), 'rows for stacks'),
+    (lambda r: r['robot']['gripper'].update(cup_spacing=0.32), 'across the plate'),
+    (lambda r: r['robot']['gripper']['rows'][1].update(vacuum='vacuum_low'), 'own vacuum'),
+    (lambda r: r['robot']['gripper'].update(lift='vacuum_low'), 'measured'),
+    (lambda r: r['robot']['gripper'].update(bottom_z=0.08), 'table borders'),
+    (lambda r: r['robot']['gripper'].update(depth_x=0.05), 'front caster'),
 ])
 def test_a_robot_outside_the_rules_is_refused(
     tmp_path: Path, edit: Any, problem: str,
@@ -325,68 +270,6 @@ def test_a_robot_outside_the_rules_is_refused(
     path.write_text(yaml.safe_dump(document), encoding='utf-8')
     with pytest.raises(ValueError, match=problem):
         load_project_config(field_path, str(path))
-
-
-def _unmeasured(actuator: Any) -> None:
-    actuator.update(feedback=False)
-    actuator.pop('tolerance')
-
-
-def _gripper_edit(edit: Any) -> Any:
-    return lambda robot: edit(robot['gripper'], robot['actuators'])
-
-
-@pytest.mark.parametrize('edit,problem', [
-    (_gripper_edit(lambda g, a: g.update(depth_x=0.05)), 'front caster'),
-    (_gripper_edit(lambda g, a: g.update(bottom_z=0.08)), 'table borders'),
-    (_gripper_edit(lambda g, a: g.update(lift='nowhere')), 'lift .* not an actuator'),
-    (_gripper_edit(lambda g, a: g.update(lift='vacuum_low_left')), 'measured'),
-    (_gripper_edit(lambda g, a: g['rows'][0].update(z=0.12)), 'stone 1'),
-    (_gripper_edit(lambda g, a: g['rows'][1].update(z=0.2)), 'stone 3'),
-    (_gripper_edit(lambda g, a: g['rows'][1].update(z=0.31)), 'lie on the plate'),
-    (_gripper_edit(lambda g, a: g.update(column_y=0.151)), 'fit on one stone'),
-    (_gripper_edit(lambda g, a: g.update(column_y=0.145)), 'across the plate'),
-    (_gripper_edit(lambda g, a: g.update(column_y=0.10)), 'side by side'),
-    (_gripper_edit(lambda g, a: g['rows'][1].update(left='vacuum_low_left')), 'own vacuum'),
-    (_gripper_edit(lambda g, a: g['head'].update(vacuum='vacuum_high_right')), 'own vacuum'),
-    (_gripper_edit(lambda g, a: g['rows'][0].update(left='nowhere')), 'vacuum .* not an actuator'),
-    (_gripper_edit(lambda g, a: a['vacuum_high_left'].update(max=2.0)), 'from 0 \\(off\\) to 1'),
-    (_gripper_edit(lambda g, a: a['head_vacuum'].update(min=-1.0)), 'from 0 \\(off\\) to 1'),
-    (_gripper_edit(lambda g, a: g['head'].update(y='nowhere')), 'head.y.* not an actuator'),
-    (_gripper_edit(lambda g, a: _unmeasured(a['head_z'])), 'head.z.* measured'),
-    (_gripper_edit(lambda g, a: a['head_x']['positions'].pop('out')), "head.x: no position 'out'"),
-    (_gripper_edit(lambda g, a: a['head_x']['positions'].update(flush=0.001)), 'flush must be 0'),
-    (_gripper_edit(lambda g, a: a['head_x']['positions'].update(out=0.1)), 'out must reach'),
-    (_gripper_edit(lambda g, a: a['head_y']['positions'].update(centre=0.01)), 'centre must be 0'),
-    (_gripper_edit(lambda g, a: a['head_y']['positions'].update(left=0.1)), 'plate columns'),
-    (_gripper_edit(lambda g, a: a['head_y']['positions'].update(right=-0.1)), 'plate columns'),
-    (_gripper_edit(lambda g, a: a['head_z']['positions'].update(middle=0.1)), 'middle stone'),
-    (_gripper_edit(lambda g, a: a['head_z']['positions'].update(roll=0.16)), 'hit the table'),
-    (_gripper_edit(lambda g, a: a['head_z']['positions'].update(roll=0.19)), 'upright.*pass'),
-    (_gripper_edit(lambda g, a: a['head_z'].update(max=0.345)), 'highest cups'),
-    (_gripper_edit(lambda g, a: g['head'].update(band_offset=0.005)), 'cup radius'),
-    (_gripper_edit(lambda g, a: a['head_z']['positions'].update(band=0.02)), 'band must be'),
-    (_gripper_edit(lambda g, a: a['head_z']['positions'].update(lintel=0.33)), 'lintel'),
-    (_gripper_edit(lambda g, a: a['head_roll']['positions'].update(flat=0.1)), 'flat must be 0'),
-    (_gripper_edit(lambda g, a: a['head_roll']['positions'].update(upright=1.0)), 'quarter turn'),
-    (_gripper_edit(lambda g, a: g['head'].update(cup_spacing=0.1)), 'face of a stone'),
-])
-def test_a_gripper_that_cannot_serve_a_stack_is_refused(
-    tmp_path: Path, edit: Any, problem: str,
-) -> None:
-    field_path, _ = installed_config_paths()
-    with pytest.raises(ValueError, match=problem):
-        load_project_config(field_path, _write_robot(tmp_path, edit))
-
-
-def test_a_gripper_serves_stacks_of_three_stones(tmp_path: Path) -> None:
-    field_path, robot_path = installed_config_paths()
-    document = yaml.safe_load(Path(field_path).read_text(encoding='utf-8'))
-    document['game_map']['stones_per_quarry'] = 2
-    path = tmp_path / 'field.yaml'
-    path.write_text(yaml.safe_dump(document), encoding='utf-8')
-    with pytest.raises(ValueError, match='stacks of 3 stones, not 2'):
-        load_project_config(str(path), robot_path)
 
 
 def test_smaller_caster_uses_its_own_mounting_height(tmp_path: Path) -> None:
@@ -645,9 +528,9 @@ def test_travel_time_follows_the_configured_speed() -> None:
     lambda a: a['lift'].update(min=3.0),
     lambda a: a['lift'].pop('tolerance'),
     lambda a: a['lift'].update(tolerance=10.0),
-    lambda a: a['vacuum_low_left'].update(tolerance=0.1),
-    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum_low_left'])}),
-    lambda a: a['vacuum_low_left'].update(speed=0.0),
+    lambda a: a['vacuum_low'].update(tolerance=0.1),
+    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum_low'])}),
+    lambda a: a['vacuum_low'].update(speed=0.0),
 ])
 def test_invalid_actuators_are_rejected(tmp_path: Path, edit: Any) -> None:
     field_path, _ = installed_config_paths()

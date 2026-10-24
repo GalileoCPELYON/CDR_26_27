@@ -605,17 +605,14 @@ ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequen
 `robot.actuators` : bornes `min`/`max` dans leur unité (rad pour un servo,
 0/1 pour une pompe), `speed`, `initial` et des `positions` nommées.
 `feedback: true` (la carte mesure la position) exige une `tolerance`. Ce sont
-ceux du **préhenseur** (ADR-044, ADR-059), décrit par `robot.gripper` : une
-plaque à l'avant, sur un ascenseur `lift` (m, 0 à 20 mm, mesuré), avec quatre
-ventouses en deux colonnes (la première et la dernière pierre d'une pile de
-carrière), et une tête de deux ventouses qui traverse la plaque sur quatre axes
-mesurés : `head_x`, `head_y`, `head_z` (m) et `head_roll` (rad). Chaque ventouse
-de la plaque et la tête ont leur circuit pompe + vanne du kit robot-maker 605 :
-`vacuum_low_left`, `vacuum_low_right`, `vacuum_high_left`, `vacuum_high_right`,
-`head_vacuum` (0/1, `release`/`suction`, boucle ouverte). En simulation, la
-carte simulée publie chaque mécanisme sur `sim/actuators/<nom>` : Gazebo monte
-la plaque et déplace la tête, et une pierre n'est tenue que si des ventouses
-qui aspirent sont posées dessus. On les règle depuis la page
+ceux du **préhenseur** (ADR-044, ADR-060), décrit par `robot.gripper` : une
+plaque pleine à l'avant, sur un ascenseur `lift` (m, 0 à 18 mm, mesuré), avec
+six ventouses Ø35 en trois rangées de deux, une par pierre d'une pile de
+carrière. Chaque rangée est un circuit pompe + vanne du kit robot-maker 605 :
+`vacuum_low`, `vacuum_middle`, `vacuum_high` (0/1, `release`/`suction`, boucle
+ouverte). En simulation, la carte simulée publie chaque mécanisme sur
+`sim/actuators/<nom>` : Gazebo monte la plaque, et une rangée qui aspire tient
+une pierre seulement si ses deux ventouses sont posées dessus. On les règle depuis la page
 **Actionneurs** de l'écran ; en ligne de commande, par nom de position ou par
 valeur :
 
@@ -623,7 +620,7 @@ valeur :
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
   "{actuator: lift, position: carry}"
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
-  "{actuator: vacuum_low_left, position: suction}"
+  "{actuator: vacuum_low, position: suction}"
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
   "{actuator: lift, value: 0.01}"
 ```

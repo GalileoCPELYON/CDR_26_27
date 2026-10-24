@@ -147,12 +147,12 @@ def run_actuators() -> None:
             and abs(published('lift').value - lift.positions['carry']) <= lift.tolerance,
             2.0, 'the lift published where it stopped',
         )
-        assert published('lift').measured and not published('vacuum_low_left').measured
+        assert published('lift').measured and not published('vacuum_low').measured
         # Open loop: only the command is known, and said so.
         probe.wait_for(lambda: bool(loads) and loads[-1].state == LoadState.EMPTY, 5.0,
                        'the robot empty-handed')
         empty_front = front()
-        pumped = _move(probe, actuators, 'vacuum_low_left', 'suction')
+        pumped = _move(probe, actuators, 'vacuum_low', 'suction')
         assert pumped.code == Result.COMMANDED, pumped.detail
         assert pumped.value == 1.0
         # ADR-047: a pump on answers once the HAL applies the carrying body.
@@ -162,7 +162,7 @@ def run_actuators() -> None:
         assert gripper is not None
         assert front() > empty_front
         assert loads[-1].limits.linear_speed <= gripper.carrying.linear_speed
-        assert _move(probe, actuators, 'vacuum_low_left', 'release').code == Result.COMMANDED
+        assert _move(probe, actuators, 'vacuum_low', 'release').code == Result.COMMANDED
         probe.wait_for(lambda: loads[-1].state == LoadState.EMPTY, 2.0, 'empty again')
         # A raw value within bounds, as the screen will jog; anything else is refused.
         assert _move(probe, actuators, 'lift', '', 0.01).code == Result.REACHED
@@ -198,7 +198,7 @@ def run_actuators() -> None:
         probe.wait_for(lambda: probe.status.motion_permitted, 2.0, 'the permit back')
         # ADR-033: a sequence drives and moves its actuators, some in parallel.
         # The gripper takes the whole stack in Gazebo: the three stones rise
-        # with the lift, held by their cups, not merely believed taken.
+        # with the lift, held by their rows, not merely believed taken.
         assert ActionClient(probe, NavigateTo, 'navigation/navigate_to').wait_for_server(
             timeout_sec=30.0)
         sequences = ActionClient(probe, RunSequence, 'strategy/run_sequence')
@@ -226,7 +226,7 @@ def run_actuators() -> None:
         # On the way, carrying: the pumps hold, whoever asks (ADR-047).
         probe.wait_for(lambda: probe.status is not None and probe.status.motion_active,
                        10.0, 'the robot on its way to the wall')
-        dropped = _move(probe, actuators, 'vacuum_low_left', 'release')
+        dropped = _move(probe, actuators, 'vacuum_low', 'release')
         assert dropped.code == Result.REFUSED and 'still' in dropped.detail, dropped.detail
         built = wait_goal(probe, building.get_result_async(), timeout=90.0).result
         assert built.code == RunSequence.Result.SUCCEEDED, built.detail

@@ -41,20 +41,6 @@ def pumps_hold(reports: Iterable[Report], vacuums: Tuple[str, ...]) -> Optional[
 
 
 @dataclass(frozen=True)
-class Reach:
-    """
-    The slide that pushes a held stone ahead of the plate (ADR-059).
-
-    Past ``threshold`` on ``actuator``, a stone held by the head stands in
-    front of those parked on the plate: the robot then occupies ``footprint``.
-    """
-
-    actuator: str
-    threshold: float
-    footprint: Footprint
-
-
-@dataclass(frozen=True)
 class Body:
     """What the HAL applies to every motion: one state, one footprint, one set of caps."""
 
@@ -68,9 +54,7 @@ class LoadTracker:
     Follow the pumps and say what the robot occupies and how fast it may go.
 
     Unknown counts as carrying: until the pumps have been heard from, a
-    stone may hang on the plate. Likewise a head slide not yet heard from
-    counts as out: a load occupies its reaching footprint until the slide is
-    measured back in. A robot without a gripper never carries.
+    stone may hang on the plate. A robot without a gripper never carries.
     """
 
     def __init__(
@@ -79,46 +63,30 @@ class LoadTracker:
         empty: Footprint,
         loaded: Footprint,
         carrying: Optional[MotionLimits],
-        reach: Optional[Reach] = None,
     ) -> None:
         if vacuums and carrying is None:
             raise ValueError('a gripper needs caps for carrying')
         if not loaded.contains(empty):
             raise ValueError('the loaded footprint must contain the empty one')
-        if reach is not None and not reach.footprint.contains(loaded):
-            raise ValueError('the reaching footprint must contain the loaded one')
         self._vacuums = vacuums
         self._empty = empty
         self._loaded = loaded
         self._carrying = carrying
-        self._reach = reach
-        # The last measure of the reach slide, none until it is reported.
-        self._extension: Optional[float] = None
         self.state: int = LoadState.UNKNOWN if vacuums else LoadState.EMPTY
         self.revision = 0
         # A pump on its way, on or off: what it carries is about to change.
         self.settling = False
 
-    @property
-    def reaching(self) -> bool:
-        """Return whether a load occupies its reaching footprint, the head out or unmeasured."""
-        return (self._reach is not None and self.state != LoadState.EMPTY
-                and (self._extension is None or self._extension > self._reach.threshold))
-
     def observe(self, reports: Iterable[Report]) -> bool:
-        """Take the latest actuator report; return whether the state or the footprint changed."""
-        reports = tuple(reports)
-        before = (self.state, self._footprint())
-        if self._reach is not None:
-            for name, value, _ in reports:
-                if name == self._reach.actuator:
-                    self._extension = value
+        """Take the latest actuator report; return whether the state changed."""
         holds = pumps_hold(reports, self._vacuums)
-        if holds is not None:
-            self.settling = any(moving for name, _, moving in reports if name in self._vacuums)
-            self.state = LoadState.CARRYING if holds else LoadState.EMPTY
-        if (self.state, self._footprint()) == before:
+        if holds is None:
             return False
+        self.settling = any(moving for name, _, moving in reports if name in self._vacuums)
+        state = LoadState.CARRYING if holds else LoadState.EMPTY
+        if state == self.state:
+            return False
+        self.state = state
         self.revision += 1
         return True
 
@@ -127,12 +95,4 @@ class LoadTracker:
         if self.state == LoadState.EMPTY:
             return Body(self.state, self._empty, nominal)
         assert self._carrying is not None
-        return Body(self.state, self._footprint(), nominal.capped(self._carrying))
-
-    def _footprint(self) -> Footprint:
-        if self.state == LoadState.EMPTY:
-            return self._empty
-        if self.reaching:
-            assert self._reach is not None
-            return self._reach.footprint
-        return self._loaded
+        return Body(self.state, self._loaded, nominal.capped(self._carrying))

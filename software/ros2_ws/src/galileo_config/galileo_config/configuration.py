@@ -167,47 +167,18 @@ class ActuatorConfig:
 
 @dataclass(frozen=True)
 class GripperRow:
-    """One suction cup on each side of the plate, at one height."""
+    """Two suction cups side by side on one vacuum circuit."""
 
     # Cup centres above the table with the lift down.
     z: float
-    # The actuators running the pump and vent valve of each cup; left is +y.
-    left: str
-    right: str
-
-
-@dataclass(frozen=True)
-class HeadConfig:
-    """
-    The head through the plate: two cups on a bar, moved on four axes (ADR-059).
-
-    ``x`` counts from the plate face, ``y`` is positive to the left, ``z`` is
-    the height of the cups above the table, ``roll`` turns the bar about x.
-    """
-
-    x: str
-    y: str
-    z: str
-    roll: str
-    # The actuator running the pump and vent valve of both cups.
+    # The actuator running its pump and vent valve.
     vacuum: str
-    # Between the two cups, across the bar.
-    cup_spacing: float
-    # Room kept above the highest cups, for the bar and what it holds.
-    top_above_cups: float
-    # Height of the cups above the bottom face of a stone held by its low band.
-    band_offset: float
-
-    @property
-    def axes(self) -> Tuple[str, ...]:
-        """Return the four measured axes: x, y, z and roll."""
-        return (self.x, self.y, self.z, self.roll)
 
 
 @dataclass(frozen=True)
 class GripperConfig:
     """
-    The front plate on its lift, with its cups and its head (theme E.1).
+    The front plate on its lift, with rows of suction cups (theme E.1).
 
     The plate is the front slab of the footprint: its face is the contact
     face, with the cup lips flush on it. Its width is the footprint's.
@@ -217,24 +188,20 @@ class GripperConfig:
     # Plate bottom above the table with the lift down, and plate height.
     bottom_z: float
     height_z: float
+    cup_spacing: float
     cup_diameter: float
     # How far ahead of the face a cup still seals.
     cup_reach: float
     # The actuator raising the plate, in metres above its lowest position.
     lift: str
-    # The plate cups stand in two columns, at y = +-column_y.
-    column_y: float
-    # Bottom to top: the first and the last stone of a stack.
     rows: Tuple[GripperRow, ...]
-    head: HeadConfig
-    # Caps on the base while a cup holds, or may hold, a stone (ADR-047).
+    # Caps on the base while a row holds, or may hold, a stone (ADR-047).
     carrying: MotionLimits
 
     @property
     def vacuums(self) -> Tuple[str, ...]:
         """Return the pump actuators: one of them on means a stone may be held."""
-        plate = tuple(name for row in self.rows for name in (row.left, row.right))
-        return plate + (self.head.vacuum,)
+        return tuple(row.vacuum for row in self.rows)
 
 
 @dataclass(frozen=True)
@@ -329,63 +296,39 @@ class ProjectConfig:
     @property
     def loaded_footprint(self) -> Footprint:
         """
-        Return the chassis with a stone held on the plate, the head in (ADR-047).
+        Return the chassis with a whole stack held on the gripper plate (ADR-047).
 
         The stones lie across the plate as in a quarry: as deep as a stone is
-        wide, up to ``cup_reach`` off the face, where a cup still holds. A
-        stone standing on a column of cups overhangs ``column_y`` plus half
-        its width, which may be more than half a stone's length.
+        wide, as wide as it is long, centred, and up to ``cup_reach`` off the
+        face, where a cup still holds.
         """
-        return self._held_footprint(0.0)
-
-    @property
-    def reaching_footprint(self) -> Footprint:
-        """
-        Return the chassis with the head out holding a stone ahead of the others (ADR-059).
-
-        The loaded footprint, reaching as far as the head slides out.
-        """
-        gripper = self.robot.gripper
-        if gripper is None:
-            return self.robot.empty_footprint
-        return self._held_footprint(self.robot.actuators[gripper.head.x].positions['out'])
-
-    def _held_footprint(self, reach: float) -> Footprint:
         empty = self.robot.empty_footprint
         gripper = self.robot.gripper
         if gripper is None:
             return empty
         length, width, _ = self.field.game_map.initial_objects[0].size
         face = self.robot.bumper_offset + gripper.cup_reach
-        half_width = max(length / 2.0, gripper.column_y + width / 2.0)
-        return Footprint(convex_hull(
-            empty.vertices + rectangle(face + reach + width, -face, half_width)))
+        return Footprint(convex_hull(empty.vertices + rectangle(face + width, -face, length / 2)))
 
     def load_parameters(self) -> Dict[str, Any]:
         """
         Return what the HAL needs to tell what the robot carries (ADR-047).
 
-        The footprints as vertex columns in base_footprint, the caps while
-        carrying, the pumps whose command decides it, and the head slide that
-        decides between the loaded and the reaching footprint (ADR-059).
-        Without a gripper the robot never carries and the loaded footprint is
-        the empty one.
+        Both footprints as vertex columns in base_footprint, the caps while
+        carrying, and the pumps whose command decides it. Without a gripper
+        the robot never carries and the loaded footprint is the empty one.
         """
         values: Dict[str, Any] = {}
-        footprints = [('empty', self.robot.empty_footprint), ('loaded', self.loaded_footprint)]
+        for name, footprint in (('empty', self.robot.empty_footprint),
+                                ('loaded', self.loaded_footprint)):
+            values[f'footprint.{name}.x'] = [x for x, _ in footprint.vertices]
+            values[f'footprint.{name}.y'] = [y for _, y in footprint.vertices]
         gripper = self.robot.gripper
         if gripper is not None:
-            footprints.append(('reaching', self.reaching_footprint))
             values['load.vacuums'] = list(gripper.vacuums)
-            values['load.reach'] = gripper.head.x
-            values['load.reach_threshold'] = (
-                self.robot.actuators[gripper.head.x].positions['out'] / 2.0)
             values.update({f'carrying.{name}': value for name, value in zip(
                 ('linear_speed', 'angular_speed', 'linear_acceleration',
                  'angular_acceleration'), gripper.carrying.values)})
-        for name, footprint in footprints:
-            values[f'footprint.{name}.x'] = [x for x, _ in footprint.vertices]
-            values[f'footprint.{name}.y'] = [y for _, y in footprint.vertices]
         return values
 
     def hal_parameters(self, start_side: str) -> Dict[str, Any]:
@@ -692,36 +635,23 @@ class ProjectConfig:
         }
         gripper = robot.gripper
         if gripper is not None:
-            lift, head = robot.actuators[gripper.lift], gripper.head
+            lift = robot.actuators[gripper.lift]
             values.update({
                 'gripper_mass': robot.mass['gripper'],
                 'gripper_depth_x': gripper.depth_x,
                 'gripper_bottom_z': gripper.bottom_z,
                 'gripper_height_z': gripper.height_z,
+                'gripper_cup_spacing': gripper.cup_spacing,
                 'gripper_cup_diameter': gripper.cup_diameter,
                 'gripper_cup_reach': gripper.cup_reach,
-                'gripper_column_y': gripper.column_y,
                 'gripper_lift': gripper.lift,
                 'gripper_lift_min': lift.minimum,
                 'gripper_lift_max': lift.maximum,
                 'gripper_lift_speed': lift.speed,
-                # Xacro reads the lists as Python literals.
+                # Xacro reads both lists as Python literals.
                 'gripper_rows_z': repr([row.z for row in gripper.rows]),
-                'gripper_rows_left': repr([row.left for row in gripper.rows]),
-                'gripper_rows_right': repr([row.right for row in gripper.rows]),
-                'head_mass': robot.mass['head'],
-                'head_cup_spacing': head.cup_spacing,
-                'head_top_above_cups': head.top_above_cups,
-                'head_vacuum': head.vacuum,
+                'gripper_rows_vacuum': repr([row.vacuum for row in gripper.rows]),
             })
-            for axis in ('x', 'y', 'z', 'roll'):
-                name = getattr(head, axis)
-                values.update({
-                    f'head_{axis}': name,
-                    f'head_{axis}_min': robot.actuators[name].minimum,
-                    f'head_{axis}_max': robot.actuators[name].maximum,
-                    f'head_{axis}_speed': robot.actuators[name].speed,
-                })
         return {name: str(value) for name, value in values.items()}
 
 
@@ -880,25 +810,17 @@ def _validate_rules(robot: RobotConfig) -> None:
 
 
 def _gripper(values: Mapping[str, Any]) -> GripperConfig:
-    head = values['head']
     return GripperConfig(
         **{key: _finite_float(values[key], f'gripper.{key}') for key in (
-            'depth_x', 'bottom_z', 'height_z', 'cup_diameter', 'cup_reach', 'column_y')},
+            'depth_x', 'bottom_z', 'height_z', 'cup_spacing', 'cup_diameter', 'cup_reach')},
         lift=str(values['lift']),
         carrying=MotionLimits(*(
             _finite_float(values['carrying'][key], f'gripper.carrying.{key}') for key in (
                 'linear_speed', 'angular_speed', 'linear_acceleration',
                 'angular_acceleration'))),
         rows=tuple(
-            GripperRow(_finite_float(row['z'], f'gripper.rows[{index}].z'),
-                       str(row['left']), str(row['right']))
+            GripperRow(_finite_float(row['z'], f'gripper.rows[{index}].z'), str(row['vacuum']))
             for index, row in enumerate(values['rows'])
-        ),
-        head=HeadConfig(
-            x=str(head['x']), y=str(head['y']), z=str(head['z']), roll=str(head['roll']),
-            vacuum=str(head['vacuum']),
-            **{key: _finite_float(head[key], f'gripper.head.{key}') for key in (
-                'cup_spacing', 'top_above_cups', 'band_offset')},
         ),
     )
 
@@ -907,11 +829,10 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
     """
     Refuse a gripper that cannot serve a quarry stack or breaks the rules.
 
-    The plate cups must face the first and the last stone of a stack, one on
-    each side of the head, which faces the one between; the lift is a
-    measured actuator starting from the plate's lowest position and the plate
-    raised to the top of its stroke stays under the rules' height (F.3);
-    every pump is a 0/1 actuator of its own (ADR-044, ADR-059).
+    Each row must face the middle band of one stone of a stack, both its cups
+    on that stone; its pump is a 0/1 actuator, the lift a measured one
+    starting from the plate's lowest position; the plate, and a stack it
+    holds, raised to the top of its stroke stay under the rules' height (F.3).
     """
     gripper = robot.gripper
     if gripper is None:
@@ -920,6 +841,8 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
     width = robot.footprint['width_y']
     if gripper.depth_x >= robot.bumper_offset - robot.caster['x_offset'] - robot.caster['radius']:
         raise ValueError('gripper: the plate slab reaches into the front caster')
+    if gripper.cup_spacing / 2.0 + radius > width / 2.0:
+        raise ValueError('gripper: the cups of a row must fit across the plate')
     if gripper.bottom_z >= field.border_height_z:
         raise ValueError('gripper: the plate, the front face, must overlap the table borders')
     lift = robot.actuators.get(gripper.lift)
@@ -934,94 +857,32 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
     stones = field.game_map.initial_objects
     if not stones:
         raise ValueError('gripper: the map has no stones to take')
-    stone_length, stone_width, stone_height = stones[0].size
+    length, _, height = stones[0].size
     levels = 1 + max(stone.level for stone in stones)
-    if levels != 3:
-        raise ValueError(f'gripper: the plate and the head serve stacks of 3 stones, not {levels}')
-    if 2.0 * gripper.column_y + gripper.cup_diameter > stone_length:
+    if len(gripper.rows) != levels:
+        raise ValueError(f'gripper: {len(gripper.rows)} rows for stacks of {levels} stones')
+    # Any lift command, a jog from the screen included, keeps a held stack
+    # under the rules' height, within the lift's tolerance (ADR-060).
+    stack_top = levels * height + lift.maximum + lift.tolerance
+    if stack_top > robot.rules['max_height'] + 1e-9:
+        raise ValueError(f'gripper: a stack raised to the top of the lift reaches '
+                         f'{stack_top:.3f} m, over {robot.rules["max_height"]} m (rules F.3)')
+    if gripper.cup_spacing + gripper.cup_diameter > length:
         raise ValueError('gripper: both cups of a row must fit on one stone')
-    if gripper.column_y + radius > width / 2.0:
-        raise ValueError('gripper: the cups of a row must fit across the plate')
-    if gripper.column_y < stone_width:
-        raise ValueError('gripper: the columns must be a stone width off the middle, '
-                         'for three stones to stand side by side')
-    valves = [name for row in gripper.rows for name in (row.left, row.right)]
-    valves.append(gripper.head.vacuum)
-    if len(set(valves)) != len(valves) or gripper.lift in valves:
-        raise ValueError('gripper: every cup circuit needs its own vacuum actuator')
-    for name in valves:
-        valve = robot.actuators.get(name)
-        if valve is None:
-            raise ValueError(f'gripper: vacuum {name!r} is not an actuator')
-        if (valve.minimum, valve.maximum) != (0.0, 1.0):
-            raise ValueError(f'gripper: vacuum {name!r} must run from 0 (off) to 1 (on)')
-    # The first and the last stone of a stack; the head faces the one between.
-    for index, (level, row) in enumerate(zip((0, levels - 1), gripper.rows)):
-        where = f'gripper.rows[{index}]'
-        if not level * stone_height + radius <= row.z <= (level + 1) * stone_height - radius:
+    vacuums = [row.vacuum for row in gripper.rows]
+    if len(set(vacuums)) != len(vacuums) or gripper.lift in vacuums:
+        raise ValueError('gripper: every row needs its own vacuum circuit')
+    for level, row in enumerate(gripper.rows):
+        where = f'gripper.rows[{level}]'
+        if not level * height + radius <= row.z <= (level + 1) * height - radius:
             raise ValueError(f'{where}: its cups must face stone {level + 1} of a stack')
         if not gripper.bottom_z + radius <= row.z <= gripper.bottom_z + gripper.height_z - radius:
             raise ValueError(f'{where}: its cups must lie on the plate')
-    _validate_head(robot, gripper, stones[0].size)
-
-
-def _validate_head(
-    robot: RobotConfig, gripper: GripperConfig, stone: Tuple[float, float, float],
-) -> None:
-    """Refuse a head whose axes, cups and positions cannot do what the procedures ask."""
-    head = gripper.head
-    length, width, height = stone
-    radius = gripper.cup_diameter / 2.0
-    max_height = robot.rules['max_height']
-    axes: Dict[str, ActuatorConfig] = {}
-    for role, name in zip(('x', 'y', 'z', 'roll'), head.axes):
-        axis = robot.actuators.get(name)
-        if axis is None:
-            raise ValueError(f'gripper.head.{role}: {name!r} is not an actuator')
-        if not axis.feedback:
-            raise ValueError(f'gripper.head.{role}: {name!r} must be measured')
-        axes[role] = axis
-
-    def position(role: str, name: str) -> float:
-        value = axes[role].positions.get(name)
-        if value is None:
-            raise ValueError(f'gripper.head.{role}: no position {name!r}')
-        return value
-
-    if position('x', 'flush') != 0.0:
-        raise ValueError('gripper.head.x: flush must be 0, the cup lips on the plate face')
-    if position('x', 'out') < width:
-        raise ValueError('gripper.head.x: out must reach at least a stone width past the plate')
-    if position('y', 'centre') != 0.0:
-        raise ValueError('gripper.head.y: centre must be 0, on the middle of the plate')
-    if (position('y', 'left'), position('y', 'right')) != (gripper.column_y, -gripper.column_y):
-        raise ValueError('gripper.head.y: left and right must stand on the plate columns')
-    if not height + radius <= position('z', 'middle') <= 2.0 * height - radius:
-        raise ValueError('gripper.head.z: middle must face the middle stone of a stack')
-    # Turning upright, a stone's corners sweep a circle of its half-diagonal.
-    sweep = math.hypot(length, height) / 2.0
-    if position('z', 'roll') - sweep < 0.0:
-        raise ValueError('gripper.head.z: a stone turned upright at roll would hit the table')
-    if position('z', 'roll') + sweep > max_height:
-        raise ValueError('gripper.head.z: a stone turned upright at roll would pass '
-                         f'{max_height} m (rules F.3)')
-    if axes['z'].maximum + head.top_above_cups > max_height:
-        raise ValueError(f'gripper.head.z: the highest cups with their bar pass {max_height} m '
-                         '(rules F.3)')
-    if head.band_offset < radius:
-        raise ValueError('gripper.head: band_offset is below a cup radius')
-    if position('z', 'band') != head.band_offset:
-        raise ValueError('gripper.head.z: band must be band_offset, the low band '
-                         'of a stone lying on the table')
-    if position('z', 'lintel') - head.band_offset < length:
-        raise ValueError('gripper.head.z: a lintel at lintel must clear stones standing on end')
-    if position('roll', 'flat') != 0.0:
-        raise ValueError('gripper.head.roll: flat must be 0')
-    if abs(position('roll', 'upright') - math.pi / 2.0) > 1e-3:
-        raise ValueError('gripper.head.roll: upright must be a quarter turn')
-    if head.cup_spacing + gripper.cup_diameter > min(width, height):
-        raise ValueError('gripper.head: both cups must fit on the face of a stone, '
-                         'lying or standing on end')
+        vacuum = robot.actuators.get(row.vacuum)
+        if vacuum is None:
+            raise ValueError(f'{where}: vacuum {row.vacuum!r} is not an actuator')
+        if (vacuum.minimum, vacuum.maximum) != (0.0, 1.0):
+            raise ValueError(f'{where}: vacuum {row.vacuum!r} must run from 0 (off) to 1 (on)')
 
 
 def _actuator(name: str, values: Mapping[str, Any]) -> ActuatorConfig:

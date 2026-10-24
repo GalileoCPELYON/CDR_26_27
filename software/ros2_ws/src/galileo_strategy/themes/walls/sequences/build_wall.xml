@@ -1,11 +1,11 @@
 <?xml version="1.0"?>
 <!--
   Set the stack held down on a wall zone: three stones lying on one another
-  are a wall (rules E.1). The lift lowers it onto the table, the four
-  circuits of the plate cups vent and let go, as a stone still controlled at
-  the end does not count, and the believed table records the wall (ADR-042);
-  the robot then backs away so that turning never sweeps it. Parameter:
-  `place`, the approach of a wall of game_map.
+  are a wall (rules E.1). The lift lowers it onto the table, the three rows
+  vent and let go, as a stone still controlled at the end does not count,
+  and the believed table records the wall (ADR-042); the robot then backs
+  away so that turning never sweeps it. Parameter: `place`, the approach of
+  a wall of game_map.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
@@ -13,11 +13,10 @@
     <Sequence>
       <NavigateTo target="{place}"/>
       <MoveActuator actuator="lift" position="down"/>
-      <Parallel success_count="4" failure_count="1">
-        <MoveActuator actuator="vacuum_low_left" position="release"/>
-        <MoveActuator actuator="vacuum_low_right" position="release"/>
-        <MoveActuator actuator="vacuum_high_left" position="release"/>
-        <MoveActuator actuator="vacuum_high_right" position="release"/>
+      <Parallel success_count="3" failure_count="1">
+        <MoveActuator actuator="vacuum_low" position="release"/>
+        <MoveActuator actuator="vacuum_middle" position="release"/>
+        <MoveActuator actuator="vacuum_high" position="release"/>
       </Parallel>
       <Wait seconds="0.3"/>
       <PutStones place="{place}" count="3"/>

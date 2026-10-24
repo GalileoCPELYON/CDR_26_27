@@ -31,12 +31,12 @@ def test_a_moving_output_is_sent_at_every_step() -> None:
 def test_a_subscriber_that_matched_since_hears_the_held_value() -> None:
     """A volatile bridge started late would otherwise never get the command."""
     outputs = Outputs()
-    assert outputs.due('vacuum_low_left', 1.0, 0)
-    assert outputs.due('vacuum_low_left', 1.0, 1)
-    assert not outputs.due('vacuum_low_left', 1.0, 1)
+    assert outputs.due('vacuum_low', 1.0, 0)
+    assert outputs.due('vacuum_low', 1.0, 1)
+    assert not outputs.due('vacuum_low', 1.0, 1)
 
 
 def test_each_output_is_judged_on_its_own() -> None:
     outputs = Outputs()
     assert outputs.due('lift', 0.0, 1)
-    assert outputs.due('vacuum_low_left', 0.0, 1)
+    assert outputs.due('vacuum_low', 0.0, 1)

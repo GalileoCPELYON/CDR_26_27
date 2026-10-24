@@ -51,8 +51,7 @@ from galileo_strategy_editor.theme import (
 )
 import pytest
 
-THEMES = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes'
-WALLS_THEME = THEMES / 'walls'
+WALLS_THEME = Path(__file__).resolve().parents[2] / 'galileo_strategy' / 'themes' / 'walls'
 MOTION = Motion(v_max=0.4, w_max=2.0, linear_accel=0.8, angular_accel=4.0)
 START = Pose(0.25, 1.0, 0.0)
 PLACES = {'start': START, 'tour_a': Pose(1.0, 1.4, 0.0), 'recal': Pose(0.4, 1.0, math.pi)}
@@ -73,12 +72,10 @@ PICK = Sequence('Pick', ['place'], [
 ], 'Pick an item up somewhere, then dock the west wall.')
 
 
-@pytest.mark.parametrize('theme', ['walls', 'castle'])
-def test_every_gripper_sequence_is_editable_and_rewritten_unchanged(theme: str) -> None:
-    # The sequences of the gripper themes are the editor's own output: the
-    # engine loads them in its tests, so a file the editor writes is one the
-    # engine plays.
-    files = sorted((THEMES / theme / 'sequences').glob('*.xml'))
+def test_every_walls_sequence_is_editable_and_rewritten_unchanged() -> None:
+    # The walls sequences are the editor's own output: the engine loads them in
+    # its tests, so a file the editor writes is one the engine plays.
+    files = sorted((WALLS_THEME / 'sequences').glob('*.xml'))
     assert files
     for path in files:
         text = path.read_text(encoding='utf-8')

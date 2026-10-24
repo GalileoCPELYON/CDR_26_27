@@ -407,7 +407,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         ],
     )
     # The simulated actuator board drives its mechanisms in Gazebo: the lift
-    # and head joints follow their positions, each suction cup its pump.
+    # joint follows its position, each suction row its pump.
     mechanism_bridge = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_bridge',

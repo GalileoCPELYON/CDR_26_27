@@ -98,7 +98,7 @@ class HalNode(Node):
         # admission checks and the caps every motion runs under (ADR-047).
         self._load = LoadTracker(
             self._config.vacuums, self._config.empty_footprint,
-            self._config.loaded_footprint, self._config.carrying, self._config.reach,
+            self._config.loaded_footprint, self._config.carrying,
         )
         # The load an admitted motion was checked against, then the one it
         # started under: it must hold all along the motion.
@@ -181,8 +181,7 @@ class HalNode(Node):
         )
 
     def _parameter(self, name: str) -> Any:
-        # A robot without a permit source or a head leaves these unset.
-        if name in ('safety.required_permits', 'load.reach'):
+        if name == 'safety.required_permits':
             return self.get_parameter_or(name).value or ()
         return self.get_parameter(name).value
 
@@ -887,14 +886,12 @@ class HalNode(Node):
                    for state in message.actuators]
         with self._state_lock:
             changed = self._load.observe(reports)
-            state, reaching = self._load.state, self._load.reaching
+            state = self._load.state
         if not changed:
             return
         self.get_logger().info(
-            'Empty: the robot footprint and drive profile apply again'
-            if state == LoadState.EMPTY
-            else 'Carrying with the head out: the reaching footprint and caps apply' if reaching
-            else 'Carrying: footprint and caps of a held load apply'
+            'Carrying: footprint and caps of a held load apply' if state == LoadState.CARRYING
+            else 'Empty: the robot footprint and drive profile apply again'
         )
         self._publish_load()
         self._publish_health()

@@ -334,8 +334,7 @@
         "drive_wheel",
         "caster",
         "lidar",
-        "gripper",
-        "head"
+        "gripper"
       ],
       "properties": {
         "base": {
@@ -351,9 +350,6 @@
           "$ref": "#/definitions/positive"
         },
         "gripper": {
-          "$ref": "#/definitions/positive"
-        },
-        "head": {
           "$ref": "#/definitions/positive"
         }
       }
@@ -381,13 +377,12 @@
         "depth_x",
         "bottom_z",
         "height_z",
+        "cup_spacing",
         "cup_diameter",
         "cup_reach",
         "lift",
-        "column_y",
         "carrying",
-        "rows",
-        "head"
+        "rows"
       ],
       "properties": {
         "depth_x": {
@@ -400,6 +395,9 @@
         "height_z": {
           "$ref": "#/definitions/positive"
         },
+        "cup_spacing": {
+          "$ref": "#/definitions/positive"
+        },
         "cup_diameter": {
           "$ref": "#/definitions/positive"
         },
@@ -408,9 +406,6 @@
         },
         "lift": {
           "$ref": "#/definitions/name"
-        },
-        "column_y": {
-          "$ref": "#/definitions/positive"
         },
         "carrying": {
           "type": "object",
@@ -438,66 +433,21 @@
         },
         "rows": {
           "type": "array",
-          "minItems": 2,
-          "maxItems": 2,
+          "minItems": 1,
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
               "z",
-              "left",
-              "right"
+              "vacuum"
             ],
             "properties": {
               "z": {
                 "$ref": "#/definitions/positive"
               },
-              "left": {
-                "$ref": "#/definitions/name"
-              },
-              "right": {
+              "vacuum": {
                 "$ref": "#/definitions/name"
               }
-            }
-          }
-        },
-        "head": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "x",
-            "y",
-            "z",
-            "roll",
-            "vacuum",
-            "cup_spacing",
-            "top_above_cups",
-            "band_offset"
-          ],
-          "properties": {
-            "x": {
-              "$ref": "#/definitions/name"
-            },
-            "y": {
-              "$ref": "#/definitions/name"
-            },
-            "z": {
-              "$ref": "#/definitions/name"
-            },
-            "roll": {
-              "$ref": "#/definitions/name"
-            },
-            "vacuum": {
-              "$ref": "#/definitions/name"
-            },
-            "cup_spacing": {
-              "$ref": "#/definitions/positive"
-            },
-            "top_above_cups": {
-              "$ref": "#/definitions/positive"
-            },
-            "band_offset": {
-              "$ref": "#/definitions/positive"
             }
           }
         }

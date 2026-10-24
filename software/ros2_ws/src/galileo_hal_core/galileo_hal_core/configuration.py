@@ -22,7 +22,6 @@ from typing import Any, Callable, Mapping, Optional, Tuple
 
 from galileo_config.body import Footprint, MotionLimits
 from galileo_config.geometry import is_pose_within_field, Pose
-from galileo_hal_core.load import Reach
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 
@@ -30,7 +29,6 @@ import rclpy
 WALL_NAMES = ('north', 'south', 'east', 'west')
 FOOTPRINT_PARAMETERS = (
     'footprint.empty.x', 'footprint.empty.y', 'footprint.loaded.x', 'footprint.loaded.y',
-    'footprint.reaching.x', 'footprint.reaching.y',
 )
 CARRYING_LIMITS = (
     'carrying.linear_speed', 'carrying.angular_speed',
@@ -67,9 +65,6 @@ class HalConfiguration:
     # the caps on the drive meanwhile; none without a gripper.
     vacuums: Tuple[str, ...]
     carrying: Optional[MotionLimits]
-    # The head slide that stands a held stone ahead of the plate, and the
-    # footprint beyond it (ADR-059); none without a head.
-    reach: Optional[Reach]
     bumper_offset: float
     start_pose: Pose
     # Envelope the HAL boots with around start_pose: only whoever put the
@@ -119,8 +114,6 @@ def declare_parameters(node: Any) -> None:
     for name in FOOTPRINT_PARAMETERS:
         node.declare_parameter(name, rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
     node.declare_parameter('load.vacuums', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
-    node.declare_parameter('load.reach', rclpy.Parameter.Type.STRING, descriptor)
-    node.declare_parameter('load.reach_threshold', 0.0, descriptor)
     for wall in WALL_NAMES:
         node.declare_parameter(f'docking.{wall}.min', 0.0, descriptor)
         node.declare_parameter(f'docking.{wall}.max', 0.0, descriptor)
@@ -129,7 +122,6 @@ def declare_parameters(node: Any) -> None:
 def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
     """Assemble and validate one immutable configuration snapshot."""
     vacuums = tuple(value('load.vacuums') or ())
-    reach_actuator = str(value('load.reach') or '')
     config = HalConfiguration(
         docking={
             index: (
@@ -149,8 +141,6 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         vacuums=vacuums,
         carrying=MotionLimits(*(float(value(name)) for name in CARRYING_LIMITS))
         if vacuums else None,
-        reach=Reach(reach_actuator, float(value('load.reach_threshold')),
-                    _footprint(value, 'reaching')) if reach_actuator else None,
         bumper_offset=float(value('robot.bumper_offset')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
         start_position_bound=float(value('start_pose.position_bound')),
@@ -203,16 +193,10 @@ def validate_configuration(config: HalConfiguration) -> None:
         raise ValueError('control.period must be shorter than command_timeout')
     if config.publication_period >= config.odom_stale_timeout:
         raise ValueError('publication.period must be shorter than safety.odom_stale_timeout')
-    largest = config.reach.footprint if config.reach else config.loaded_footprint
-    if 2.0 * largest.radius >= min(config.field_length, config.field_width):
+    if 2.0 * config.loaded_footprint.radius >= min(config.field_length, config.field_width):
         raise ValueError('robot footprint does not fit inside the field')
     if not config.loaded_footprint.contains(config.empty_footprint):
         raise ValueError('the loaded footprint must contain the empty one')
-    if config.reach is not None:
-        if not math.isfinite(config.reach.threshold) or config.reach.threshold <= 0.0:
-            raise ValueError('load.reach_threshold must be positive')
-        if not config.reach.footprint.contains(config.loaded_footprint):
-            raise ValueError('the reaching footprint must contain the loaded one')
     if not is_pose_within_field(
         config.start_pose, config.field_length, config.field_width,
         config.footprint_radius,
