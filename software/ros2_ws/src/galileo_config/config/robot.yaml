@@ -67,16 +67,16 @@ robot:
     gripper: 0.4
   # Ball casters around the drive wheels (ADR-060): one in front on the axis,
   # behind the gripper slab, which comes down to 5 mm above the table; a pair
-  # behind, mirrored in y, off the band the Graal arm sweeps (|y| <= 0.07 m).
+  # behind, mirrored in y, either side of the Graal bay (|y| <= 0.06 m).
   # The pair stands midway in what is left: 0.08 m back clears the drive
-  # wheels (0.035 + 0.035 m) and the rear face, 0.11 m across clears the arm
-  # band and the side face.
+  # wheels (0.035 + 0.035 m) and the rear face, 0.105 m across clears the
+  # bay and the side face.
   # HYPOTHESIS: to check in the CAD against the odometry wheels.
   caster:
     radius: 0.035
     front_x: 0.055
     rear_x: -0.08
-    rear_y: 0.11
+    rear_y: 0.105
   sensors:
     lidar:
       # In the mast, on its axis.
@@ -168,19 +168,27 @@ robot:
       - {z: 0.055, vacuum: vacuum_low}
       - {z: 0.165, vacuum: vacuum_middle}
       - {z: 0.275, vacuum: vacuum_high}
-  # Graal arm at the rear (ADR-060): a parallelogram that keeps its fork level,
-  # turning about pivot the short way from take, under the collar of the Graal
-  # on the table behind the robot, to roof, where it sets the Graal on the
-  # roof. x is from base_link, z above the table, both points the fork's.
-  # Nothing else of the robot may lie in what it sweeps, |y| <= half_width.
-  # HYPOTHESIS: the section of the arm, half_thickness either side of its
-  # path, to set once the levelling mechanism is drawn.
-  grail_arm:
-    pivot: {x: 0.025, z: 0.12}
-    take: {x: -0.175, z: 0.02}
-    roof: {x: -0.065, z: 0.325}
-    half_width: 0.07
-    half_thickness: 0.012
+  # Graal lift at the rear (ADR-060). The Graal stands on a pallet the team
+  # builds; the robot backs until the pallet sits in a bay open at the rear,
+  # the tines of a lift under it. The lift raises it straight up past spring
+  # pawls, then lowers: the pallet stays on the pawls, free of any actuator
+  # (theme E.2, level 4). Heights are above the table.
+  # HYPOTHESIS: the pawls count as a support, not a fixing; ask the FAQ.
+  grail_lift:
+    # The bay, from the rear face forward and across: a pallet 100 mm square
+    # with 10 mm of guiding either side.
+    bay_depth: 0.11
+    bay_half_width: 0.06
+    # Top of the pawls: the roof the Graal stands on, 5 mm above the rules'
+    # 300 mm.
+    pawl_z: 0.305
+    # Room under the pallet for the tines: its feet, and the tines' section.
+    pallet_feet: 0.012
+    tine_thickness: 0.006
+    # How far the pallet clears the pawls at the top of the lift.
+    pawl_clearance: 0.005
+    # HYPOTHESIS: an MGN7C carriage, the tines under its bottom face.
+    carriage_height: 0.0225
   # Actuators (ADR-033), each in its own unit: m for the lift, 0/1 for a pump.
   actuators:
     lift:
@@ -237,6 +245,8 @@ rules:
   # F.3: convex hull perimeter at the start.
   max_start_perimeter: 1.2
   max_height: 0.35
+  # Theme E.2.b: the Graal at level 4 stands on the robot's roof, over 30 cm.
+  min_grail_roof: 0.3
   # F.3 and F.4.c: the button may pass max_height by 25 mm.
   max_emergency_stop_height: 0.375
   min_emergency_stop_diameter: 0.02

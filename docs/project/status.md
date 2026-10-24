@@ -179,15 +179,17 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   à la fois) avec la plaque Ø35 : `test_actuators` (39 s), `test_wall_south`
   (106 s), `test_strategy` (177 s) ; elles prouvent l'enchaînement et la
   prise simulée, pas la tenue sur le carton.
-- **Châssis pour le bras du Graal** (ADR-060) : `robot.yaml` v4 avance le mât
-  et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et remplace
-  la roulette arrière par une paire hors de l'axe ; `robot.grail_arm` décrit
-  la trajectoire du bras (pivot, prise derrière le robot, dépose sur le toit).
-  Refusé au chargement : un bras qui sort de la table ou passe 350 mm, ou qui
-  traverse une roulette, une roue, le mât, le bouton ou la plaque ; un bouton
-  sur le mât ; une roulette hors de l'empreinte ou sur une roue motrice.
-  L'URDF porte les trois roulettes. Le bras lui-même, le Graal et le toit à
-  encoche ne sont pas encore modélisés (C5). Acceptations Gazebo passées sur
+- **Châssis pour l'ascenseur du Graal** (ADR-060) : `robot.yaml` v4 avance le
+  mât et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et
+  remplace la roulette arrière par une paire de part et d'autre de la baie ;
+  `robot.grail_lift` décrit la baie, les cliquets, la palette, les dents et le
+  chariot. Refusé au chargement : des cliquets à 300 mm ou moins, des dents
+  trop épaisses pour la palette ou qui entrent dans la table, un chariot au-
+  dessus de 350 mm, une baie qui atteint la plaque ou les flancs, une
+  roulette, une roue, le mât ou le bouton dans la baie ; un bouton sur le mât ;
+  une roulette hors de l'empreinte ou sur une roue motrice. L'URDF porte les
+  trois roulettes. L'ascenseur, la palette et le Graal ne sont pas encore
+  modélisés (C5) ; les cliquets attendent la FAQ. Acceptations Gazebo passées sur
   l'hôte (Lyrical, Cyclone DDS du dépôt, une à la fois) : contrat, bail,
   routine de waypoints (quatre variantes OK, sortie en échec à cause des ponts
   `ros_gz_bridge` qui plantent à l'arrêt), séquence de départ, match,

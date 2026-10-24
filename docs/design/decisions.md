@@ -3144,7 +3144,7 @@ pierre debout, la glisse hors de la pile ni l'inertie d'un roulis.
 - *Garer les pierres debout sur la plaque sans axe X* : la pierre garée
   bloque la face pour la pierre suivante.
 
-## ADR-060 — Le socle : une plaque par pile et un bras pour le Graal
+## ADR-060 — Le socle : une plaque par pile et un ascenseur pour le Graal
 
 > **Adoptée (octobre 2026).** Remplace ADR-059. Rétablit et précise ADR-044
 > (une rangée de ventouses par pierre) ; annule l'amendement d'ADR-047 par
@@ -3179,7 +3179,8 @@ dépose), trois murs, le retour et le Graal sur le toit rapportent 59 points en
 environ 64 s, quatre murs 67 points en environ 85 s : autant que le plan
 d'ADR-059 (67 points en environ 101 s) avec deux axes au lieu de cinq. Le
 Graal sur le toit (niveau 4, thème E.2) vaut 25 points sans pierre ; nous le
-fabriquons, donc le dessinons pour le bras. Tours et porte deviennent une
+fabriquons, donc le dessinons pour son mécanisme : il est posé sur une
+palette qu'on enfourche. Tours et porte deviennent une
 extension, la porte (+15 points sur un mur) seulement si une mise debout fait
 ses preuves sur de vraies pierres.
 
@@ -3199,19 +3200,22 @@ ses preuves sur de vraies pierres.
   ascenseur dont le haut de course, plus sa tolérance, porterait une pile de
   trois pierres au-dessus de 350 mm : `lift.max` vaut 18 mm (330 + 18 + 2).
   Le plafond tient pour toute commande, un réglage de l'écran compris.
-- **Arrière : un bras en parallélogramme qui pose le Graal sur le toit.** Un
-  axe mesuré ; le berceau reste horizontal. Cotes calculées : pivots à
-  x = +0,025 m, z = 0,12 m, bielles de 0,224 m, 93° de course ; la fourche
-  prend le Graal sous une collerette à 20 mm (au plus 45 mm, sans quoi elle
-  passerait 350 mm à la dépose sur un toit à 305 mm), à 50 mm hors de
-  l'empreinte, et le dépose à x = −0,065 m. Elle redescend par une encoche
-  du toit ouverte vers l'arrière et laisse le Graal libre. Le parallélogramme
-  est plan de mobilité 1, hyperstatique de degré 3 en 3D : un pivot reçoit du
-  jeu axial ou une rotule.
-- **Châssis.** Le mât avance à x = +0,06 m pour dégager le toit arrière ; le
-  bouton d'arrêt quitte l'arrière du toit ; la roulette arrière quitte l'axe
-  y = 0, où passe la bielle ; le volume |y| ≤ 0,07 m, de x = +0,025 m à
-  l'arrière, est réservé au bras.
+- **Arrière : un ascenseur dans une baie, qui pose le Graal sur des
+  cliquets.** Un seul axe mesuré, un servo qui tire un câble (descente par le
+  poids). Le Graal est posé sur une **palette** à pieds de 12 mm. Le robot
+  recule jusqu'à ce que la palette entre dans une **baie** ouverte à
+  l'arrière (110 mm de profondeur, 120 mm de large : une palette de 100 mm et
+  10 mm de guidage de chaque côté), les dents de 6 mm de l'ascenseur sous
+  elle. L'ascenseur la monte tout droit au-delà de **cliquets à ressort**
+  qui s'effacent puis se referment dessous, à 305 mm (plus de 300 mm, thème
+  E.2.b), puis redescend : la palette reste sur les cliquets, libre de tout
+  actionneur. Les dents montent de 9 à 322 mm (pieds 5 mm au-dessus des
+  cliquets) ; tout ce qui bouge restant sous 350 mm, le chariot, dents
+  comprises, tient en 34 mm : un MGN7C (22,5 mm) culmine à 338,5 mm. Couper
+  l'ascenseur à 100 s ne change rien, la palette ne repose plus sur lui.
+- **Châssis.** Le mât avance à x = +0,06 m et le bouton d'arrêt passe à côté
+  de lui, hors de la baie ; la roulette arrière devient une paire de part et
+  d'autre de la baie.
 
 **Réalisation par étapes.** La plaque (C2) est en place : `robot.gripper`
 retrouve trois rangées et une vanne par rangée (`vacuum_low`,
@@ -3221,13 +3225,15 @@ et ses acceptations sont retirés ; `walls` et `test` reprennent les rangées.
 Le châssis (C4) est en place : `robot.yaml` v4 avance le mât et le LiDAR à
 x = +0,06 m, pose le bouton d'arrêt à côté du mât (y = −0,095 m, au milieu de
 la bande que son centre peut occuper entre le mât et le flanc), remplace la
-roulette arrière par une paire à (−0,08 ; ±0,11) m (à mi-chemin entre les
-roues motrices et la face arrière, et entre la bande du bras et le flanc) et
-décrit le bras (`robot.grail_arm` : pivot, prise, dépose, demi-largeur
-0,07 m). `galileo_config` refuse au chargement un bras qui sort de la table
-ou passe 350 mm, ou dont la trajectoire traverse une roulette, une roue, le
-mât, le bouton ou la plaque. Le Graal et son bras (C5) et l'arbre du socle
-(C6) suivent, chacun vérifié dans Gazebo ; [`status.md`](../project/status.md) dit ce qui
+roulette arrière par une paire à (−0,08 ; ±0,105) m (à mi-chemin entre les
+roues motrices et la face arrière, et entre la baie et le flanc) et décrit
+l'ascenseur (`robot.grail_lift` : baie, cliquets, palette, dents, chariot ;
+`rules.min_grail_roof`). `galileo_config` refuse au chargement des cliquets
+à 300 mm ou moins, des dents qui ne passent pas sous la palette ou entrent
+dans la table, un chariot qui monte au-dessus de 350 mm, une baie qui atteint
+la plaque ou les flancs, et une roulette, une roue, le mât ou le bouton dans
+la baie. Le Graal, sa palette et l'ascenseur dans Gazebo (C5) et l'arbre du
+socle (C6) suivent, chacun vérifié dans Gazebo ; [`status.md`](../project/status.md) dit ce qui
 est fait.
 
 **Hypothèses** (marquées `HYPOTHESIS` dans `robot.yaml`) : tenue des B35 sur le
@@ -3236,16 +3242,13 @@ tranche avant, masse de la plaque (0,4 kg), `carry` à 15 mm (à fixer d'après
 la plus haute pierre mesurée : 350 mm − 3 × H − tolérance), erreur latérale
 d'approche de ±25 mm.
 
-**Limites.** Rien n'est validé physiquement. Le parallélogramme a peu de
-place en hauteur : à la dépose, le haut de sa bielle doit rester sous
-350 mm, la fourche étant à 325 mm ; à la prise, le bas de sa bielle doit
-rester au-dessus de la table, la fourche étant à 20 mm. Avec des bielles de
-12 mm de section et la fourche entre les deux, leurs pivots sont au plus à
-(350 − 325) + (20 − 0) − 12 = 33 mm l'un de l'autre. C'est faisable, sans
-singularité sur la course (les bielles ne passent jamais à la verticale),
-mais à comparer en C5 à un bras dont la fourche est gardée horizontale par
-une courroie. L'épaisseur balayée par le bras (`half_thickness`, 12 mm) est
-une hypothèse en attendant ce choix. Un banc doit mesurer les pierres
+**Limites.** Rien n'est validé physiquement. La FAQ doit dire si des
+cliquets qui retiennent la palette par-dessous, sans la serrer ni l'empêcher
+d'être soulevée, sont un support ou un « moyen de fixation » ; s'ils sont
+refusés, le Graal se limite aux 5 points de présence au château. L'ascenseur
+est serré : un chariot de 34 mm au plus, un rail de 4 à 350 mm, des poulies
+ou un treuil aux extrémités ; la baie prend 110 × 120 mm sur toute la
+hauteur de l'arrière du châssis. Un banc doit mesurer les pierres
 (cotes, masse) et les B35 (dépression, temps de prise, arrachement,
 cisaillement, pelage, lâcher) ; il dira aussi s'il faut un circuit par
 ventouse. La CAO doit loger les deux modules avec les roues, roues folles,
@@ -3267,10 +3270,18 @@ d'interférences internes.
   frottement (environ 1 N) égale à peine l'inertie d'un arrêt à 10 m/s²
   (0,9 N).
 - *Ventouses Ø20* : marge de pelage 3,2 en théorie, moins sur le carton.
-- *Un ascenseur vertical pour le Graal* : 285 mm de course sous 350 mm et un
-  second axe pour passer au-dessus du toit. *Télescopique* : deux étages, et
-  toujours le transfert.
+- *Un bras en parallélogramme (ou gardé horizontal par une courroie) qui
+  dépose le Graal sur le toit*, d'abord retenu : calculé sur le Graal et non
+  plus sur le bras seul, le Graal traverse le haut arrière du châssis de
+  44 mm et arrive par-dessous, si bien que des appuis fixes ne peuvent pas le
+  recevoir. Aucun bras à un pivot ne le pose par-dessus en restant sous
+  350 mm avec 150 mm de dépassement arrière au plus.
+- *Un arc suivi d'une glissière horizontale* : sans géométrie si les deux axes
+  bougent l'un après l'autre ; possible s'ils bougent ensemble (pivot à
+  (0,025 ; 0,175) m, bras de 180 mm, glissière de 115 mm), mais deux
+  actionneurs coordonnés, que le contrat des actionneurs ne sait pas faire.
+- *Un ascenseur derrière le robot, puis un transfert au-dessus du toit* : le
+  transfert ne tient ni sur le chariot (34 mm) ni par une bascule du mât, qui
+  redescend le Graal de 20 mm. *Télescopique* : le haut de l'étage mobile
+  vaut la course totale plus le chariot, la même limite.
 - *Un bras à un pivot* : le Graal s'incline d'environ 60°.
-- *Une baie intérieure où le bras fait un demi-tour* : tout dans l'empreinte,
-  mais un demi-disque de 150 à 190 mm de rayon sur toute la hauteur coupe le
-  châssis en U. Gardée en repli si la CAO ne loge pas le bras.

@@ -22,7 +22,7 @@ import json
 import math
 import os
 from types import MappingProxyType
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Tuple
 
 from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
 from galileo_config.docking import DockingTable
@@ -205,60 +205,38 @@ class GripperConfig:
 
 
 @dataclass(frozen=True)
-class GrailArmConfig:
+class GrailLiftConfig:
     """
-    The rear arm that sets the Graal on the roof (ADR-060).
+    The lift that sets the Graal on the roof (ADR-060).
 
-    A parallelogram keeps its fork level: the fork turns about ``pivot`` the
-    short way from ``take``, under the Graal's collar behind the robot, to
-    ``roof``. Points are (x from base_link, z above the table).
+    The Graal stands on a pallet; the robot backs until the pallet sits in a
+    bay open at the rear, the lift's tines under it. The lift raises it
+    straight up past spring pawls, then lowers: the pallet stays on the pawls.
+    Heights are above the table.
     """
 
-    pivot: Tuple[float, float]
-    take: Tuple[float, float]
-    roof: Tuple[float, float]
-    # What the arm sweeps across, |y| <= half_width, and either side of its path.
-    half_width: float
-    half_thickness: float
+    bay_depth: float
+    bay_half_width: float
+    pawl_z: float
+    pallet_feet: float
+    tine_thickness: float
+    pawl_clearance: float
+    carriage_height: float
 
     @property
-    def length(self) -> float:
-        """Return the distance from the pivot to the fork."""
-        return math.dist(self.pivot, self.take)
+    def take_z(self) -> float:
+        """Return the top of the tines at take: midway in the room under the pallet."""
+        return self.pallet_feet - (self.pallet_feet - self.tine_thickness) / 2.0
 
     @property
-    def angles(self) -> Tuple[float, float]:
-        """Return the fork's angle about the pivot at take, then at roof the short way."""
-        start = math.atan2(self.take[1] - self.pivot[1], self.take[0] - self.pivot[0])
-        end = math.atan2(self.roof[1] - self.pivot[1], self.roof[0] - self.pivot[0])
-        return start, start + (end - start + math.pi) % (2.0 * math.pi) - math.pi
+    def top_z(self) -> float:
+        """Return the top of the tines at the top: the pallet's feet over the pawls."""
+        return self.pawl_z + self.pawl_clearance + self.pallet_feet
 
-    def reaches(self, angle: float) -> bool:
-        """Return whether the arm passes through ``angle`` on its way."""
-        start, end = self.angles
-        low, high = min(start, end), max(start, end)
-        turns = math.ceil((low - angle) / (2.0 * math.pi))
-        return angle + 2.0 * math.pi * turns <= high
-
-    def height_range(self) -> Tuple[float, float]:
-        """Return the lowest and highest the fork goes, its section included."""
-        sines = [math.sin(angle) for angle in self.angles]
-        sines += [s for angle, s in ((math.pi / 2.0, 1.0), (-math.pi / 2.0, -1.0))
-                  if self.reaches(angle)]
-        return (self.pivot[1] + self.length * min(sines) - self.half_thickness,
-                self.pivot[1] + self.length * max(sines) + self.half_thickness)
-
-    def distance(self, x: float, z: float) -> float:
-        """Return how far a point of the x-z plane lies from the path of the arm."""
-        dx, dz = x - self.pivot[0], z - self.pivot[1]
-        if self.reaches(math.atan2(dz, dx)):
-            return max(0.0, math.hypot(dx, dz) - self.length)
-        nearest = math.inf
-        for angle in self.angles:
-            along = min(max(dx * math.cos(angle) + dz * math.sin(angle), 0.0), self.length)
-            nearest = min(nearest, math.hypot(dx - along * math.cos(angle),
-                                              dz - along * math.sin(angle)))
-        return nearest
+    def carriage_span(self, tines_top: float) -> Tuple[float, float]:
+        """Return the lowest and highest the carriage reaches, its tines under it."""
+        bottom = tines_top - self.tine_thickness
+        return bottom, bottom + self.carriage_height
 
 
 @dataclass(frozen=True)
@@ -282,7 +260,7 @@ class RobotConfig:
     rules: Mapping[str, float] = MappingProxyType({})
     actuators: Mapping[str, ActuatorConfig] = MappingProxyType({})
     gripper: GripperConfig | None = None
-    grail_arm: GrailArmConfig | None = None
+    grail_lift: GrailLiftConfig | None = None
 
     @property
     def chassis_top(self) -> float:
@@ -824,7 +802,8 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             for name, values in robot_values.get('actuators', {}).items()
         }),
         gripper=_gripper(robot_values['gripper']) if 'gripper' in robot_values else None,
-        grail_arm=_grail_arm(robot_values['grail_arm']) if 'grail_arm' in robot_values else None,
+        grail_lift=(_grail_lift(robot_values['grail_lift'])
+                    if 'grail_lift' in robot_values else None),
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
@@ -993,86 +972,64 @@ def _finite_float(value: Any, name: str) -> float:
     return converted
 
 
-def _grail_arm(values: Mapping[str, Any]) -> GrailArmConfig:
-    def point(name: str) -> Tuple[float, float]:
-        return (_finite_float(values[name]['x'], f'grail_arm.{name}.x'),
-                _finite_float(values[name]['z'], f'grail_arm.{name}.z'))
-
-    return GrailArmConfig(
-        pivot=point('pivot'), take=point('take'), roof=point('roof'),
-        half_width=_finite_float(values['half_width'], 'grail_arm.half_width'),
-        half_thickness=_finite_float(values['half_thickness'], 'grail_arm.half_thickness'),
-    )
+def _grail_lift(values: Mapping[str, Any]) -> GrailLiftConfig:
+    return GrailLiftConfig(**{
+        key: _finite_float(values[key], f'grail_lift.{key}') for key in (
+            'bay_depth', 'bay_half_width', 'pawl_z', 'pallet_feet', 'tine_thickness',
+            'pawl_clearance', 'carriage_height')})
 
 
-Clash = Callable[[GrailArmConfig], bool]
+Extent = Tuple[float, float]
 
 
-def _solids(robot: RobotConfig) -> Iterator[Tuple[str, Tuple[float, float], Clash]]:
-    """
-    Yield each modelled part, its extent across y and whether the arm sweeps it.
-
-    In the x-z plane the casters and wheels are discs; the mast, the button
-    and the plate are boxes, sampled every 2 mm, finer than any clearance
-    worth keeping.
-    """
-    def disc(x: float, z: float, radius: float) -> Clash:
-        return lambda arm: arm.distance(x, z) < radius + arm.half_thickness
-
-    def box(x0: float, x1: float, z0: float, z1: float) -> Clash:
-        def clash(arm: GrailArmConfig) -> bool:
-            columns = max(2, math.ceil((x1 - x0) / 0.002) + 1)
-            rows = max(2, math.ceil((z1 - z0) / 0.002) + 1)
-            return any(
-                arm.distance(x0 + (x1 - x0) * i / (columns - 1),
-                             z0 + (z1 - z0) * j / (rows - 1)) < arm.half_thickness
-                for i in range(columns) for j in range(rows))
-        return clash
-
+def _plan_parts(robot: RobotConfig) -> Iterator[Tuple[str, Extent, Extent]]:
+    """Yield each modelled part standing in the footprint, as its x and y extents."""
     caster, radius = robot.caster, robot.caster['radius']
-    yield 'the front caster', (-radius, radius), disc(caster['front_x'], radius, radius)
-    yield 'a rear caster', (caster['rear_y'] - radius, caster['rear_y'] + radius), disc(
-        caster['rear_x'], radius, radius)
+    yield 'the front caster', (caster['front_x'] - radius, caster['front_x'] + radius), (
+        -radius, radius)
+    yield 'a rear caster', (caster['rear_x'] - radius, caster['rear_x'] + radius), (
+        caster['rear_y'] - radius, caster['rear_y'] + radius)
     wheel, half = robot.drive['wheel_radius'], robot.drive['wheel_separation'] / 2.0
-    yield 'a drive wheel', (half - robot.drive['wheel_width'] / 2.0,
-                            half + robot.drive['wheel_width'] / 2.0), disc(0.0, wheel, wheel)
-    mast, stop, top = robot.mast, robot.emergency_stop, robot.chassis_top
-    yield 'the mast', (mast['y'] - mast['side'] / 2.0, mast['y'] + mast['side'] / 2.0), box(
-        mast['x'] - mast['side'] / 2.0, mast['x'] + mast['side'] / 2.0, top, mast['top_z'])
-    yield 'the emergency stop', (stop['y'] - stop['diameter'] / 2.0,
-                                 stop['y'] + stop['diameter'] / 2.0), box(
-        stop['x'] - stop['diameter'] / 2.0, stop['x'] + stop['diameter'] / 2.0,
-        top, top + stop['height'])
-    gripper = robot.gripper
-    if gripper is not None:
-        lift = robot.actuators[gripper.lift]
-        yield 'the gripper plate', (-robot.footprint['width_y'] / 2.0,
-                                    robot.footprint['width_y'] / 2.0), box(
-            robot.bumper_offset - gripper.depth_x, robot.bumper_offset, gripper.bottom_z,
-            gripper.bottom_z + gripper.height_z + lift.maximum)
+    yield 'a drive wheel', (-wheel, wheel), (
+        half - robot.drive['wheel_width'] / 2.0, half + robot.drive['wheel_width'] / 2.0)
+    mast, stop = robot.mast, robot.emergency_stop
+    yield 'the mast', (mast['x'] - mast['side'] / 2.0, mast['x'] + mast['side'] / 2.0), (
+        mast['y'] - mast['side'] / 2.0, mast['y'] + mast['side'] / 2.0)
+    yield 'the emergency stop', (
+        stop['x'] - stop['diameter'] / 2.0, stop['x'] + stop['diameter'] / 2.0), (
+        stop['y'] - stop['diameter'] / 2.0, stop['y'] + stop['diameter'] / 2.0)
 
 
-def _validate_grail_arm(robot: RobotConfig) -> None:
-    """Refuse an arm that leaves the rules' height or sweeps through another part."""
-    arm = robot.grail_arm
-    if arm is None:
+def _validate_grail_lift(robot: RobotConfig) -> None:
+    """Refuse a lift that leaves the rules' height or a bay that another part fills."""
+    lift = robot.grail_lift
+    if lift is None:
         return
-    if abs(math.dist(arm.pivot, arm.roof) - arm.length) > 1e-3:
-        raise ValueError('grail_arm: take and roof must lie at the same distance from the pivot')
-    if arm.take[0] >= -robot.rear_reach:
-        raise ValueError('grail_arm: take must reach behind the rear face')
-    if not -robot.rear_reach < arm.roof[0] < robot.bumper_offset:
-        raise ValueError('grail_arm: roof must lie over the robot')
-    low, high = arm.height_range()
-    if low < 0.0:
-        raise ValueError(f'grail_arm: the arm goes {-low:.3f} m into the table')
-    if high > robot.rules['max_height'] + 1e-9:
-        raise ValueError(f'grail_arm: the arm rises to {high:.3f} m, over '
-                         f'{robot.rules["max_height"]} m (rules F.3)')
-    for name, (y0, y1), clashes in _solids(robot):
-        # Parts come in mirrored pairs across: one beside the band, both are.
-        if y1 > -arm.half_width and y0 < arm.half_width and clashes(arm):
-            raise ValueError(f'grail_arm: {name} lies in what the arm sweeps')
+    rules = robot.rules
+    if lift.pawl_z <= rules['min_grail_roof']:
+        raise ValueError(f'grail_lift: the pawls must stand over {rules["min_grail_roof"]} m, '
+                         'the roof of level 4 (theme E.2.b)')
+    if lift.tine_thickness >= lift.pallet_feet:
+        raise ValueError('grail_lift: the tines must fit under the pallet')
+    bottom, _ = lift.carriage_span(lift.take_z)
+    if bottom < 0.0:
+        raise ValueError('grail_lift: the tines go into the table at take')
+    _, top = lift.carriage_span(lift.top_z)
+    if top > rules['max_height'] + 1e-9:
+        raise ValueError(f'grail_lift: the carriage rises to {top:.3f} m, over '
+                         f'{rules["max_height"]} m (rules F.3)')
+    gripper = robot.gripper
+    slab = gripper.depth_x if gripper is not None else 0.0
+    if lift.bay_depth >= robot.footprint['length_x'] - slab:
+        raise ValueError('grail_lift: the bay must end behind the gripper slab')
+    if lift.bay_half_width >= robot.footprint['width_y'] / 2.0:
+        raise ValueError('grail_lift: the bay must leave the sides of the chassis')
+    bay_x = (-robot.rear_reach, -robot.rear_reach + lift.bay_depth)
+    for name, (x0, x1), (y0, y1) in _plan_parts(robot):
+        # Parts come in mirrored pairs across: one clear of the bay, both are.
+        if (x1 > bay_x[0] and x0 < bay_x[1]
+                and y1 > -lift.bay_half_width and y0 < lift.bay_half_width):
+            raise ValueError(f'grail_lift: {name} stands in the Graal bay')
 
 
 def _validate_casters(robot: RobotConfig) -> None:
@@ -1116,7 +1073,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('the LiDAR scan plane must clear the chassis it sits on')
     _validate_rules(robot)
     _validate_gripper(field, robot)
-    _validate_grail_arm(robot)
+    _validate_grail_lift(robot)
     if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:
         raise ValueError(
             'LiDAR ranges must start beyond its own housing and end past their start'

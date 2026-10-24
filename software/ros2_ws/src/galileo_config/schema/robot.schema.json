@@ -27,7 +27,7 @@
         "mast",
         "emergency_stop",
         "gripper",
-        "grail_arm"
+        "grail_lift"
       ],
       "properties": {
         "footprint": {
@@ -81,8 +81,8 @@
         "emergency_stop": {
           "$ref": "#/definitions/emergency_stop"
         },
-        "grail_arm": {
-          "$ref": "#/definitions/grail_arm"
+        "grail_lift": {
+          "$ref": "#/definitions/grail_lift"
         }
       }
     },
@@ -590,7 +590,8 @@
         "mast_min_width",
         "mast_max_width",
         "mast_max_offset",
-        "mast_max_opening"
+        "mast_max_opening",
+        "min_grail_roof"
       ],
       "properties": {
         "max_start_perimeter": {
@@ -622,50 +623,44 @@
         },
         "mast_max_opening": {
           "$ref": "#/definitions/positive"
+        },
+        "min_grail_roof": {
+          "$ref": "#/definitions/positive"
         }
       }
     },
-    "arm_point": {
+    "grail_lift": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "x",
-        "z"
+        "bay_depth",
+        "bay_half_width",
+        "pawl_z",
+        "pallet_feet",
+        "tine_thickness",
+        "pawl_clearance",
+        "carriage_height"
       ],
       "properties": {
-        "x": {
-          "type": "number"
-        },
-        "z": {
-          "type": "number",
-          "minimum": 0
-        }
-      }
-    },
-    "grail_arm": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "pivot",
-        "take",
-        "roof",
-        "half_width",
-        "half_thickness"
-      ],
-      "properties": {
-        "pivot": {
-          "$ref": "#/definitions/arm_point"
-        },
-        "take": {
-          "$ref": "#/definitions/arm_point"
-        },
-        "roof": {
-          "$ref": "#/definitions/arm_point"
-        },
-        "half_width": {
+        "bay_depth": {
           "$ref": "#/definitions/positive"
         },
-        "half_thickness": {
+        "bay_half_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "pallet_feet": {
+          "$ref": "#/definitions/positive"
+        },
+        "tine_thickness": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_clearance": {
+          "$ref": "#/definitions/positive"
+        },
+        "carriage_height": {
           "$ref": "#/definitions/positive"
         }
       }

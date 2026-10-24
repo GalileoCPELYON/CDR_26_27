@@ -33,7 +33,7 @@
 | Carte | MCU | Rôle | Embarque |
 |---|---|---|---|
 | Moteurs | **STM32G473RCT6** (LQFP-64) | Esclave CAN « intelligent » | 2 encodeurs E6B2-CWZ1X, maître du bus CAN privé des 2 MKS SERVO42D, IMU/gyro (module MPU6050 GY-521 sur J14, I2C3 natif : SCL PC8, SDA PC11, INT PB5), **PID 3 temps + EKF local**, 22 GPIO libres sur connecteurs (J10 : 14 broches ADC + PC15/PB10 numériques ; J11 : PB14/PB15 ADC, PC6/PC7/PC10/PC9 numériques — I2C4, PWM TIM3/TIM8). Bus robot sur FDCAN3, bus privé MKS sur FDCAN2. Programmation par USB-C (DFU, boutons BOOT0/RESET), SWD (ST-LINK) ou UART |
-| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-060) : servo de l'ascenseur avec recopie de position, 3 pompes + 3 électrovannes ; à venir, servo du bras du Graal avec recopie |
+| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-060) : servo de l'ascenseur avec recopie de position, 3 pompes + 3 électrovannes ; à venir, servo de l'ascenseur du Graal avec recopie |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
 
 ### Préhenseur (ADR-044, ADR-060)
@@ -64,16 +64,18 @@ n'est pas mesurée. Un vacuostat par circuit, lu par la G0B1, la rendra
 vérifiable ; il sera choisi après le banc. Les dimensions vivent dans
 `robot.yaml` (`robot.gripper`), vérifiées au chargement.
 
-### Bras du Graal (ADR-060, à réaliser)
+### Ascenseur du Graal (ADR-060, à réaliser)
 
-À l'arrière, un bras en parallélogramme mû par un servo avec recopie de
-position (au moins 1,3 N·m) prend le Graal sous une collerette à 20 mm de la
-table et le pose sur le toit, à 305 mm, par une encoche ouverte vers
-l'arrière. Le reste du robot lui laisse la place (`robot.yaml` v4) : mât et
-LiDAR avancés à x = +0,06 m, bouton d'arrêt à côté du mât, deux roulettes
-arrière à (−0,08 ; ±0,11) m hors de la bande |y| ≤ 0,07 m qu'il balaie ;
-`galileo_config` vérifie au chargement que rien d'autre n'y passe. Les cotes
-sont dans l'ADR-060 (`robot.grail_arm`) ; rien n'est encore dessiné.
+À l'arrière, une baie ouverte de 110 × 120 mm reçoit la palette sur
+laquelle est posé le Graal. Un ascenseur à un servo avec recopie de position
+(câble, descente par le poids) la monte de 9 à 322 mm (haut des dents) au-delà
+de cliquets à ressort, à 305 mm, où elle reste posée. Le chariot, dents
+comprises, tient en 34 mm (MGN7C, 22,5 mm) sur un rail de 4 à 350 mm. Le reste
+du robot lui laisse la place (`robot.yaml` v4) : mât et LiDAR avancés à
+x = +0,06 m, bouton d'arrêt à côté du mât, deux roulettes arrière à
+(−0,08 ; ±0,105) m de part et d'autre de la baie ; `galileo_config` le vérifie
+au chargement. Les cotes sont dans l'ADR-060 (`robot.grail_lift`) ; rien
+n'est encore dessiné. Les cliquets attendent la réponse de la FAQ.
 
 Pourquoi G473 (vs ancien ESP32/F446) : 3 FDCAN, accélérateurs **CORDIC/FMAC**, M4F@170 MHz ; le G474 initialement retenu est en rupture et son HRTIM ne sert pas (les MKS génèrent les pas). Le G473RCT6 est en stock et posé par JLCPCB. Détail et alternatives : [`design/decisions.md`](../design/decisions.md), ADR-002.
 
