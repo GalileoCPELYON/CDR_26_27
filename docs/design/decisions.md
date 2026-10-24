@@ -1659,7 +1659,7 @@ invisibles au LiDAR.
 
 ## ADR-044 — Un préhenseur à ventouses sur ascenseur, qui prend une pile entière
 
-> Révisé par ADR-059 : les rangées de la plaque (deux colonnes de ventouses, plus une tête).
+> Révisé par ADR-059, puis rétabli par ADR-060 : une rangée de deux ventouses Ø35 par pierre, ascenseur borné par la pile.
 
 **Contexte.** Une carrière est une pile de trois pierres couchées (ADR-042), et
 un mur est exactement cela : trois pierres couchées empilées dans une zone de
@@ -1837,7 +1837,7 @@ feedforward : le PI porterait toute la commande et la réponse dépendrait de se
 
 ## ADR-047 — Ce que le robot porte : une empreinte et une allure publiées par le HAL
 
-> Amendé par ADR-059 : cinq vannes dans la charge, empreinte `loaded` élargie, empreinte `reaching`.
+> Amendé par ADR-059 (cinq vannes, empreinte `reaching`), amendement annulé par ADR-060 : trois vannes de rangée, une empreinte chargée.
 
 **Contexte.** Une pile tenue par le préhenseur dépasse de 110 mm devant la
 plaque et mesure 320 mm de large (ADR-044). Le rayon de pivotement passait
@@ -2883,7 +2883,10 @@ Non rejouées ici : le reste de la suite `galileo_sim_bringup`, et la CI.
 
 ## ADR-059 — Une tête à quatre axes qui dresse les pierres : tours et porte
 
-> **Adoptée (octobre 2026).** Révise ADR-044 (les rangées de la plaque) et
+> **Remplacée par ADR-060 (octobre 2026)** : la revue mécanique l'a jugée non
+> réalisable telle quelle. Conservée pour l'historique.
+>
+> Adoptée (octobre 2026). Révise ADR-044 (les rangées de la plaque) et
 > amende ADR-047 (les vannes de la charge, l'empreinte `loaded`, une empreinte
 > `reaching`). Se fonde sur le règlement officiel du thème 1.0 et le règlement
 > général 1.4, publiés le 17 octobre 2026, qui remplacent la bêta 0.4.
@@ -3140,3 +3143,117 @@ pierre debout, la glisse hors de la pile ni l'inertie d'un roulis.
   les montants.
 - *Garer les pierres debout sur la plaque sans axe X* : la pierre garée
   bloque la face pour la pierre suivante.
+
+## ADR-060 — Le socle : une plaque par pile et un bras pour le Graal
+
+> **Adoptée (octobre 2026).** Remplace ADR-059. Rétablit et précise ADR-044
+> (une rangée de ventouses par pierre) ; annule l'amendement d'ADR-047 par
+> ADR-059 (cinq vannes, empreinte `reaching`). Revue complète, calculs et
+> comparaisons : dossier de la refonte, publié hors du dépôt.
+
+**Contexte.** Une revue mécanique d'ADR-059 a établi, par le calcul et dans le
+code, que la tête à quatre axes n'était pas réalisable telle quelle :
+- les séquences ne tournaient jamais la pierre au roulis centré à 175 mm qui
+  justifiait la tête, mais à 280 mm : la pierre montait à 449 mm, et le
+  roulis n'était légal que dans le château ;
+- la barrette, à `flush`, était dans l'épaisseur de la plaque ; les séquences
+  la déplaçaient à 280 mm de haut alors que la fente horizontale allait de 115
+  à 215 mm. Gazebo ne pouvait pas le voir (plaque en boîte pleine, pas
+  d'auto-collision, chariots sans géométrie), et rien n'interdisait une
+  combinaison d'axes hors de la fente ;
+- l'axe X traversait la roulette avant aux hauteurs basses ; la course de Z
+  (323 mm) ne laissait que 27 mm sous 350 mm pour le chariot et ses
+  extrémités ;
+- la réapproche avec deux pierres garées demandait 20 mm de fenêtre à une
+  base tolérante à ±15 mm ; le linteau n'avait que 2 mm de marge ; un roulis
+  hors du château demandait un centrage à 3–4 mm sans capteur ;
+- le basculement d'une pierre sur son arête, rejeté par ADR-059 comme
+  dépassant 350 mm, culmine en fait à √(0,32² + 0,11²) = 338,4 mm.
+
+La tête n'existait pas en CAO. Ses axes X et Y ne servaient qu'à garer des
+pierres à bord pour un kit de trois tours que l'arbre `castle` ne jouait pas.
+
+**Objectifs.** L'équipe privilégie la fiabilité. Dans un modèle de temps
+grossier (profil actuel de `robot.yaml`, détour ×1,25, 4 s par prise ou
+dépose), trois murs, le retour et le Graal sur le toit rapportent 59 points en
+environ 64 s, quatre murs 67 points en environ 85 s : autant que le plan
+d'ADR-059 (67 points en environ 101 s) avec deux axes au lieu de cinq. Le
+Graal sur le toit (niveau 4, thème E.2) vaut 25 points sans pierre ; nous le
+fabriquons, donc le dessinons pour le bras. Tours et porte deviennent une
+extension, la porte (+15 points sur un mur) seulement si une mise debout fait
+ses preuves sur de vraies pierres.
+
+**Décision.**
+- **Avant : une plaque pleine sur ascenseur, une rangée de deux ventouses par
+  pierre** (ADR-044). Chaque pierre est retenue : deux pierres seulement posées
+  sur la première glissent dès 2,9–4,9 m/s² et basculent à 4,9 m/s², ce
+  qu'un arrêt brusque dépasse. Ventouses **Piab B35** (Ø35, déjà en CAO) à
+  y = ±0,09 m : chaque ventouse reste sur sa pierre jusqu'à 52,5 mm d'écart
+  latéral, deux fois l'erreur d'approche supposée ; contre le moment de
+  pelage d'une pierre de 180 g dont le centre est à 55 mm de la face, deux Ø35
+  tiennent 17 fois sur une surface parfaite, deux Ø20 seulement 3. Un circuit
+  par rangée (pompe et vanne sur le châssis, plus sur la plaque levée). La
+  plaque glisse sur **un seul rail** : deux rails parallèles sont
+  hyperstatiques de degré 5 et coincent.
+- **Course de l'ascenseur bornée par la pile.** `galileo_config` refuse un
+  ascenseur dont le haut de course, plus sa tolérance, porterait une pile de
+  trois pierres au-dessus de 350 mm : `lift.max` vaut 18 mm (330 + 18 + 2).
+  Le plafond tient pour toute commande, un réglage de l'écran compris.
+- **Arrière : un bras en parallélogramme qui pose le Graal sur le toit.** Un
+  axe mesuré ; le berceau reste horizontal. Cotes calculées : pivots à
+  x = +0,025 m, z = 0,12 m, bielles de 0,224 m, 93° de course ; la fourche
+  prend le Graal sous une collerette à 20 mm (au plus 45 mm, sans quoi elle
+  passerait 350 mm à la dépose sur un toit à 305 mm), à 50 mm hors de
+  l'empreinte, et le dépose à x = −0,065 m. Elle redescend par une encoche
+  du toit ouverte vers l'arrière et laisse le Graal libre. Le parallélogramme
+  est plan de mobilité 1, hyperstatique de degré 3 en 3D : un pivot reçoit du
+  jeu axial ou une rotule.
+- **Châssis.** Le mât avance à x = +0,06 m pour dégager le toit arrière ; le
+  bouton d'arrêt quitte l'arrière du toit ; la roulette arrière quitte l'axe
+  y = 0, où passe la bielle ; le volume |y| ≤ 0,07 m, de x = +0,025 m à
+  l'arrière, est réservé au bras.
+
+**Réalisation par étapes.** La plaque (C2) est en place : `robot.gripper`
+retrouve trois rangées et une vanne par rangée (`vacuum_low`,
+`vacuum_middle`, `vacuum_high`), l'URDF une plaque pleine, la charge
+d'ADR-047 ses trois vannes et une seule empreinte chargée. Le thème `castle`
+et ses acceptations sont retirés ; `walls` et `test` reprennent les rangées.
+Le châssis (C4), le Graal et son bras (C5) et l'arbre du socle (C6) suivent,
+chacun vérifié dans Gazebo ; [`status.md`](../project/status.md) dit ce qui
+est fait.
+
+**Hypothèses** (marquées `HYPOTHESIS` dans `robot.yaml`) : tenue des B35 sur le
+carton et sur le tag ArUco, jeu de soufflet `cup_reach`, profondeur de la
+tranche avant, masse de la plaque (0,4 kg), `carry` à 15 mm (à fixer d'après
+la plus haute pierre mesurée : 350 mm − 3 × H − tolérance), erreur latérale
+d'approche de ±25 mm.
+
+**Limites.** Rien n'est validé physiquement. Un banc doit mesurer les pierres
+(cotes, masse) et les B35 (dépression, temps de prise, arrachement,
+cisaillement, pelage, lâcher) ; il dira aussi s'il faut un circuit par
+ventouse. La CAO doit loger les deux modules avec les roues, roues folles,
+batterie, cartes et le pied du mât. La FAQ doit dire si le Graal compte 5
+points sans être déplacé, ce que « ne pas bloquer la balise adverse » impose
+à sa hauteur, et si le masquage d'un secteur du LiDAR par le Graal en fin de
+match est admis. La prise reste `COMMANDED` : les vacuostats viendront après
+le banc, avec leur propre ADR, puisqu'ils changent ce que rend une vanne
+(ADR-033). Gazebo ne prouve ni l'adhérence sur le carton, ni l'absence
+d'interférences internes.
+
+**Alternatives rejetées.**
+- *La tête d'ADR-059* : voir le contexte.
+- *Une pince qui serre la pile par ses bouts* : pas de vide, et elle centre la
+  pile, mais l'ouverture pour ±25 mm d'erreur porte la largeur à environ
+  400 mm, soit 200 mm de long au départ (périmètre 1200 mm), sauf mâchoires
+  repliables, un axe de plus.
+- *Tenir la pierre du haut et celle du bas, celle du milieu en sandwich* : son
+  frottement (environ 1 N) égale à peine l'inertie d'un arrêt à 10 m/s²
+  (0,9 N).
+- *Ventouses Ø20* : marge de pelage 3,2 en théorie, moins sur le carton.
+- *Un ascenseur vertical pour le Graal* : 285 mm de course sous 350 mm et un
+  second axe pour passer au-dessus du toit. *Télescopique* : deux étages, et
+  toujours le transfert.
+- *Un bras à un pivot* : le Graal s'incline d'environ 60°.
+- *Une baie intérieure où le bras fait un demi-tour* : tout dans l'empreinte,
+  mais un demi-disque de 150 à 190 mm de rayon sur toute la hauteur coupe le
+  châssis en U. Gardée en repli si la CAO ne loge pas le bras.

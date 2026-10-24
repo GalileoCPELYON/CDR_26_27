@@ -75,8 +75,9 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
 - `actionneurs/achat_pompe_12v` est une pièce symétrique figée : son parent,
   une pompe générique 2026, a disparu ; lien cassé. `robot.yaml` prévoit des
   pompes 5 V du kit robot-maker 605 : remplacer par le modèle réel.
-- Ventouses : `achat_piab_b35` (Ø 35 mm) alors que `robot.yaml` prévoit des
-  ventouses de 20 mm (`robot.gripper.cup_diameter`) : trancher.
+- Ventouses : `achat_piab_b35` (Ø 35 mm) retenues par l'ADR-060
+  (`robot.gripper.cup_diameter`), trois rangées de deux à y = ±90 mm sur une
+  plaque pleine ; refaire `ventouse_module` en conséquence.
 - Pièces figées sans historique, liens cassés : `encodeurs/encodeur_rail` et
   `encodeur_chariot` (découpés dans `encodeur_guidage_source`, un guidage de
   type MGN15), les imports `moteur/achat_*` et les pièces `achat_fin_de_course_*`
