@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://galileo.local/schema/robot-v3.json",
+  "$id": "https://galileo.local/schema/robot-v4.json",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 3
+      "const": 4
     },
     "robot": {
       "type": "object",
@@ -26,7 +26,8 @@
         "sensors",
         "mast",
         "emergency_stop",
-        "gripper"
+        "gripper",
+        "grail_arm"
       ],
       "properties": {
         "footprint": {
@@ -79,6 +80,9 @@
         },
         "emergency_stop": {
           "$ref": "#/definitions/emergency_stop"
+        },
+        "grail_arm": {
+          "$ref": "#/definitions/grail_arm"
         }
       }
     },
@@ -358,14 +362,23 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "x_offset",
-        "radius"
+        "radius",
+        "front_x",
+        "rear_x",
+        "rear_y"
       ],
       "properties": {
-        "x_offset": {
+        "radius": {
           "$ref": "#/definitions/positive"
         },
-        "radius": {
+        "front_x": {
+          "$ref": "#/definitions/positive"
+        },
+        "rear_x": {
+          "type": "number",
+          "exclusiveMaximum": 0
+        },
+        "rear_y": {
           "$ref": "#/definitions/positive"
         }
       }
@@ -608,6 +621,51 @@
           "$ref": "#/definitions/positive"
         },
         "mast_max_opening": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "arm_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "grail_arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pivot",
+        "take",
+        "roof",
+        "half_width",
+        "half_thickness"
+      ],
+      "properties": {
+        "pivot": {
+          "$ref": "#/definitions/arm_point"
+        },
+        "take": {
+          "$ref": "#/definitions/arm_point"
+        },
+        "roof": {
+          "$ref": "#/definitions/arm_point"
+        },
+        "half_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "half_thickness": {
           "$ref": "#/definitions/positive"
         }
       }

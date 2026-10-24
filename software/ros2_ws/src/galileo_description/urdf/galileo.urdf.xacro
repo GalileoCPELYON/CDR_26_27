@@ -34,7 +34,9 @@
   <xacro:arg name="wheel_separation" default="0.0"/>
   <xacro:arg name="wheel_mass" default="0.0"/>
   <xacro:arg name="caster_radius" default="0.0"/>
-  <xacro:arg name="caster_x" default="0.0"/>
+  <xacro:arg name="caster_front_x" default="0.0"/>
+  <xacro:arg name="caster_rear_x" default="0.0"/>
+  <xacro:arg name="caster_rear_y" default="0.0"/>
   <xacro:arg name="caster_mass" default="0.0"/>
   <xacro:arg name="lidar_mass" default="0.0"/>
   <xacro:arg name="lidar_x" default="0.0"/>
@@ -89,7 +91,6 @@
   <xacro:property name="wheel_separation" value="$(arg wheel_separation)"/>
 
   <xacro:property name="caster_radius" value="$(arg caster_radius)"/>
-  <xacro:property name="caster_x" value="$(arg caster_x)"/>
   <xacro:property name="caster_mass" value="$(arg caster_mass)"/>
 
   <xacro:property name="lidar_mass" value="$(arg lidar_mass)"/>
@@ -136,7 +137,7 @@
     </joint>
   </xacro:macro>
 
-  <xacro:macro name="caster" params="prefix x">
+  <xacro:macro name="caster" params="prefix x y">
     <link name="${prefix}_caster">
       <visual>
         <geometry><sphere radius="${caster_radius}"/></geometry>
@@ -155,7 +156,7 @@
     <joint name="${prefix}_caster_joint" type="fixed">
       <parent link="base_link"/>
       <child link="${prefix}_caster"/>
-      <origin xyz="${x} 0 ${caster_radius-wheel_radius}" rpy="0 0 0"/>
+      <origin xyz="${x} ${y} ${caster_radius-wheel_radius}" rpy="0 0 0"/>
     </joint>
   </xacro:macro>
 
@@ -239,8 +240,11 @@
 
   <xacro:wheel prefix="left" reflect="1"/>
   <xacro:wheel prefix="right" reflect="-1"/>
-  <xacro:caster prefix="front" x="${caster_x}"/>
-  <xacro:caster prefix="rear" x="${-caster_x}"/>
+  <!-- One caster in front on the axis, a pair behind off it: the Graal arm
+       sweeps the middle of the rear (ADR-060). -->
+  <xacro:caster prefix="front" x="$(arg caster_front_x)" y="0"/>
+  <xacro:caster prefix="rear_left" x="$(arg caster_rear_x)" y="$(arg caster_rear_y)"/>
+  <xacro:caster prefix="rear_right" x="$(arg caster_rear_x)" y="${-$(arg caster_rear_y)}"/>
 
   <!-- ============ Préhenseur : plaque à ventouses sur ascenseur ============ -->
   <!-- Plaque avant, face de contact de l'empreinte (front_contact_offset) :
@@ -399,7 +403,8 @@
 
   <!-- ============ Gazebo : entraînement différentiel ============ -->
   <gazebo reference="front_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
-  <gazebo reference="rear_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
+  <gazebo reference="rear_left_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
+  <gazebo reference="rear_right_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
   <gazebo reference="left_wheel"><mu1>1.0</mu1><mu2>1.0</mu2></gazebo>
   <gazebo reference="right_wheel"><mu1>1.0</mu1><mu2>1.0</mu2></gazebo>
 

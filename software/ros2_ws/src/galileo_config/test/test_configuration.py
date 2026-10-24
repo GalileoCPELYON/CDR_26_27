@@ -259,6 +259,15 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     (lambda r: r['robot']['gripper'].update(lift='vacuum_low'), 'measured'),
     (lambda r: r['robot']['gripper'].update(bottom_z=0.08), 'table borders'),
     (lambda r: r['robot']['gripper'].update(depth_x=0.05), 'front caster'),
+    (lambda r: r['robot']['emergency_stop'].update(y=0.0), 'stands on the mast'),
+    (lambda r: r['robot']['caster'].update(rear_x=-0.05), 'on a drive wheel'),
+    (lambda r: r['robot']['caster'].update(rear_y=0.13), 'side face'),
+    # The single rear caster on the axis of ADR-044 sat where the arm sweeps.
+    (lambda r: r['robot']['caster'].update(rear_x=-0.055, rear_y=0.03), 'rear caster lies in'),
+    (lambda r: r['robot']['grail_arm']['roof'].update(x=-0.05), 'same distance'),
+    (lambda r: r['robot']['grail_arm'].update(half_thickness=0.03), 'into the table'),
+    (lambda r: [r['robot']['grail_arm'][point].update(z=r['robot']['grail_arm'][point]['z'] + 0.03)
+                for point in ('pivot', 'take', 'roof')], 'rises to'),
 ])
 def test_a_robot_outside_the_rules_is_refused(
     tmp_path: Path, edit: Any, problem: str,

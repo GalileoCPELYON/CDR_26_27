@@ -156,7 +156,8 @@ def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -
     )
     caster_joints = [joint for joint in model.getElementsByTagName('joint')
                      if 'caster' in joint.getAttribute('name')]
-    assert len(caster_joints) == 2
+    # One in front on the axis, a pair behind beside the Graal arm (ADR-060).
+    assert len(caster_joints) == 3
     for joint in caster_joints:
         z = float(joint.getElementsByTagName('origin')[0].getAttribute('xyz').split()[2])
         assert math.isclose(z + robot.drive['wheel_radius'], robot.caster['radius'])

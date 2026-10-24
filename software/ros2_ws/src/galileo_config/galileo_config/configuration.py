@@ -22,7 +22,7 @@ import json
 import math
 import os
 from types import MappingProxyType
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Tuple
 
 from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
 from galileo_config.docking import DockingTable
@@ -205,6 +205,63 @@ class GripperConfig:
 
 
 @dataclass(frozen=True)
+class GrailArmConfig:
+    """
+    The rear arm that sets the Graal on the roof (ADR-060).
+
+    A parallelogram keeps its fork level: the fork turns about ``pivot`` the
+    short way from ``take``, under the Graal's collar behind the robot, to
+    ``roof``. Points are (x from base_link, z above the table).
+    """
+
+    pivot: Tuple[float, float]
+    take: Tuple[float, float]
+    roof: Tuple[float, float]
+    # What the arm sweeps across, |y| <= half_width, and either side of its path.
+    half_width: float
+    half_thickness: float
+
+    @property
+    def length(self) -> float:
+        """Return the distance from the pivot to the fork."""
+        return math.dist(self.pivot, self.take)
+
+    @property
+    def angles(self) -> Tuple[float, float]:
+        """Return the fork's angle about the pivot at take, then at roof the short way."""
+        start = math.atan2(self.take[1] - self.pivot[1], self.take[0] - self.pivot[0])
+        end = math.atan2(self.roof[1] - self.pivot[1], self.roof[0] - self.pivot[0])
+        return start, start + (end - start + math.pi) % (2.0 * math.pi) - math.pi
+
+    def reaches(self, angle: float) -> bool:
+        """Return whether the arm passes through ``angle`` on its way."""
+        start, end = self.angles
+        low, high = min(start, end), max(start, end)
+        turns = math.ceil((low - angle) / (2.0 * math.pi))
+        return angle + 2.0 * math.pi * turns <= high
+
+    def height_range(self) -> Tuple[float, float]:
+        """Return the lowest and highest the fork goes, its section included."""
+        sines = [math.sin(angle) for angle in self.angles]
+        sines += [s for angle, s in ((math.pi / 2.0, 1.0), (-math.pi / 2.0, -1.0))
+                  if self.reaches(angle)]
+        return (self.pivot[1] + self.length * min(sines) - self.half_thickness,
+                self.pivot[1] + self.length * max(sines) + self.half_thickness)
+
+    def distance(self, x: float, z: float) -> float:
+        """Return how far a point of the x-z plane lies from the path of the arm."""
+        dx, dz = x - self.pivot[0], z - self.pivot[1]
+        if self.reaches(math.atan2(dz, dx)):
+            return max(0.0, math.hypot(dx, dz) - self.length)
+        nearest = math.inf
+        for angle in self.angles:
+            along = min(max(dx * math.cos(angle) + dz * math.sin(angle), 0.0), self.length)
+            nearest = min(nearest, math.hypot(dx - along * math.cos(angle),
+                                              dz - along * math.sin(angle)))
+        return nearest
+
+
+@dataclass(frozen=True)
 class RobotConfig:
     """Mechanically meaningful robot geometry used by model and backends."""
 
@@ -225,6 +282,7 @@ class RobotConfig:
     rules: Mapping[str, float] = MappingProxyType({})
     actuators: Mapping[str, ActuatorConfig] = MappingProxyType({})
     gripper: GripperConfig | None = None
+    grail_arm: GrailArmConfig | None = None
 
     @property
     def chassis_top(self) -> float:
@@ -608,7 +666,9 @@ class ProjectConfig:
             'wheel_separation': robot.drive['wheel_separation'],
             'wheel_mass': robot.mass['drive_wheel'],
             'caster_radius': robot.caster['radius'],
-            'caster_x': robot.caster['x_offset'],
+            'caster_front_x': robot.caster['front_x'],
+            'caster_rear_x': robot.caster['rear_x'],
+            'caster_rear_y': robot.caster['rear_y'],
             'caster_mass': robot.mass['caster'],
             'lidar_mass': robot.mass['lidar'],
             'lidar_x': robot.lidar['x'],
@@ -764,6 +824,7 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             for name, values in robot_values.get('actuators', {}).items()
         }),
         gripper=_gripper(robot_values['gripper']) if 'gripper' in robot_values else None,
+        grail_arm=_grail_arm(robot_values['grail_arm']) if 'grail_arm' in robot_values else None,
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
@@ -799,6 +860,9 @@ def _validate_rules(robot: RobotConfig) -> None:
         raise ValueError('the mast must stand within 100 mm of the robot centre (rules F.6)')
     if not inside(mast['x'], mast['y'], mast['side'] / 2.0):
         raise ValueError('the mast must stand on the chassis')
+    reach = (stop['diameter'] + mast['side']) / 2.0
+    if abs(stop['x'] - mast['x']) < reach and abs(stop['y'] - mast['y']) < reach:
+        raise ValueError('the emergency stop button stands on the mast')
     lidar = robot.lidar
     if (max(abs(lidar['x'] - mast['x']), abs(lidar['y'] - mast['y'])) + lidar['visual_radius']
             > mast['side'] / 2.0):
@@ -839,7 +903,7 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
         return
     radius = gripper.cup_diameter / 2.0
     width = robot.footprint['width_y']
-    if gripper.depth_x >= robot.bumper_offset - robot.caster['x_offset'] - robot.caster['radius']:
+    if gripper.depth_x >= robot.bumper_offset - robot.caster['front_x'] - robot.caster['radius']:
         raise ValueError('gripper: the plate slab reaches into the front caster')
     if gripper.cup_spacing / 2.0 + radius > width / 2.0:
         raise ValueError('gripper: the cups of a row must fit across the plate')
@@ -929,9 +993,104 @@ def _finite_float(value: Any, name: str) -> float:
     return converted
 
 
+def _grail_arm(values: Mapping[str, Any]) -> GrailArmConfig:
+    def point(name: str) -> Tuple[float, float]:
+        return (_finite_float(values[name]['x'], f'grail_arm.{name}.x'),
+                _finite_float(values[name]['z'], f'grail_arm.{name}.z'))
+
+    return GrailArmConfig(
+        pivot=point('pivot'), take=point('take'), roof=point('roof'),
+        half_width=_finite_float(values['half_width'], 'grail_arm.half_width'),
+        half_thickness=_finite_float(values['half_thickness'], 'grail_arm.half_thickness'),
+    )
+
+
+Clash = Callable[[GrailArmConfig], bool]
+
+
+def _solids(robot: RobotConfig) -> Iterator[Tuple[str, Tuple[float, float], Clash]]:
+    """
+    Yield each modelled part, its extent across y and whether the arm sweeps it.
+
+    In the x-z plane the casters and wheels are discs; the mast, the button
+    and the plate are boxes, sampled every 2 mm, finer than any clearance
+    worth keeping.
+    """
+    def disc(x: float, z: float, radius: float) -> Clash:
+        return lambda arm: arm.distance(x, z) < radius + arm.half_thickness
+
+    def box(x0: float, x1: float, z0: float, z1: float) -> Clash:
+        def clash(arm: GrailArmConfig) -> bool:
+            columns = max(2, math.ceil((x1 - x0) / 0.002) + 1)
+            rows = max(2, math.ceil((z1 - z0) / 0.002) + 1)
+            return any(
+                arm.distance(x0 + (x1 - x0) * i / (columns - 1),
+                             z0 + (z1 - z0) * j / (rows - 1)) < arm.half_thickness
+                for i in range(columns) for j in range(rows))
+        return clash
+
+    caster, radius = robot.caster, robot.caster['radius']
+    yield 'the front caster', (-radius, radius), disc(caster['front_x'], radius, radius)
+    yield 'a rear caster', (caster['rear_y'] - radius, caster['rear_y'] + radius), disc(
+        caster['rear_x'], radius, radius)
+    wheel, half = robot.drive['wheel_radius'], robot.drive['wheel_separation'] / 2.0
+    yield 'a drive wheel', (half - robot.drive['wheel_width'] / 2.0,
+                            half + robot.drive['wheel_width'] / 2.0), disc(0.0, wheel, wheel)
+    mast, stop, top = robot.mast, robot.emergency_stop, robot.chassis_top
+    yield 'the mast', (mast['y'] - mast['side'] / 2.0, mast['y'] + mast['side'] / 2.0), box(
+        mast['x'] - mast['side'] / 2.0, mast['x'] + mast['side'] / 2.0, top, mast['top_z'])
+    yield 'the emergency stop', (stop['y'] - stop['diameter'] / 2.0,
+                                 stop['y'] + stop['diameter'] / 2.0), box(
+        stop['x'] - stop['diameter'] / 2.0, stop['x'] + stop['diameter'] / 2.0,
+        top, top + stop['height'])
+    gripper = robot.gripper
+    if gripper is not None:
+        lift = robot.actuators[gripper.lift]
+        yield 'the gripper plate', (-robot.footprint['width_y'] / 2.0,
+                                    robot.footprint['width_y'] / 2.0), box(
+            robot.bumper_offset - gripper.depth_x, robot.bumper_offset, gripper.bottom_z,
+            gripper.bottom_z + gripper.height_z + lift.maximum)
+
+
+def _validate_grail_arm(robot: RobotConfig) -> None:
+    """Refuse an arm that leaves the rules' height or sweeps through another part."""
+    arm = robot.grail_arm
+    if arm is None:
+        return
+    if abs(math.dist(arm.pivot, arm.roof) - arm.length) > 1e-3:
+        raise ValueError('grail_arm: take and roof must lie at the same distance from the pivot')
+    if arm.take[0] >= -robot.rear_reach:
+        raise ValueError('grail_arm: take must reach behind the rear face')
+    if not -robot.rear_reach < arm.roof[0] < robot.bumper_offset:
+        raise ValueError('grail_arm: roof must lie over the robot')
+    low, high = arm.height_range()
+    if low < 0.0:
+        raise ValueError(f'grail_arm: the arm goes {-low:.3f} m into the table')
+    if high > robot.rules['max_height'] + 1e-9:
+        raise ValueError(f'grail_arm: the arm rises to {high:.3f} m, over '
+                         f'{robot.rules["max_height"]} m (rules F.3)')
+    for name, (y0, y1), clashes in _solids(robot):
+        # Parts come in mirrored pairs across: one beside the band, both are.
+        if y1 > -arm.half_width and y0 < arm.half_width and clashes(arm):
+            raise ValueError(f'grail_arm: {name} lies in what the arm sweeps')
+
+
+def _validate_casters(robot: RobotConfig) -> None:
+    """Refuse a caster outside the footprint or on a drive wheel."""
+    caster, radius = robot.caster, robot.caster['radius']
+    if caster['front_x'] + radius > robot.bumper_offset:
+        raise ValueError('the front caster extends beyond the front face')
+    if radius - caster['rear_x'] > robot.rear_reach:
+        raise ValueError('a rear caster extends beyond the rear face')
+    if caster['rear_y'] + radius > robot.footprint['width_y'] / 2.0:
+        raise ValueError('a rear caster extends beyond the side face')
+    wheel, half = robot.drive['wheel_radius'], robot.drive['wheel_separation'] / 2.0
+    beside = abs(caster['rear_y'] - half) >= radius + robot.drive['wheel_width'] / 2.0
+    if not beside and abs(caster['rear_x']) < radius + wheel:
+        raise ValueError('a rear caster lies on a drive wheel')
+
+
 def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
-    if robot.caster['x_offset'] >= robot.footprint['length_x'] / 2.0:
-        raise ValueError('caster x offset lies outside the footprint')
     for wall, (lower, upper) in field.docking.items():
         extent = field.length_x if wall in ('north', 'south') else field.width_y
         if not all(math.isfinite(v) for v in (lower, upper)) or not 0 <= lower < upper <= extent:
@@ -939,8 +1098,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
     rear_reach = robot.footprint['length_x'] - robot.bumper_offset
     if rear_reach <= 0.0:
         raise ValueError('front contact face must lie within the robot footprint')
-    if robot.caster['x_offset'] + robot.caster['radius'] > min(robot.bumper_offset, rear_reach):
-        raise ValueError('caster extends beyond the configured contact footprint')
+    _validate_casters(robot)
     # The footprint is the chassis box: whatever turns with it must lie inside.
     wheels = Footprint(rectangle(
         robot.drive['wheel_radius'], robot.drive['wheel_radius'],
@@ -958,6 +1116,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('the LiDAR scan plane must clear the chassis it sits on')
     _validate_rules(robot)
     _validate_gripper(field, robot)
+    _validate_grail_arm(robot)
     if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:
         raise ValueError(
             'LiDAR ranges must start beyond its own housing and end past their start'

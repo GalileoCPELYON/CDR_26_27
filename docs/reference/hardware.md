@@ -69,9 +69,11 @@ vérifiable ; il sera choisi après le banc. Les dimensions vivent dans
 À l'arrière, un bras en parallélogramme mû par un servo avec recopie de
 position (au moins 1,3 N·m) prend le Graal sous une collerette à 20 mm de la
 table et le pose sur le toit, à 305 mm, par une encoche ouverte vers
-l'arrière. Il impose au reste du robot un mât avancé à x = +0,06 m, une
-roulette arrière hors de l'axe y = 0 et un volume réservé |y| ≤ 0,07 m à
-l'arrière. Les cotes sont dans l'ADR-060 ; rien n'est encore dessiné.
+l'arrière. Le reste du robot lui laisse la place (`robot.yaml` v4) : mât et
+LiDAR avancés à x = +0,06 m, bouton d'arrêt à côté du mât, deux roulettes
+arrière à (−0,08 ; ±0,11) m hors de la bande |y| ≤ 0,07 m qu'il balaie ;
+`galileo_config` vérifie au chargement que rien d'autre n'y passe. Les cotes
+sont dans l'ADR-060 (`robot.grail_arm`) ; rien n'est encore dessiné.
 
 Pourquoi G473 (vs ancien ESP32/F446) : 3 FDCAN, accélérateurs **CORDIC/FMAC**, M4F@170 MHz ; le G474 initialement retenu est en rupture et son HRTIM ne sert pas (les MKS génèrent les pas). Le G473RCT6 est en stock et posé par JLCPCB. Détail et alternatives : [`design/decisions.md`](../design/decisions.md), ADR-002.
 

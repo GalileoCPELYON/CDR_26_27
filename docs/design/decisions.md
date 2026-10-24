@@ -3218,8 +3218,16 @@ retrouve trois rangées et une vanne par rangée (`vacuum_low`,
 `vacuum_middle`, `vacuum_high`), l'URDF une plaque pleine, la charge
 d'ADR-047 ses trois vannes et une seule empreinte chargée. Le thème `castle`
 et ses acceptations sont retirés ; `walls` et `test` reprennent les rangées.
-Le châssis (C4), le Graal et son bras (C5) et l'arbre du socle (C6) suivent,
-chacun vérifié dans Gazebo ; [`status.md`](../project/status.md) dit ce qui
+Le châssis (C4) est en place : `robot.yaml` v4 avance le mât et le LiDAR à
+x = +0,06 m, pose le bouton d'arrêt à côté du mât (y = −0,095 m, au milieu de
+la bande que son centre peut occuper entre le mât et le flanc), remplace la
+roulette arrière par une paire à (−0,08 ; ±0,11) m (à mi-chemin entre les
+roues motrices et la face arrière, et entre la bande du bras et le flanc) et
+décrit le bras (`robot.grail_arm` : pivot, prise, dépose, demi-largeur
+0,07 m). `galileo_config` refuse au chargement un bras qui sort de la table
+ou passe 350 mm, ou dont la trajectoire traverse une roulette, une roue, le
+mât, le bouton ou la plaque. Le Graal et son bras (C5) et l'arbre du socle
+(C6) suivent, chacun vérifié dans Gazebo ; [`status.md`](../project/status.md) dit ce qui
 est fait.
 
 **Hypothèses** (marquées `HYPOTHESIS` dans `robot.yaml`) : tenue des B35 sur le
@@ -3228,7 +3236,16 @@ tranche avant, masse de la plaque (0,4 kg), `carry` à 15 mm (à fixer d'après
 la plus haute pierre mesurée : 350 mm − 3 × H − tolérance), erreur latérale
 d'approche de ±25 mm.
 
-**Limites.** Rien n'est validé physiquement. Un banc doit mesurer les pierres
+**Limites.** Rien n'est validé physiquement. Le parallélogramme a peu de
+place en hauteur : à la dépose, le haut de sa bielle doit rester sous
+350 mm, la fourche étant à 325 mm ; à la prise, le bas de sa bielle doit
+rester au-dessus de la table, la fourche étant à 20 mm. Avec des bielles de
+12 mm de section et la fourche entre les deux, leurs pivots sont au plus à
+(350 − 325) + (20 − 0) − 12 = 33 mm l'un de l'autre. C'est faisable, sans
+singularité sur la course (les bielles ne passent jamais à la verticale),
+mais à comparer en C5 à un bras dont la fourche est gardée horizontale par
+une courroie. L'épaisseur balayée par le bras (`half_thickness`, 12 mm) est
+une hypothèse en attendant ce choix. Un banc doit mesurer les pierres
 (cotes, masse) et les B35 (dépression, temps de prise, arrachement,
 cisaillement, pelage, lâcher) ; il dira aussi s'il faut un circuit par
 ventouse. La CAO doit loger les deux modules avec les roues, roues folles,

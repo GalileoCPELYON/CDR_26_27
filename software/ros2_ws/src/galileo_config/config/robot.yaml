@@ -1,6 +1,6 @@
 # Authoritative mechanical configuration. Provisional values must be replaced by
 # measurements of the real chassis. SI units only.
-schema_version: 3
+schema_version: 4
 
 robot:
   footprint:
@@ -65,13 +65,22 @@ robot:
     # and valves stay on the chassis, in the base (ADR-060).
     # HYPOTHESIS: to weigh once the plate is drawn in the CAD.
     gripper: 0.4
+  # Ball casters around the drive wheels (ADR-060): one in front on the axis,
+  # behind the gripper slab, which comes down to 5 mm above the table; a pair
+  # behind, mirrored in y, off the band the Graal arm sweeps (|y| <= 0.07 m).
+  # The pair stands midway in what is left: 0.08 m back clears the drive
+  # wheels (0.035 + 0.035 m) and the rear face, 0.11 m across clears the arm
+  # band and the side face.
+  # HYPOTHESIS: to check in the CAD against the odometry wheels.
   caster:
-    # Behind the gripper slab, which comes down to 5 mm above the table.
-    x_offset: 0.055
     radius: 0.035
+    front_x: 0.055
+    rear_x: -0.08
+    rear_y: 0.11
   sensors:
     lidar:
-      x: 0.0
+      # In the mast, on its axis.
+      x: 0.06
       y: 0.0
       # Sensor-frame height relative to base_link (the wheel axis): the scan
       # plane at 380 mm above the table, inside the beacon mast. Above the
@@ -94,18 +103,22 @@ robot:
       # Datasheet accuracy is +/-30 mm, modelled as a 15 mm standard deviation.
       range_noise_stddev: 0.015
   # Beacon support mast (general rules F.6): square section, top plate at
-  # 430 mm for the opponent's beacon, centred on the robot. The LiDAR turns
-  # in a slot of it; x and y are from base_link.
+  # 430 mm for the opponent's beacon, within 100 mm of the robot centre. It
+  # stands 60 mm ahead of it, its rear face 35 mm ahead of the Graal on the
+  # roof (ADR-060). The LiDAR turns in a slot of it; x and y are from
+  # base_link.
   mast:
-    x: 0.0
+    x: 0.06
     y: 0.0
     side: 0.08
     top_z: 0.43
   # Red emergency stop button on top of the chassis (general rules F.4.c):
-  # hit from above, its top may reach 375 mm.
+  # hit from above, its top may reach 375 mm. Beside the mast, off the rear
+  # roof the Graal lands on (ADR-060): its centre midway in the 60-130 mm it
+  # may take between the mast and the side face.
   emergency_stop:
-    x: -0.08
-    y: 0.0
+    x: 0.06
+    y: -0.095
     diameter: 0.04
     height: 0.025
   # Front gripper (theme E.1, ADR-060): a solid plate on a lift, six suction
@@ -155,6 +168,19 @@ robot:
       - {z: 0.055, vacuum: vacuum_low}
       - {z: 0.165, vacuum: vacuum_middle}
       - {z: 0.275, vacuum: vacuum_high}
+  # Graal arm at the rear (ADR-060): a parallelogram that keeps its fork level,
+  # turning about pivot the short way from take, under the collar of the Graal
+  # on the table behind the robot, to roof, where it sets the Graal on the
+  # roof. x is from base_link, z above the table, both points the fork's.
+  # Nothing else of the robot may lie in what it sweeps, |y| <= half_width.
+  # HYPOTHESIS: the section of the arm, half_thickness either side of its
+  # path, to set once the levelling mechanism is drawn.
+  grail_arm:
+    pivot: {x: 0.025, z: 0.12}
+    take: {x: -0.175, z: 0.02}
+    roof: {x: -0.065, z: 0.325}
+    half_width: 0.07
+    half_thickness: 0.012
   # Actuators (ADR-033), each in its own unit: m for the lift, 0/1 for a pump.
   actuators:
     lift:
