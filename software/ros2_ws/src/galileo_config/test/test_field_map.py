@@ -56,7 +56,7 @@ def test_written_counts_and_dimensions_with_explicit_placement_assumptions() -> 
         assert sum(zone.role == role for zone in layout.zones) == count
     for zone in layout.zones:
         if zone.role == 'wall':
-            assert zone.shape.size == (0.4, 0.15)
+            assert zone.shape.size == (0.4, 0.2)
         if zone.role == 'tower':
             assert zone.shape.radius == 0.1
 

@@ -11,7 +11,7 @@ Le repère est `map` : x suit les 3 m de longueur, y les 2 m de largeur, z monte
 Les longueurs sont en mètres et les angles en radians. Les centres et sommets
 se lisent dans ce repère ; l'affichage convertit y vers le bas pour les pixels.
 
-Les données proviennent du [règlement bêta 0.4](../reglement/Eurobot2027_Rules_FR.pdf) :
+Les données proviennent du [règlement officiel 1.0](../reglement/Eurobot2027_Rules_FR.pdf) :
 D.3 p. 7 (salle du trône), D.4 p. 8 (zones et pierres), G.1 figure 8 p. 16
 (implantation), G.2 p. 17 (dimensions des pierres). Chaque élément référence une
 entrée `sources` indiquant sa provenance et ses limites :
@@ -21,17 +21,17 @@ entrée `sources` indiquant sa provenance et ses limites :
 - `plan` : contour relevé graphiquement, sans prétendre à une cote contractuelle ;
 - `assumption` : convention nominale nécessaire à l'affichage, à confirmer.
 
-**La bêta contient un écart entre certains contours et le texte.** Les murs sont
-modélisés à 400 × 150 mm comme écrit en D.4 ; les traits de plusieurs rectangles
-sur la figure 8 dessinent des zones plus grandes. Les centres sont conservés
-au relevé de grille. La surimpression rend cet écart visible ; elle ne doit pas
-être élargie pour masquer le problème. Les tours utilisent le diamètre écrit
-de 200 mm. Aucune précision de mesure ni tolérance de fabrication n'est inventée.
+**Le plan officiel s'accorde avec le texte.** Les murs sont modélisés à
+400 × 200 mm comme écrit en D.4 et comme dessiné sur la figure 8 (la bêta 0.4
+écrivait 150 mm et dessinait des rectangles plus larges) ; les tours utilisent
+le diamètre écrit de 200 mm. Le plan officiel garde l'implantation de la bêta :
+les centres, relevés sur la grille, sont inchangés. Aucune précision de mesure
+ni tolérance de fabrication n'est inventée.
 
-Les dix carrières contiennent chacune trois pierres d'après D.4 (« disposées
-verticalement ») : une **pile** de trois pierres couchées dans leur longueur,
-l'une sur l'autre, haute de 330 mm, dont l'empreinte de 320 × 110 mm est celle
-dessinée sur le plan. Centres et orientations sont relevés sur la grille ; le
+Les dix carrières contiennent chacune trois pierres d'après D.4 (« en position
+horizontale, empilées les unes sur les autres ») : une **pile** de trois pierres
+couchées dans leur longueur, haute de 330 mm, dont l'empreinte de 320 × 110 mm
+est celle dessinée sur le plan. Centres et orientations sont relevés sur la grille ; le
 centrage exact est une **hypothèse d'implantation** explicite. Le rectangle
 `quarry` est l'empreinte de la pile. Les dimensions de chaque pierre sont
 données par le texte ; `InitialObject.level` donne son étage (0 sur la table).

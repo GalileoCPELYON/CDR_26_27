@@ -78,9 +78,10 @@
         <visual name="visual">
           <geometry><plane><normal>0 0 1</normal><size>${field_length_x} ${field_width_y}</size></plane></geometry>
           <pose>${field_length_x/2.0} ${field_width_y/2.0} 0 0 0 0</pose>
-          <!-- Plan de table du règlement Eurobot 2027 (bêta 0.4, figure 8
-               p. 16), tourné pour que l'origine (0,0) du plan soit en bas à
-               gauche : x vers la droite, y vers le haut, comme ce monde. -->
+          <!-- Plan de table du règlement Eurobot 2027 (figure 8 p. 16, image
+               de la bêta 0.4 ; implantation identique dans l'officiel 1.0),
+               tourné pour que l'origine (0,0) du plan soit en bas à gauche :
+               x vers la droite, y vers le haut, comme ce monde. -->
           <material>
             <ambient>1 1 1 1</ambient>
             <diffuse>1 1 1 1</diffuse>
