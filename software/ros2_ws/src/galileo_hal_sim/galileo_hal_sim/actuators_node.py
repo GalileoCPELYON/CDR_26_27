@@ -49,8 +49,8 @@ def drive_outputs(node: Node, board: SimulatedMechanisms) -> None:
     Publish where each mechanism is on sim/actuators/<name>, for Gazebo.
 
     The simulated world follows the board as real mechanisms follow their
-    drivers: the lift joint its position, a suction row its pump. Gazebo
-    alone decides what the cups then hold.
+    drivers: the lift and head joints their positions, a suction cup its
+    pump. Gazebo alone decides what the cups then hold.
     """
     publishers = {
         name: node.create_publisher(

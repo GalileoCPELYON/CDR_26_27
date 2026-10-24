@@ -20,7 +20,7 @@ if(BUILD_TESTING)
   # each from a random corner placement then rerun.
   foreach(acceptance sim_contract:180 namespace_lease:120 lidar:120
       waypoint_routine:600 start_calibration:600 match:600 strategy:600
-      wall_south:600 recalibration:300 actuators:300 perception:300)
+      wall_south:600 recalibration:300 actuators:300 perception:300 head:300 castle:900)
     string(REPLACE ":" ";" acceptance "${acceptance}")
     list(GET acceptance 0 name)
     list(GET acceptance 1 timeout)

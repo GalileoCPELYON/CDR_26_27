@@ -12,18 +12,27 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Suction cups for Gazebo: rows of cups on one link, each row one vacuum
-// circuit. A row whose pump runs holds what every one of its cups sits on,
+// Suction cups for Gazebo: rows of cups, each row one vacuum circuit on one
+// link. A row whose pump runs holds what every one of its cups sits on,
 // through a fixed joint, and lets go once the pump stops. A single cup off
 // the object leaks the whole row, as the cups of a circuit share one pump.
 //
+// A row mounted on a link other than the plugin's own (the plate's cups on
+// the lift, the head's on the head) names it. A stone is held by one row at
+// a time: a row that sucks and finds every cup on a stone already held
+// elsewhere holds nothing, and tries again at every step. That is how a
+// stone passes from the head to a plate cup: the plate's pump runs while the
+// head holds, and the plate takes the stone on the step after the head lets
+// go.
+//
 // <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
-//   <link>lift</link>              the link carrying the cups
+//   <link>lift</link>              the link carrying the cups of a row naming none
 //   <cup_radius>0.01</cup_radius>
 //   <reach>0.01</reach>            how far ahead of its lip a cup still seals
 //   <row>                          one per circuit
-//     <topic>/sim/actuators/vacuum_low</topic>   gz.msgs.Double, on from 0.5
-//     <cup>x y z</cup>             lip centre in the link, facing +x
+//     <link>head</link>            optional: the link carrying this row's cups
+//     <topic>/sim/actuators/vacuum_low_left</topic>   gz.msgs.Double, on from 0.5
+//     <cup>x y z</cup>             lip centre in the row's link, facing +x
 //   </row>
 // </plugin>
 //
@@ -73,6 +82,7 @@ constexpr double kSlack = 0.001;
 struct Row
 {
   std::string topic;
+  gz::sim::Entity link{gz::sim::kNullEntity};
   std::vector<gz::math::Vector3d> cups;
   std::atomic<bool> on{false};
   std::vector<gz::sim::Entity> joints;
@@ -112,8 +122,8 @@ public:
   {
     model_ = gz::sim::Model(entity);
     const auto link_name = sdf->Get<std::string>("link");
-    link_ = model_.LinkByName(ecm, link_name);
-    if (link_ == gz::sim::kNullEntity) {
+    const auto plugin_link = model_.LinkByName(ecm, link_name);
+    if (plugin_link == gz::sim::kNullEntity) {
       gzerr << "Suction: no link [" << link_name << "] in the model\n";
       return;
     }
@@ -123,12 +133,26 @@ public:
     for (auto row = element->FindElement("row"); row; row = row->GetNextElement("row")) {
       auto & added = rows_.emplace_back(std::make_unique<Row>());
       added->topic = row->Get<std::string>("topic");
+      added->link = plugin_link;
+      if (row->HasElement("link")) {
+        const auto row_link = row->Get<std::string>("link");
+        added->link = model_.LinkByName(ecm, row_link);
+        if (added->link == gz::sim::kNullEntity) {
+          gzerr << "Suction: no link [" << row_link << "] in the model, for the row ["
+                << added->topic << "]\n";
+          rows_.clear();
+          return;
+        }
+      }
       for (auto cup = row->FindElement("cup"); cup; cup = cup->GetNextElement("cup")) {
         added->cups.push_back(cup->Get<gz::math::Vector3d>());
       }
-      Row * target = added.get();
+    }
+    // Listened to once every row is known good: the callbacks keep the rows.
+    for (const auto & row : rows_) {
+      Row * target = row.get();
       node_.Subscribe(
-        added->topic, std::function<void(const gz::msgs::Double &)>(
+        target->topic, std::function<void(const gz::msgs::Double &)>(
           [target](const gz::msgs::Double & message) {target->on = message.data() >= 0.5;}));
     }
     configured_ = !rows_.empty();
@@ -139,12 +163,17 @@ public:
     if (!configured_ || info.paused) {
       return;
     }
+    // The stones' boxes, read once a step and only if a row needs them.
+    std::optional<std::vector<Box>> boxes;
     for (std::size_t index = 0; index < rows_.size(); ++index) {
       auto & row = *rows_[index];
       if (!row.on) {
         release(row, ecm);
       } else if (row.joints.empty()) {
-        grip(index, row, ecm);
+        if (!boxes) {
+          boxes = candidates(ecm);
+        }
+        grip(index, row, *boxes, ecm);
       }
     }
   }
@@ -158,11 +187,13 @@ private:
     row.joints.clear();
   }
 
-  // Seal the row if every cup sits on a stone, and hold the stones it sits on.
-  void grip(std::size_t index, Row & row, gz::sim::EntityComponentManager & ecm)
+  // Seal the row if every cup sits on a stone, and hold the stones it sits on
+  // that no other row holds.
+  void grip(
+    std::size_t index, Row & row, const std::vector<Box> & boxes,
+    gz::sim::EntityComponentManager & ecm)
   {
-    const auto boxes = candidates(ecm);
-    const auto frame = gz::sim::worldPose(link_, ecm);
+    const auto frame = gz::sim::worldPose(row.link, ecm);
     std::vector<gz::sim::Entity> held;
     for (const auto & cup : row.cups) {
       const auto sealed = under(frame, cup, boxes);
@@ -179,7 +210,7 @@ private:
       }
       const auto joint = ecm.CreateEntity();
       ecm.CreateComponent(
-        joint, gz::sim::components::DetachableJoint({link_, stone, "fixed"}));
+        joint, gz::sim::components::DetachableJoint({row.link, stone, "fixed"}));
       row.joints.push_back(joint);
       gzdbg << "Suction: row " << index << " holds "
             << gz::sim::scopedName(stone, ecm) << "\n";
@@ -255,7 +286,6 @@ private:
   }
 
   gz::sim::Model model_{gz::sim::kNullEntity};
-  gz::sim::Entity link_{gz::sim::kNullEntity};
   double radius_{0.0};
   double reach_{0.0};
   bool configured_{false};

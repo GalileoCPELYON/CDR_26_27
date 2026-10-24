@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+  Set the stone the head holds down as a tower: `place` is the approach of a
+  tower of game_map, the stone standing on its centre. Stones parked on the
+  plate stay held. The robot then backs 0.25 m: turning any nearer would
+  sweep the tower with the parked stones (ADR-059).
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PutHeadTower">
+    <Sequence>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="head_z" position="stand"/>
+      <MoveActuator actuator="head_vacuum" position="release"/>
+      <Wait seconds="0.3"/>
+      <PutStones place="{place}"/>
+      <Translate distance="-0.25"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="PutHeadTower">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

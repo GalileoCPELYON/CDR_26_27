@@ -1659,6 +1659,8 @@ invisibles au LiDAR.
 
 ## ADR-044 — Un préhenseur à ventouses sur ascenseur, qui prend une pile entière
 
+> Révisé par ADR-059 : les rangées de la plaque (deux colonnes de ventouses, plus une tête).
+
 **Contexte.** Une carrière est une pile de trois pierres couchées (ADR-042), et
 un mur est exactement cela : trois pierres couchées empilées dans une zone de
 mur (thème E.1). Les actionneurs `arm` et `vacuum` n'étaient que des états
@@ -1834,6 +1836,8 @@ devient nettement trop confiant (NEES ≈ 12 en Monte-Carlo). Une boucle de vite
 feedforward : le PI porterait toute la commande et la réponse dépendrait de ses gains.
 
 ## ADR-047 — Ce que le robot porte : une empreinte et une allure publiées par le HAL
+
+> Amendé par ADR-059 : cinq vannes dans la charge, empreinte `loaded` élargie, empreinte `reaching`.
 
 **Contexte.** Une pile tenue par le préhenseur dépasse de 110 mm devant la
 plaque et mesure 320 mm de large (ADR-044). Le rayon de pivotement passait
@@ -2876,3 +2880,263 @@ un nouvel abonné), contrat partagé, perception, navigation, séquence de dépa
 match et écran verts. Acceptances Gazebo vertes : `test_sim_contract`,
 `test_actuators`, `test_start_calibration` (deux couleurs), `test_perception`.
 Non rejouées ici : le reste de la suite `galileo_sim_bringup`, et la CI.
+
+## ADR-059 — Une tête à quatre axes qui dresse les pierres : tours et porte
+
+> **Adoptée (octobre 2026).** Révise ADR-044 (les rangées de la plaque) et
+> amende ADR-047 (les vannes de la charge, l'empreinte `loaded`, une empreinte
+> `reaching`). Se fonde sur le règlement officiel du thème 1.0 et le règlement
+> général 1.4, publiés le 17 octobre 2026, qui remplacent la bêta 0.4.
+
+**Contexte.** Le barème officiel (thème E) donne 1 point à une pierre en zone
+de construction, 5 à un mur, 5 à une tour et 20 à une porte ; un mur vaut 5
+plus 1 par pierre (FAQ n° 269) et une pierre ne compte que pour une
+construction (FAQ n° 257). Une tour d'une pierre vaut donc **6 points**, une
+porte de trois pierres **23**, un mur de trois pierres **8**. ADR-044 ne dresse
+aucune pierre : il ne construit que des murs, **32 points** au plus avec les
+douze pierres de nos quatre carrières. Un château complet vaut 79 points
+mais demande 19 pierres, hors d'atteinte ; avec douze pierres, trois tours,
+deux murs et une porte en rapportent **57**.
+
+Trois réponses de l'arbitre (FAQ officielle) règlent la géométrie. N° 5 : les
+limites de dimension sont exprimées hors de toute interaction avec les
+éléments de jeu, donc les pierres tenues ne comptent pas dans le périmètre (la
+hauteur, elle, inclut les objets manipulés). N° 281 : les éléments de jeu
+peuvent dépasser la hauteur dans les zones de construction et dans le château,
+les actionneurs jamais, à aucun moment du match. N° 248 : seule la projection
+verticale compte, des pierres en travers sont admises.
+
+Dresser une pierre est la difficulté. Dans une carrière on n'atteint que la
+grande face d'une pierre couchée (320 × 110 mm, `field.yaml`), alors qu'une
+tour ou un montant se tient debout : il faut un **roulis de 90°** autour de
+l'axe avant. La pierre balaie le cercle dont le rayon est la demi-diagonale de
+sa face, sqrt(0,16² + 0,055²) = 0,1692 m ; centrée à 0,175 m au-dessus de la
+table, elle balaie de 0,006 à 0,344 m, sous les 350 mm. Tout pivot décentré
+dépasse. Un linteau, lui, se pose sur des montants debout de 320 mm : son bas
+est au-dessus de 320 mm, et un actionneur limité à 350 mm ne peut le tenir que
+par sa **bande basse**. Il n'est à cette hauteur que dans le château, où la
+pierre a le droit de dépasser : la porte se construit depuis la cour.
+
+**Décision.** La base, la plaque avant sur son ascenseur de 20 mm (`lift`) et
+la face de contact ne changent pas (ADR-044). La plaque change de ventouses,
+et une **tête centrale à quatre axes** s'y ajoute : elle prend une pierre dans
+une pile, la dresse, la range ou la pose. `galileo_config` décrit le tout dans
+`robot.gripper` et le vérifie au chargement.
+
+- **Plaque : quatre ventouses, une vanne chacune.** Quatre ventouses de
+  20 mm en **deux colonnes** à y = ±`column_y` = ±0,12 m (`left` = +y) et deux
+  rangées : la basse à z = 0,055 m (pierre 1 d'une pile) et la haute à
+  z = 0,275 m (pierre 3). Chaque ventouse a son circuit, une pompe et sa vanne
+  du kit robot-maker 605 : `vacuum_low_left`, `vacuum_low_right`,
+  `vacuum_high_left`, `vacuum_high_right` (0/1, `release` / `suction`, boucle
+  ouverte). Une pierre couchée est tenue par les deux ventouses d'une rangée ;
+  une pierre **debout et garée** à y = ±0,12 m, par la colonne de son côté
+  (basse et haute). Une ventouse hors de la pierre ne fait plus fuir qu'elle.
+- **Tête : quatre axes mesurés et une vanne.** Elle traverse la plaque par une
+  fente en « + » (verticale à y = 0, horizontale à z ≈ 0,165 m) où la plaque ne
+  porte aucune ventouse. Une barrette porte deux ventouses de 20 mm espacées
+  de 0,05 m en travers à roulis 0, sur un seul circuit, `head_vacuum`. Les
+  quatre axes sont en boucle fermée (`feedback: true`), `head_vacuum` en
+  boucle ouverte (ADR-033) :
+
+  | Actionneur | Unité | Course | Vitesse | Tolérance | Initial | Positions |
+  |---|---|---|---|---|---|---|
+  | `head_x` | m (0 = lèvres au ras de la face) | 0 à 0,125 | 0,25 | 0,003 | `flush` | `flush` 0,0 ; `out` 0,12 |
+  | `head_y` | m (+ = gauche) | −0,125 à 0,125 | 0,30 | 0,003 | `centre` | `centre` 0,0 ; `left` 0,12 ; `right` −0,12 |
+  | `head_z` | m, centre des ventouses au-dessus de la table | 0,015 à 0,338 | 0,25 | 0,002 | `middle` | `band` 0,015 ; `band_lifted` 0,02 ; `low` 0,055 ; `low_lifted` 0,06 ; `stand` 0,16 ; `middle` 0,165 ; `middle_lifted` 0,17 ; `roll` 0,175 ; `high` 0,275 ; `high_lifted` 0,28 ; `lintel_set` 0,335 ; `lintel` 0,338 |
+  | `head_roll` | rad | 0 à 1,5708 | 3,0 | 0,02 | `flat` | `flat` 0,0 ; `upright` 1,5708 |
+  | `head_vacuum` | 0/1 | 0 à 1 | 4,0 | — | `release` | `release` 0,0 ; `suction` 1,0 (`feedback: false`) |
+
+- **La pierre du milieu est prise en sandwich.** La rangée du milieu d'une
+  pile n'a plus de ventouses de plaque. Les rangées basse et haute tiennent
+  les pierres 1 et 3 ; celle du milieu repose sur la première, sous la
+  troisième, et la tête, rentrée à `flush` / `centre` / `middle` / `flat`,
+  lui sert de butée **sans aspirer** : la tête ne monte pas avec l'ascenseur,
+  et l'aspirer pendant que `lift carry` lève la plaque enfoncerait la pierre
+  du bas dans celle du milieu (observé dans Gazebo). Un mur se prend d'un bloc
+  par `vacuum_low_*` et `vacuum_high_*`.
+- **Roulis centré à 175 mm.** La pierre tenue par la tête tourne autour de
+  son centre, à `head_z` = `roll` (0,175 m) : elle balaie 6 à 344 mm et ne
+  touche ni la table ni le plafond de 350 mm. Debout, elle se pose à `stand`
+  (0,16 m : sommet à 0,32 m, bas au sol) ou se tient à `middle` (0,165 m : bas
+  à 5 mm du sol).
+- **Linteau par sa bande basse.** La tête tient la pierre couchée `A` par sa
+  bande basse, la ventouse à `band_offset` = 15 mm au-dessus de son arête ;
+  au linteau, `head_z` = `lintel` = 0,338 m et le sommet de la tête est à
+  0,338 + `top_above_cups` (0,01, le rayon d'une ventouse) = **0,348 m**. Le bas du linteau est
+  alors à 0,323 m, au-dessus des montants (sommets à 0,32 m), et il se pose à
+  `lintel_set`.
+- **Procédures** (la référence des séquences et de l'acceptation) :
+  - *Mur.* Approche au contact d'une carrière pleine, tête à `flush` / `centre`
+    / `middle` / `flat` ; aspirer les quatre ventouses de plaque (la tête, butée, n'aspire pas) ; `lift` `carry` ;
+    aller sur la zone de mur ; `lift` `down` ; tout relâcher ; reculer.
+  - *Kit de trois tours, en une visite de carrière pleine* (robot face à la
+    pile, au contact), les pierres prises du haut vers le bas, `C`, `B` puis
+    `A`, et rangées debout côte à côte devant la plaque (`C` à y = +0,12 m,
+    `B` à −0,12 m, `A` au centre). Pour `C` : `lift` `down` ; tête `flush` /
+    `centre` / `high`, aspirer ; `head_z` `high_lifted` ; reculer de 0,13 m (`C`
+    glisse de la pile) ; `head_z` `roll`, `head_roll` `upright`, `head_z`
+    `middle`, `head_y` `left`, `head_z` `stand` (`C` debout au sol) ; aspirer
+    `vacuum_low_left` et `vacuum_high_left`, relâcher la tête ; `head_y`
+    `centre`, `head_roll` `flat` ; `lift` `carry` (les pierres garées ne
+    traînent jamais au sol pendant un déplacement). Pour `B` : avancer au
+    contact (la face avant de `C` touche la pile restante) ; `head_x` `out`,
+    `head_z` `middle`, aspirer ; `middle_lifted` ; reculer de 0,13 m ; `roll`,
+    `upright`, `middle` ; `head_y` `right`, `head_x` `flush` ; `lift` `down`,
+    `head_z` `stand` ; aspirer `vacuum_low_right` et `vacuum_high_right`,
+    relâcher la tête ; `centre`, `flat`, `lift` `carry`. Pour `A` : avancer au
+    contact ; `head_x` `out`, `head_z` `low`, aspirer ; `low_lifted` ; reculer
+    de 0,13 m ; `roll`, `upright`, `middle` ; `head_x` `flush` : `A` se range
+    entre `B` et `C`, avec 10 mm de jeu de chaque côté (pas de 120 mm pour
+    110 mm de large), tenue par la tête, le bas à 5 mm de la table.
+  - *Pose d'une tour.* Aller au lieu. La pierre de la tête : `head_z`
+    `stand`, relâcher la tête, reculer. Une pierre garée se pose en baissant
+    `lift` puis en relâchant sa colonne, ou repasse d'abord par la tête
+    (`head_y` `left` ou `right`, `head_roll` `upright`, `head_z` `middle`,
+    aspirer, relâcher la colonne) puis se pose comme la pierre de la tête. Les
+    voisines garées dépassent de ±0,12 m : on pose les tours avant les murs
+    voisins, et le lieu se décale au besoin (FAQ n° 248 : la projection
+    suffit).
+  - *Kit de porte, depuis une carrière pleine.* Les étapes `C` et `B` du kit de
+    tours (`C` à gauche, `B` à droite : les montants), puis `A` gardée
+    **couchée** : avancer au contact, `head_x` `out`, `head_z` `band`, aspirer,
+    `band_lifted`, reculer. Le reste ne se fait **que dans la cour**.
+  - *Porte posée assemblée, depuis la cour.* `lift` `down` (montants au sol,
+    sommets à 0,32 m) ; `head_z` `lintel` (bas du linteau à 0,323 m) ;
+    `head_x` `flush` (le linteau glisse au-dessus des montants garés, 3 mm de
+    jeu) ; `head_z` `lintel_set` (posé sur les montants) ; relâcher la tête ;
+    `lift` `carry` (la porte entière monte de 15 mm, permis dans le château) ;
+    avancer de 0,2 m dans la zone de mur avant ; `lift` `down` ; relâcher les
+    quatre ventouses de plaque ; reculer. Les montants sont tenus pendant
+    toute la pose.
+- **Configuration.** `gripper.rows` donne pour chaque rangée un `z` et deux
+  vannes `left` et `right` (au lieu d'un `vacuum`) ; `gripper.column_y`
+  remplace le `cup_spacing` de la plaque ; `gripper.head` nomme les cinq
+  actionneurs de la tête (`x`, `y`, `z`, `roll`, `vacuum`) et porte
+  `cup_spacing` (0,05 m, désormais celui de la barrette), `top_above_cups`
+  (0,01 m) et `band_offset` (0,015 m) ; `mass.head` vaut 0,15 kg (barrette,
+  servo de roulis, chariots). `vacuum_low`, `vacuum_middle` et `vacuum_high`
+  disparaissent ; les séquences et thèmes qui les nommaient suivent.
+  `gripper.carrying` (ADR-047) vaut pour toute charge.
+- **Validations au chargement** (`galileo_config`, ADR-044 étendu). Plaque : la
+  rangée basse fait face à la pierre 1 d'une pile et la haute à la dernière ;
+  chaque ventouse tient sur la plaque et sur une pierre couchée
+  (2·`column_y` + diamètre ≤ longueur d'une pierre) ; `column_y` + rayon de
+  ventouse ≤ demi-largeur de l'empreinte ; `column_y` ≥ largeur d'une pierre
+  (trois pierres debout côte à côte) ; les noms de vannes sont distincts et
+  les circuits 0/1. Tête : les actionneurs existent ; x, y, z et roll sont
+  mesurés ; `head_y` a `centre` à 0, `left` à `column_y` et `right` à
+  −`column_y` ; `head_x` `out` ≥ largeur d'une pierre ; `head_z` `middle` fait
+  face à la pierre du milieu d'une pile ; `head_z` `roll` − R ≥ 0 et
+  `roll` + R ≤ `max_height`, R étant la demi-diagonale de la face (longueur ×
+  hauteur) d'une pierre ; `head_z` max + `top_above_cups` ≤ `max_height` ;
+  `head_z` `lintel` − `band_offset` ≥ longueur d'une pierre (le linteau passe
+  au-dessus d'une pierre debout) ; `band_offset` ≥ rayon de ventouse ;
+  `head_roll` `flat` = 0 et `upright` = π/2 ; `cup_spacing` + diamètre ≤
+  hauteur d'une pierre, et ≤ largeur d'une pierre (les deux ventouses tiennent
+  aussi sur la face d'une pierre debout).
+- **Amendement d'ADR-047 : la charge.** `load.vacuums` compte les **cinq
+  vannes**, les quatre de la plaque et `head_vacuum` : une seule qui aspire ou
+  relâche suffit à porter (`CARRYING`). L'empreinte **`loaded`** (tête rentrée)
+  est le châssis plus le rectangle de la face (pare-chocs et `cup_reach`),
+  prolongé d'une largeur de pierre, de demi-largeur
+  max(longueur / 2, `column_y` + largeur / 2) = **0,175 m** : les pierres
+  garées debout dépassent de la plaque. Une nouvelle empreinte **`reaching`**
+  (tête sortie, une pierre tenue devant les pierres garées) prolonge la même
+  jusqu'à la face plus `head_x.out` plus une largeur de pierre. Le HAL choisit
+  `reaching` s'il porte et que le `head_x` mesuré dépasse la moitié de `out`
+  ou est inconnu, `loaded` sinon. Paramètres : `footprint.reaching.x` et
+  `.y`, `load.reach` (le nom de l'actionneur) et `load.reach_threshold`. Les
+  deux empreintes viennent de `galileo_config.body` et sont publiées avec les
+  plafonds d'allure sur `robot/load`, comme avant ; le reste d'ADR-047 tient.
+- **Simulation.** L'URDF de `galileo_description` porte la plaque et ses
+  quatre ventouses, avec un visuel qui montre la fente en « + » (collision :
+  une boîte pleine, la face de contact), et la chaîne de la tête :
+  `base_link` → `head_y_joint` (prismatique, y) → `head_z_joint` (prismatique,
+  z ; sa valeur est la hauteur des ventouses au-dessus de la table) →
+  `head_x_joint` (prismatique, x ; 0 = lèvres au ras de la face) →
+  `head_roll_joint` (révolution autour de x) → lien `head` (la barrette, deux
+  ventouses sur sa face +x), de masse `mass.head`. Les butées de Gazebo sont
+  posées hors de la course, de 0,01 m (axes prismatiques) et de 0,05 rad
+  (roulis), comme celles de `lift` (ADR-054). Un `JointPositionController` par
+  axe, sur `<sim>/actuators/<nom>`, commande une vitesse bornée à celle de
+  l'actionneur ; tout vient de `robot.yaml` par `robot_xacro_mappings`. Dans le
+  système `Suction` (ADR-044), chaque rangée peut nommer son lien (par défaut,
+  celui du plugin) : la plaque déclare quatre rangées d'une ventouse, la tête
+  une rangée de deux sur `head`. Une pierre déjà tenue par une rangée n'est
+  pas reprise par une autre, et une rangée qui aspire sans rien tenir
+  réessaie à chaque pas : c'est le passage de main entre la tête et la
+  plaque. Le thème **`castle`**
+  (`galileo_strategy/themes/castle`) joue ces séquences, avec les
+  déclarations `TakeStones` et `PutStones` de la table crue (ADR-042) : kit de
+  tours sur `quarry_north_inner`, tours (nord, avant nord, avant sud), murs
+  diagonaux sud puis nord, kit de porte sur `quarry_south_inner`, porte depuis
+  la cour, salle du trône, le tout gardé par `TimeRemainingAbove`.
+  L'acceptation Gazebo (`galileo_sim_bringup/test`) est jugée sur la vérité
+  terrain des pierres, les poses de Gazebo, et non sur la table crue.
+
+**Chrono.** Les chiffres suivants sont un **modèle grossier**, pas une mesure :
+mouvement en trois temps, 15 % de marge, une base à **0,7 m/s à vide et
+0,4 m/s chargée**. Dans ce modèle, trois tours, deux murs et la porte (douze
+pierres, 57 points de château plus 10 de retour complet) prennent environ
+**83 s** ; une tête simple sans X ni Y (deux murs, une tour, la porte :
+45 points), environ 90 s ; quatre murs seuls (32 points), environ 72 s. Avec
+le profil actuel de `robot.yaml` (0,4 m/s à vide, `gripper.carrying` à
+0,2 m/s chargé), le plan à trois tours, deux murs et porte prend environ
+**101 s**, soit plus que le match de 100 s. D'où une **exigence sur la base** :
+tenir 0,7 m/s à vide et 0,4 m/s chargée, accélérations comprises. C'est une
+hypothèse du plan, à mesurer sur le robot. Une base plus lente ne dépasse pas
+le match : `TimeRemainingAbove` garde l'arbre, qui perd la fin du plan, la
+porte et ses 23 points, plutôt que de la jouer trop tard.
+
+**Limites.** **Centrage avant le roulis.** Les 6 mm de marge valent aussi
+pour le centrage : la tête doit saisir la pierre à 6 mm près de son centre,
+sinon le roulis la monte au-dessus de 350 mm (0,428 m mesurés dans Gazebo pour
+10 cm d'écart, après une approche au contact qui avait poussé la pile et
+tourné le robot de 14°). Hors du château, un roulis exige donc soit un
+centrage mesuré (deux télémètres aux bouts de la plaque, puis `head_y` sur
+l'écart mesuré : capteur et primitive à ajouter), soit un roulis fait dans
+les limites du château, où la pierre, élément de jeu, peut dépasser 350 mm
+tant que la tête reste dessous. Une réapproche au contact avec une seule
+pierre garée appuie d'un seul côté et fait tourner le robot : se réapprocher
+d'une distance connue. Aucun vacuostat n'existe : la prise des cinq circuits reste
+`COMMANDED`, comme en ADR-044, et une pierre manquée ou lâchée en route ne se
+voit pas ; un vacuostat par circuit est prévu, pas codé. Les marges sont
+serrées et viennent de cotes, pas de mesures : **6 mm** de la pierre en roulis
+à la table, le sommet de la tête **à 348 mm** au linteau (2 mm de marge, que
+la tolérance de 2 mm de `head_z` consomme : la butée mécanique de l'axe, à
+338 mm, doit la tenir), **3 mm** de jeu entre le linteau et les montants,
+**5 mm** entre la pierre de la tête et la table, **10 mm** entre deux pierres
+garées. Elles sont à valider en CAO et sur de vraies pierres, comme les
+courses, vitesses et tolérances des quatre axes, la masse de la tête et la
+tenue en cisaillement d'une pierre debout sur deux ventouses. La vitesse de
+base du chrono est à mesurer (voir ci-dessus). Les pierres garées voisines
+dépassent de ±0,12 m : on pose les tours avant les murs voisins. L'empreinte
+est jugée sur le `head_x` mesuré à l'admission d'un mouvement (ADR-047) : une
+tête qui sort pendant un déplacement n'est pas couverte, et les procédures ne
+la sortent qu'à l'arrêt. Gazebo soude les pierres (ADR-044) : sa physique est
+approchée, elle prouve les séquences et les cotes, pas l'adhérence d'une
+pierre debout, la glisse hors de la pile ni l'inertie d'un roulis.
+
+**Alternatives rejetées.**
+- *Garder ADR-044, des murs seuls* : quatre murs, 32 points avec les douze
+  pierres, quand les mêmes pierres en trois tours, deux murs et une porte en
+  rapportent 57.
+- *Une tête simple, en Z et roulis, sans X ni Y* : elle ne sort pas devant les
+  pierres garées et ne les range pas côte à côte. Elle donne 45 points en
+  environ 90 s.
+- *Un robot à deux faces préhensives* : environ 2 s gagnées sur le plan, pour
+  un second préhenseur.
+- *Un pivot décentré, ou un basculement de la pierre sur son arête* : le
+  balayage dépasse 350 mm ; seul le centre de la pierre, à 0,175 m, tient
+  sous 0,344 m.
+- *Le roulis d'une pile de deux ou trois pierres d'un coup* : le balayage
+  dépasse 350 mm hors du château, et 430 mm dedans pour trois pierres ; les
+  montants sortiraient jointifs.
+- *Des pinces par les bouts des pierres* : leurs mors dépassent des bouts et
+  heurtent les tours et les murs voisins d'un château serré, qui ne laissent
+  que 10 à 60 mm d'écart.
+- *Le linteau sur une fourche par-dessous* : la fourche devrait passer entre
+  les montants.
+- *Garer les pierres debout sur la plaque sans axe X* : la pierre garée
+  bloque la face pour la pierre suivante.

@@ -1,30 +1,36 @@
 <?xml version="1.0"?>
 <!--
-  Take the whole stack of a quarry with the gripper: plate down, a short
-  approach until the face meets the stack, then the three suction rows run,
-  the base at rest (ADR-047). Against the table border the stack does not
-  give way and the drive ends blocked: that is the contact sought. The lift
-  then raises the stack,
-  the believed table records the three stones, and the robot backs away
-  before it turns. Parameter: `place`, the approach of a quarry, 75 mm from
-  its stack.
+  Take the whole stack of a quarry with the gripper: plate down and head
+  flush, centred, at the middle stone and flat, a short approach until the
+  face meets the stack, then the four plate cups run, the base at rest; the
+  head, a stop that does not suck, leaves the middle stone sandwiched
+  (ADR-047, ADR-059). Against the table border the stack does not give way
+  and the drive ends blocked: that is the contact sought. The lift then
+  raises the stack, the believed table records the three stones, and the
+  robot backs away before it turns. Parameter: `place`, the approach of a
+  quarry, 75 mm from its stack.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="TakeStone">
     <Sequence>
-      <Parallel success_count="2" failure_count="1">
+      <Parallel success_count="6" failure_count="1">
         <NavigateTo target="{place}"/>
         <MoveActuator actuator="lift" position="down"/>
+        <MoveActuator actuator="head_x" position="flush"/>
+        <MoveActuator actuator="head_y" position="centre"/>
+        <MoveActuator actuator="head_z" position="middle"/>
+        <MoveActuator actuator="head_roll" position="flat"/>
       </Parallel>
       <Fallback>
         <Translate distance="0.11" contact="true"/>
         <FailedBecause reason="blocked"/>
       </Fallback>
-      <Parallel success_count="3" failure_count="1">
-        <MoveActuator actuator="vacuum_low" position="suction"/>
-        <MoveActuator actuator="vacuum_middle" position="suction"/>
-        <MoveActuator actuator="vacuum_high" position="suction"/>
+      <Parallel success_count="4" failure_count="1">
+        <MoveActuator actuator="vacuum_low_left" position="suction"/>
+        <MoveActuator actuator="vacuum_low_right" position="suction"/>
+        <MoveActuator actuator="vacuum_high_left" position="suction"/>
+        <MoveActuator actuator="vacuum_high_right" position="suction"/>
       </Parallel>
       <Wait seconds="0.3"/>
       <MoveActuator actuator="lift" position="carry"/>

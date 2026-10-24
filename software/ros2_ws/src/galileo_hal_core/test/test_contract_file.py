@@ -54,6 +54,11 @@ def test_the_contract_file_and_the_project_config_leave_no_parameter_unset() -> 
     config = load_configuration(values.get)
     assert config.command_timeout == contract['command_timeout']
     assert config.goto_timeout == contract['timeout.go_to_pose']
+    # The head slide that decides between the loaded and the reaching footprint.
+    assert config.reach is not None and config.reach.actuator == 'head_x'
+    assert config.reach.threshold == pytest.approx(0.06)
+    assert config.reach.footprint.contains(config.loaded_footprint)
+    assert config.vacuums[-1] == 'head_vacuum' and len(config.vacuums) == 5
 
 
 def test_a_public_pose_published_slower_than_it_goes_stale_is_refused() -> None:
@@ -64,3 +69,31 @@ def test_a_public_pose_published_slower_than_it_goes_stale_is_refused() -> None:
     values['publication.period'] = values['safety.odom_stale_timeout']
     with pytest.raises(ValueError, match='publication.period'):
         load_configuration(values.get)
+
+
+def _values() -> Dict[str, Any]:
+    project = load_project_config(*installed_config_paths()).hal_parameters('yellow')
+    placed = {'start_pose.position_bound': 0.01, 'start_pose.heading_bound': 0.01}
+    return {**_contract(), **project, **placed}
+
+
+def test_a_reach_threshold_that_is_not_positive_is_refused() -> None:
+    values = _values()
+    values['load.reach_threshold'] = 0.0
+    with pytest.raises(ValueError, match='load.reach_threshold'):
+        load_configuration(values.get)
+
+
+def test_a_reaching_footprint_inside_the_loaded_one_is_refused() -> None:
+    values = _values()
+    values['footprint.reaching.x'] = values['footprint.empty.x']
+    values['footprint.reaching.y'] = values['footprint.empty.y']
+    with pytest.raises(ValueError, match='reaching footprint'):
+        load_configuration(values.get)
+
+
+def test_a_robot_without_a_head_needs_no_reaching_footprint() -> None:
+    values = _values()
+    for name in ('load.reach', 'footprint.reaching.x', 'footprint.reaching.y'):
+        del values[name]
+    assert load_configuration(values.get).reach is None

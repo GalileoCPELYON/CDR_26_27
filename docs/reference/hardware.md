@@ -33,31 +33,50 @@
 | Carte | MCU | Rôle | Embarque |
 |---|---|---|---|
 | Moteurs | **STM32G473RCT6** (LQFP-64) | Esclave CAN « intelligent » | 2 encodeurs E6B2-CWZ1X, maître du bus CAN privé des 2 MKS SERVO42D, IMU/gyro (module MPU6050 GY-521 sur J14, I2C3 natif : SCL PC8, SDA PC11, INT PB5), **PID 3 temps + EKF local**, 22 GPIO libres sur connecteurs (J10 : 14 broches ADC + PC15/PB10 numériques ; J11 : PB14/PB15 ADC, PC6/PC7/PC10/PC9 numériques — I2C4, PWM TIM3/TIM8). Bus robot sur FDCAN3, bus privé MKS sur FDCAN2. Programmation par USB-C (DFU, boutons BOOT0/RESET), SWD (ST-LINK) ou UART |
-| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-044) : servo de l'ascenseur avec recopie de position, 3 pompes + 3 électrovannes |
+| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-059) : servo de l'ascenseur et servos de `head_x`, `head_y` et `head_roll` avec recopie de position, pas-à-pas de `head_z` avec fin de course de référence, 5 pompes + 5 électrovannes |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
 
-### Préhenseur (ADR-044)
+### Préhenseur (ADR-059)
 
 Plaque à l'avant du robot, face de contact de l'empreinte, sur un ascenseur de
 **20 mm** de course : la hauteur qu'une pile de 330 mm peut prendre sans passer
-350 mm. Six ventouses en trois rangées de deux, espacées de 200 mm, une rangée
-au milieu de chaque pierre d'une pile de carrière (55, 165 et 275 mm au-dessus
-de la table, plaque en bas). Chaque rangée est un **kit préhenseur pneumatique
-robot-maker 605** :
+350 mm. Quatre ventouses de 20 mm en **deux colonnes** (y = ±0,12 m) et deux
+rangées (55 et 275 mm au-dessus de la table, plaque en bas), une vanne par
+ventouse. Une **tête centrale** traverse la plaque par une fente en « + » : elle
+tient la pierre du milieu d'une pile, la dresse par un roulis de 90° centré à
+175 mm, puis la range debout ou la pose. Sa barrette porte deux ventouses
+espacées de 50 mm, sur un seul circuit. Le sommet de la tête ne dépasse jamais
+350 mm : 338 mm de hauteur de ventouses au plus (linteau d'une porte), plus
+12 mm. Les cinq axes de l'ascenseur et de la tête sont mesurés :
+
+| Axe | Course | Mécanisme |
+|---|---|---|
+| `lift` (ascenseur) | 0 à 20 mm | servo, recopie de position |
+| `head_x` (sortie) | 0 à 125 mm | servo, recopie de position |
+| `head_y` (travers) | ±125 mm | servo, recopie de position |
+| `head_z` (hauteur) | 15 à 338 mm | pas-à-pas, fin de course de référence |
+| `head_roll` (roulis) | 0 à 90° | servo, recopie de position |
+
+La vanne `head_vacuum` de la tête et les quatre vannes de la plaque sont en
+boucle ouverte. Chaque circuit est un **kit préhenseur pneumatique robot-maker
+605** : **cinq kits** (un par ventouse de plaque, un pour la tête, dont les deux
+ventouses sont sur un raccord en T).
 
 | Élément | Valeur du fabricant |
 |---|---|
 | Pompe | 3–5 V (nominal 4,5 V), 0,35 A à 5 V (pointes 1,1 A), 1,5–2,4 L/min, dépression 50–80 kPa, 65 × 27 mm, 58 g |
 | Électrovanne | 2 positions, 1 voie, 5 V : mise à l'air pour lâcher |
-| Ventouse | 20 mm, caoutchouc ; les deux d'une rangée sur un raccord en T |
+| Ventouse | 20 mm, caoutchouc ; les deux de la tête sur un raccord en T |
 | Commande | carte L9110 (pont en H), à piloter par la G0B1 |
 
 Sous 50 kPa, une ventouse de 20 mm tient environ 15 N, pour une pierre de 90 g.
-La marge sert à l'étanchéité sur le carton, qui reste à mesurer. Trois pompes
-à 1,1 A de pointe demandent une alimentation 5 V dimensionnée en conséquence.
-Aucun capteur de pression n'est prévu : la prise n'est pas mesurée. Un
-vacuostat par circuit, lu par la G0B1, la rendrait vérifiable. Les dimensions
-vivent dans `robot.yaml` (`robot.gripper`), vérifiées au chargement.
+La marge sert à l'étanchéité sur le carton, qui reste à mesurer, comme la tenue
+en cisaillement d'une pierre debout sur ses deux ventouses. Cinq pompes à 1,1 A
+de pointe (5 × 1,1 A en 5 V) demandent une alimentation 5 V à dimensionner en
+conséquence. Aucun capteur de pression n'est posé pour l'instant : la prise
+n'est pas mesurée. Un vacuostat par circuit, lu par la G0B1 (une entrée
+analogique par circuit, soit cinq), est prévu et la rendrait vérifiable. Les
+dimensions vivent dans `robot.yaml` (`robot.gripper`), vérifiées au chargement.
 
 Pourquoi G473 (vs ancien ESP32/F446) : 3 FDCAN, accélérateurs **CORDIC/FMAC**, M4F@170 MHz ; le G474 initialement retenu est en rupture et son HRTIM ne sert pas (les MKS génèrent les pas). Le G473RCT6 est en stock et posé par JLCPCB. Détail et alternatives : [`design/decisions.md`](../design/decisions.md), ADR-002.
 

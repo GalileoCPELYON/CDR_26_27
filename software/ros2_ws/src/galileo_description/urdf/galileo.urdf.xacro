@@ -62,15 +62,36 @@
   <xacro:arg name="gripper_depth_x" default="0.0"/>
   <xacro:arg name="gripper_bottom_z" default="0.0"/>
   <xacro:arg name="gripper_height_z" default="0.0"/>
-  <xacro:arg name="gripper_cup_spacing" default="0.0"/>
   <xacro:arg name="gripper_cup_diameter" default="0.0"/>
   <xacro:arg name="gripper_cup_reach" default="0.0"/>
+  <xacro:arg name="gripper_column_y" default="0.0"/>
   <xacro:arg name="gripper_lift" default=""/>
   <xacro:arg name="gripper_lift_min" default="0.0"/>
   <xacro:arg name="gripper_lift_max" default="0.0"/>
   <xacro:arg name="gripper_lift_speed" default="0.0"/>
   <xacro:arg name="gripper_rows_z" default="[]"/>
-  <xacro:arg name="gripper_rows_vacuum" default="[]"/>
+  <xacro:arg name="gripper_rows_left" default="[]"/>
+  <xacro:arg name="gripper_rows_right" default="[]"/>
+  <xacro:arg name="head_mass" default="0.0"/>
+  <xacro:arg name="head_cup_spacing" default="0.0"/>
+  <xacro:arg name="head_top_above_cups" default="0.0"/>
+  <xacro:arg name="head_vacuum" default=""/>
+  <xacro:arg name="head_x" default=""/>
+  <xacro:arg name="head_x_min" default="0.0"/>
+  <xacro:arg name="head_x_max" default="0.0"/>
+  <xacro:arg name="head_x_speed" default="0.0"/>
+  <xacro:arg name="head_y" default=""/>
+  <xacro:arg name="head_y_min" default="0.0"/>
+  <xacro:arg name="head_y_max" default="0.0"/>
+  <xacro:arg name="head_y_speed" default="0.0"/>
+  <xacro:arg name="head_z" default=""/>
+  <xacro:arg name="head_z_min" default="0.0"/>
+  <xacro:arg name="head_z_max" default="0.0"/>
+  <xacro:arg name="head_z_speed" default="0.0"/>
+  <xacro:arg name="head_roll" default=""/>
+  <xacro:arg name="head_roll_min" default="0.0"/>
+  <xacro:arg name="head_roll_max" default="0.0"/>
+  <xacro:arg name="head_roll_speed" default="0.0"/>
 
   <xacro:property name="base_x" value="$(arg base_x)"/>
   <xacro:property name="base_y" value="$(arg base_y)"/>
@@ -246,15 +267,42 @@
   <!-- Plaque avant, face de contact de l'empreinte (front_contact_offset) :
        sa collision affleure ce plan, si bien que l'accostage d'un mur ou
        d'une pile de carrière touche là où la configuration l'attend. Le
-       visuel montre la plaque en retrait et les six ventouses dont les
-       lèvres affleurent la face. Trois rangées de deux, une par pierre d'une
-       pile ; lift_joint la monte de 0 à la course de l'actionneur lift. -->
+       visuel montre la plaque en retrait et ses quatre ventouses, dont les
+       lèvres affleurent la face : deux colonnes à ±column_y, une ventouse
+       par colonne et par rangée (la pierre 1 et la dernière d'une pile ;
+       celle du milieu est tenue par la tête). Une fente en « + » la traverse
+       pour la tête : verticale à y = 0, horizontale à mi-hauteur entre les
+       deux rangées ; aucune ventouse n'y tombe. Seul le visuel est fendu :
+       la collision reste la boîte pleine (le châssis, la plaque et la tête
+       ne se heurtent pas entre eux : un seul modèle, sans auto-collision). lift_joint monte la plaque de 0 à
+       la course de l'actionneur lift. -->
   <xacro:property name="plate_z" value="$(arg gripper_height_z)"/>
   <xacro:property name="plate_centre_z" value="${$(arg gripper_bottom_z)+plate_z/2.0}"/>
   <xacro:property name="cup_radius" value="${$(arg gripper_cup_diameter)/2.0}"/>
   <xacro:property name="cup_length" value="0.01"/>
-  <xacro:property name="cup_offset_y" value="${$(arg gripper_cup_spacing)/2.0}"/>
+  <xacro:property name="cup_reach" value="$(arg gripper_cup_reach)"/>
+  <xacro:property name="column_y" value="$(arg gripper_column_y)"/>
   <xacro:property name="gripper_mass" value="$(arg gripper_mass)"/>
+  <xacro:property name="rows_z" value="${$(arg gripper_rows_z)}"/>
+  <xacro:property name="rows_left" value="${$(arg gripper_rows_left)}"/>
+  <xacro:property name="rows_right" value="${$(arg gripper_rows_right)}"/>
+
+  <!-- La tête : barrette de deux ventouses. Les cotes de la barrette sont
+       purement visuelles, hors la hauteur de sa collision : épaisseur
+       20 mm, une ventouse de marge de chaque côté des deux ventouses, et
+       hauteur = top_above_cups de chaque côté de leur centre (la place que
+       le règlement lui laisse en haut de course). -->
+  <xacro:property name="head_cup_y" value="${$(arg head_cup_spacing)/2.0}"/>
+  <xacro:property name="bar_depth" value="0.02"/>
+  <xacro:property name="bar_len" value="${$(arg head_cup_spacing)+2.0*$(arg gripper_cup_diameter)}"/>
+  <xacro:property name="bar_h" value="${2.0*$(arg head_top_above_cups)}"/>
+  <!-- Fente de la plaque, deux bras de même largeur : la barrette à plat
+       monte et descend dans le bras vertical, debout elle glisse dans
+       l'horizontal, toujours dans l'épaisseur de la plaque quand head_x est
+       à 0 ; elle y tourne dans leur croisement. Sa longueur, plus 5 mm de
+       jeu de chaque côté. -->
+  <xacro:property name="slot_width" value="${bar_len+0.01}"/>
+  <xacro:property name="slot_z" value="${(rows_z[0]+rows_z[-1])/2.0-plate_centre_z}"/>
 
   <xacro:macro name="cup" params="y z">
     <visual>
@@ -265,19 +313,31 @@
   </xacro:macro>
   <xacro:macro name="cup_rows" params="rows">
     <xacro:if value="${len(rows) > 0}">
-      <xacro:cup y="${cup_offset_y}" z="${rows[0]}"/>
-      <xacro:cup y="${-cup_offset_y}" z="${rows[0]}"/>
+      <xacro:cup y="${column_y}" z="${rows[0]}"/>
+      <xacro:cup y="${-column_y}" z="${rows[0]}"/>
       <xacro:cup_rows rows="${rows[1:]}"/>
     </xacro:if>
   </xacro:macro>
-
-  <link name="lift">
+  <!-- Un quart de plaque, de part et d'autre de la fente en « + » : y et z
+       sont les bords, dans le repère de la plaque. -->
+  <xacro:macro name="plate_quarter" params="y0 y1 z0 z1">
     <visual>
-      <origin xyz="${-cup_length/2.0} 0 0" rpy="0 0 0"/>
-      <geometry><box size="${gripper_depth-cup_length} ${base_y} ${plate_z}"/></geometry>
+      <origin xyz="${-cup_length/2.0} ${(y0+y1)/2.0} ${(z0+z1)/2.0}" rpy="0 0 0"/>
+      <geometry><box size="${gripper_depth-cup_length} ${y1-y0} ${z1-z0}"/></geometry>
       <material name="plate_mat"><color rgba="0.25 0.25 0.28 1"/></material>
     </visual>
-    <xacro:cup_rows rows="${$(arg gripper_rows_z)}"/>
+  </xacro:macro>
+
+  <link name="lift">
+    <xacro:plate_quarter y0="${slot_width/2.0}" y1="${base_y/2.0}"
+                         z0="${-plate_z/2.0}" z1="${slot_z-slot_width/2.0}"/>
+    <xacro:plate_quarter y0="${slot_width/2.0}" y1="${base_y/2.0}"
+                         z0="${slot_z+slot_width/2.0}" z1="${plate_z/2.0}"/>
+    <xacro:plate_quarter y0="${-base_y/2.0}" y1="${-slot_width/2.0}"
+                         z0="${-plate_z/2.0}" z1="${slot_z-slot_width/2.0}"/>
+    <xacro:plate_quarter y0="${-base_y/2.0}" y1="${-slot_width/2.0}"
+                         z0="${slot_z+slot_width/2.0}" z1="${plate_z/2.0}"/>
+    <xacro:cup_rows rows="${rows_z}"/>
     <collision>
       <geometry><box size="${gripper_depth} ${base_y} ${plate_z}"/></geometry>
     </collision>
@@ -294,8 +354,12 @@
        vitesse d'une liaison posée sur sa butée : avec la butée basse en
        down, la plaque y tombait sous son poids avant la première consigne
        et n'en repartait que si un choc l'en décollait. L'ascenseur ne
-       suivait alors presque jamais ses consignes. -->
+       suivait alors presque jamais ses consignes. Les quatre axes de la
+       tête en font autant, à ±1 cm pour les glissières et ±0,05 rad pour le
+       roulis, et leur position initiale est ramenée dans la course (voir
+       head_axis_controller). -->
   <xacro:property name="lift_stop_margin" value="0.01"/>
+  <xacro:property name="roll_stop_margin" value="0.05"/>
   <joint name="lift_joint" type="prismatic">
     <parent link="base_link"/>
     <child link="lift"/>
@@ -305,6 +369,101 @@
            upper="${$(arg gripper_lift_max)+lift_stop_margin}"
            effort="50.0" velocity="$(arg gripper_lift_speed)"/>
   </joint>
+
+  <!-- ============ Préhenseur : la tête à quatre axes ============ -->
+  <!-- base_link -> head_y_joint (y) -> head_z_joint (z) -> head_x_joint (x)
+       -> head_roll_joint (roulis autour de x) -> head. Les chariots
+       intermédiaires n'ont que de la masse. head_z compte la hauteur des
+       centres de ventouses au-dessus de la table (origine à -wheel_radius),
+       head_x depuis la face de la plaque (0 : lèvres à ras), head_y vers la
+       gauche. Le repère du lien head est le centre des deux lèvres, x vers
+       l'avant : le roulis fait tourner la barrette autour de l'axe de la
+       pierre qu'elle tient. -->
+  <xacro:property name="head_mass" value="$(arg head_mass)"/>
+  <!-- HYPOTHÈSE de masse : la barrette et son servo de roulis pèsent plus
+       que chacun des trois chariots (le même poids, qui n'a pas d'autre
+       sens que de ne laisser aucun lien sans masse). -->
+  <xacro:property name="carriage_mass" value="${0.2*head_mass}"/>
+  <xacro:property name="bar_mass" value="${0.4*head_mass}"/>
+
+  <xacro:macro name="carriage" params="name">
+    <link name="${name}">
+      <inertial>
+        <mass value="${carriage_mass}"/>
+        <inertia ixx="${0.4*carriage_mass*0.02*0.02}" ixy="0" ixz="0"
+                 iyy="${0.4*carriage_mass*0.02*0.02}" iyz="0"
+                 izz="${0.4*carriage_mass*0.02*0.02}"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+  <xacro:macro name="head_joint" params="type name parent child origin axis lower upper speed effort margin">
+    <joint name="${name}" type="${type}">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${origin}" rpy="0 0 0"/>
+      <axis xyz="${axis}"/>
+      <limit lower="${lower-margin}" upper="${upper+margin}" effort="${effort}" velocity="${speed}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:carriage name="head_y_carriage"/>
+  <xacro:carriage name="head_z_carriage"/>
+  <xacro:carriage name="head_x_carriage"/>
+  <link name="head">
+    <!-- La barrette, derrière les lèvres ; l'arbre de roulis la prolonge
+         vers l'arrière, à travers la fente, sur la course de head_x. -->
+    <visual>
+      <origin xyz="${-cup_length-bar_depth/2.0} 0 0" rpy="0 0 0"/>
+      <geometry><box size="${bar_depth} ${bar_len} ${bar_h}"/></geometry>
+      <material name="head_mat"><color rgba="0.85 0.45 0.1 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${-cup_length-bar_depth-($(arg head_x_max)+gripper_depth)/2.0} 0 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="${bar_h/2.0}" length="${$(arg head_x_max)+gripper_depth}"/></geometry>
+      <material name="head_mat"><color rgba="0.85 0.45 0.1 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${-cup_length/2.0} ${head_cup_y} 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="${cup_radius}" length="${cup_length}"/></geometry>
+      <material name="cup_mat"><color rgba="0.95 0.95 0.9 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="${-cup_length/2.0} ${-head_cup_y} 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="${cup_radius}" length="${cup_length}"/></geometry>
+      <material name="cup_mat"><color rgba="0.95 0.95 0.9 1"/></material>
+    </visual>
+    <!-- Collision : la barrette, qui s'arrête cup_reach derrière le plan
+         des lèvres. Une ventouse est un soufflet : elle s'écrase de son jeu
+         (cup_reach, dans robot.yaml) contre ce qu'elle aspire. head_x out
+         met les lèvres de 1 cm dans la face d'une pile qui touche la
+         plaque : rigide jusqu'aux lèvres, la barrette la repousserait de
+         tout l'effort de l'axe, et le châssis reculerait sous la réaction. -->
+    <collision>
+      <origin xyz="${(-cup_length-bar_depth-cup_reach)/2.0} 0 0" rpy="0 0 0"/>
+      <geometry><box size="${cup_length+bar_depth-cup_reach} ${bar_len} ${bar_h}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="${-(cup_length+bar_depth)/2.0} 0 0" rpy="0 0 0"/>
+      <mass value="${bar_mass}"/>
+      <inertia
+        ixx="${bar_mass*(bar_len*bar_len+bar_h*bar_h)/12.0}" ixy="0.0" ixz="0.0"
+        iyy="${bar_mass*((cup_length+bar_depth)*(cup_length+bar_depth)+bar_h*bar_h)/12.0}" iyz="0.0"
+        izz="${bar_mass*((cup_length+bar_depth)*(cup_length+bar_depth)+bar_len*bar_len)/12.0}"/>
+    </inertial>
+  </link>
+
+  <xacro:head_joint type="prismatic" name="head_y_joint" parent="base_link" child="head_y_carriage"
+    origin="0 0 0" axis="0 1 0" lower="$(arg head_y_min)" upper="$(arg head_y_max)"
+    speed="$(arg head_y_speed)" effort="50.0" margin="${lift_stop_margin}"/>
+  <xacro:head_joint type="prismatic" name="head_z_joint" parent="head_y_carriage" child="head_z_carriage"
+    origin="0 0 ${-wheel_radius}" axis="0 0 1" lower="$(arg head_z_min)" upper="$(arg head_z_max)"
+    speed="$(arg head_z_speed)" effort="50.0" margin="${lift_stop_margin}"/>
+  <xacro:head_joint type="prismatic" name="head_x_joint" parent="head_z_carriage" child="head_x_carriage"
+    origin="${front_contact_offset} 0 0" axis="1 0 0" lower="$(arg head_x_min)" upper="$(arg head_x_max)"
+    speed="$(arg head_x_speed)" effort="50.0" margin="${lift_stop_margin}"/>
+  <xacro:head_joint type="revolute" name="head_roll_joint" parent="head_x_carriage" child="head"
+    origin="0 0 0" axis="1 0 0" lower="$(arg head_roll_min)" upper="$(arg head_roll_max)"
+    speed="$(arg head_roll_speed)" effort="5.0" margin="${roll_stop_margin}"/>
 
   <!-- Repère LiDAR, dans la fente du mât de balise (ADR-007) -->
   <link name="laser">
@@ -363,19 +522,37 @@
 
   <!-- ============ Gazebo : préhenseur ============ -->
   <!-- La carte actionneurs simulée publie où en est chaque mécanisme sur
-       <sim>/actuators/<nom> ; Gazebo s'y tient. L'ascenseur suit sa
-       position ; chaque rangée de ventouses aspire tant que sa pompe tourne,
-       et ne tient une pierre que si ses deux ventouses y sont posées
-       (galileo_simulation, système Suction). -->
-  <xacro:macro name="suction_rows" params="zs vacuums">
+       <sim>/actuators/<nom> ; Gazebo s'y tient. L'ascenseur et les quatre
+       axes de la tête suivent leur position ; chaque rangée de ventouses
+       aspire tant que sa pompe tourne, et ne tient une pierre que si toutes
+       ses ventouses y sont posées (galileo_simulation, système Suction) :
+       une ventouse par vanne sur la plaque, deux sur la tête. -->
+  <xacro:macro name="plate_suction" params="zs lefts rights">
     <xacro:if value="${len(zs) > 0}">
       <row>
-        <topic>$(arg sim_topic_prefix)/actuators/${vacuums[0]}</topic>
-        <cup>${gripper_depth/2.0} ${cup_offset_y} ${zs[0]-plate_centre_z}</cup>
-        <cup>${gripper_depth/2.0} ${-cup_offset_y} ${zs[0]-plate_centre_z}</cup>
+        <topic>$(arg sim_topic_prefix)/actuators/${lefts[0]}</topic>
+        <cup>${gripper_depth/2.0} ${column_y} ${zs[0]-plate_centre_z}</cup>
       </row>
-      <xacro:suction_rows zs="${zs[1:]}" vacuums="${vacuums[1:]}"/>
+      <row>
+        <topic>$(arg sim_topic_prefix)/actuators/${rights[0]}</topic>
+        <cup>${gripper_depth/2.0} ${-column_y} ${zs[0]-plate_centre_z}</cup>
+      </row>
+      <xacro:plate_suction zs="${zs[1:]}" lefts="${lefts[1:]}" rights="${rights[1:]}"/>
     </xacro:if>
+  </xacro:macro>
+  <!-- Suivi en vitesse, comme l'ascenseur ; la liaison naît dans sa course :
+       à 0, hors de celle de head_z, elle naîtrait plaquée sur sa butée
+       basse (voir le commentaire de lift_stop_margin). -->
+  <xacro:macro name="head_axis_controller" params="joint actuator speed lower upper">
+    <plugin filename="gz-sim-joint-position-controller-system"
+            name="gz::sim::systems::JointPositionController">
+      <joint_name>${joint}</joint_name>
+      <topic>$(arg sim_topic_prefix)/actuators/${actuator}</topic>
+      <use_velocity_commands>true</use_velocity_commands>
+      <initial_position>${min(max(0.0, lower), upper)}</initial_position>
+      <cmd_max>${speed}</cmd_max>
+      <cmd_min>${-speed}</cmd_min>
+    </plugin>
   </xacro:macro>
   <gazebo>
     <plugin filename="gz-sim-joint-position-controller-system"
@@ -389,11 +566,25 @@
       <cmd_max>$(arg gripper_lift_speed)</cmd_max>
       <cmd_min>${-$(arg gripper_lift_speed)}</cmd_min>
     </plugin>
+    <xacro:head_axis_controller joint="head_y_joint" actuator="$(arg head_y)"
+      speed="$(arg head_y_speed)" lower="$(arg head_y_min)" upper="$(arg head_y_max)"/>
+    <xacro:head_axis_controller joint="head_z_joint" actuator="$(arg head_z)"
+      speed="$(arg head_z_speed)" lower="$(arg head_z_min)" upper="$(arg head_z_max)"/>
+    <xacro:head_axis_controller joint="head_x_joint" actuator="$(arg head_x)"
+      speed="$(arg head_x_speed)" lower="$(arg head_x_min)" upper="$(arg head_x_max)"/>
+    <xacro:head_axis_controller joint="head_roll_joint" actuator="$(arg head_roll)"
+      speed="$(arg head_roll_speed)" lower="$(arg head_roll_min)" upper="$(arg head_roll_max)"/>
     <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
       <link>lift</link>
       <cup_radius>${cup_radius}</cup_radius>
-      <reach>$(arg gripper_cup_reach)</reach>
-      <xacro:suction_rows zs="${$(arg gripper_rows_z)}" vacuums="${$(arg gripper_rows_vacuum)}"/>
+      <reach>${cup_reach}</reach>
+      <xacro:plate_suction zs="${rows_z}" lefts="${rows_left}" rights="${rows_right}"/>
+      <row>
+        <link>head</link>
+        <topic>$(arg sim_topic_prefix)/actuators/$(arg head_vacuum)</topic>
+        <cup>0 ${head_cup_y} 0</cup>
+        <cup>0 ${-head_cup_y} 0</cup>
+      </row>
     </plugin>
   </gazebo>
 

@@ -1112,13 +1112,16 @@ PointTable walls_points()
 TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
 {
   // The time limit falls with the stack set down on the wall zone and the
-  // rows still sucking: turning would drag it and end blocked, so the lift
+  // cups still sucking: turning would drag it and end blocked, so the lift
   // raises it before the robot drives home.
   FakeRobot robot;
   robot.table = walls_points();
   robot.actuator_table = ActuatorTable{{
-    {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
-    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}}}};
+    {"lift", {"down", "carry"}}, {"head_x", {"flush"}}, {"head_y", {"centre"}},
+    {"head_z", {"middle"}}, {"head_roll", {"flat"}},
+    {"vacuum_low_left", {"suction", "release"}}, {"vacuum_low_right", {"suction", "release"}},
+    {"vacuum_high_left", {"suction", "release"}}, {"vacuum_high_right", {"suction", "release"}},
+    {"head_vacuum", {"suction", "release"}}}};
   const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
   std::vector<std::string> sequences;
   for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {

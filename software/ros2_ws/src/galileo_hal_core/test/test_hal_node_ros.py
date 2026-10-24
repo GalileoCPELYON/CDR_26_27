@@ -70,7 +70,11 @@ PARAMETERS = {
     'footprint.empty.x': [0.1, -0.1, -0.1, 0.1], 'footprint.empty.y': [0.17, 0.17, -0.17, -0.17],
     'footprint.loaded.x': [0.25, -0.1, -0.1, 0.25],
     'footprint.loaded.y': [0.17, 0.17, -0.17, -0.17],
+    # With the head slid out past 0.06 m, the load stands 0.15 m further ahead.
+    'footprint.reaching.x': [0.4, -0.1, -0.1, 0.4],
+    'footprint.reaching.y': [0.17, 0.17, -0.17, -0.17],
     'load.vacuums': ['pump'],
+    'load.reach': 'slide', 'load.reach_threshold': 0.06,
     'carrying.linear_speed': 0.1, 'carrying.angular_speed': 5.0,
     'carrying.linear_acceleration': 0.4, 'carrying.angular_acceleration': 2.0,
     'start_pose.x': START.x, 'start_pose.y': START.y, 'start_pose.theta': START.theta,
@@ -193,7 +197,7 @@ class FakeBoard(MotionBackend):
 class Harness:
     """A HAL over the fake board and a client, spun together in the background."""
 
-    def __init__(self) -> None:
+    def __init__(self, pump: Optional[Tuple[float, bool]] = (0.0, False)) -> None:
         self.board = FakeBoard()
         self.hal = HalNode('hal_test', self.board)
         self.client = Node('hal_test_client')
@@ -202,7 +206,9 @@ class Harness:
         self.loads: List[LoadState] = []
         # The actuator board's report of the one pump: (value, moving), or
         # None while it says nothing.
-        self.pump: Optional[Tuple[float, bool]] = (0.0, False)
+        self.pump = pump
+        # The head slide's measure, or None while it says nothing.
+        self.slide: Optional[float] = 0.0
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.client.create_subscription(LoadState, 'robot/load', self.loads.append, latched)
@@ -210,7 +216,7 @@ class Harness:
             ActuatorStates, 'actuators/state',
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
         )
-        self.client.create_timer(0.05, self._report_pump)
+        self.client.create_timer(0.05, self._report_actuators)
         self.client.create_subscription(
             HalStatus, 'hal/status', lambda message: setattr(self, 'status', message), latched,
         )
@@ -230,12 +236,18 @@ class Harness:
         self.thread = threading.Thread(target=self.executor.spin, daemon=True)
         self.thread.start()
 
-    def _report_pump(self) -> None:
-        if self.pump is None:
-            return
-        state = ActuatorState()
-        state.name, (state.value, state.moving) = 'pump', self.pump
-        self._actuators.publish(ActuatorStates(actuators=[state]))
+    def _report_actuators(self) -> None:
+        states = []
+        if self.pump is not None:
+            pump = ActuatorState()
+            pump.name, (pump.value, pump.moving) = 'pump', self.pump
+            states.append(pump)
+        if self.slide is not None:
+            slide = ActuatorState()
+            slide.name, slide.value = 'slide', self.slide
+            states.append(slide)
+        if states:
+            self._actuators.publish(ActuatorStates(actuators=states))
 
     def carrying(self, holding: bool) -> None:
         self.pump = (1.0 if holding else 0.0, False)
@@ -277,13 +289,15 @@ class Harness:
 
 
 @pytest.fixture
-def harness() -> Iterator[Harness]:
+def harness(request: pytest.FixtureRequest) -> Iterator[Harness]:
+    # The pump's first report, set when the HAL starts: None says nothing at all.
+    pump = getattr(request, 'param', (0.0, False))
     arguments = ['test_hal_node_ros', '--ros-args']
     for name, value in PARAMETERS.items():
         arguments += ['-p', f'{name}:={value!r}'.replace("'", '"') if isinstance(value, list)
                       else f'{name}:={value}']
     rclpy.init(args=arguments)
-    subject = Harness()
+    subject = Harness(pump)
     try:
         yield subject
     finally:
@@ -342,8 +356,8 @@ def test_an_emergency_stop_ends_the_motion_and_stops_the_drive(harness: Harness)
     harness.ready()
 
 
+@pytest.mark.parametrize('harness', [None], indirect=True)
 def test_nothing_is_admitted_before_the_pumps_are_heard(harness: Harness) -> None:
-    harness.pump = None
     time.sleep(0.5)
     assert harness.status is not None and harness.status.state == HalStatus.INITIALIZING
     assert harness.status.load == LoadState.UNKNOWN
@@ -374,6 +388,26 @@ def test_a_running_or_venting_pump_publishes_the_loaded_body(harness: Harness) -
     time.sleep(0.3)
     assert harness.status is not None and harness.status.load == LoadState.CARRYING
     harness.carrying(False)
+
+
+def test_a_head_slid_out_publishes_the_reaching_body(harness: Harness) -> None:
+    """ADR-059: the footprint follows the head slide while a load is held."""
+    harness.ready()
+    harness.carrying(True)
+    assert max(p.x for p in harness.loads[-1].footprint.points) == pytest.approx(0.25)
+    revision = harness.loads[-1].revision
+    harness.slide = 0.12
+    harness.wait_for(lambda: harness.loads[-1].revision == revision + 1, 'the reaching body')
+    reaching = harness.loads[-1]
+    assert reaching.state == LoadState.CARRYING
+    assert max(p.x for p in reaching.footprint.points) == pytest.approx(0.4)
+    # The caps do not change with the footprint.
+    assert reaching.limits.linear_speed == pytest.approx(CARRYING.linear_speed)
+    harness.slide = 0.0
+    harness.wait_for(lambda: harness.loads[-1].revision == revision + 2, 'the slide back in')
+    assert max(p.x for p in harness.loads[-1].footprint.points) == pytest.approx(0.25)
+    harness.carrying(False)
+    assert max(p.x for p in harness.loads[-1].footprint.points) == pytest.approx(0.1)
 
 
 def test_a_motion_runs_under_the_caps_of_what_is_carried(harness: Harness) -> None:

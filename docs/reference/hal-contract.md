@@ -175,7 +175,8 @@ valeur, mesurée ou seulement commandée, et mouvement en cours. En
 simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
 servira depuis la carte actionneurs.
 
-Exception pour les pompes du préhenseur (`robot.gripper`, ADR-047) : elles ne
+Exception pour les pompes du préhenseur (`robot.gripper`, ADR-047 ; une par
+ventouse de la plaque et une pour la tête, ADR-059) : elles ne
 basculent qu'**à l'arrêt**. Une pompe à allumer ou couper pendant qu'un
 mouvement est actif attend au plus 0,5 s que la base s'arrête, puis finit
 `REFUSED`. Une pompe allumée ne répond `COMMANDED` qu'une fois que
@@ -185,17 +186,26 @@ suit roule déjà avec l'encombrement et les plafonds de la charge.
 ## Charge portée
 
 Le HAL est la seule autorité de ce que le robot occupe et de son allure
-(ADR-047). Il le déduit des pompes publiées sur `actuators/state` : une rangée
+(ADR-047). Il le déduit des pompes publiées sur `actuators/state` (`load.vacuums` :
+les quatre vannes de la plaque et celle de la tête, ADR-059) : une vanne
 commandée allumée, ou encore en mouvement (elle relâche), peut tenir une
 pierre, donc le robot **porte**. Il publie `robot/load` (`LoadState`, latched,
 à chaque changement) : état (`EMPTY`, `CARRYING` ; zéro `UNKNOWN` réservé),
 révision, `measured` (faux tant qu'aucun vacuostat ne prouve la prise),
 empreinte convexe en `base_footprint`, et plafonds `MotionLimits` (vitesses et
-accélérations linéaire et angulaire, freinage compris). L'empreinte chargée et
-les plafonds viennent de `galileo_config` : une pile en travers de la plaque,
-jusqu'à `cup_reach` de la face, et `gripper.carrying` de `robot.yaml`. La même
-empreinte part sur `robot/footprint` (`geometry_msgs/PolygonStamped`) pour
-RViz ; aucun nœud Galileo ne la lit.
+accélérations linéaire et angulaire, freinage compris). Les empreintes et les
+plafonds viennent de `galileo_config` : `empty` (le châssis), `loaded` (une
+pierre tenue contre la plaque, jusqu'à `cup_reach` de la face, large de
+`column_y` plus la demi-largeur d'une pierre posée debout sur une colonne), et
+`reaching` (la tête sortie, une pierre tenue devant les autres : `loaded`
+jusqu'à `head_x.out` plus loin), avec `gripper.carrying` de `robot.yaml`.
+Pompes entendues et en charge, le HAL publie `reaching` quand la dernière mesure
+de l'actionneur `load.reach` (`head_x`) dépasse `load.reach_threshold` (la moitié
+de `out`) **ou n'a pas encore été entendue**, `loaded` sinon. Passer le seuil
+change la révision comme une pompe : l'empreinte et la révision vont ensemble,
+les plafonds restent ceux de la charge. La même empreinte part sur
+`robot/footprint` (`geometry_msgs/PolygonStamped`) pour RViz ; aucun nœud
+Galileo ne la lit.
 
 - Admission : une rotation n'est admise que si l'arc que balaie l'empreinte
   **courante** reste sur la table, pas son cercle entier ; un `GoToPose` est
@@ -204,9 +214,10 @@ RViz ; aucun nœud Galileo ne la lit.
   `Recalibrate` est refusé en charge : la pile, pas la plaque, toucherait le
   bord, et la pose inférée serait fausse de sa profondeur.
 - Exécution : `begin(motion, limits)` reçoit le profil de la carte abaissé aux
-  plafonds de la charge ; un plafond n'élève jamais une limite. Une charge qui
-  change entre l'admission et la fin d'un mouvement le termine
-  `INTERNAL_ERROR`, la base arrêtée.
+  plafonds de la charge ; un plafond n'élève jamais une limite. Une charge ou
+  une empreinte qui change entre l'admission et la fin d'un mouvement le
+  termine `INTERNAL_ERROR`, la base arrêtée : la tête ne doit pas passer le seuil
+  de `load.reach` pendant que la base roule.
 - Démarrage : `READY` n'est annoncé qu'une fois les pompes entendues ; jusque-là,
   la charge inconnue compte comme portée.
 
@@ -218,7 +229,7 @@ RViz ; aucun nœud Galileo ne la lit.
 | TF `map -> odom -> base_footprint` | Correction globale puis odométrie continue |
 | `localization/state` (`LocalizationState`) | Pose table, correction, session, révision, date source et enveloppes d'erreur dans un message cohérent |
 | `hal/status` (`HalStatus`) | Backend, session, occupation, permissions, âge d'odométrie, e-stop, défaut et charge appliquée |
-| `robot/load` (`LoadState`) | Charge portée, empreinte et plafonds d'allure appliqués à tout mouvement (ADR-047) |
+| `robot/load` (`LoadState`) | Charge portée, empreinte (vide, chargée ou tête sortie) et plafonds d'allure appliqués à tout mouvement (ADR-047, ADR-059) |
 | `match_io/start_cord` (`StartCord`) | État de la tirette ; `UNKNOWN` si la carte ne répond pas |
 | `diagnostics` | Diagnostic opérationnel du HAL |
 

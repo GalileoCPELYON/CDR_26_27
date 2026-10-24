@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  Set the stone of the right plate column down as a tower: `place` is the
+  approach of a tower of game_map, 0.12 m to the left of the tower's centre
+  line (ADR-059).
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PutRightTower">
+    <Sequence>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="vacuum_low_right" position="release"/>
+        <MoveActuator actuator="vacuum_high_right" position="release"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="lift" position="carry"/>
+      <Wait seconds="0.5"/>
+      <PutStones place="{place}"/>
+      <Translate distance="-0.25"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="PutRightTower">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

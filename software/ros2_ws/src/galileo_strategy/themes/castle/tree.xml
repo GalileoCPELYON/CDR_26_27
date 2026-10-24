@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!--
+  The castle of Camelot (rules E.1, E.3) with the head of ADR-059: a door,
+  then a wall if the time allows, then the throne room. A door is worth 20
+  points and its three stones 3, a wall 5 and its stones 3, a tower 5 and its
+  stone 1: the door goes first, and nothing smaller is played before it. Its
+  stack comes from the south outer quarry, is set down on the front wall zone
+  and made into two posts and a lintel there, where a stone may pass the
+  height limit while it is rolled upright; the door is then built from them,
+  in the same zone. A door that fails ends the tour: the robot goes home with
+  what it holds. The wall comes from the north outer quarry when 35 s remain
+  once the door stands: a stack taken whole and set down on the north wall
+  zone, as the walls theme does. The tour plays while more than 15 s remain;
+  then the lift rises and the robot goes back to "start" (E.3: it ends
+  stopped inside the throne room). The towers are not played: the three of
+  one kit take 93 s from the start, more than the match leaves once the door
+  stands, and the front towers would close the door's approach (ADR-041).
+-->
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Fallback name="tour_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="15"/>
+          <Sequence name="tour">
+            <SubTree ID="TakeStack" place="quarry_south_outer"/>
+            <SubTree ID="SetStackDown" place="castle_kit"/>
+            <SubTree ID="DoorKit"/>
+            <SubTree ID="BuildDoor" place="wall_front"/>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="35"/>
+                <SubTree ID="TakeStack" place="quarry_north_outer"/>
+                <SubTree ID="BuildWall" place="wall_north"/>
+              </Sequence>
+            </ForceSuccess>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_tour"/>
+      </Fallback>
+      <ForceSuccess>
+        <MoveActuator actuator="lift" position="carry"/>
+      </ForceSuccess>
+      <RetryUntilSuccessful num_attempts="3">
+        <NavigateTo target="start"/>
+      </RetryUntilSuccessful>
+    </Sequence>
+  </BehaviorTree>
+</root>

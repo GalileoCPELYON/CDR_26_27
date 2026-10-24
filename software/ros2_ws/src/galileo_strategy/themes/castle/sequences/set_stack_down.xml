@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  Set the stack held down on the table where the robot stands, for a kit to
+  be made from it: three stones lying on one another, the lift down, the
+  four plate cups let go, the stack left against the plate face. Nothing is
+  recorded on the believed table: the stones are still the robot's.
+  Parameter: `place`, where the kit is made (ADR-059).
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SetStackDown">
+    <Sequence>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <Parallel success_count="4" failure_count="1">
+        <MoveActuator actuator="vacuum_low_left" position="release"/>
+        <MoveActuator actuator="vacuum_low_right" position="release"/>
+        <MoveActuator actuator="vacuum_high_left" position="release"/>
+        <MoveActuator actuator="vacuum_high_right" position="release"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="SetStackDown">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

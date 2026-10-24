@@ -61,8 +61,10 @@ robot:
     drive_wheel: 0.2
     caster: 0.05
     lidar: 0.1
-    # The plate, its six cups and the three pump and valve pairs: the lifted part.
+    # The plate, its four cups and their pump and valve pairs: the lifted part.
     gripper: 0.3
+    # The cup bar, its roll servo and the carriages of the four head axes.
+    head: 0.15
   caster:
     # Behind the gripper slab, which comes down to 5 mm above the table.
     x_offset: 0.055
@@ -106,30 +108,30 @@ robot:
     y: 0.0
     diameter: 0.04
     height: 0.025
-  # Front gripper (theme E.1): a plate on a lift, six suction cups in three
-  # rows of two, one row per stone of a quarry stack (game_map: three stones
-  # lying on one another, which is also what a wall is). The plate is the
-  # front of the footprint: its face is the contact face, flush with the cup
-  # lips, so docking holds as it is. A held stack lies against it: the HAL
-  # then publishes a larger footprint and slower caps (ADR-047). Each row is one
-  # circuit of the robot-maker 605 kit: a 5 V pump (50-80 kPa), a vent valve
-  # and two 20 mm cups on a T. A cup off the stone leaks its whole row, never
-  # the other two; no circuit has a pressure sensor.
+  # Front gripper (theme E.1, ADR-059): a plate on a lift with four suction
+  # cups, one per side at two heights, and a head of two more cups moving on
+  # four axes through a plus-shaped slot of the plate. The plate is the front
+  # of the footprint: its face is the contact face, flush with the cup lips,
+  # so docking holds as it is. A held stone lies against it: the HAL then
+  # publishes a larger footprint and slower caps (ADR-047). Each cup of the
+  # plate, and the head, is one circuit of the robot-maker 605 kit: a 5 V pump
+  # (50-80 kPa), a vent valve and the cups on a T; none has a pressure sensor.
   gripper:
     # Front slab of the footprint the plate and its lift take.
     depth_x: 0.03
     # Plate bottom above the table with the lift down, and plate height.
     bottom_z: 0.005
     height_z: 0.3
-    # Across the plate, between the two cups of a row.
-    cup_spacing: 0.2
     cup_diameter: 0.02
     # HYPOTHESIS: how far ahead of the face a cup still seals on a stone,
     # the play of a bellows cup. To measure on the kit.
     cup_reach: 0.01
     lift: lift
-    # Caps on the base while a row sucks, or still vents (ADR-047): each stone
-    # hangs on its two cups, which a hard start, stop or turn shears off; the
+    # The two columns of plate cups, at y = +-column_y: a stone lying across
+    # the plate rests on both, one standing beside the head on its own side.
+    column_y: 0.12
+    # Caps on the base while a cup sucks, or still vents (ADR-047): each stone
+    # hangs on its cups, which a hard start, stop or turn shears off; the
     # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
     # HYPOTHESIS: half the simulated drive profile, to be measured on the real
     # gripper by braking harder until a stack of three slips.
@@ -138,13 +140,31 @@ robot:
       angular_speed: 1.0
       linear_acceleration: 0.4
       angular_acceleration: 2.0
-    # Cup centres above the table with the lift down, bottom to top: the
-    # middle of each stone of a stack.
+    # Plate cup centres above the table with the lift down, bottom to top:
+    # the first and the last stone of a stack; the head holds the one between.
+    # left is +y.
     rows:
-      - {z: 0.055, vacuum: vacuum_low}
-      - {z: 0.165, vacuum: vacuum_middle}
-      - {z: 0.275, vacuum: vacuum_high}
-  # Actuators (ADR-033), each in its own unit: m for the lift, 0/1 for a pump.
+      - {z: 0.055, left: vacuum_low_left, right: vacuum_low_right}
+      - {z: 0.275, left: vacuum_high_left, right: vacuum_high_right}
+    # The head: two cups on a bar, spaced across, moved by four measured axes
+    # and sucking on one circuit. x counts from the plate face, y is
+    # positive to the left, z is the cup height above the table, roll turns
+    # the bar about x.
+    head:
+      x: head_x
+      y: head_y
+      z: head_z
+      roll: head_roll
+      vacuum: head_vacuum
+      cup_spacing: 0.05
+      # Room kept above the highest cups for the bar and the stone it holds.
+      top_above_cups: 0.01
+      # Height of the cups above the bottom face of a stone held by its low
+      # band: head_z band takes one lying on the table, and a lintel hangs
+      # that far under head_z lintel.
+      band_offset: 0.015
+  # Actuators (ADR-033), each in its own unit: m for the lift and the head
+  # slides, rad for the head roll, 0/1 for a pump.
   actuators:
     lift:
       # HYPOTHESIS: a servo on a rack with position readback. Its stroke is
@@ -159,10 +179,10 @@ robot:
       positions:
         down: 0.0
         carry: 0.015
-    # One pump and its vent valve per row: suction runs the pump with the
-    # valve shut, release stops it and vents the row. Commanded, not
+    # One pump and its vent valve per plate cup: suction runs the pump with
+    # the valve shut, release stops it and vents the cup. Commanded, not
     # measured: nothing proves a stone is held.
-    vacuum_low:
+    vacuum_low_left:
       feedback: false
       min: 0.0
       max: 1.0
@@ -171,7 +191,7 @@ robot:
       positions:
         release: 0.0
         suction: 1.0
-    vacuum_middle:
+    vacuum_low_right:
       feedback: false
       min: 0.0
       max: 1.0
@@ -180,7 +200,86 @@ robot:
       positions:
         release: 0.0
         suction: 1.0
-    vacuum_high:
+    vacuum_high_left:
+      feedback: false
+      min: 0.0
+      max: 1.0
+      speed: 4.0
+      initial: release
+      positions:
+        release: 0.0
+        suction: 1.0
+    vacuum_high_right:
+      feedback: false
+      min: 0.0
+      max: 1.0
+      speed: 4.0
+      initial: release
+      positions:
+        release: 0.0
+        suction: 1.0
+    # HYPOTHESIS: the head slides and servo, all with position readback.
+    # In or out through the plate slot: 0 puts the cup lips on the plate face.
+    head_x:
+      feedback: true
+      min: 0.0
+      max: 0.125
+      speed: 0.25
+      tolerance: 0.003
+      initial: flush
+      positions:
+        flush: 0.0
+        out: 0.12
+    # Across the plate, left (+y) of the stone being served.
+    head_y:
+      feedback: true
+      min: -0.125
+      max: 0.125
+      speed: 0.30
+      tolerance: 0.003
+      initial: centre
+      positions:
+        centre: 0.0
+        left: 0.12
+        right: -0.12
+    # Cup centres above the table: band takes a stone lying on the table by
+    # its low band, low, middle and high face the stones of a stack, stand
+    # puts one on end, roll is where one turns upright, lintel carries a stone
+    # over standing ones and lintel_set lowers it onto them. *_lifted is 5 mm
+    # above, enough to lift a stone off the one under it.
+    head_z:
+      feedback: true
+      min: 0.015
+      max: 0.338
+      speed: 0.25
+      tolerance: 0.002
+      initial: middle
+      positions:
+        band: 0.015
+        band_lifted: 0.02
+        low: 0.055
+        low_lifted: 0.06
+        stand: 0.16
+        middle: 0.165
+        middle_lifted: 0.17
+        roll: 0.175
+        high: 0.275
+        high_lifted: 0.28
+        lintel_set: 0.335
+        lintel: 0.338
+    # Bar roll about x: flat holds a lying stone, upright a standing one.
+    head_roll:
+      feedback: true
+      min: 0.0
+      max: 1.5708
+      speed: 3.0
+      tolerance: 0.02
+      initial: flat
+      positions:
+        flat: 0.0
+        upright: 1.5708
+    # The head circuit, like a plate cup's.
+    head_vacuum:
       feedback: false
       min: 0.0
       max: 1.0

@@ -163,23 +163,31 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
   par `sim_actuators`, sur la permission de mouvement du HAL ; feuille
   `MoveActuator` vérifiée au démarrage.
-- **Préhenseur** (ADR-044) : plaque avant sur ascenseur (`lift`, 20 mm de
-  course, mesuré) et six ventouses en trois rangées de deux, une par pierre
-  d'une pile ; un circuit pompe + vanne par rangée (`vacuum_low`,
-  `vacuum_middle`, `vacuum_high`, boucle ouverte). Décrit par `robot.gripper`,
-  refusé au chargement s'il ne sert pas une pile ou sort du règlement (plaque
-  levée sous 350 mm). La plaque est la face de contact de l'empreinte, élargie
-  à 300 mm. Dans Gazebo, `lift_joint` suit la carte simulée, et le système
-  `galileo_simulation::Suction` tient une pierre quand les deux ventouses
-  d'une rangée qui aspire y sont posées, puis la lâche. Approche au contact
-  bornée (`NavigateTranslate.contact`, 0,15 m au plus). Acceptation Gazebo :
-  atteint, commandé, état publié, refus, préemption, arrêt d'urgence en route,
-  refus armé, puis `TakeStack` qui lève réellement la pile centrale sud, et
-  `BuildWall` qui la pose et la lâche dans la zone du mur avant.
+- **Préhenseur** (ADR-044, révisé par ADR-059) : plaque avant sur ascenseur
+  (`lift`, 20 mm de course, mesuré), **quatre ventouses** en deux colonnes
+  (y = ±0,12 m) et deux rangées (z = 0,055 et 0,275 m), une vanne et une pompe
+  par ventouse (`vacuum_low_left`, `vacuum_low_right`, `vacuum_high_left`,
+  `vacuum_high_right`, boucle ouverte), plus une **tête centrale à quatre axes
+  mesurés** (`head_x`, `head_y`, `head_z`, `head_roll`) et sa vanne
+  (`head_vacuum`) qui traverse la plaque par une fente en « + ». La pierre du
+  milieu d'une pile est prise en sandwich : la tête rentrée lui sert de butée
+  sans aspirer. Décrit par `robot.gripper`, refusé au chargement s'il ne sert
+  pas une pile ou sort du règlement (hauteur 0,35 m). Dans Gazebo, `lift_joint`
+  et la chaîne de la tête suivent la carte simulée, et le système
+  `galileo_simulation::Suction` tient une pierre quand les ventouses d'une
+  rangée qui aspire y sont posées, puis la lâche. Approche au contact bornée
+  (`NavigateTranslate.contact`, 0,15 m au plus). Acceptations Gazebo passées
+  (VM native, 8 cœurs) : `test_actuators` (atteint, commandé, état publié,
+  refus, préemption, arrêt d'urgence, refus armé ; 49 s), `test_wall_south`
+  (thème `test` ; 117 s), `test_strategy` (thème `walls`, séquence puis match
+  complet ; 187 s) et `test_head` (la tête prend la pierre du haut d'une pile,
+  la tire, la dresse, la confie à la colonne gauche de la plaque, puis pose la
+  pierre du milieu debout toute seule ; la pierre balaie 0,006 à 0,344 m
+  pendant le roulis ; 82 s).
 - **Charge portée** (ADR-047) : dès qu'une pompe aspire, ou relâche encore,
-  le HAL publie sur `robot/load` une empreinte élargie à la pile (avant à
-  0,245 m, demi-largeur 0,16 m, rayon de pivotement 0,293 m au lieu de
-  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
+  le HAL publie sur `robot/load` une empreinte élargie à la pile (`loaded`,
+  et `reaching` tête sortie, ADR-059 ; valeurs dans `robot.yaml`) et des
+  plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
   0,4 m/s², 2 rad/s², hypothèses), appliqués par son admission et par la
   carte moteurs simulée ; `robot/footprint` les montre dans RViz. La
   navigation garde le rayon et la bande de l'empreinte publiée, la
@@ -233,6 +241,32 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
   la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.
+  Thème `castle` (ADR-059) : séquences `TakeStack`, `SetStackDown`, `TowerKit`,
+  `PutHeadTower`, `PutRightTower`, `PutLeftTower`, `DoorKit`, `BuildDoor` et
+  `BuildWall`, et un arbre qui prend une pile de la carrière sud extérieure,
+  en fait une porte (deux montants et un linteau) dans la zone du mur avant,
+  puis un mur nord s'il reste 35 s, et rentre. Les tours ne sont pas dans
+  l'arbre. Acceptation `test_castle`, jugée sur la vérité terrain de Gazebo
+  (hauteurs de toutes les poses publiées : une pierre ne dépasse 0,35 m que
+  dans la cour, une zone de mur ou de tour, la tête et la plaque jamais).
+  Vu passer : trois tours debout dans trois zones de tour (une exécution :
+  95,6 s de séquences, pierres à 0,451 m au plus pendant les roulis, dans la
+  zone du mur avant, tête à 0,290 m) ; une porte (deux montants debout, linteau
+  posé dessus, dans la zone du mur avant) en 64 s de séquences, pierres à
+  0,447 m au plus, tête à 0,345 m ; un match complet qui compte **23 points de
+  château sur la vérité** (la porte, rien d'autre) et finit arrêté dans la
+  salle du trône, 100 s après la tirette. **Pas fiable** : sur 8 essais de la chaîne
+  porte (5 séquences seules, 3 matchs), 3 ont abouti. `DoorKit` a échoué 3
+  fois (`Translate 0.191` « bloqué » après `lift carry` avec deux montants
+  garés : le robot tourne d'environ 3°/s sans avancer, 7° de cap pris dans un
+  match) et `BuildDoor` 2 fois (`Translate 0.15` « bloqué » aussitôt après
+  `lift carry`). Quand la porte échoue, le robot reste devant elle et
+  `NavigateTo start` est refusé trois fois : 0 point, pas de retour en salle
+  du trône (l'acceptation du match échoue alors). Dans le match qui a abouti, la
+  branche du mur nord est partie avec 39 s et a été coupée à 15 s, pile en main :
+  aucun mur. Un essai de tours a aussi échoué pendant une pause de 17 minutes
+  de la VM (carte moteurs « silencieuse », HAL en défaut) : à ne pas imputer
+  à la séquence. Aucun point n'est compté ni supposé par le robot lui-même.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
   (`strategy/select`), jamais une fois armé.
@@ -495,14 +529,14 @@ vérifier que rien d'autre ne tourne (`docker stats`, `vmstat 1` dans la VM).
 
 Les dimensions de table, la pose de départ, la salle du trône et les
 accostages de la séquence de départ vivent dans `field.yaml`, relevés sur le plan
-du règlement bêta 0.4. La section `game_map` décrit aussi les marquages et
+du règlement officiel 1.0. La section `game_map` décrit aussi les marquages et
 les pierres initiales avec leurs sources et hypothèses. La simulation physique
 et la navigation ne les exploitent pas encore. Voir la [revue du règlement](../reference/reglement-2027.md). La
 géométrie du châssis, des roues motrices, des roues d’odométrie et des capteurs
 vit dans `robot.yaml` ; la distance de contact du recalage y est explicite
 (`footprint.front_contact_offset`) et n’est répétée nulle part. Les cotes tirées
-de la bêta restent à confirmer par la version officielle et les cotes mécaniques
-par la validation du châssis. Elles constituent déjà l’unique entrée runtime des launches
+du règlement restent à confirmer par la FAQ et les cotes mécaniques par la
+validation du châssis. Elles constituent déjà l’unique entrée runtime des launches
 et des modèles générés.
 
 

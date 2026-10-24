@@ -1,0 +1,88 @@
+<?xml version="1.0"?>
+<!--
+  Three stones standing side by side, made from the stack set down against
+  the plate (ADR-059): the head takes the top one, C, pulls it off the
+  stack, rolls it upright and hands it to the left column; then B to the
+  right column; then A, which it keeps, between the two. The rolls happen
+  inside the castle limits, where a stone may pass the height limit, never
+  the head. The robot backs away from the stack to pull and comes back by a
+  known distance, never into contact with a single parked stone.
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TowerKit">
+    <Sequence>
+      <Parallel success_count="5" failure_count="1">
+        <MoveActuator actuator="lift" position="down"/>
+        <MoveActuator actuator="head_x" position="flush"/>
+        <MoveActuator actuator="head_y" position="centre"/>
+        <MoveActuator actuator="head_z" position="high"/>
+        <MoveActuator actuator="head_roll" position="flat"/>
+      </Parallel>
+      <MoveActuator actuator="head_vacuum" position="suction"/>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="head_z" position="high_lifted"/>
+      <Translate distance="-0.2"/>
+      <MoveActuator actuator="head_z" position="high_lifted"/>
+      <MoveActuator actuator="head_roll" position="upright"/>
+      <MoveActuator actuator="head_y" position="left"/>
+      <MoveActuator actuator="head_x" position="flush"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <MoveActuator actuator="head_z" position="stand"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="vacuum_low_left" position="suction"/>
+        <MoveActuator actuator="vacuum_high_left" position="suction"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="head_vacuum" position="release"/>
+      <Wait seconds="0.3"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="head_y" position="centre"/>
+        <MoveActuator actuator="head_roll" position="flat"/>
+      </Parallel>
+      <MoveActuator actuator="lift" position="carry"/>
+      <Wait seconds="0.5"/>
+      <Translate distance="0.082"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="head_x" position="out"/>
+        <MoveActuator actuator="head_z" position="middle"/>
+      </Parallel>
+      <MoveActuator actuator="head_vacuum" position="suction"/>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="head_z" position="middle_lifted"/>
+      <Translate distance="-0.2"/>
+      <MoveActuator actuator="head_z" position="high_lifted"/>
+      <MoveActuator actuator="head_roll" position="upright"/>
+      <MoveActuator actuator="head_y" position="right"/>
+      <MoveActuator actuator="head_x" position="flush"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <MoveActuator actuator="head_z" position="stand"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="vacuum_low_right" position="suction"/>
+        <MoveActuator actuator="vacuum_high_right" position="suction"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="head_vacuum" position="release"/>
+      <Wait seconds="0.3"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="head_y" position="centre"/>
+        <MoveActuator actuator="head_roll" position="flat"/>
+      </Parallel>
+      <MoveActuator actuator="lift" position="carry"/>
+      <Wait seconds="0.5"/>
+      <Translate distance="0.191"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="head_x" position="out"/>
+        <MoveActuator actuator="head_z" position="low"/>
+      </Parallel>
+      <MoveActuator actuator="head_vacuum" position="suction"/>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="head_z" position="low_lifted"/>
+      <Translate distance="-0.2"/>
+      <MoveActuator actuator="head_z" position="high_lifted"/>
+      <MoveActuator actuator="head_roll" position="upright"/>
+      <MoveActuator actuator="head_x" position="flush"/>
+      <MoveActuator actuator="head_z" position="middle"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
