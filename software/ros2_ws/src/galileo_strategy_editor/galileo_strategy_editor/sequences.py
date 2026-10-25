@@ -62,19 +62,22 @@ class Kind(Enum):
     RECALIBRATE = 'Recalibrate'
     ACTUATOR = 'MoveActuator'
     FLAG = 'SetFlag'
-    # Stones taken from a quarry or put on a tower or a wall (ADR-042).
+    # Stones taken from a quarry or put on a tower or a wall (ADR-042); the
+    # Graal is taken like a stone, never held as one (ADR-060).
     TAKE = 'TakeStones'
     PUT = 'PutStones'
-    # A short forward approach until the face meets what lies ahead, a
-    # quarry stack for the gripper (ADR-044). Not a leaf: it is written as a
-    # contact Translate whose blocked end, the contact sought, succeeds.
+    # A short approach until the robot meets what lies ahead, a quarry stack
+    # for the gripper (ADR-044), or behind, the Graal's pallet in the bay
+    # (ADR-060). Not a leaf: it is written as a contact Translate whose
+    # blocked end, the contact sought, succeeds.
     CONTACT = 'Contact'
 
 
 # Actions naming a place; only GO and RECALIBRATE drive to it.
 PLACED = frozenset({Kind.GO, Kind.RECALIBRATE, Kind.TAKE, Kind.PUT})
 # Roles of the map element a place must serve to take or put stones there.
-STONE_ROLES = {Kind.TAKE: frozenset({'quarry'}), Kind.PUT: frozenset({'tower', 'wall'})}
+STONE_ROLES = {Kind.TAKE: frozenset({'quarry', 'grail'}),
+               Kind.PUT: frozenset({'tower', 'wall'})}
 
 
 MOTIONS = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.RECALIBRATE, Kind.CONTACT})
@@ -336,7 +339,7 @@ def _stone_problem(kind: Kind, place: str, roles: Mapping[str, str]) -> Optional
     if role in STONE_ROLES[kind]:
         return None
     where = f'« {place} » ' + (f'sert un élément {role}' if role else 'ne sert aucun élément')
-    wanted = 'une carrière' if kind is Kind.TAKE else 'une tour ou un mur'
+    wanted = 'une carrière ou le Graal' if kind is Kind.TAKE else 'une tour ou un mur'
     return f'{where}, il faut {wanted}'
 
 
@@ -397,8 +400,8 @@ def sequence_problems(
                 found.append(f'{step} : un nombre entier de pierres, au moins une')
         elif action.kind is Kind.WAIT and action.value < 0.0:
             found.append(f'{step} : attente négative')
-        elif action.kind is Kind.CONTACT and action.value <= 0.0:
-            found.append(f'{step} : une approche au contact avance')
+        elif action.kind is Kind.CONTACT and action.value == 0.0:
+            found.append(f'{step} : une approche au contact avance ou recule')
         elif action.kind is Kind.FLAG and not FLAG_NAME.match(action.flag):
             found.append(f'{step} : drapeau « {action.flag} » mal nommé')
         elif action.kind is Kind.ACTUATOR:
@@ -576,7 +579,8 @@ def describe(action: Action) -> str:
         way = 'Avancer' if action.value >= 0 else 'Reculer'
         return f'{way} de {abs(action.value) * 100:g} cm'
     if kind is Kind.CONTACT:
-        return f'Avancer jusqu’au contact, {action.value * 100:g} cm au plus'
+        way = 'Avancer' if action.value >= 0 else 'Reculer'
+        return f'{way} jusqu’au contact, {abs(action.value) * 100:g} cm au plus'
     if kind is Kind.ROTATE:
         return f'Tourner de {math.degrees(action.value):+.0f}°'
     if kind is Kind.RECALIBRATE:

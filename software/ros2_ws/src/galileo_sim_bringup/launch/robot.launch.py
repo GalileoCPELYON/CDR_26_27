@@ -558,7 +558,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         executable='game',
         name='game',
         output='screen',
-        parameters=[config.game_parameters(), use_sim_time],
+        parameters=[
+            config.game_parameters(), {'grail_placed': grail_value == 'true'}, use_sim_time,
+        ],
     )
     perception = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
@@ -867,7 +869,7 @@ def generate_launch_description() -> LaunchDescription:
             DeclareLaunchArgument(
                 'grail',
                 default_value='false',
-                description='stand the team\'s Graal on its pallet in the throne room, '
+                description="stand the team's Graal on its pallet in the throne room, "
                 'where field.yaml puts it before the match (ADR-060)',
             ),
             DeclareLaunchArgument(

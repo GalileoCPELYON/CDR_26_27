@@ -1091,22 +1091,28 @@ PointTable walls_points()
 {
   const std::vector<std::string> names{
     "start", "quarry_south_outer", "wall_south_diagonal", "quarry_south_inner",
-    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north", "grail_approach"};
+    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north", "grail",
+    "home_loaded", "courtyard_recalibration"};
   std::map<Side, std::vector<std::string>> elements;
   std::vector<std::string> roles;
   for (const auto & name : names) {
     const bool quarry = name.rfind("quarry_", 0) == 0;
-    const bool wall = name.rfind("wall_", 0) == 0;
-    elements[Side::kYellow].push_back(quarry ? name : wall ? "yellow_" + name : "");
-    elements[Side::kBlue].push_back(quarry ? name : wall ? "blue_" + name : "");
-    roles.push_back(quarry ? "quarry" : wall ? "wall" : "");
+    const bool team = name.rfind("wall_", 0) == 0 || name == "grail";
+    elements[Side::kYellow].push_back(quarry ? name : team ? "yellow_" + name : "");
+    elements[Side::kBlue].push_back(quarry ? name : team ? "blue_" + name : "");
+    roles.push_back(quarry ? "quarry" : name == "grail" ? "grail" : team ? "wall" : "");
   }
   std::vector<Pose> yellow, blue;
+  std::vector<int> walls;
   for (std::size_t i = 0; i < names.size(); ++i) {
     yellow.push_back({0.25 + 0.1 * static_cast<double>(i), 1.0, 0.0});
     blue.push_back({2.75 - 0.1 * static_cast<double>(i), 1.0, 3.14});
+    // The recalibration before the Graal docks the west edge (yellow side).
+    walls.push_back(names[i] == "courtyard_recalibration" ? 3 : kNoWall);
   }
-  return PointTable(names, {{Side::kYellow, yellow}, {Side::kBlue, blue}}, {}, elements, roles);
+  return PointTable(
+    names, {{Side::kYellow, yellow}, {Side::kBlue, blue}},
+    {{Side::kYellow, walls}, {Side::kBlue, walls}}, elements, roles);
 }
 
 TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
@@ -1163,6 +1169,53 @@ TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.sent.size(), visited + 1);
   EXPECT_DOUBLE_EQ(robot.sent.back().x, 0.25);
+}
+
+TEST(Themes, WallsSetsTheGrailOnTheRoofWhenItComesHomeEmptyHanded)
+{
+  // Every step succeeds: the tour ends with the stack set down on the north
+  // wall, and the robot comes home by the Graal (ADR-060).
+  FakeRobot robot;
+  robot.table = walls_points();
+  robot.actuator_table = ActuatorTable{{
+    {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
+    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}},
+    {"grail_lift", {"down", "up"}}}};
+  const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
+  std::vector<std::string> sequences;
+  for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {
+    sequences.push_back(file.path().string());
+  }
+  Playbook playbook(&robot, (theme / "tree.xml").string(), sequences, robot.table);
+  auto tree = playbook.match_tree();
+  auto status = BT::NodeStatus::RUNNING;
+  for (int ticks = 0; status == BT::NodeStatus::RUNNING; ++ticks) {
+    ASSERT_LT(ticks, 400) << "the match tree never ends";
+    status = tree.tickOnce();
+    for (auto * operation : {robot.motion.get(), robot.stone_operation.get()}) {
+      if (operation) {
+        operation->state = MotionStatus::kSucceeded;
+      }
+    }
+    for (auto & [actuator, operation] : robot.actuator_operations) {
+      operation->state = MotionStatus::kSucceeded;
+    }
+    robot.clock += 0.1;
+  }
+  ASSERT_EQ(status, BT::NodeStatus::SUCCESS);
+  // Backed onto the Graal into contact, lifted past the pawls, lowered,
+  // then declared taken: the robot stays where it took it.
+  EXPECT_EQ(robot.moves.back(), std::make_pair(std::string("contact"), -0.185));
+  const auto & moves = robot.actuator_moves;
+  ASSERT_GE(moves.size(), 2U);
+  EXPECT_EQ(moves[moves.size() - 2], std::make_pair(std::string("grail_lift"), std::string("up")));
+  EXPECT_EQ(moves.back(), std::make_pair(std::string("grail_lift"), std::string("down")));
+  ASSERT_FALSE(robot.stone_moves.empty());
+  EXPECT_EQ(
+    robot.stone_moves.back(), std::make_tuple(StoneMove::kTake, std::string("yellow_grail"), 1));
+  const auto grail = robot.table.find(Side::kYellow, "grail");
+  ASSERT_TRUE(grail);
+  EXPECT_DOUBLE_EQ(robot.sent.back().x, grail->x);
 }
 
 TEST(Playbook, RejectsConflictingParallelResourcesIncludingNestedBranches)

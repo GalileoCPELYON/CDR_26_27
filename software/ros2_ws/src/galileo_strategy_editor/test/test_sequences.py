@@ -111,9 +111,13 @@ def test_a_contact_approach_is_written_as_a_blocked_end_that_succeeds() -> None:
     ])
     assert any('se fait seule' in problem
                for problem in sequence_problems(together, PLACES, WALLS, ACTUATORS))
+    # Forward or backward (the Graal's pallet into the bay), never nowhere.
     backwards = Sequence('Take', [], [Action(Kind.CONTACT, value=-0.1)])
-    assert any('avance' in problem
-               for problem in sequence_problems(backwards, PLACES, WALLS, ACTUATORS))
+    assert not sequence_problems(backwards, PLACES, WALLS, ACTUATORS)
+    assert describe(Action(Kind.CONTACT, value=-0.1)) == 'Reculer jusqu’au contact, 10 cm au plus'
+    still = Sequence('Take', [], [Action(Kind.CONTACT, value=0.0)])
+    assert any('avance ou recule' in problem
+               for problem in sequence_problems(still, PLACES, WALLS, ACTUATORS))
 
 
 def test_render_then_parse_gives_the_same_sequence() -> None:

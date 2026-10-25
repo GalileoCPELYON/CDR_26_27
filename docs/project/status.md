@@ -205,11 +205,28 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   `GrailToRoof` du thème `walls` ; acceptation `test_grail`, jugée sur Gazebo :
   le Graal sur les cliquets à 5 mm près, dans la baie, l'ascenseur redescendu,
   le robot entier dans la salle du trône (5 passages sur 5). Les cliquets
-  attendent la FAQ et un essai sur maquette ; l'arbre ne joue pas encore cette
-  séquence (C6). Le 25 octobre 2026, la suite unitaire passe (907 tests) et
-  toutes les acceptations aussi, sauf `test_lidar` ; `test_wall_south` a posé
-  une fois une pierre à 31 mm de sa place pour 30 tolérés, puis a passé deux
-  fois de suite.
+  attendent la FAQ et un essai sur maquette.
+- **Le Graal dans le match** (ADR-060, C6) : le Graal de la couleur jouée est
+  un élément de la table crue (`GameElement.GRAIL`) une fois posé par
+  l'opérateur (`grail_placed`, l'argument `grail` dans Gazebo), que la navigation évite
+  comme une carrière pleine ; sans cela l'arbre `walls` le poussait de 171 mm
+  dès son premier trajet. `GrailToRoof` recule dessus au contact
+  (`NavigateTranslate.contact` en arrière, borné par `route.back_contact_reach`
+  calculé depuis `robot.yaml`) et le déclare pris (`TakeStones place="grail"`).
+  L'arbre `walls` rentre par le Graal les mains vides, sinon à `start`, et
+  chargé à `home_loaded`, en partie dans la salle. Chaque étape du tour ne
+  commence que si sa durée mesurée dans Gazebo laisse le retour par le
+  Graal (gardes de 33 à 73 s) ; une étape qui déborde est coupée à 17 s.
+  Sans recalage au milieu du tour, aucune pile n'est prise après la
+  première ; un recalage sur le bord ouest précède le Graal s'il reste
+  32 s. `wall_front` et `wall_south_diagonal` ont bougé pour rester hors du
+  cercle de pivotement chargé du mur diagonal et du Graal. La stratégie
+  journalise le détail de chaque échec. L'éditeur relit et réécrit ce
+  retour sans le modifier à l'écran. Acceptation `test_walls_grail` : un
+  match entier avec le Graal, au moins un mur, le Graal déclaré pris et sur
+  les cliquets, le robot entier dans la salle. Le Graal se pose après la séquence de départ, dont un point
+  d'approche pivote là où il se tient. Le 25 octobre 2026, la suite unitaire
+  passe (912 tests) et toutes les acceptations aussi, sauf `test_lidar`.
   **`test_lidar` échoue** : dès que le LiDAR quitte x = 0 (même à 0,02 m), le
   `gpu_lidar` rendu de Gazebo renvoie la portée minimale sur tous les rayons,
   mât, flèche, visuel du capteur et bouton retirés compris. Cause inconnue, à
@@ -474,6 +491,7 @@ intermittente, on revoit d'abord l'erreur de rotation du profil `stress`
 | `test_perception` | 18 s |
 | `test_firmware_slow` | 27 s |
 | `test_grail` | 20 s |
+| `test_walls_grail` | 108 s |
 | **Suite** | **≈ 17 min** (16,6 min le 21 octobre 2026) |
 
 ## Limite externe observée : LiDAR et rendu logiciel

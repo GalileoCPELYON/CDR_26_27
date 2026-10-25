@@ -38,7 +38,7 @@ from python_qt_binding.QtWidgets import (
 
 TITLES = {
     Kind.GO: 'Aller à un lieu', Kind.WAIT: 'Attendre',
-    Kind.TRANSLATE: 'Avancer ou reculer', Kind.CONTACT: 'Avancer jusqu’au contact',
+    Kind.TRANSLATE: 'Avancer ou reculer', Kind.CONTACT: 'Jusqu’au contact',
     Kind.ROTATE: 'Tourner sur place', Kind.RECALIBRATE: 'Se recaler contre un mur',
     Kind.ACTUATOR: 'Commander un actionneur', Kind.FLAG: 'Drapeau de la mémoire du match',
     Kind.TAKE: 'Noter des pierres prises', Kind.PUT: 'Noter des pierres posées',
@@ -46,8 +46,10 @@ TITLES = {
 EXPLAINED = {
     Kind.GO: 'Le robot roule jusqu’au lieu, en contournant les pierres.',
     Kind.TRANSLATE: 'Ligne droite, sans changer de cap.',
-    # Bounded by navigation's route.contact_reach (ADR-044).
+    # Bounded by navigation's route.contact_reach (ADR-044), backwards by
+    # route.back_contact_reach (ADR-060).
     Kind.CONTACT: 'Avance jusqu’à toucher ce qui est devant (une pile de carrière), '
+                  'ou recule jusqu’à ce que la palette du Graal soit dans la baie, '
                   'sans aller plus loin que la distance donnée.',
     Kind.ROTATE: 'Angles vus du côté jaune ; le côté bleu est miroité.',
     Kind.RECALIBRATE: 'Le robot choisit le mur le plus proche qu’il peut accoster, '
@@ -56,7 +58,8 @@ EXPLAINED = {
     Kind.TAKE: 'Ne commande rien : dit à la table crue ce que le robot vient de prendre.',
     Kind.PUT: 'Ne commande rien : dit à la table crue ce que le robot vient de poser.',
 }
-CONTACT_REACH_CM = (1.0, 15.0)
+# The longer of the two reaches; navigation refuses what exceeds its own.
+CONTACT_REACH_CM = (1.0, 25.0)
 
 
 @dataclass
@@ -124,7 +127,10 @@ class ActionDialog(QDialog):
             form.addRow('Sens', self.direction)
             form.addRow('Distance', self.number)
         elif kind is Kind.CONTACT:
-            self._number(*CONTACT_REACH_CM, ' cm', current.value * 100.0 or 11.0)
+            self.direction.addItems(['Avancer', 'Reculer'])
+            self.direction.setCurrentIndex(1 if current.value < 0.0 else 0)
+            self._number(*CONTACT_REACH_CM, ' cm', abs(current.value) * 100.0 or 11.0)
+            form.addRow('Sens', self.direction)
             form.addRow('Au plus', self.number)
         elif kind is Kind.ROTATE:
             self.direction.addItems(['À gauche (sens trigonométrique)', 'À droite'])
@@ -195,7 +201,8 @@ class ActionDialog(QDialog):
             return Action(kind, flag=self.flag.text().strip(),
                           raised=self.raised.currentIndex() == 0, with_previous=together)
         value = float(self.number.value())
-        if kind in (Kind.TRANSLATE, Kind.ROTATE) and self.direction.currentIndex() == 1:
+        if (kind in (Kind.TRANSLATE, Kind.ROTATE, Kind.CONTACT)
+                and self.direction.currentIndex() == 1):
             value = -value
         if kind in (Kind.TRANSLATE, Kind.CONTACT):
             value /= 100.0

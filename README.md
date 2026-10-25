@@ -206,7 +206,7 @@ Arguments du bringup simulation :
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
-| `grail` | `true` / `false` | `false` | Pose le Graal sur sa palette dans la salle du trône, à `grail_pose` de `field.yaml` (ADR-060) ; la séquence `GrailToRoof` du thème `walls` le monte sur les cliquets. |
+| `grail` | `true` / `false` | `false` | Pose le Graal sur sa palette dans la salle du trône, à `grail_pose` de `field.yaml` (ADR-060) ; la séquence `GrailToRoof` du thème `walls` le monte sur les cliquets, et l'arbre `walls` la joue en rentrant, les mains vides. La table crue ne le croit posé qu'avec cet argument : la séquence de départ ne peut pas se jouer avec lui. |
 | `strategy_theme` | nom de dossier | `walls` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |

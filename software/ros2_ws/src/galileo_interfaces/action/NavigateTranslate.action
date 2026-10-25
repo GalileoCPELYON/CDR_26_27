@@ -3,13 +3,15 @@
 # ne laisse plus pivoter le robot dans l'aire de jeu, ou s'il le rapproche des
 # pierres plus que son passage ne le permet.
 # `contact` : approche au contact de ce qui est droit devant (une pile de
-# carrière pour le préhenseur, ADR-044). En avant et bornée par
-# route.contact_reach, elle peut finir plus près des pierres ; un arrêt
-# BLOCKED y est le contact cherché, propagé tel quel (ADR-021).
+# carrière pour le préhenseur, ADR-044), bornée par route.contact_reach, ou
+# droit derrière (le Graal, dont la palette entre dans la baie, ADR-060),
+# bornée par route.back_contact_reach. Elle peut finir plus près des
+# éléments ; un arrêt BLOCKED y est le contact cherché, propagé tel quel
+# (ADR-021).
 # Goal
 float32 distance            # m, signé (+ avant / - arrière), cap conservé
 float32 timeout             # budget total en secondes monotones ; 0 = défaut
-bool contact                # approche au contact, en avant seulement
+bool contact                # approche au contact, avant ou arrière
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

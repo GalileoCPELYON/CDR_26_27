@@ -6,26 +6,47 @@
   quarry, retried once if blocked, else from the south centre quarry, after
   a recalibration on the edge the robot picks (ADR-055): the heading a
   match of turns has drifted would leave the cups askew of the stack; north
-  wall from the outer north quarry if 40 s remain. The south wall stays
+  wall from the outer north quarry. Without the recalibration (no time left
+  for it, or it failed), no stack is taken after the first: in Gazebo the
+  inner take then missed its stack; one wall, then the Graal and home.
+  The south wall stays
   free: it borders the corner of the start sequence, 75 mm from its south
   staging. The flag `stack_held` takes a stack only with empty hands; one
-  that could not be set down goes to the next wall. The tour plays while
-  more than 15 s remain, a step that fails being skipped; then the lift
-  rises and the robot goes back to "start" (E.3: it ends stopped inside the
-  throne room). The time limit can stop a take or a build with the plate
-  down and the rows still sucking a stack that stands on the table: turning
-  would then drag it and end blocked, so the lift first raises the plate,
-  and the stack with it, carried home.
+  that could not be set down goes to the next wall.
+  Each step starts only if the time it takes, measured in Gazebo, leaves
+  the way home by the Graal from where it ends (13.6-15.6 s), the front
+  lift's 0.9 s and 1.5 s to stop a step (HYPOTHESIS), rounded up: a take
+  counts the wall that follows it, the robot taking the Graal empty-handed
+  only. Steps: outer south take 12.5 s, south diagonal wall 14.7 s,
+  recalibration 6.7 s, inner south take 27.2 s, front wall 20.9 s, north
+  take 16.4 s, north wall 14.6 s. Last, if 32 s remain, empty-handed, the
+  robot recalibrates on the west edge north of the throne room (9.4-11.4
+  s; the way home by the Graal from there, 17.3 s): without it, the drift
+  of a match once left a rear corner of the robot out of the room when it
+  had backed onto the Graal. A step that overruns is cut when 17 s
+  remain: the plain way home from the far side of the tour (14 s), the lift
+  and the stop. Then the lift rises and the robot comes home (E.3: it ends
+  stopped inside the throne room). Empty-handed, with 19 s left (the
+  longest way home by the Graal, 17.3 s after the recalibration, and the
+  stop), it sets the Graal
+  on its roof on the way (E.2, ADR-060), ending in the room; otherwise, or
+  if that fails, it goes back to "start". Carrying, the robot cannot turn
+  there: it goes to "home_loaded", partly in the room. The time limit can
+  stop a take or a build with the plate down and the rows still sucking a
+  stack that stands on the table: turning would then drag it and end
+  blocked, so the lift first raises the plate, and the stack with it,
+  carried home.
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
     <Sequence>
       <Fallback name="tour_while_time_remains">
         <ReactiveSequence>
-          <TimeRemainingAbove seconds="15"/>
+          <TimeRemainingAbove seconds="17"/>
           <Sequence name="tour">
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="45"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <SubTree ID="TakeStack" place="quarry_south_outer"/>
                 <SetFlag flag="stack_held"/>
@@ -33,6 +54,7 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="33"/>
                 <FlagIs flag="stack_held"/>
                 <SubTree ID="BuildWall" place="wall_south_diagonal"/>
                 <SetFlag flag="stack_held" value="false"/>
@@ -40,13 +62,17 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="73"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <SubTree ID="Recalibration"/>
+                <SetFlag flag="recalibrated"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="66"/>
                 <FlagIs flag="stack_held" value="false"/>
+                <FlagIs flag="recalibrated"/>
                 <Fallback>
                   <SubTree ID="TakeStack" place="quarry_south_inner"/>
                   <Sequence>
@@ -61,6 +87,7 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="39"/>
                 <FlagIs flag="stack_held"/>
                 <SubTree ID="BuildWall" place="wall_front"/>
                 <SetFlag flag="stack_held" value="false"/>
@@ -68,17 +95,26 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="40"/>
+                <TimeRemainingAbove seconds="49"/>
                 <FlagIs flag="stack_held" value="false"/>
+                <FlagIs flag="recalibrated"/>
                 <SubTree ID="TakeStack" place="quarry_north_outer"/>
                 <SetFlag flag="stack_held"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="33"/>
                 <FlagIs flag="stack_held"/>
                 <SubTree ID="BuildWall" place="wall_north"/>
                 <SetFlag flag="stack_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="32"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="RecalibrateAt" place="courtyard_recalibration"/>
               </Sequence>
             </ForceSuccess>
           </Sequence>
@@ -88,9 +124,19 @@
       <ForceSuccess>
         <MoveActuator actuator="lift" position="carry"/>
       </ForceSuccess>
-      <RetryUntilSuccessful num_attempts="3">
-        <NavigateTo target="start"/>
-      </RetryUntilSuccessful>
+      <Fallback name="home">
+        <Sequence>
+          <TimeRemainingAbove seconds="19"/>
+          <FlagIs flag="stack_held" value="false"/>
+          <SubTree ID="GrailToRoof"/>
+        </Sequence>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavigateTo target="start"/>
+        </RetryUntilSuccessful>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavigateTo target="home_loaded"/>
+        </RetryUntilSuccessful>
+      </Fallback>
     </Sequence>
   </BehaviorTree>
 </root>

@@ -174,6 +174,11 @@ class Plan:
     # raises its lift, so that a stack the margin caught on the table comes
     # home carried instead of anchoring the robot.
     before_home: Optional[ActuatorMove] = None
+    # A sequence that comes home doing something on the way, tried first
+    # when its flags allow: the walls theme sets the Graal on its roof
+    # (ADR-060). ``home`` if it fails, then ``home_otherwise``, if any.
+    home_by: Optional[Step] = None
+    home_otherwise: Optional[str] = None
 
 
 def home_moves(plan: Plan) -> List[Action]:
@@ -336,6 +341,22 @@ def parse_tree(text: str) -> Optional[Plan]:
         return None
     move = root.find('./BehaviorTree/Sequence/ForceSuccess/MoveActuator')
     before_home = None if move is None else (move.get('actuator', ''), move.get('position', ''))
+    home_by: Optional[Step] = None
+    home_otherwise: Optional[str] = None
+    ways = root.find('./BehaviorTree/Sequence/Fallback[@name="home"]')
+    if ways is not None:
+        children = list(ways)
+        if children and children[0].tag != 'RetryUntilSuccessful':
+            home_by = _home_by(children.pop(0))
+            if home_by is None:
+                return None
+        targets = [goal for child in children for goal in [child.find('NavigateTo')]
+                   if goal is not None]
+        if not 1 <= len(targets) == len(children) <= 2:
+            return None
+        home = targets[0]
+        if len(targets) == 2:
+            home_otherwise = str(targets[1].get('target'))
     steps = []
     for wrapper in tour:
         if wrapper.tag == 'AlwaysSuccess' and wrapper.get('name') == EMPTY_TOUR:
@@ -349,10 +370,60 @@ def parse_tree(text: str) -> Optional[Plan]:
     except ValueError:
         return None
     plan = Plan(steps=steps, home=str(home.get('target')), home_margin=home_margin,
-                before_home=before_home)
+                before_home=before_home, home_by=home_by, home_otherwise=home_otherwise)
     # Recognizing a few descendants is insufficient: anything omitted by the
     # model must make the whole tree read-only, including legacy semantics.
     return plan if same_structure(text, render_tree(plan)) else None
+
+
+def _home_by(node: ElementTree.Element) -> Optional[Step]:
+    """Read the sequence that comes home, behind its time and flags, or None."""
+    when: List[FlagState] = []
+    time_above = 0.0
+    if node.tag == 'Sequence':
+        children = list(node)
+        if len(children) > 1 and children[0].tag == 'TimeRemainingAbove':
+            try:
+                time_above = float(str(children.pop(0).get('seconds')))
+            except ValueError:
+                return None
+        while len(children) > 1 and children[0].tag == 'FlagIs':
+            state = _flag(children.pop(0))
+            if state is None:
+                return None
+            when.append(state)
+        if len(children) != 1:
+            return None
+        node = children[0]
+    step = _plain(node)
+    if step is None or not step.is_call:
+        return None
+    return replace(step, time_above=time_above, when=tuple(when))
+
+
+def _home_lines(plan: Plan) -> List[str]:
+    """Write the way home: the sequence first, then each place in turn."""
+    def going(target: str) -> List[str]:
+        return ['<RetryUntilSuccessful num_attempts="3">',
+                f'  <NavigateTo target="{target}"/>',
+                '</RetryUntilSuccessful>']
+    if plan.home_by is None and plan.home_otherwise is None:
+        return going(plan.home)
+    lines = ['<Fallback name="home">']
+    if plan.home_by is not None:
+        call = _node(plan.home_by.plain)
+        guards = ([f'<TimeRemainingAbove seconds="{plan.home_by.time_above:g}"/>']
+                  if plan.home_by.time_above > 0.0 else [])
+        guards += [_flag_node('FlagIs', state) for state in plan.home_by.when]
+        if guards:
+            lines += ['  <Sequence>', *(f'    {line}' for line in guards),
+                      f'    {call}', '  </Sequence>']
+        else:
+            lines.append(f'  {call}')
+    for target in (plan.home, plan.home_otherwise):
+        if target is not None:
+            lines += [f'  {line}' for line in going(target)]
+    return lines + ['</Fallback>']
 
 
 def _node(step: Step) -> str:
@@ -403,6 +474,7 @@ def render_tree(plan: Plan) -> str:
         f'            {line}' for step in plan.steps for line in _step_lines(step)
     ) or f'            <AlwaysSuccess name="{EMPTY_TOUR}"/>'
     moved, move = '', ''
+    home = '\n'.join(f'      {line}' for line in _home_lines(plan))
     if plan.before_home is not None:
         actuator, position = plan.before_home
         moved = f'\n  First, however the tour ended, {actuator} goes to "{position}".'
@@ -428,9 +500,7 @@ def render_tree(plan: Plan) -> str:
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>
       </Fallback>
-{move}      <RetryUntilSuccessful num_attempts="3">
-        <NavigateTo target="{plan.home}"/>
-      </RetryUntilSuccessful>
+{move}{home}
     </Sequence>
   </BehaviorTree>
 </root>
@@ -498,6 +568,12 @@ def estimate(
             cut_at = index
             break
     clock += perform(home_moves(plan), robot, places, motion, actuators)
+    way = plan.home_by
+    if way is not None and _plays(way, duration - clock, robot.flags):
+        sequence = sequences.get(way.sequence)
+        if sequence is not None and sequence.actions is not None:
+            clock += perform(bind(sequence.actions, way.given), robot, places, motion, actuators)
+            return Timing(tuple(ends), clock, cut_at, tuple(untimed), tuple(skipped))
     home = places.get(plan.home, start)
     return Timing(
         tuple(ends), clock + leg_duration(robot.pose, home, motion.under(robot.actuators)),
@@ -520,6 +596,8 @@ def plan_route(plan: Plan, sequences: Optional[Mapping[str, Sequence]] = None) -
     targets = [HOME_DEFAULT]
     for step in plan.steps:
         targets.extend(step_route(step, sequences))
+    if plan.home_by is not None:
+        targets.extend(step_route(plan.home_by, sequences))
     return targets + [plan.home]
 
 
@@ -538,6 +616,10 @@ def plan_carried(
         elif not step.is_wait:
             found.append(bool(on))
     carried(home_moves(plan), pumps or {}, on)
+    way = plan.home_by
+    sequence = None if way is None else (sequences or {}).get(way.sequence)
+    if way is not None and sequence is not None and sequence.actions is not None:
+        found.extend(carried(bind(sequence.actions, way.given), pumps or {}, set(on)))
     return found + [bool(on)]
 
 
@@ -606,6 +688,15 @@ def problems(
                 found.append(f'{where} : rien ne lève ni ne baisse le drapeau « {flag} »')
     if plan.home not in known:
         found.append(f'retour : lieu inconnu « {plan.home} »')
+    if plan.home_otherwise is not None and plan.home_otherwise not in known:
+        found.append(f'retour, sinon : lieu inconnu « {plan.home_otherwise} »')
+    if plan.home_by is not None:
+        found.extend(
+            f'retour par une séquence : {problem}' for problem in _step_problems(
+                plan.home_by, known, places, sequences, walls, roles))
+        for flag, _ in plan.home_by.when:
+            if flag not in raised:
+                found.append(f'retour par une séquence : rien ne lève ni ne baisse « {flag} »')
     if plan.before_home is not None:
         problem = actuator_problem(*plan.before_home, actuators or {})
         if problem:

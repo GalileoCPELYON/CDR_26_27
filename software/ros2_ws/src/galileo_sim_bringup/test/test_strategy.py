@@ -136,7 +136,7 @@ def run_strategy() -> None:
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
             ('BuildWall', ['place']), ('GoAndBack', ['place']), ('GrailToRoof', []),
-            ('Recalibration', []),
+            ('RecalibrateAt', ['place']), ('Recalibration', []),
             ('TakeStack', ['place']), ('WallRecalibration', ['place']),
         ]
         # ADR-031: a sequence plays alone while preparing, with the match colour.
@@ -186,7 +186,7 @@ def run_strategy() -> None:
         assert _call(probe, probe.create_client(Trigger, 'match/arm'), Trigger.Request()).success
         probe.wait_for(lambda: state() == MatchState.ARMED, 2.0, 'armed')
         # Armed, the table is as play starts: what sequences recorded while
-        # preparing is forgotten (ADR-042).
+        # preparing is forgotten (ADR-042); no Graal is placed (ADR-060).
         probe.wait_for(
             lambda: game[0] is not None and game[0].held == 0 and all(
                 element.stones == (3 if element.role == GameElement.QUARRY else 0)
@@ -227,7 +227,8 @@ def run_strategy() -> None:
                     if element.role == GameElement.QUARRY)
         walls = {element.name: element.stones for element in believed.elements
                  if element.role == GameElement.WALL and element.stones}
-        assert taken >= 6 and taken == sum(walls.values()) + believed.held, (taken, walls)
+        # One wall at least: a second takes the recalibration, if time allows.
+        assert taken >= 3 and taken == sum(walls.values()) + believed.held, (taken, walls)
         assert all(name.startswith('yellow_') for name in walls), walls
         # And Gazebo agrees: the stones of the emptied quarries really lie in
         # the wall zones of its colour, the gripper having let them go.

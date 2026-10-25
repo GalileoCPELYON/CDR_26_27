@@ -72,7 +72,7 @@ ADMISSION_RETRY = 0.05
 
 
 def obstacles_of(message: GameState) -> List[Obstacle]:
-    """Return the shapes of the elements believed to hold stones (ADR-042)."""
+    """Return the shapes of the elements believed to hold stones, or the Graal (ADR-042)."""
     obstacles: List[Obstacle] = []
     for element in message.elements:
         if element.stones == 0:
@@ -158,7 +158,8 @@ class Navigation(Node):
                      'route.contact_reach', 'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
-                     'lease_duration', 'admission_wait', 'robot.bumper_offset'):
+                     'lease_duration', 'admission_wait', 'robot.bumper_offset',
+                     'route.back_contact_reach'):
             self.declare_parameter(name, 0.0, read_only)
         for wall in Wall:
             for bound in ('min', 'max'):
@@ -178,6 +179,10 @@ class Navigation(Node):
         self._lease_duration = value('lease_duration')
         self._admission_wait = value('admission_wait')
         self._contact_reach = value('route.contact_reach')
+        # 0 without a Graal bay: no backing into contact (ADR-060).
+        self._back_contact_reach = value('route.back_contact_reach')
+        if not math.isfinite(self._back_contact_reach) or self._back_contact_reach < 0.0:
+            raise ValueError('_back_contact_reach must be finite and not negative')
         self._route_config = RouteConfig(
             value('route.departure_clearance'),
             value('route.max_departure_length'),
@@ -339,9 +344,11 @@ class Navigation(Node):
         ):
             return GoalResponse.REJECT
         if request.contact:
-            # Into what lies straight ahead, a stack for the gripper: short
-            # and forward, it may end closer to the stones than passing needs.
-            if not 0.0 < request.distance <= self._contact_reach:
+            # Into what lies straight ahead, a stack for the gripper, or
+            # straight behind, the Graal's pallet into the bay (ADR-060):
+            # short, it may end closer to the elements than passing needs.
+            if not (0.0 < request.distance <= self._contact_reach
+                    or -self._back_contact_reach <= request.distance < 0.0):
                 return GoalResponse.REJECT
         # Nor may it bring the robot closer to the initial stones than turning
         # needs, unless it already stood closer and moves away.

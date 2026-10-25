@@ -1,7 +1,8 @@
 # Déclare à galileo_game que le robot a pris des pierres sur un élément de la
 # carte ou en a posé (ADR-042), une fois l'action réussie. Refusé si l'élément
-# n'existe pas, n'a pas ce rôle (prendre : carrière ; poser : tour ou mur), ou
-# si le compte deviendrait négatif, et après la fin du match.
+# n'existe pas, n'a pas ce rôle (prendre : carrière ou Graal ; poser : tour ou
+# mur), ou si le compte deviendrait négatif, et après la fin du match. Le Graal
+# pris (count 1) n'entre pas dans les pierres tenues.
 uint8 TAKE=1
 uint8 PUT=2
 

@@ -286,7 +286,7 @@ class EditorWindow(QWidget):
         self.places.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.places.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.places.setItemDelegateForColumn(4, ElementDelegate(
-            list(self._config.field.game_map.element_names), self.places))
+            list(self._config.element_names), self.places))
         self.go_button = QPushButton('+ Aller ici dans le plan')
         self.go_button.setToolTip('Ajouter au plan une étape qui va à ce lieu (Entrée)')
         self.duplicate_button = QPushButton('Dupliquer')
@@ -949,9 +949,9 @@ class EditorWindow(QWidget):
         """Return the role of the map element each place serves (ADR-040)."""
         found = {}
         for name, element in self._anchors.items():
-            zone = self._config.field.game_map.element(element, 'yellow')
-            if zone is not None:
-                found[name] = zone.role
+            role = self._config.element_role(element)
+            if role is not None:
+                found[name] = role
         return found
 
     def set_anchor(self, name: str, element: str) -> None:

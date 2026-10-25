@@ -311,6 +311,29 @@ def test_smaller_caster_uses_its_own_mounting_height(tmp_path: Path) -> None:
     assert config.robot.caster['radius'] < config.robot.drive['wheel_radius']
 
 
+def test_the_graal_is_an_element_of_each_colour_and_bounds_backing_into_contact() -> None:
+    config = load_project_config(*installed_config_paths())
+    values = config.game_parameters()
+    names = values['elements.names']
+    for side in ('yellow', 'blue'):
+        index = names.index(f'{side}_grail')
+        pose, grail = config.field.grail_pose(side), config.robot.grail
+        assert grail is not None
+        assert (values['elements.roles'][index], values['elements.teams'][index]) == (
+            'grail', side)
+        assert (values['elements.x'][index], values['elements.y'][index]) == (pose.x, pose.y)
+        assert values['elements.length'][index] == grail.side
+    assert config.element_role('grail') == 'grail' and 'grail' in config.element_names
+    # From a Graal just clear of the turning circle to its pallet in the bay.
+    reach = config.navigation_parameters()['route.back_contact_reach']
+    start, pose = config.field.start_pose('yellow'), config.field.grail_pose('yellow')
+    lift = config.robot.grail_lift
+    assert lift is not None
+    backing = math.dist((start.x, start.y), (pose.x, pose.y)) - (
+        config.robot.rear_reach - lift.bay_depth / 2.0)
+    assert backing <= reach
+
+
 @pytest.mark.parametrize('grail,problem', [
     ({'x': 0.25, 'y': 0.70, 'theta': 1.5708}, 'leaves the throne room'),
     ({'x': 0.25, 'y': 0.86, 'theta': 1.5708}, 'turning circle'),

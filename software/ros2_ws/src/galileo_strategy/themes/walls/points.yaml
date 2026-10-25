@@ -8,14 +8,28 @@
 schema_version: 2
 points:
   quarry_south_outer: {x: 0.750, y: 0.310, theta: -1.5708, at: quarry_south_outer}
-  wall_south_diagonal: {x: 0.548, y: 0.702, theta: -0.7854, at: wall_south_diagonal}
+  # 80 mm north-east along the zone from its middle: the loaded turning
+  # circle (0.293 m) keeps 12 mm off the Graal's pallet, which it reached
+  # (0.260 m) from the middle; the stack still lies in the zone (ADR-060).
+  wall_south_diagonal: {x: 0.605, y: 0.759, theta: -0.7854, at: wall_south_diagonal}
   quarry_south_inner: {x: 1.250, y: 0.310, theta: -1.5708, at: quarry_south_inner}
   quarry_center_south: {x: 1.245, y: 0.500, theta: 0.0000, at: quarry_center_south}
-  wall_front: {x: 0.670, y: 1.000, theta: 0.0000, at: wall_front}
+  # North of the zone's middle: the south diagonal wall, built before it,
+  # stands among the obstacles (ADR-042); at y = 1.0 the loaded turning
+  # circle (0.293 m) reached it (0.226 m) and navigation refused the place.
+  # Here it keeps 14 mm off, the stack still wholly in the zone (y 0.8-1.2).
+  wall_front: {x: 0.670, y: 1.085, theta: 0.0000, at: wall_front}
   quarry_north_outer: {x: 0.750, y: 1.690, theta: 1.5708, at: quarry_north_outer}
   quarry_center_north: {x: 1.245, y: 1.500, theta: 0.0000, at: quarry_center_north}
   wall_north: {x: 0.320, y: 1.420, theta: 1.5708, at: wall_north}
   courtyard_recalibration: {x: 0.400, y: 1.400, theta: 3.1416, wall: west, at: courtyard}
   # Facing north in the throne room, clear of the Graal by the turning circle;
-  # backing 0.185 m from here puts its pallet in the middle of the bay.
-  grail_approach: {x: 0.250, y: 1.085, theta: 1.5708}
+  # backing 0.185 m from here (0.255 m to the Graal, less the 0.07 m from the
+  # centre to the middle of the bay) puts its pallet in the bay (ADR-060).
+  grail: {x: 0.250, y: 1.085, theta: 1.5708, at: grail}
+  # Home when the robot comes back carrying: the whole loaded turning circle
+  # (0.293 m) stays on the table, 12 mm off the west edge, and 17 mm off the
+  # Graal's pallet, whatever way the robot arrives. "start" lets neither
+  # (0.25 m from the edge, 0.205 m from the pallet). Only part of the robot
+  # is in the throne room: the partial return.
+  home_loaded: {x: 0.305, y: 1.190, theta: 0.0000}

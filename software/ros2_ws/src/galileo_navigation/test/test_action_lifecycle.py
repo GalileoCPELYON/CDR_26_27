@@ -362,7 +362,7 @@ def _admission_node(state: LocalizationState) -> Any:
         _snapshot=lambda: state, _field_length=3., _field_width=2.,
         _footprint_radius=0.1665, _route_lock=threading.Lock(),
         _route_active=False, _faulted=False, _obstacles=[STONES], _passing=PASSING,
-        _contact_reach=0.1, _footprint=CHASSIS,
+        _contact_reach=0.1, _back_contact_reach=0.0, _footprint=CHASSIS,
     )
     node._claim = lambda: Navigation._claim(node)
     return node
@@ -425,6 +425,23 @@ def test_an_approach_into_contact_is_short_and_forward() -> None:
         goal.distance = distance
         assert Navigation._admit_translation(
             _admission_node(state), goal) == GoalResponse.REJECT, distance
+
+
+def test_backing_into_contact_needs_a_bay_and_stays_within_its_reach() -> None:
+    # The element behind, as the Graal's pallet is when the robot backs onto it.
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.25, 0.9, math.pi
+    goal = NavigateTranslate.Goal()
+    goal.distance, goal.contact = -0.085, True
+    # Without a bay (reach 0), no backing into contact.
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    node = _admission_node(state)
+    node._back_contact_reach = 0.1
+    assert Navigation._admit_translation(node, goal) == GoalResponse.ACCEPT
+    goal.contact = False
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
+    goal.contact, goal.distance = True, -0.15
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
 
 
 def test_a_route_without_a_clear_path_moves_nothing() -> None:

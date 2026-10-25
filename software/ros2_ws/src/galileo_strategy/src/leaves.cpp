@@ -534,12 +534,17 @@ std::vector<std::string> misplaced_stone_moves(
       const auto place = resolved ? resolved.value() : written;
       const auto role = points.role(place);
       const bool take = leaf->move() == StoneMove::kTake;
+      bool served = role == "tower" || role == "wall";
+      if (take) {
+        // The Graal is taken like a stone (ADR-060).
+        served = role == "quarry" || role == "grail";
+      }
       if (!points.contains(place)) {
         found.push_back((place.empty() ? "<missing place>" : place) + " (unknown place)");
-      } else if (take ? role != "quarry" : role != "tower" && role != "wall") {
+      } else if (!served) {
         found.push_back(
           place + " (" + (role.empty() ? "serves no element" : "a " + role) +
-          (take ? ", not a quarry" : ", not a tower or a wall") + ")");
+          (take ? ", not a quarry or the Graal" : ", not a tower or a wall") + ")");
       }
     });
   return found;

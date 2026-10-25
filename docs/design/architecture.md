@@ -252,7 +252,9 @@ lease expire indépendamment et la navigation exige une récupération explicite
 ### `galileo_game`
 
 Seule autorité de la **table crue par le robot** (ADR-042) : pierres par
-carrière, tour et mur de `game_map`, et pierres en main. Publie `game/state`
+carrière, tour et mur de `game_map`, pierres en main, et Graal de la couleur
+jouée debout dans sa salle du trône, si l'opérateur l'y pose, jusqu'à sa
+prise (ADR-060). Publie `game/state`
 (latched) et sert `game/move_stones`, que la stratégie appelle quand une prise
 ou une pose a réussi. Remet la table à son état initial quand le match est
 armé. Elle ne mesure rien et ne lit jamais la simulation : une pierre prise par

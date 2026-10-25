@@ -60,12 +60,14 @@ def test_the_walls_theme_is_editable() -> None:
     }
     config = load_project_config(*installed_config_paths())
     roles = {
-        name: config.field.game_map.element(element, 'yellow').role  # type: ignore[union-attr]
+        name: config.element_role(element) or ''
         for name, element in load_anchors(
             (WALLS_THEME / 'points.yaml').read_text(encoding='utf-8')).items()
     }
+    walls = load_walls((WALLS_THEME / 'points.yaml').read_text(encoding='utf-8'))
     assert problems(
-        plan, points, sequences, roles=roles, actuators=config.robot.actuators) == []
+        plan, points, sequences, walls=walls, roles=roles,
+        actuators=config.robot.actuators) == []
 
 
 def test_render_then_parse_gives_the_same_plan() -> None:
@@ -74,6 +76,15 @@ def test_render_then_parse_gives_the_same_plan() -> None:
     assert parse_tree(render_tree(Plan())) == Plan()
     raised = Plan([Step(target='a')], 'a', 30.0, before_home=('lift', 'carry'))
     assert parse_tree(render_tree(raised)) == raised
+    # Home by a sequence when its flags allow, else to each place in turn.
+    by = replace(raised, home_by=Step(sequence='Fetch', when=(('held', False),)),
+                 home_otherwise='b')
+    assert parse_tree(render_tree(by)) == by
+    assert '<Fallback name="home">' in render_tree(by)
+    timed = replace(by, home_by=Step(sequence='Fetch', time_above=18.0, when=(('held', False),)))
+    assert parse_tree(render_tree(timed)) == timed
+    unguarded = replace(raised, home_by=Step(sequence='Fetch'))
+    assert parse_tree(render_tree(unguarded)) == unguarded
 
 
 def test_the_return_first_moves_its_actuator_whatever_ended_the_tour() -> None:

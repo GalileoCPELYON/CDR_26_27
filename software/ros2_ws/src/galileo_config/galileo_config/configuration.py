@@ -50,6 +50,9 @@ import yaml  # type: ignore[import-untyped]
 NO_WALL = -1
 # Roles stones are put on: a place serving one is reached carrying (ADR-047).
 PUT_ROLES = ('tower', 'wall')
+# The element a theme names for the Graal on its pallet (ADR-060): not in
+# game_map, it stands at grail_pose with the size of robot.grail.
+GRAIL = 'grail'
 
 
 def _shape_value(shape: Any, key: str) -> float:
@@ -438,7 +441,7 @@ class ProjectConfig:
         return values
 
     def navigation_parameters(self) -> Dict[str, float]:
-        """Return the table bounds and docking spans navigation needs, and nothing else."""
+        """Return the table bounds, docking spans and backing reach navigation needs."""
         # Navigation validates targets against the same field the HAL does,
         # and chooses the edge a recalibration docks where the HAL will
         # admit it (ADR-055); it has no business knowing the starting pose or
@@ -447,28 +450,59 @@ class ProjectConfig:
         return {
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
+            'route.back_contact_reach': self.back_contact_reach,
             **self.docking_parameters(),
         }
+
+    @property
+    def back_contact_reach(self) -> float:
+        """
+        Return how far the robot may back into contact, 0 without a Graal bay.
+
+        It backs onto the Graal from a place where it can turn, so the
+        pallet at most clear of the turning circle, half a diagonal past it,
+        until the pallet sits in the middle of the bay; the base stops within
+        its arrival tolerance (ADR-060).
+        """
+        grail, lift = self.robot.grail, self.robot.grail_lift
+        if grail is None or lift is None:
+            return 0.0
+        return (self.robot.footprint_radius + grail.side * math.sqrt(2.0) / 2.0
+                - (self.robot.rear_reach - lift.bay_depth / 2.0)
+                + self.robot.motion['dist_tolerance'])
 
     def game_parameters(self) -> Dict[str, Any]:
         """
         Return every element of the map that can hold stones, as play starts.
 
         Quarries hold their initial stack, towers and walls nothing yet; both
-        colours, absolute names and table shapes (ADR-042). galileo_game owns
-        what becomes of them.
+        colours, absolute names and table shapes (ADR-042). The Graal of
+        each colour stands on its pallet at grail_pose (ADR-060); galileo_game
+        believes only the playing colour's there. galileo_game owns what
+        becomes of them.
         """
         stacks = Counter(stone.group for stone in self.field.game_map.initial_objects)
         zones = [zone for zone in self.field.game_map.zones if zone.role in STONE_HOLDERS]
+        elements: List[Tuple[str, str, str, int, Any]] = [
+            (zone.name, zone.role, zone.team, stacks.get(zone.name, 0), zone.shape)
+            for zone in zones]
+        grail = self.robot.grail
+        if grail is not None:
+            for side in ('yellow', 'blue'):
+                pose = self.field.grail_pose(side)
+                elements.append((f'{side}_{GRAIL}', GRAIL, side, 1, Rectangle(
+                    (pose.x, pose.y), (grail.side, grail.side), pose.theta)))
         values: Dict[str, Any] = {
-            'elements.names': [zone.name for zone in zones],
-            'elements.roles': [zone.role for zone in zones],
-            'elements.stones': [stacks.get(zone.name, 0) for zone in zones],
+            'elements.names': [name for name, *_ in elements],
+            'elements.roles': [role for _, role, *_ in elements],
+            'elements.teams': [team for _, _, team, *_ in elements],
+            'elements.stones': [stones for *_, stones, _ in elements],
             'elements.shapes': [
-                'circle' if isinstance(zone.shape, Circle) else 'rectangle' for zone in zones],
+                'circle' if isinstance(shape, Circle) else 'rectangle'
+                for *_, shape in elements],
         }
         for key in ('x', 'y', 'yaw', 'length', 'width', 'radius'):
-            values[f'elements.{key}'] = [_shape_value(zone.shape, key) for zone in zones]
+            values[f'elements.{key}'] = [_shape_value(shape, key) for *_, shape in elements]
         return values
 
     def turning_radius(self, loaded: bool) -> float:
@@ -534,7 +568,7 @@ class ProjectConfig:
             # rules stays the one source of element names (field-map.md).
             element = entry.get('at')
             if element is not None:
-                if self.field.game_map.element(element, 'yellow') is None:
+                if element not in self.element_names:
                     raise ValueError(
                         f'{points_path}: point {name!r} is at {element!r}, '
                         'which game_map does not name')
@@ -577,11 +611,29 @@ class ProjectConfig:
         return values
 
     def _element_name(self, element: str, side: str) -> str:
+        if element == GRAIL:
+            return f'{side}_{GRAIL}'
         zone = self.field.game_map.element(element, side)
         assert zone is not None, element
         return zone.name
 
     def _element_role(self, element: str) -> str:
+        role = self.element_role(element)
+        assert role is not None, element
+        return role
+
+    @property
+    def element_names(self) -> Tuple[str, ...]:
+        """Return the names a theme may put a place at: game_map's, and the Graal."""
+        names = self.field.game_map.element_names
+        return names + (GRAIL,) if self.robot.grail is not None else names
+
+    def element_role(self, element: str) -> str | None:
+        """Return the role of an element a theme names, or None."""
+        if element not in self.element_names:
+            return None
+        if element == GRAIL:
+            return GRAIL
         zone = self.field.game_map.element(element, 'yellow')
         assert zone is not None, element
         return zone.role

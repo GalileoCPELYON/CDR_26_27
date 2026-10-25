@@ -281,7 +281,8 @@ public:
     goal.position = position;
     return send<MoveActuator>(
       move_actuator_, goal, "actuator/" + actuator,
-      [](const MoveActuator::Result & result) {return actuator_failure_of(result.code);});
+      [](const MoveActuator::Result & result) {return actuator_failure_of(result.code);},
+      [](const MoveActuator::Result & result) {return result.detail;});
   }
 
   OperationPtr start_stone_move(
@@ -333,13 +334,16 @@ private:
       client, goal, "motion",
       [](const typename ActionT::Result & result) {
         return motion_failure_of(result.outcome.code);
-      });
+      },
+      [](const typename ActionT::Result & result) {return result.outcome.detail;});
   }
 
-  template<typename ActionT, typename Verdict>
+  // `detail` says why, in the server's words, when the verdict is a failure.
+  template<typename ActionT, typename Verdict, typename Detail>
   OperationPtr send(
     const typename rclcpp_action::Client<ActionT>::SharedPtr & client,
-    const typename ActionT::Goal & goal, const std::string & resource, Verdict verdict)
+    const typename ActionT::Goal & goal, const std::string & resource, Verdict verdict,
+    Detail detail)
   {
     using GoalHandle = rclcpp_action::ClientGoalHandle<ActionT>;
     if (!client->action_server_is_ready()) {
@@ -348,7 +352,7 @@ private:
     }
     const auto logger = get_logger();
     return operations_.start(
-      resource, [client, goal, verdict, logger, resource](const auto & operation) {
+      resource, [client, goal, verdict, detail, logger, resource](const auto & operation) {
         // A queued successor may start several ticks after its leaf did.
         if (!client->action_server_is_ready()) {
           operation->complete(Failure::kRefused);
@@ -356,8 +360,9 @@ private:
         }
         typename rclcpp_action::Client<ActionT>::SendGoalOptions options;
         options.goal_response_callback =
-        [operation, client](const typename GoalHandle::SharedPtr & handle) {
+        [operation, client, logger, resource](const typename GoalHandle::SharedPtr & handle) {
           if (!handle) {
+            RCLCPP_WARN(logger, "%s failed (refused): goal rejected", resource.c_str());
             operation->complete(Failure::kRefused);
             return;
           }
@@ -365,13 +370,17 @@ private:
           operation->accepted([client, handle]() {client->async_cancel_goal(handle);});
         };
         options.result_callback =
-        [operation, verdict, logger, resource](const typename GoalHandle::WrappedResult & result) {
+        [operation, verdict, detail, logger,
+        resource](const typename GoalHandle::WrappedResult & result) {
           auto failure = result.result ? verdict(*result.result) : Failure::kFault;
           if (failure == Failure::kNone && result.code != rclcpp_action::ResultCode::SUCCEEDED) {
             failure = Failure::kFault;
           }
           if (failure != Failure::kNone) {
-            RCLCPP_WARN(logger, "%s failed (%s)", resource.c_str(), failure_name(failure).c_str());
+            const std::string why = result.result ? detail(*result.result) : "no result";
+            RCLCPP_WARN(
+              logger, "%s failed (%s): %s", resource.c_str(), failure_name(failure).c_str(),
+              why.c_str());
           }
           operation->complete(failure);
         };

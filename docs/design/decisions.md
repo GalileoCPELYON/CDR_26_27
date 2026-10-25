@@ -3272,8 +3272,78 @@ la table ; un chariot qui monte au-dessus de 350 mm ; une palette qui ne tient
 pas dans la baie ; une baie qui atteint la plaque ou les flancs ; une
 roulette, une roue, le mât ou le bouton dans la baie ; un Graal hors de la
 salle du trône, dans le cercle de pivotement du départ, ou que le robot ne
-peut pas enfourcher en restant dans la salle. L'arbre du socle (C6) suit ;
-[`status.md`](../project/status.md) dit ce qui est fait.
+peut pas enfourcher en restant dans la salle. L'arbre du socle (C6) joue le
+Graal en rentrant ; [`status.md`](../project/status.md) dit ce qui est fait.
+
+**Le Graal dans le match (C6).** Joué tel quel, l'arbre `walls` poussait le
+Graal dans Gazebo dès son premier trajet (171 mm), puis l'emportait au
+recalage (434 mm) : la navigation ne le connaissait pas. Le porter tout le
+match n'est pas permis : à 430 mm environ, il ne dépasse les 350 mm que dans
+le château (E.2.b, FAQ n° 281). Il est donc pris en fin de match, et évité
+jusque-là :
+- **Un élément de la table crue** (amende ADR-042). `galileo_config` ajoute
+  le Graal de chaque couleur aux éléments de `game_parameters` (rôle
+  `grail`, `GameElement.GRAIL`), carré de la palette à `grail_pose`.
+  `galileo_game` ne croit debout que celui de la couleur jouée
+  (`MatchState.side`), et seulement si l'opérateur le pose (paramètre
+  `grail_placed`, l'argument `grail` dans Gazebo) : la séquence de départ
+  pivote là où il se tient (point d'approche ouest à 0,156 m de la palette
+  pour 0,195 m), et le thème `test` mène sa pile au mur sud à travers la
+  salle du trône ; un match peut se jouer sans lui. Celui de l'adversaire,
+  de taille et de place inconnues, vaut 0. La navigation l'évite comme une carrière pleine,
+  accostage du recalage compris. `TakeStones place="grail"` le déclare pris
+  (`MoveStones` TAKE sur `<couleur>_grail`) : il quitte la table sans entrer
+  dans les pierres tenues. Un lieu de thème le sert par `at: grail` (ADR-040),
+  nom que `galileo_config` connaît sans `game_map` (`element_names`).
+- **Le recul au contact** (amende ADR-044). `NavigateTranslate.contact`
+  admet un recul jusqu'à `route.back_contact_reach`, que `galileo_config`
+  calcule depuis `robot.yaml` : du Graal juste hors du cercle de pivotement,
+  sa demi-diagonale au-delà, à sa palette au milieu de la baie, plus la
+  tolérance d'arrivée (0,211 m ; 0 sans baie, donc aucun recul au contact).
+  Il peut finir plus près des éléments que le passage ne le permet ; un
+  blocage contre le chariot y est le contact cherché. `GrailToRoof` recule
+  ainsi de 0,185 m, puis déclare le Graal pris une fois l'ascenseur
+  redescendu.
+- **L'arbre : une garde de temps par étape.** Une coupe globale qui laisse
+  le retour le plus long (20,6 s depuis la carrière sud intérieure) coupait
+  le deuxième mur à 77 s, le robot à 14 s de la salle. Chaque étape ne
+  commence donc que si sa durée, mesurée dans Gazebo, laisse le retour par
+  le Graal depuis là où elle finit (13,6 à 17,3 s), l'ascenseur avant
+  (0,9 s) et 1,5 s pour arrêter une étape (`HYPOTHESIS`), arrondi à la
+  seconde au-dessus ; une prise compte le mur qui la suit, le robot ne
+  prenant le Graal que les mains vides. Mesures : prise sud extérieure
+  12,5 s, mur diagonal 14,7 s, recalage 6,7 s, prise sud intérieure 27,2 s,
+  mur de façade 20,9 s, prise nord 16,4 s, mur nord 14,6 s ; gardes 45, 33,
+  73, 66, 39, 49 et 33 s. Une étape qui déborde est coupée à 17 s (le retour
+  simple depuis le fond du tour, 14 s, l'ascenseur et l'arrêt). Sans le
+  recalage du milieu du tour (`recalibrated`), aucune pile n'est prise après
+  la première : dans Gazebo, la prise sud intérieure manquait alors sa pile.
+  Enfin, s'il reste 32 s et les mains vides, `RecalibrateAt` se recale sur
+  le bord ouest au nord de la salle (`courtyard_recalibration`, 9,4 à
+  11,4 s, puis 17,3 s de retour par le Graal, environ 13 s de plus qu'en
+  direct) : sans lui, la dérive d'un match avait laissé un coin arrière du
+  robot hors de la salle, le Graal enfourché. Puis l'ascenseur avant monte
+  et le robot rentre : les mains vides et s'il reste 19 s, par
+  `GrailToRoof` ; sinon, ou en cas d'échec, à `start` ; chargé, il ne peut
+  pivoter ni au départ (0,25 m du bord ouest) ni à côté du Graal (rayon
+  chargé 0,293 m) : il va à `home_loaded` (0,305 ; 1,19), en partie dans la
+  salle (retour partiel). L'éditeur représente ce retour (`Plan.home_by`,
+  sa garde de temps et ses drapeaux, `Plan.home_otherwise`) ; il ne le
+  modifie pas encore à l'écran.
+- **Lieux du thème revus.** Les murs construits sont des obstacles
+  (ADR-042) : `wall_front` passe à y = 1,085, hors du cercle de pivotement
+  chargé autour du mur diagonal (0,226 m à y = 1,0), et `wall_south_diagonal`
+  glisse de 80 mm vers le nord-est, hors de celui du Graal (0,260 m) ; les
+  deux refus coûtaient un mur. La stratégie journalise désormais le détail
+  de chaque échec (`motion failed (refused): target lies…`).
+- **Acceptation** `test_walls_grail` : un match entier avec le Graal posé,
+  au moins un mur, le Graal déclaré pris et, sur la vérité Gazebo, sur les
+  cliquets dans la baie, le robot entier dans la salle du trône.
+
+La procédure de préparation pose le Graal **après** la séquence de départ
+(README), qui ne peut pas se jouer avec lui. Sans Graal posé, `GrailToRoof`
+échoue à sa déclaration et l'arbre `walls` rentre à `start`, environ 10 s
+plus tard.
 
 **Hypothèses** (marquées `HYPOTHESIS` dans `robot.yaml`) : tenue des B35 sur le
 carton et sur le tag ArUco, jeu de soufflet `cup_reach`, profondeur de la
@@ -3328,3 +3398,4 @@ d'interférences internes.
   redescend le Graal de 20 mm. *Télescopique* : le haut de l'étage mobile
   vaut la course totale plus le chariot, la même limite.
 - *Un bras à un pivot* : le Graal s'incline d'environ 60°.
+

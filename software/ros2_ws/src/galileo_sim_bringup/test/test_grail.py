@@ -24,6 +24,7 @@ import unittest
 
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
+from galileo_config.configuration import ProjectConfig
 from galileo_hal_contract_tests import wait_goal
 from galileo_interfaces.action import NavigateTo, RunSequence
 from galileo_interfaces.msg import ActuatorStates, MatchState
@@ -52,12 +53,35 @@ def generate_test_description() -> LaunchDescription:
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 
 
-def run_grail() -> None:
-    config = load_project_config(*installed_config_paths())
+def assert_grail_on_the_roof(config: ProjectConfig) -> None:
+    """Check on Gazebo's truth the Graal resting on the pawls, the robot in the room."""
     lift, grail = config.robot.grail_lift, config.robot.grail
     assert lift is not None and grail is not None
-    actuator = config.robot.actuators[lift.actuator]
     zone = config.field.start_zone('yellow')
+    time.sleep(1.0)
+    settled = gazebo_positions(['grail'])['grail']
+    time.sleep(1.0)
+    resting = gazebo_positions(['grail'])['grail']
+    assert abs(resting[2] - settled[2]) < 0.002, (settled, resting)
+    assert abs(resting[2] - lift.pawl_z) < 0.005, (resting, lift.pawl_z)
+    # On the robot, in its bay: the Graal is where the bay is.
+    robot = gazebo_model_pose()
+    along = -config.robot.rear_reach + lift.bay_depth / 2.0
+    bay_x = robot.x + along * math.cos(robot.theta)
+    bay_y = robot.y + along * math.sin(robot.theta)
+    offset = math.hypot(resting[0] - bay_x, resting[1] - bay_y)
+    assert offset < lift.bay_half_width - grail.side / 2.0 + 0.005, (offset, resting, robot)
+    # The robot wholly in the throne room (theme E.3), the Graal with it.
+    corners = config.robot.footprint_corners(robot)
+    assert all(zone.contains(x, y) for x, y in corners), (robot, corners)
+    assert zone.contains(resting[0], resting[1]), resting
+
+
+def run_grail() -> None:
+    config = load_project_config(*installed_config_paths())
+    lift = config.robot.grail_lift
+    assert lift is not None
+    actuator = config.robot.actuators[lift.actuator]
     rclpy.init()
     probe = SimulationProbe(config.field.start_pose('yellow'))
     match: list[Optional[MatchState]] = [None]
@@ -105,24 +129,7 @@ def run_grail() -> None:
             and abs(lift_value() - actuator.positions['down']) <= actuator.tolerance,
             5.0, 'the lift back down',
         )
-        time.sleep(1.0)
-        settled = gazebo_positions(['grail'])['grail']
-        time.sleep(1.0)
-        resting = gazebo_positions(['grail'])['grail']
-        assert abs(resting[2] - settled[2]) < 0.002, (settled, resting)
-        assert abs(resting[2] - lift.pawl_z) < 0.005, (resting, lift.pawl_z)
-
-        # On the robot, in its bay: the Graal is where the bay is.
-        robot = gazebo_model_pose()
-        along = -config.robot.rear_reach + lift.bay_depth / 2.0
-        bay_x = robot.x + along * math.cos(robot.theta)
-        bay_y = robot.y + along * math.sin(robot.theta)
-        offset = math.hypot(resting[0] - bay_x, resting[1] - bay_y)
-        assert offset < lift.bay_half_width - grail.side / 2.0 + 0.005, (offset, resting, robot)
-        # The robot wholly in the throne room (theme E.3), the Graal with it.
-        corners = config.robot.footprint_corners(robot)
-        assert all(zone.contains(x, y) for x, y in corners), (robot, corners)
-        assert zone.contains(resting[0], resting[1]), resting
+        assert_grail_on_the_roof(config)
     finally:
         probe.destroy_node()
         if rclpy.ok():
