@@ -131,6 +131,16 @@ def _remove_temporary_world(
     return []
 
 
+def _add_grail(world: Any, config: Any, side: str, simulation_share: str) -> None:
+    """Stand the team's Graal on its pallet where the operator puts it (ADR-060)."""
+    model = xacro.process_file(
+        os.path.join(simulation_share, 'worlds', 'grail.sdf'),
+        mappings=config.grail_xacro_mappings(side),
+    ).getElementsByTagName('model')[0]
+    (table,) = world.getElementsByTagName('world')
+    table.appendChild(world.importNode(model, True))
+
+
 def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> str:
     """
     Stand every stone of game_map at its initial place in the world document.
@@ -239,6 +249,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     stones_value = LaunchConfiguration('stones').perform(context).lower()
     if stones_value not in ('true', 'false'):
         raise RuntimeError("stones must be exactly 'true' or 'false'")
+    grail_value = LaunchConfiguration('grail').perform(context).lower()
+    if grail_value not in ('true', 'false'):
+        raise RuntimeError("grail must be exactly 'true' or 'false'")
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
@@ -276,6 +289,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     stone_placements = ''
     if stones_value == 'true':
         stone_placements = _add_initial_stones(world_document, config, simulation_share)
+    if grail_value == 'true':
+        _add_grail(world_document, config, start_side, simulation_share)
     # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
     # serves the contract over its bus (ADR-054, ADR-057). Unique to this
     # launch: a simulator still shutting down keeps its name.
@@ -848,6 +863,12 @@ def generate_launch_description() -> LaunchDescription:
                 description='computed: the scan sees the simulated opponents only, '
                 'without rendering; rendered: Gazebo renders it, seeing every model '
                 'but pausing physics at times, see docs/project/status.md',
+            ),
+            DeclareLaunchArgument(
+                'grail',
+                default_value='false',
+                description='stand the team\'s Graal on its pallet in the throne room, '
+                'where field.yaml puts it before the match (ADR-060)',
             ),
             DeclareLaunchArgument(
                 'stones',

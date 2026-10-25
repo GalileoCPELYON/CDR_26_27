@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<!--
+  Le Graal de l'équipe sur sa palette (ADR-060), debout dans la salle du trône
+  à la pose de préparation de field.yaml : un plateau carré sur deux pieds qui
+  courent le long de x sur ses bords, le canal des dents entre eux, et le
+  Graal lui-même, un cylindre, au-dessus. Le launch l'instancie quand on le
+  demande ; toutes les cotes viennent de robot.yaml (robot.grail).
+  Dynamique : l'ascenseur le soulève par contact, rien ne le soude au robot.
+-->
+<sdf xmlns:xacro="http://ros.org/wiki/xacro" version="1.10">
+  <!-- Zero defaults are intentionally invalid: the launch injects robot.yaml. -->
+  <xacro:arg name="x" default="0.0"/>
+  <xacro:arg name="y" default="0.0"/>
+  <xacro:arg name="yaw" default="0.0"/>
+  <xacro:arg name="side" default="0.0"/>
+  <xacro:arg name="feet" default="0.0"/>
+  <xacro:arg name="foot_width" default="0.0"/>
+  <xacro:arg name="deck" default="0.0"/>
+  <xacro:arg name="height" default="0.0"/>
+  <xacro:arg name="mass" default="0.0"/>
+  <xacro:property name="side" value="$(arg side)"/>
+  <xacro:property name="feet" value="$(arg feet)"/>
+  <xacro:property name="foot_width" value="$(arg foot_width)"/>
+  <xacro:property name="deck" value="$(arg deck)"/>
+  <xacro:property name="height" value="$(arg height)"/>
+  <xacro:property name="mass" value="$(arg mass)"/>
+  <xacro:property name="cup_height" value="${height-feet-deck}"/>
+  <!-- HYPOTHÈSE : le Graal tient dans un cylindre de 60 mm de diamètre. -->
+  <xacro:property name="cup_radius" value="0.03"/>
+  <!-- HYPOTHÈSE : plastique imprimé sur vinyle et sur métal, non mesuré. -->
+  <xacro:property name="friction" value="0.4"/>
+  <!-- Posé un demi-millimètre dans la table, comme les pierres (stone.sdf). -->
+  <xacro:property name="overlap" value="0.0005"/>
+  <xacro:macro name="part" params="name x y z sx sy sz">
+    <collision name="${name}">
+      <pose>${x} ${y} ${z} 0 0 0</pose>
+      <geometry><box><size>${sx} ${sy} ${sz}</size></box></geometry>
+      <surface><friction><ode><mu>${friction}</mu><mu2>${friction}</mu2></ode></friction></surface>
+    </collision>
+    <visual name="${name}">
+      <pose>${x} ${y} ${z} 0 0 0</pose>
+      <geometry><box><size>${sx} ${sy} ${sz}</size></box></geometry>
+      <material><ambient>0.35 0.35 0.4 1</ambient><diffuse>0.35 0.35 0.4 1</diffuse></material>
+    </visual>
+  </xacro:macro>
+  <model name="grail">
+    <pose>$(arg x) $(arg y) ${-overlap} 0 0 $(arg yaw)</pose>
+    <link name="link">
+      <!-- La masse au milieu de la hauteur, comme un bloc plein. -->
+      <inertial>
+        <pose>0 0 ${height/2.0} 0 0 0</pose>
+        <mass>${mass}</mass>
+        <inertia>
+          <ixx>${mass * (side * side + height * height) / 12.0}</ixx>
+          <iyy>${mass * (side * side + height * height) / 12.0}</iyy>
+          <izz>${mass * side * side / 6.0}</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <xacro:part name="left_foot" x="0" y="${side/2.0-foot_width/2.0}" z="${feet/2.0}"
+                  sx="${side}" sy="${foot_width}" sz="${feet}"/>
+      <xacro:part name="right_foot" x="0" y="${-side/2.0+foot_width/2.0}" z="${feet/2.0}"
+                  sx="${side}" sy="${foot_width}" sz="${feet}"/>
+      <xacro:part name="deck" x="0" y="0" z="${feet+deck/2.0}" sx="${side}" sy="${side}" sz="${deck}"/>
+      <collision name="cup">
+        <pose>0 0 ${feet+deck+cup_height/2.0} 0 0 0</pose>
+        <geometry><cylinder><radius>${cup_radius}</radius><length>${cup_height}</length></cylinder></geometry>
+      </collision>
+      <visual name="cup">
+        <pose>0 0 ${feet+deck+cup_height/2.0} 0 0 0</pose>
+        <geometry><cylinder><radius>${cup_radius}</radius><length>${cup_height}</length></cylinder></geometry>
+        <material><ambient>0.85 0.7 0.2 1</ambient><diffuse>0.85 0.7 0.2 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

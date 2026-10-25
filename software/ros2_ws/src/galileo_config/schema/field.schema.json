@@ -7,6 +7,7 @@
     "schema_version",
     "field",
     "start_pose",
+    "grail_pose",
     "start_zone",
     "start_calibration",
     "docking",
@@ -403,6 +404,18 @@
               }
             }
           }
+        }
+      }
+    },
+    "grail_pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "yellow"
+      ],
+      "properties": {
+        "yellow": {
+          "$ref": "#/definitions/pose"
         }
       }
     }

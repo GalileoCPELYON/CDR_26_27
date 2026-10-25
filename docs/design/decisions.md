@@ -3202,17 +3202,47 @@ ses preuves sur de vraies pierres.
   Le plafond tient pour toute commande, un réglage de l'écran compris.
 - **Arrière : un ascenseur dans une baie, qui pose le Graal sur des
   cliquets.** Un seul axe mesuré, un servo qui tire un câble (descente par le
-  poids). Le Graal est posé sur une **palette** à pieds de 12 mm. Le robot
-  recule jusqu'à ce que la palette entre dans une **baie** ouverte à
-  l'arrière (110 mm de profondeur, 120 mm de large : une palette de 100 mm et
-  10 mm de guidage de chaque côté), les dents de 6 mm de l'ascenseur sous
-  elle. L'ascenseur la monte tout droit au-delà de **cliquets à ressort**
-  qui s'effacent puis se referment dessous, à 305 mm (plus de 300 mm, thème
-  E.2.b), puis redescend : la palette reste sur les cliquets, libre de tout
-  actionneur. Les dents montent de 9 à 322 mm (pieds 5 mm au-dessus des
-  cliquets) ; tout ce qui bouge restant sous 350 mm, le chariot, dents
-  comprises, tient en 34 mm : un MGN7C (22,5 mm) culmine à 338,5 mm. Couper
+  poids). Le Graal est posé sur une **palette** de 100 mm à pieds de 12 mm,
+  le canal des dents entre eux, posée dans l'axe où le robot recule. Le
+  robot recule jusqu'à ce que la palette entre dans une **baie** ouverte à
+  l'arrière (110 mm de profondeur, **2 mm de jeu** de chaque côté, bouche
+  évasée pour l'erreur d'approche), les dents de 6 mm de l'ascenseur sous
+  elle ; le chariot, au fond, sert de **butée**. L'ascenseur la monte tout
+  droit au-delà de **cliquets** à 305 mm (plus de 300 mm, thème E.2.b), qu'elle
+  relève en passant et qui retombent sous leur poids, puis redescend : la
+  palette reste sur les cliquets, libre de tout actionneur. Couper
   l'ascenseur à 100 s ne change rien, la palette ne repose plus sur lui.
+- **Les cliquets, dimensionnés par trois contraintes que la simulation a
+  montrées.** Articulés dans une poche de la paroi, leur épaisseur (3 mm)
+  au-delà de la face, ils s'y replient entièrement : relevés dans la baie, ils
+  coinçaient la palette. Leur bout passe 5 mm sous les pieds, encore 3 mm
+  palette plaquée de l'autre côté (longueur 10 mm ≥ 2 × jeu + épaisseur +
+  3 mm) : avec 10 mm de jeu, une palette décalée de 5 mm passait à côté. Un
+  cliquet relevé appuie son bout sur le flanc de la palette et ne retombe
+  qu'une fois les pieds plus hauts que ce bout, √(10² − 3²) = 9,5 mm :
+  l'ascenseur les dépasse de 12 mm. Les dents montent donc de 9 à 329 mm, et
+  le chariot (MGN7C, 22,5 mm) culmine à 347,5 mm, tolérance comprise, sous
+  350 mm. Le chariot butée vient du même passage : la base s'arrête à 15 mm
+  près, plus que le jeu de la palette en profondeur, et une palette poussée
+  trop loin glissait sous le châssis.
+- **Placement dans la salle du trône.** Le robot y pivote au départ et y
+  revient enfourcher le Graal ; avec un cercle de pivotement de 195 mm de
+  rayon (HAL) et la tolérance d'arrivée de la base (15 mm), la salle de
+  500 mm ne contient les deux que si le Graal est entre y = 0,82 et 0,855 m
+  et le départ 0,245 m au nord de lui. Retenus, avec 10 mm de marge partout :
+  départ jaune à (0,25 ; **1,085**), Graal à (0,25 ; 0,83), passages
+  nord-sud ; le robot recule de 0,185 m cap nord et finit à (0,25 ; 0,90).
+  `galileo_config` le vérifie au chargement, tolérance d'arrivée comprise.
+- **Simulation des cliquets : une approximation.** Au pas de 20 ms de
+  Gazebo, l'ascenseur monte de 3 mm par pas, autant que le recouvrement des
+  cliquets : modélisés en volets articulés, ils laissaient la palette se
+  poser sur leur bout ou la traverser selon l'essai (2 réussites sur 5).
+  Le système `galileo_simulation::Pawls` en garde l'issue sans le contact :
+  une palette qui a dépassé les cliquets de √(longueur² − épaisseur²) dans
+  la baie est jointe au châssis quand elle redescend à leur hauteur, à un pas
+  de course près ; les cliquets n'y sont qu'une image. Ce qui a dimensionné
+  les cliquets (poche, recouvrement, dépassement) vient des essais avec les
+  volets articulés ; leur tenue réelle se juge sur une maquette.
 - **Châssis.** Le mât avance à x = +0,06 m et le bouton d'arrêt passe à côté
   de lui, hors de la baie ; la roulette arrière devient une paire de part et
   d'autre de la baie.
@@ -3225,16 +3255,25 @@ et ses acceptations sont retirés ; `walls` et `test` reprennent les rangées.
 Le châssis (C4) est en place : `robot.yaml` v4 avance le mât et le LiDAR à
 x = +0,06 m, pose le bouton d'arrêt à côté du mât (y = −0,095 m, au milieu de
 la bande que son centre peut occuper entre le mât et le flanc), remplace la
-roulette arrière par une paire à (−0,08 ; ±0,105) m (à mi-chemin entre les
+roulette arrière par une paire à (−0,08 ; ±0,101) m (à mi-chemin entre les
 roues motrices et la face arrière, et entre la baie et le flanc) et décrit
-l'ascenseur (`robot.grail_lift` : baie, cliquets, palette, dents, chariot ;
-`rules.min_grail_roof`). `galileo_config` refuse au chargement des cliquets
-à 300 mm ou moins, des dents qui ne passent pas sous la palette ou entrent
-dans la table, un chariot qui monte au-dessus de 350 mm, une baie qui atteint
-la plaque ou les flancs, et une roulette, une roue, le mât ou le bouton dans
-la baie. Le Graal, sa palette et l'ascenseur dans Gazebo (C5) et l'arbre du
-socle (C6) suivent, chacun vérifié dans Gazebo ; [`status.md`](../project/status.md) dit ce qui
-est fait.
+l'ascenseur (`robot.grail_lift` : baie, cliquets, dents, chariot ;
+`rules.min_grail_roof`). Le Graal et son ascenseur (C5) sont dans Gazebo :
+`robot.grail` (palette, hauteur, masse, contrôlés contre la règle PAMI F.7),
+`grail_pose` dans `field.yaml`, l'actionneur `grail_lift` (`down`, `up`), la
+baie découpée dans le châssis de l'URDF, les dents et le chariot butée, les
+cliquets du système `Pawls`, le modèle `grail.sdf` porté par les dents par
+contact (`grail:=true`), la séquence `GrailToRoof` du thème
+`walls` et l'acceptation `test_grail`. `galileo_config` refuse au chargement
+des cliquets à 300 mm ou moins, trop courts pour passer sous les pieds au
+pire jeu, ou que la palette ne dépasse pas assez pour qu'ils retombent ; des
+dents qui ne passent pas sous la palette ou entre ses pieds, ou entrent dans
+la table ; un chariot qui monte au-dessus de 350 mm ; une palette qui ne tient
+pas dans la baie ; une baie qui atteint la plaque ou les flancs ; une
+roulette, une roue, le mât ou le bouton dans la baie ; un Graal hors de la
+salle du trône, dans le cercle de pivotement du départ, ou que le robot ne
+peut pas enfourcher en restant dans la salle. L'arbre du socle (C6) suit ;
+[`status.md`](../project/status.md) dit ce qui est fait.
 
 **Hypothèses** (marquées `HYPOTHESIS` dans `robot.yaml`) : tenue des B35 sur le
 carton et sur le tag ArUco, jeu de soufflet `cup_reach`, profondeur de la
@@ -3246,9 +3285,13 @@ d'approche de ±25 mm.
 cliquets qui retiennent la palette par-dessous, sans la serrer ni l'empêcher
 d'être soulevée, sont un support ou un « moyen de fixation » ; s'ils sont
 refusés, le Graal se limite aux 5 points de présence au château. L'ascenseur
-est serré : un chariot de 34 mm au plus, un rail de 4 à 350 mm, des poulies
-ou un treuil aux extrémités ; la baie prend 110 × 120 mm sur toute la
-hauteur de l'arrière du châssis. Un banc doit mesurer les pierres
+est serré : 2,5 mm sous 350 mm pour un chariot de 22,5 mm, un rail de 3 à
+350 mm, des poulies ou un treuil aux extrémités ; la baie prend 110 × 104 mm
+sur toute la hauteur de l'arrière du châssis. Les 2 mm de jeu latéral
+supposent une bouche évasée qui recentre la palette malgré l'erreur
+d'approche ; Gazebo, où la base arrive à 1 mm près, ne la modélise pas. Les
+cliquets y sont une approximation (système `Pawls`) ; leur tenue réelle est
+à essayer sur une maquette. Un banc doit mesurer les pierres
 (cotes, masse) et les B35 (dépression, temps de prise, arrachement,
 cisaillement, pelage, lâcher) ; il dira aussi s'il faut un circuit par
 ventouse. La CAO doit loger les deux modules avec les roues, roues folles,

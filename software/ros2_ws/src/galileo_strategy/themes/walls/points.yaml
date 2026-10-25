@@ -16,3 +16,6 @@ points:
   quarry_center_north: {x: 1.245, y: 1.500, theta: 0.0000, at: quarry_center_north}
   wall_north: {x: 0.320, y: 1.420, theta: 1.5708, at: wall_north}
   courtyard_recalibration: {x: 0.400, y: 1.400, theta: 3.1416, wall: west, at: courtyard}
+  # Facing north in the throne room, clear of the Graal by the turning circle;
+  # backing 0.185 m from here puts its pallet in the middle of the bay.
+  grail_approach: {x: 0.250, y: 1.085, theta: 1.5708}

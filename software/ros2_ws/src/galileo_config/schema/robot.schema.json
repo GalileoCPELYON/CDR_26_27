@@ -27,7 +27,8 @@
         "mast",
         "emergency_stop",
         "gripper",
-        "grail_lift"
+        "grail_lift",
+        "grail"
       ],
       "properties": {
         "footprint": {
@@ -83,6 +84,9 @@
         },
         "grail_lift": {
           "$ref": "#/definitions/grail_lift"
+        },
+        "grail": {
+          "$ref": "#/definitions/grail"
         }
       }
     },
@@ -591,7 +595,11 @@
         "mast_max_width",
         "mast_max_offset",
         "mast_max_opening",
-        "min_grail_roof"
+        "min_grail_roof",
+        "grail_min_size",
+        "grail_max_perimeter",
+        "grail_max_mass",
+        "grail_max_height"
       ],
       "properties": {
         "max_start_perimeter": {
@@ -626,6 +634,18 @@
         },
         "min_grail_roof": {
           "$ref": "#/definitions/positive"
+        },
+        "grail_min_size": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_max_perimeter": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_max_mass": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_max_height": {
+          "$ref": "#/definitions/positive"
         }
       }
     },
@@ -633,15 +653,22 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "actuator",
         "bay_depth",
         "bay_half_width",
         "pawl_z",
-        "pallet_feet",
+        "pawl_thickness",
+        "pawl_reach",
+        "tine_y",
+        "tine_width",
         "tine_thickness",
         "pawl_clearance",
         "carriage_height"
       ],
       "properties": {
+        "actuator": {
+          "$ref": "#/definitions/name"
+        },
         "bay_depth": {
           "$ref": "#/definitions/positive"
         },
@@ -651,7 +678,13 @@
         "pawl_z": {
           "$ref": "#/definitions/positive"
         },
-        "pallet_feet": {
+        "pawl_reach": {
+          "$ref": "#/definitions/positive"
+        },
+        "tine_y": {
+          "$ref": "#/definitions/positive"
+        },
+        "tine_width": {
           "$ref": "#/definitions/positive"
         },
         "tine_thickness": {
@@ -661,6 +694,41 @@
           "$ref": "#/definitions/positive"
         },
         "carriage_height": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_thickness": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "grail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "feet",
+        "foot_width",
+        "deck",
+        "height",
+        "mass"
+      ],
+      "properties": {
+        "side": {
+          "$ref": "#/definitions/positive"
+        },
+        "feet": {
+          "$ref": "#/definitions/positive"
+        },
+        "foot_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "deck": {
+          "$ref": "#/definitions/positive"
+        },
+        "height": {
+          "$ref": "#/definitions/positive"
+        },
+        "mass": {
           "$ref": "#/definitions/positive"
         }
       }

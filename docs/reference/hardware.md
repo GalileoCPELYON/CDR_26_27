@@ -66,16 +66,21 @@ vérifiable ; il sera choisi après le banc. Les dimensions vivent dans
 
 ### Ascenseur du Graal (ADR-060, à réaliser)
 
-À l'arrière, une baie ouverte de 110 × 120 mm reçoit la palette sur
+À l'arrière, une baie ouverte de 110 mm de profondeur, 2 mm plus large que la
+palette de chaque côté (bouche évasée), reçoit la palette de 100 mm sur
 laquelle est posé le Graal. Un ascenseur à un servo avec recopie de position
-(câble, descente par le poids) la monte de 9 à 322 mm (haut des dents) au-delà
-de cliquets à ressort, à 305 mm, où elle reste posée. Le chariot, dents
-comprises, tient en 34 mm (MGN7C, 22,5 mm) sur un rail de 4 à 350 mm. Le reste
-du robot lui laisse la place (`robot.yaml` v4) : mât et LiDAR avancés à
-x = +0,06 m, bouton d'arrêt à côté du mât, deux roulettes arrière à
-(−0,08 ; ±0,105) m de part et d'autre de la baie ; `galileo_config` le vérifie
-au chargement. Les cotes sont dans l'ADR-060 (`robot.grail_lift`) ; rien
-n'est encore dessiné. Les cliquets attendent la réponse de la FAQ.
+(câble, descente par le poids) la monte de 9 à 329 mm (haut des dents) ; son
+chariot, au fond de la baie, sert de butée. Elle relève en passant deux
+cliquets de 10 × 3 mm, articulés dans une poche de chaque paroi à 305 mm, qui
+retombent à plat sous elle (il faut la monter de 9,5 mm au-dessus, 12 mm
+retenus) et la portent quand l'ascenseur redescend. Le chariot (MGN7C,
+22,5 mm) culmine à 347,5 mm, tolérance comprise, sur un rail de 3 à 350 mm. Le
+reste du robot lui laisse la place (`robot.yaml` v4) : mât et LiDAR avancés
+à x = +0,06 m, bouton d'arrêt à côté du mât, deux roulettes arrière à
+(−0,08 ; ±0,101) m de part et d'autre de la baie ; `galileo_config` le vérifie
+au chargement. Les cotes sont dans l'ADR-060 (`robot.grail_lift`,
+`robot.grail`) ; rien n'est encore dessiné. Les cliquets attendent la
+réponse de la FAQ et un essai sur maquette.
 
 Pourquoi G473 (vs ancien ESP32/F446) : 3 FDCAN, accélérateurs **CORDIC/FMAC**, M4F@170 MHz ; le G474 initialement retenu est en rupture et son HRTIM ne sert pas (les MKS génèrent les pas). Le G473RCT6 est en stock et posé par JLCPCB. Détail et alternatives : [`design/decisions.md`](../design/decisions.md), ADR-002.
 

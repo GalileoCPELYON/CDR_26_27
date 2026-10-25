@@ -129,17 +129,27 @@ def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -
     )
     base = next(link for link in model.getElementsByTagName('link')
                 if link.getAttribute('name') == 'base_link')
-    collision = base.getElementsByTagName('collision')[0]
-    origin = collision.getElementsByTagName('origin')[0]
-    center = [float(v) for v in origin.getAttribute('xyz').split()]
-    size = [float(v) for v in collision.getElementsByTagName('box')[0]
-            .getAttribute('size').split()]
+    blocks = []
+    for collision in base.getElementsByTagName('collision'):
+        origin = collision.getElementsByTagName('origin')[0]
+        center = [float(v) for v in origin.getAttribute('xyz').split()]
+        size = [float(v) for v in collision.getElementsByTagName('box')[0]
+                .getAttribute('size').split()]
+        blocks.append((center, size))
     # The gripper plate is the front of the footprint, the chassis the rest:
-    # the plate's collision face is the contact face (ADR-044).
-    gripper = robot.gripper
-    assert gripper is not None
-    assert math.isclose(center[0] + size[0] / 2.0, robot.bumper_offset - gripper.depth_x)
-    assert math.isclose(center[0] - size[0] / 2.0, -robot.rear_reach)
+    # the plate's collision face is the contact face (ADR-044). The chassis
+    # is three blocks around the Graal bay open at the rear (ADR-060).
+    gripper, lift = robot.gripper, robot.grail_lift
+    assert gripper is not None and lift is not None
+    assert len(blocks) == 3
+    assert math.isclose(max(c[0] + s[0] / 2.0 for c, s in blocks),
+                        robot.bumper_offset - gripper.depth_x)
+    assert math.isclose(min(c[0] - s[0] / 2.0 for c, s in blocks), -robot.rear_reach)
+    # Nothing of the chassis in the bay: from the rear face, its depth, its width.
+    for c, s in blocks:
+        in_bay_x = c[0] - s[0] / 2.0 < -robot.rear_reach + lift.bay_depth - 1e-9
+        assert not in_bay_x or abs(c[1]) - s[1] / 2.0 >= lift.bay_half_width - 1e-9
+    center, size = blocks[0]
     lift = next(joint for joint in model.getElementsByTagName('joint')
                 if joint.getAttribute('name') == 'lift_joint')
     plate_x = float(lift.getElementsByTagName('origin')[0].getAttribute('xyz').split()[0])

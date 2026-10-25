@@ -202,10 +202,11 @@ Arguments du bringup simulation :
 |---|---|---|---|
 | `gui` | `true` / `false` | `true` | Ouvre la fenêtre Gazebo ; `false` = headless, le mode testé en CI. |
 | `start_side` | `yellow` / `blue` | `yellow` | Couleur de départ : pose de départ que le HAL croit au lancement, apparition, couleur initiale de l'écran. Le bleu est le miroir généré. |
-| `placement` | `start` / `corner` | `start` | `start` : le robot apparaît à la pose de départ, au centre de la salle du trône. `corner` : il apparaît à une pose tirée au hasard près du coin de table (±4 cm, ±0,1 rad), comme une pose à la main avant la [séquence de départ](#séquence-de-départ). Dans les deux cas, le HAL croit être à la pose de départ tant que la séquence n'a pas déclaré le coin. |
+| `placement` | `start` / `corner` | `start` | `start` : le robot apparaît à la pose de départ, dans la salle du trône (85 mm au nord de son centre, pour laisser la place au Graal). `corner` : il apparaît à une pose tirée au hasard près du coin de table (±4 cm, ±0,1 rad), comme une pose à la main avant la [séquence de départ](#séquence-de-départ). Dans les deux cas, le HAL croit être à la pose de départ tant que la séquence n'a pas déclaré le coin. |
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
+| `grail` | `true` / `false` | `false` | Pose le Graal sur sa palette dans la salle du trône, à `grail_pose` de `field.yaml` (ADR-060) ; la séquence `GrailToRoof` du thème `walls` le monte sur les cliquets. |
 | `strategy_theme` | nom de dossier | `walls` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |

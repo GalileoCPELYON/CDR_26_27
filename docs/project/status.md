@@ -188,12 +188,28 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   dessus de 350 mm, une baie qui atteint la plaque ou les flancs, une
   roulette, une roue, le mât ou le bouton dans la baie ; un bouton sur le mât ;
   une roulette hors de l'empreinte ou sur une roue motrice. L'URDF porte les
-  trois roulettes. L'ascenseur, la palette et le Graal ne sont pas encore
-  modélisés (C5) ; les cliquets attendent la FAQ. Acceptations Gazebo passées sur
-  l'hôte (Lyrical, Cyclone DDS du dépôt, une à la fois) : contrat, bail,
-  routine de waypoints (quatre variantes OK, sortie en échec à cause des ponts
-  `ros_gz_bridge` qui plantent à l'arrêt), séquence de départ, match,
-  stratégie, mur sud, recalage, actionneurs, perception, firmware ralenti.
+  trois roulettes.
+- **Graal sur le toit** (ADR-060, C5) : `robot.grail` décrit le Graal sur sa
+  palette, contrôlé contre la règle PAMI F.7 ; `grail_pose` (`field.yaml`) le
+  pose dans la salle du trône, la pose de départ jaune passant à
+  (0,25 ; 1,085) pour que le robot y pivote et revienne l'enfourcher ;
+  l'actionneur `grail_lift` (`down`, `up`, mesuré) monte les dents. Refusé au
+  chargement : des cliquets trop courts pour passer sous les pieds au pire
+  jeu, ou que la palette ne dépasse pas assez pour qu'ils retombent ; un Graal
+  hors de la salle, dans le cercle de pivotement du départ, ou que le robot ne
+  peut pas enfourcher en restant dans la salle à la tolérance d'arrivée près.
+  Dans Gazebo (`grail:=true`) : la baie découpée dans le châssis, les dents et
+  le chariot butée, le Graal porté par contact, et les cliquets par le système
+  `galileo_simulation::Pawls`, une approximation (ils ne sont qu'une image ; la
+  palette qui les a dépassés est jointe au châssis à leur hauteur). Séquence
+  `GrailToRoof` du thème `walls` ; acceptation `test_grail`, jugée sur Gazebo :
+  le Graal sur les cliquets à 5 mm près, dans la baie, l'ascenseur redescendu,
+  le robot entier dans la salle du trône (5 passages sur 5). Les cliquets
+  attendent la FAQ et un essai sur maquette ; l'arbre ne joue pas encore cette
+  séquence (C6). Le 25 octobre 2026, la suite unitaire passe (907 tests) et
+  toutes les acceptations aussi, sauf `test_lidar` ; `test_wall_south` a posé
+  une fois une pierre à 31 mm de sa place pour 30 tolérés, puis a passé deux
+  fois de suite.
   **`test_lidar` échoue** : dès que le LiDAR quitte x = 0 (même à 0,02 m), le
   `gpu_lidar` rendu de Gazebo renvoie la portée minimale sur tous les rayons,
   mât, flèche, visuel du capteur et bouton retirés compris. Cause inconnue, à
@@ -457,6 +473,7 @@ intermittente, on revoit d'abord l'erreur de rotation du profil `stress`
 | `test_actuators` | 42 s |
 | `test_perception` | 18 s |
 | `test_firmware_slow` | 27 s |
+| `test_grail` | 20 s |
 | **Suite** | **≈ 17 min** (16,6 min le 21 octobre 2026) |
 
 ## Limite externe observée : LiDAR et rendu logiciel

@@ -83,6 +83,8 @@ class FieldConfig:
     border_height_z: float
     yellow_start: Pose
     yellow_start_zone: Zone
+    # Where the operator stands the Graal before the match (theme E.2.b).
+    yellow_grail: Pose
     # Nominal hand placement near the table corner, then the ordered
     # (edge, staging pose) contacts of the start sequence, for yellow.
     yellow_placement: Pose
@@ -102,6 +104,12 @@ class FieldConfig:
         if _is_yellow(side):
             return self.yellow_start
         return self.mirror(self.yellow_start)
+
+    def grail_pose(self, side: str) -> Pose:
+        """Return where the Graal stands before the match, mirrored for blue."""
+        if _is_yellow(side):
+            return self.yellow_grail
+        return self.mirror(self.yellow_grail)
 
     def start_zone(self, side: str) -> Zone:
         """Return the configured start zone or its generated mirror."""
@@ -205,33 +213,45 @@ class GripperConfig:
 
 
 @dataclass(frozen=True)
+class GrailConfig:
+    """
+    The Graal the team builds, on its pallet (theme E.2, ADR-060).
+
+    A square deck stands on two feet running along x at its sides; the
+    lift's tines go in the channel between them. ``height`` is the whole,
+    pallet included.
+    """
+
+    side: float
+    feet: float
+    foot_width: float
+    deck: float
+    height: float
+    mass: float
+
+
+@dataclass(frozen=True)
 class GrailLiftConfig:
     """
     The lift that sets the Graal on the roof (ADR-060).
 
-    The Graal stands on a pallet; the robot backs until the pallet sits in a
-    bay open at the rear, the lift's tines under it. The lift raises it
-    straight up past spring pawls, then lowers: the pallet stays on the pawls.
-    Heights are above the table.
+    The robot backs until the Graal's pallet sits in a bay open at the rear,
+    the lift's tines under it. The lift raises it straight up past pawls,
+    then lowers: the pallet stays on the pawls. ``actuator`` reports the top
+    of the tines above the table.
     """
 
+    actuator: str
     bay_depth: float
     bay_half_width: float
     pawl_z: float
-    pallet_feet: float
+    pawl_thickness: float
+    pawl_reach: float
+    tine_y: float
+    tine_width: float
     tine_thickness: float
     pawl_clearance: float
     carriage_height: float
-
-    @property
-    def take_z(self) -> float:
-        """Return the top of the tines at take: midway in the room under the pallet."""
-        return self.pallet_feet - (self.pallet_feet - self.tine_thickness) / 2.0
-
-    @property
-    def top_z(self) -> float:
-        """Return the top of the tines at the top: the pallet's feet over the pawls."""
-        return self.pawl_z + self.pawl_clearance + self.pallet_feet
 
     def carriage_span(self, tines_top: float) -> Tuple[float, float]:
         """Return the lowest and highest the carriage reaches, its tines under it."""
@@ -261,6 +281,7 @@ class RobotConfig:
     actuators: Mapping[str, ActuatorConfig] = MappingProxyType({})
     gripper: GripperConfig | None = None
     grail_lift: GrailLiftConfig | None = None
+    grail: GrailConfig | None = None
 
     @property
     def chassis_top(self) -> float:
@@ -690,6 +711,37 @@ class ProjectConfig:
                 'gripper_rows_z': repr([row.z for row in gripper.rows]),
                 'gripper_rows_vacuum': repr([row.vacuum for row in gripper.rows]),
             })
+        grail_lift = robot.grail_lift
+        if grail_lift is not None:
+            actuator = robot.actuators[grail_lift.actuator]
+            values.update({
+                'grail_lift': grail_lift.actuator,
+                'grail_lift_min': actuator.minimum,
+                'grail_lift_max': actuator.maximum,
+                'grail_lift_speed': actuator.speed,
+                'grail_bay_depth': grail_lift.bay_depth,
+                'grail_bay_half_width': grail_lift.bay_half_width,
+                'grail_pawl_z': grail_lift.pawl_z,
+                'grail_pawl_reach': grail_lift.pawl_reach,
+                'grail_pawl_thickness': grail_lift.pawl_thickness,
+                'grail_tine_y': grail_lift.tine_y,
+                'grail_tine_width': grail_lift.tine_width,
+                'grail_tine_thickness': grail_lift.tine_thickness,
+                'grail_carriage_height': grail_lift.carriage_height,
+            })
+        return {name: str(value) for name, value in values.items()}
+
+    def grail_xacro_mappings(self, side: str) -> Dict[str, str]:
+        """Return the Graal model's inputs: where it stands for ``side``, and its pallet."""
+        grail = self.robot.grail
+        if grail is None:
+            raise ValueError('robot.yaml describes no Graal')
+        pose = self.field.grail_pose(side)
+        values = {
+            'x': pose.x, 'y': pose.y, 'yaw': pose.theta, 'side': grail.side,
+            'feet': grail.feet, 'foot_width': grail.foot_width, 'deck': grail.deck,
+            'height': grail.height, 'mass': grail.mass,
+        }
         return {name: str(value) for name, value in values.items()}
 
 
@@ -773,6 +825,7 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
             theta=_finite_float(start_values['theta'], 'start_pose.yellow.theta'),
         ),
         yellow_start_zone=start_zone,
+        yellow_grail=_pose(field_doc['grail_pose']['yellow'], 'grail_pose.yellow'),
         game_map=game_map,
         yellow_placement=_pose(calibration['placement'], 'start_calibration.placement'),
         yellow_calibration=tuple(
@@ -804,6 +857,7 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
         gripper=_gripper(robot_values['gripper']) if 'gripper' in robot_values else None,
         grail_lift=(_grail_lift(robot_values['grail_lift'])
                     if 'grail_lift' in robot_values else None),
+        grail=_grail(robot_values['grail']) if 'grail' in robot_values else None,
     )
     _validate_cross_constraints(field, robot)
     return ProjectConfig(field=field, robot=robot)
@@ -973,10 +1027,17 @@ def _finite_float(value: Any, name: str) -> float:
 
 
 def _grail_lift(values: Mapping[str, Any]) -> GrailLiftConfig:
-    return GrailLiftConfig(**{
+    return GrailLiftConfig(actuator=str(values['actuator']), **{
         key: _finite_float(values[key], f'grail_lift.{key}') for key in (
-            'bay_depth', 'bay_half_width', 'pawl_z', 'pallet_feet', 'tine_thickness',
-            'pawl_clearance', 'carriage_height')})
+            'bay_depth', 'bay_half_width', 'pawl_z', 'pawl_thickness', 'pawl_reach',
+            'tine_y', 'tine_width',
+            'tine_thickness', 'pawl_clearance', 'carriage_height')})
+
+
+def _grail(values: Mapping[str, Any]) -> GrailConfig:
+    return GrailConfig(**{
+        key: _finite_float(values[key], f'grail.{key}') for key in (
+            'side', 'feet', 'foot_width', 'deck', 'height', 'mass')})
 
 
 Extent = Tuple[float, float]
@@ -1009,27 +1070,76 @@ def _validate_grail_lift(robot: RobotConfig) -> None:
     if lift.pawl_z <= rules['min_grail_roof']:
         raise ValueError(f'grail_lift: the pawls must stand over {rules["min_grail_roof"]} m, '
                          'the roof of level 4 (theme E.2.b)')
-    if lift.tine_thickness >= lift.pallet_feet:
-        raise ValueError('grail_lift: the tines must fit under the pallet')
-    bottom, _ = lift.carriage_span(lift.take_z)
-    if bottom < 0.0:
-        raise ValueError('grail_lift: the tines go into the table at take')
-    _, top = lift.carriage_span(lift.top_z)
-    if top > rules['max_height'] + 1e-9:
-        raise ValueError(f'grail_lift: the carriage rises to {top:.3f} m, over '
-                         f'{rules["max_height"]} m (rules F.3)')
     gripper = robot.gripper
     slab = gripper.depth_x if gripper is not None else 0.0
     if lift.bay_depth >= robot.footprint['length_x'] - slab:
         raise ValueError('grail_lift: the bay must end behind the gripper slab')
     if lift.bay_half_width >= robot.footprint['width_y'] / 2.0:
         raise ValueError('grail_lift: the bay must leave the sides of the chassis')
+    grail = robot.grail
+    if grail is None:
+        raise ValueError('grail_lift: the lift needs the grail it lifts')
+    _validate_grail(robot, grail)
+    if grail.side > min(lift.bay_depth, 2.0 * lift.bay_half_width):
+        raise ValueError('grail_lift: the pallet must fit in the bay')
+    channel = grail.side / 2.0 - grail.foot_width
+    if lift.tine_y + lift.tine_width / 2.0 > channel:
+        raise ValueError("grail_lift: the tines must run between the pallet's feet")
+    if lift.tine_thickness >= grail.feet:
+        raise ValueError('grail_lift: the tines must fit under the pallet')
+    # The pawls hinge in a pocket of the bay side, their thickness deep; their
+    # tips under the feet, past the channel, even with the pallet pushed
+    # against the far side of the bay.
+    tip = lift.bay_half_width + lift.pawl_thickness - lift.pawl_reach
+    play = lift.bay_half_width - grail.side / 2.0
+    if not channel < tip < grail.side / 2.0 - play:
+        raise ValueError("grail_lift: the pawls must reach under the pallet's feet")
+    # A pawl the pallet lifts leans its tip on the pallet's side: it falls
+    # back flat only once the feet clear the highest that tip reaches, the
+    # pallet against that side.
+    fold = math.sqrt(max(lift.pawl_reach ** 2 - lift.pawl_thickness ** 2, 0.0))
+    if lift.pawl_clearance < fold:
+        raise ValueError(f'grail_lift: the pallet must clear the pawls by {fold:.4f} m '
+                         'for them to fall back under it')
+    actuator = robot.actuators.get(lift.actuator)
+    if actuator is None or not actuator.feedback:
+        raise ValueError(f'grail_lift: {lift.actuator!r} must be a measured actuator')
+    if actuator.positions.get('down') is None or actuator.positions.get('up') is None:
+        raise ValueError(f'grail_lift: {lift.actuator!r} needs positions down and up')
+    down, up = actuator.positions['down'], actuator.positions['up']
+    if not lift.tine_thickness <= down < grail.feet:
+        raise ValueError('grail_lift: down must slip the tines under the deck, '
+                         'above the table')
+    if up < lift.pawl_z + lift.pawl_clearance + grail.feet - 1e-9:
+        raise ValueError('grail_lift: up must lift the pallet over the pawls')
+    bottom, _ = lift.carriage_span(actuator.minimum)
+    if bottom < 0.0:
+        raise ValueError('grail_lift: the tines go into the table')
+    _, top = lift.carriage_span(actuator.maximum + actuator.tolerance)
+    if top > rules['max_height'] + 1e-9:
+        raise ValueError(f'grail_lift: the carriage rises to {top:.3f} m, over '
+                         f'{rules["max_height"]} m (rules F.3)')
     bay_x = (-robot.rear_reach, -robot.rear_reach + lift.bay_depth)
     for name, (x0, x1), (y0, y1) in _plan_parts(robot):
         # Parts come in mirrored pairs across: one clear of the bay, both are.
         if (x1 > bay_x[0] and x0 < bay_x[1]
                 and y1 > -lift.bay_half_width and y0 < lift.bay_half_width):
             raise ValueError(f'grail_lift: {name} stands in the Graal bay')
+
+
+def _validate_grail(robot: RobotConfig, grail: GrailConfig) -> None:
+    """Refuse a Graal the rules would not let on the table (theme E.2.b, rules F.7)."""
+    rules = robot.rules
+    if min(grail.side, grail.height) < rules['grail_min_size']:
+        raise ValueError(f'grail: it must be bigger than a {rules["grail_min_size"]} m cube')
+    if 4.0 * grail.side > rules['grail_max_perimeter'] + 1e-9:
+        raise ValueError(f'grail: its perimeter passes {rules["grail_max_perimeter"]} m')
+    if grail.mass > rules['grail_max_mass']:
+        raise ValueError(f'grail: it weighs over {rules["grail_max_mass"]} kg')
+    if grail.height > rules['grail_max_height']:
+        raise ValueError(f'grail: it stands over {rules["grail_max_height"]} m')
+    if 2.0 * grail.foot_width >= grail.side or grail.feet + grail.deck >= grail.height:
+        raise ValueError('grail: its pallet leaves no channel or no Graal')
 
 
 def _validate_casters(robot: RobotConfig) -> None:
@@ -1087,6 +1197,52 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
         ):
             raise ValueError(f'{side} starting pose is outside robot-centre bounds')
     _validate_start_sequence(field, robot)
+    _validate_grail_pose(field, robot)
+
+
+def _validate_grail_pose(field: FieldConfig, robot: RobotConfig) -> None:
+    """
+    Refuse a Graal the robot cannot leave at the start, or come back for.
+
+    The Graal stands wholly in the throne room, clear of the turning circle
+    of the start pose. At the end the robot backs onto it along the
+    pallet's channel, its pallet in the middle of the bay, and must then
+    stand wholly in the room, with room to turn: one of the two headings
+    along the channel must allow that (ADR-060).
+    """
+    grail, lift = robot.grail, robot.grail_lift
+    if grail is None or lift is None:
+        return
+    half = grail.side / 2.0
+    for side in ('yellow', 'blue'):
+        zone, pose, start = field.start_zone(side), field.grail_pose(side), field.start_pose(side)
+        # The pallet is square: its corners lie at half a diagonal, whatever its yaw.
+        corners = [(pose.x + math.sqrt(2.0) * half * math.cos(pose.theta + math.pi / 4.0 * k),
+                    pose.y + math.sqrt(2.0) * half * math.sin(pose.theta + math.pi / 4.0 * k))
+                   for k in (1, 3, 5, 7)]
+        if not all(zone.contains(x, y) for x, y in corners):
+            raise ValueError(f'{side} Graal leaves the throne room')
+        nearest = math.hypot(max(abs(start.x - pose.x) - half, 0.0),
+                             max(abs(start.y - pose.y) - half, 0.0))
+        if nearest < robot.footprint_radius:
+            raise ValueError(f'{side} Graal stands in the turning circle of the start pose')
+        # The base stops within its arrival tolerance either side of the take
+        # pose; the chassis must stay in the room wherever it stops.
+        tolerance = robot.motion['dist_tolerance']
+        reach = robot.rear_reach - lift.bay_depth / 2.0
+        if not any(
+            all(zone.contains(x, y)
+                for along in (reach - tolerance, reach + tolerance)
+                for x, y in robot.footprint_corners(Pose(
+                    pose.x + along * math.cos(heading), pose.y + along * math.sin(heading),
+                    heading)))
+            and is_pose_within_field(
+                Pose(pose.x + reach * math.cos(heading), pose.y + reach * math.sin(heading),
+                     heading),
+                field.length_x, field.width_y, robot.footprint_radius)
+            for heading in (pose.theta, pose.theta + math.pi)
+        ):
+            raise ValueError(f'{side} robot cannot back onto the Graal inside the throne room')
 
 
 def _validate_start_sequence(field: FieldConfig, robot: RobotConfig) -> None:

@@ -20,7 +20,7 @@ from pathlib import Path
 import subprocess
 import sys
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Dict
 
 from galileo_config import installed_config_paths, load_project_config, Wall
 import pytest
@@ -269,7 +269,19 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     (lambda r: r['robot']['grail_lift'].update(pawl_z=0.29), 'over 0.3 m'),
     (lambda r: r['robot']['grail_lift'].update(carriage_height=0.04), 'carriage rises'),
     (lambda r: r['robot']['grail_lift'].update(tine_thickness=0.012), 'fit under the pallet'),
-    (lambda r: r['robot']['grail_lift'].update(bay_half_width=0.15), 'sides of the chassis'),
+    (lambda r: r['robot']['grail_lift'].update(bay_half_width=0.15, pawl_reach=0.11),
+     'sides of the chassis'),
+    (lambda r: r['robot']['grail_lift'].update(pawl_reach=0.005), 'reach under the pallet'),
+    (lambda r: r['robot']['grail_lift'].update(pawl_clearance=0.005), 'fall back under it'),
+    (lambda r: r['robot']['grail_lift'].update(tine_y=0.03), 'between the pallet'),
+    (lambda r: r['robot']['grail'].update(side=0.13), 'fit in the bay'),
+    (lambda r: r['robot']['grail'].update(height=0.2), 'stands over'),
+    (lambda r: r['robot']['grail'].update(mass=2.0), 'weighs over'),
+    (lambda r: r['robot']['grail'].update(side=0.05), 'bigger than'),
+    (lambda r: r['robot']['actuators']['grail_lift']['positions'].update(up=0.32),
+     'over the pawls'),
+    (lambda r: r['robot']['actuators']['grail_lift']['positions'].update(down=0.02),
+     'under the deck'),
     (lambda r: r['robot']['grail_lift'].update(bay_depth=0.23), 'behind the gripper slab'),
 ])
 def test_a_robot_outside_the_rules_is_refused(
@@ -297,6 +309,24 @@ def test_smaller_caster_uses_its_own_mounting_height(tmp_path: Path) -> None:
 
     config = load_project_config(field_path, str(invalid_path))
     assert config.robot.caster['radius'] < config.robot.drive['wheel_radius']
+
+
+@pytest.mark.parametrize('grail,problem', [
+    ({'x': 0.25, 'y': 0.70, 'theta': 1.5708}, 'leaves the throne room'),
+    ({'x': 0.25, 'y': 0.86, 'theta': 1.5708}, 'turning circle'),
+    ({'x': 0.25, 'y': 0.81, 'theta': 0.0}, 'cannot back onto the Graal'),
+])
+def test_a_grail_the_robot_cannot_leave_or_fetch_is_refused(
+    tmp_path: Path, grail: Dict[str, float], problem: str,
+) -> None:
+    """The Graal shares the throne room with the robot's start and its return (ADR-060)."""
+    field_path, robot_path = installed_config_paths()
+    document = yaml.safe_load(Path(field_path).read_text(encoding='utf-8'))
+    document['grail_pose']['yellow'] = grail
+    path = tmp_path / 'field.yaml'
+    path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    with pytest.raises(ValueError, match=problem):
+        load_project_config(str(path), robot_path)
 
 
 def test_lidar_must_look_over_the_table_borders(tmp_path: Path) -> None:

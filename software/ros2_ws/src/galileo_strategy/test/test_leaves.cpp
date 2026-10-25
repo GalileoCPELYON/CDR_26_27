@@ -1091,7 +1091,7 @@ PointTable walls_points()
 {
   const std::vector<std::string> names{
     "start", "quarry_south_outer", "wall_south_diagonal", "quarry_south_inner",
-    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north"};
+    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north", "grail_approach"};
   std::map<Side, std::vector<std::string>> elements;
   std::vector<std::string> roles;
   for (const auto & name : names) {
@@ -1118,7 +1118,8 @@ TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
   robot.table = walls_points();
   robot.actuator_table = ActuatorTable{{
     {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
-    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}}}};
+    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}},
+    {"grail_lift", {"down", "up"}}}};
   const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
   std::vector<std::string> sequences;
   for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {
