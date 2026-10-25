@@ -3286,10 +3286,13 @@ jusque-là :
   `grail`, `GameElement.GRAIL`), carré de la palette à `grail_pose`.
   `galileo_game` ne croit debout que celui de la couleur jouée
   (`MatchState.side`), et seulement si l'opérateur le pose (paramètre
-  `grail_placed`, l'argument `grail` dans Gazebo) : la séquence de départ
-  pivote là où il se tient (point d'approche ouest à 0,156 m de la palette
-  pour 0,195 m), et le thème `test` mène sa pile au mur sud à travers la
-  salle du trône ; un match peut se jouer sans lui. Celui de l'adversaire,
+  `grail_placed`, l'argument `grail` dans Gazebo) : le thème `test` mène
+  sa pile au mur sud à travers la salle du trône ; un match peut se jouer
+  sans lui. La séquence de départ, elle, tolère un Graal posé trop tôt : son
+  contact ouest se fait à la hauteur de la pose de départ, y = 1,085 (point
+  d'approche à 0,228 m de la palette pour 0,195 m ; à y = 1,0 il en était à
+  0,156 m et la navigation le refusait), et le chargement refuse un point
+  d'approche qui pivoterait dans la palette ou accosterait à travers. Celui de l'adversaire,
   de taille et de place inconnues, vaut 0. La navigation l'évite comme une carrière pleine,
   accostage du recalage compris. `TakeStones place="grail"` le déclare pris
   (`MoveStones` TAKE sur `<couleur>_grail`) : il quitte la table sans entrer

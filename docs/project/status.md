@@ -233,8 +233,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   journalise le détail de chaque échec. L'éditeur relit et réécrit ce
   retour sans le modifier à l'écran. Acceptation `test_walls_grail` : un
   match entier avec le Graal, au moins un mur, le Graal déclaré pris et sur
-  les cliquets, le robot entier dans la salle. Le Graal se pose après la séquence de départ, dont un point
-  d'approche pivote là où il se tient. Le 25 octobre 2026, la suite unitaire
+  les cliquets, le robot entier dans la salle. Le Graal se pose après la séquence de départ ; posé plus tôt,
+  il ne la gêne plus : le contact ouest se fait à la hauteur de la pose de
+  départ (vérifié au chargement, recalage réussi avec `grail:=true`). Le 25 octobre 2026, la suite unitaire
   passe (912 tests) et toutes les acceptations aussi, sauf `test_lidar`.
   **`test_lidar` échoue** : dès que le LiDAR quitte x = 0 (même à 0,02 m), le
   `gpu_lidar` rendu de Gazebo renvoie la portée minimale sur tous les rayons,

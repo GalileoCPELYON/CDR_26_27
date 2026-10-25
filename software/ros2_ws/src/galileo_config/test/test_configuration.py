@@ -486,6 +486,22 @@ def test_staging_pose_must_lie_in_its_docking_span(tmp_path: Path) -> None:
         load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
 
 
+@pytest.mark.parametrize('staging, message', [
+    # Level with the Graal's north edge, the robot would turn into it.
+    ({'x': 0.40, 'y': 1.0}, 'turns into the Graal'),
+    # Clear to turn, but the slide to the west edge crosses the pallet.
+    ({'x': 0.50, 'y': 0.83}, 'docks WEST through the Graal'),
+])
+def test_start_sequence_docks_clear_of_a_graal_stood_early(
+    tmp_path: Path, staging: Dict[str, float], message: str,
+) -> None:
+    def edit(document: Any) -> None:
+        document['start_calibration']['contacts'][1]['staging'].update(staging)
+
+    with pytest.raises(ValueError, match=message):
+        load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
+
+
 def _points(tmp_path: Path, body: str) -> str:
     path = tmp_path / 'points.yaml'
     path.write_text('schema_version: 2\npoints:\n' + body, encoding='utf-8')

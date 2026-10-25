@@ -346,6 +346,31 @@ def _docking_problem(field: FieldConfig, robot: RobotConfig, pose: Pose, wall: W
     return ''
 
 
+def _grail_docking_problem(
+    field: FieldConfig, robot: RobotConfig, side: str, pose: Pose, wall: Wall,
+) -> str:
+    """
+    Return why the start sequence cannot dock ``wall`` beside the Graal, or nothing.
+
+    The operator may stand the Graal before the sequence has run: the
+    robot must still turn at the staging pose, which navigation refuses
+    within the turning circle of an element (ADR-041), and slide to the
+    wall clear of the pallet, which the HAL does not know (ADR-060).
+    """
+    if robot.grail is None:
+        return ''
+    grail = field.grail_pose(side)
+    pallet = Rectangle((grail.x, grail.y), (robot.grail.side, robot.grail.side), grail.theta)
+    clearance = point_distance(pallet, (pose.x, pose.y))
+    if clearance < robot.footprint_radius:
+        return (f'turns into the Graal ({clearance:.3f} m from it, '
+                f'{robot.footprint_radius:.3f} m needed)')
+    if not field.docking_table(robot.bumper_offset).corridor_clear(
+            wall, pose, [pallet], robot.empty_footprint.half_width):
+        return f'docks {wall.name} through the Graal'
+    return ''
+
+
 @dataclass(frozen=True)
 class ProjectConfig:
     """Validated aggregate of field and robot configuration."""
@@ -1324,6 +1349,9 @@ def _validate_start_sequence(field: FieldConfig, robot: RobotConfig) -> None:
             ):
                 raise ValueError(f'{side} {wall.name} staging pose has no turning clearance')
             problem = _docking_problem(field, robot, staging, wall)
+            if problem:
+                raise ValueError(f'{side} {wall.name} staging pose {problem}')
+            problem = _grail_docking_problem(field, robot, side, staging, wall)
             if problem:
                 raise ValueError(f'{side} {wall.name} staging pose {problem}')
     axes = {
