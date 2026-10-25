@@ -62,10 +62,10 @@ def assert_grail_on_the_roof(config: ProjectConfig) -> None:
     settled = gazebo_positions(['grail'])['grail']
     time.sleep(1.0)
     resting = gazebo_positions(['grail'])['grail']
-    assert abs(resting[2] - settled[2]) < 0.002, (settled, resting)
-    assert abs(resting[2] - lift.pawl_z) < 0.005, (resting, lift.pawl_z)
-    # On the robot, in its bay: the Graal is where the bay is.
     robot = gazebo_model_pose()
+    assert abs(resting[2] - settled[2]) < 0.002, (settled, resting, robot)
+    assert abs(resting[2] - lift.pawl_z) < 0.005, (resting, lift.pawl_z, robot)
+    # On the robot, in its bay: the Graal is where the bay is.
     along = -config.robot.rear_reach + lift.bay_depth / 2.0
     bay_x = robot.x + along * math.cos(robot.theta)
     bay_y = robot.y + along * math.sin(robot.theta)

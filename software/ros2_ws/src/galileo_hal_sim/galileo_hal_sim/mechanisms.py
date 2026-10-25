@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import math
-from typing import Dict, Mapping, Optional, Tuple
+from typing import Dict, Mapping, Optional, Set, Tuple
 
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuators import Mechanisms
@@ -30,7 +30,11 @@ class SimulatedMechanisms(Mechanisms):
     ``values`` is where each mechanism is; ``commands`` what it was told. Each
     moves toward its command at its configured speed. ``jams`` stands for an
     obstruction occupying the open interval (low, high): the mechanism cannot
-    enter it.
+    enter it. Gazebo's joints follow ``values`` with some delay: once an
+    actuator's joint has been seen where the mechanism is, within its
+    tolerance, that joint is what it measures, as a servo reports where its
+    shaft really is. Until then, while Gazebo has not yet received a first
+    command and leaves the joint where the robot settled, the model answers.
     """
 
     def __init__(self, actuators: Mapping[str, ActuatorConfig]) -> None:
@@ -40,14 +44,36 @@ class SimulatedMechanisms(Mechanisms):
         }
         self.commands = dict(self.values)
         self.jams: Dict[str, Tuple[float, float]] = {}
+        self._joints: Dict[str, str] = {}
+        self._observed: Dict[str, float] = {}
+        self._engaged: Set[str] = set()
         self._last_update: Optional[float] = None
+
+    def follow_joints(self, joints: Mapping[str, str]) -> None:
+        """Measure each actuator named here by the joint it drives, once observed."""
+        unknown = set(joints) - set(self._configs)
+        if unknown:
+            raise ValueError(f'joints of unknown actuators: {sorted(unknown)}')
+        self._joints = dict(joints)
+
+    def observe(self, joint: str, position: float) -> None:
+        """Record where a joint really is."""
+        if not math.isfinite(position):
+            return
+        self._observed[joint] = position
+        for actuator, name in self._joints.items():
+            if (name == joint and abs(position - self.values[actuator])
+                    <= self._configs[actuator].tolerance):
+                self._engaged.add(actuator)
 
     def command(self, actuator: str, target: float) -> None:
         """Send the mechanism toward ``target``."""
         self.commands[actuator] = target
 
     def measure(self, actuator: str) -> float:
-        """Return where the mechanism is."""
+        """Return where the mechanism is: its joint once observed, else its model."""
+        if actuator in self._engaged:
+            return self._observed[self._joints[actuator]]
         return self.values[actuator]
 
     def update(self, now: float) -> None:

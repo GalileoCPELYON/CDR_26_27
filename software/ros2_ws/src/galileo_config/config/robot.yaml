@@ -33,7 +33,12 @@ robot:
     w_max: 2.0
     v_min: 0.03
     w_min: 0.06
-    k_lin: 1.5
+    # La vitesse vaut min(k_lin · reste, √(2 · a · reste)) : à 1,5, le terme
+    # proportionnel prenait la main dès 0,71 m de la cible, approche
+    # exponentielle. À 3, il la prend à 2a/k² = 0,18 m : arrêt à 0,4 mm près
+    # au pas de 20 ms (au-delà, 3,5 mm), parcours de référence 11 % plus court
+    # dans Gazebo (ADR-061). À revoir sur la mécanique (retard des MKS).
+    k_lin: 3.0
     k_ang: 3.0
     linear_accel_max: 0.8
     angular_accel_max: 4.0

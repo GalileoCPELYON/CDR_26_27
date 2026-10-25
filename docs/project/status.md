@@ -206,6 +206,15 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   le Graal sur les cliquets à 5 mm près, dans la baie, l'ascenseur redescendu,
   le robot entier dans la salle du trône (5 passages sur 5). Les cliquets
   attendent la FAQ et un essai sur maquette.
+- **Temps des déplacements** (ADR-061) : sur un banc de six trajets dans
+  Gazebo, 52 % du temps part en rotations sur place et 0,9 s seulement en
+  arrêts entre commandes. `k_lin` passe de 1,5 à 3 : 47,7 → 42,2 s, erreurs
+  d'arrivée inchangées, à confirmer sur la mécanique. Les actionneurs
+  simulés mesurés jugent leur arrivée sur la liaison Gazebo
+  (`sim/joint_states`), plus sur la rampe de la carte simulée. Le 25
+  octobre 2026, la suite unitaire passe (913 tests) et toutes les
+  acceptations aussi, sauf `test_lidar` ; `test_walls_grail` a échoué une
+  fois sur trois (dents bloquées à 40 mm, palette de travers dans la baie).
 - **Le Graal dans le match** (ADR-060, C6) : le Graal de la couleur jouée est
   un élément de la table crue (`GameElement.GRAIL`) une fois posé par
   l'opérateur (`grail_placed`, l'argument `grail` dans Gazebo), que la navigation évite

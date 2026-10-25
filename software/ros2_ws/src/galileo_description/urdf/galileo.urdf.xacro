@@ -491,6 +491,10 @@
            rampant déjà la consigne ; la vitesse commandée (écart / pas) est
            bornée à celle de l'actionneur, la limite de lift_joint. -->
       <use_velocity_commands>true</use_velocity_commands>
+      <!-- Mesurée par la carte simulée (ADR-061), la liaison doit suivre la
+           rampe : même gain que l'ascenseur du Graal. -->
+      <p_gain>25.0</p_gain>
+      <initial_position>$(arg gripper_lift_min)</initial_position>
       <cmd_max>$(arg gripper_lift_speed)</cmd_max>
       <cmd_min>${-$(arg gripper_lift_speed)}</cmd_min>
     </plugin>
@@ -507,6 +511,16 @@
       <initial_position>$(arg grail_lift_min)</initial_position>
       <cmd_max>$(arg grail_lift_speed)</cmd_max>
       <cmd_min>${-$(arg grail_lift_speed)}</cmd_min>
+    </plugin>
+    <!-- Où sont vraiment les liaisons des actionneurs mesurés : la carte
+         simulée les lit pour juger qu'un mouvement est arrivé, comme la
+         recopie d'un servo sur le robot, et non d'après sa propre rampe que
+         les liaisons suivent avec du retard. -->
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher">
+      <topic>$(arg sim_topic_prefix)/joint_states</topic>
+      <joint_name>lift_joint</joint_name>
+      <joint_name>grail_lift_joint</joint_name>
     </plugin>
     <!-- La palette qui a dépassé les cliquets dans la baie repose dessus quand
          l'ascenseur redescend : jointe au châssis à leur hauteur, à un pas de

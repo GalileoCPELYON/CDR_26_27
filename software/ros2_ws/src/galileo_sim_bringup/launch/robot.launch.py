@@ -24,7 +24,7 @@ import os
 import random
 import re
 import tempfile
-from typing import Any
+from typing import Any, Dict, List
 import uuid
 
 from ament_index_python.packages import (
@@ -207,6 +207,17 @@ def _gazebo_executable(name: str) -> str:
             f'expected exactly one {name} from gz_sim_vendor, found {matches}'
         )
     return matches[0]
+
+
+def _measured_joints(config: Any) -> Dict[str, List[str]]:
+    """Name the URDF joint each measured actuator drives, as Gazebo reports it."""
+    pairs = []
+    if config.robot.gripper is not None:
+        pairs.append((config.robot.gripper.lift, 'lift_joint'))
+    if config.robot.grail_lift is not None:
+        pairs.append((config.robot.grail_lift.actuator, 'grail_lift_joint'))
+    return {'joints.actuators': [actuator for actuator, _ in pairs],
+            'joints.names': [joint for _, joint in pairs]}
 
 
 def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> list:
@@ -431,8 +442,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
         arguments=[
-            f'{topic_prefix}/actuators/{name}@std_msgs/msg/Float64]gz.msgs.Double'
-            for name in config.robot.actuators
+            *(f'{topic_prefix}/actuators/{name}@std_msgs/msg/Float64]gz.msgs.Double'
+              for name in config.robot.actuators),
+            f'{topic_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
         ],
     )
     # The LiDAR is wired to the Pi, not behind the HAL: this bridge stands in
@@ -535,7 +547,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         executable='actuators',
         name='sim_actuators',
         output='screen',
-        parameters=[config.actuator_parameters(), config.load_parameters(), use_sim_time],
+        parameters=[
+            config.actuator_parameters(), config.load_parameters(),
+            _measured_joints(config), use_sim_time,
+        ],
     )
     match = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,

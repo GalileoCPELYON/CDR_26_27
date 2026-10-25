@@ -3399,3 +3399,68 @@ d'interférences internes.
   vaut la course totale plus le chariot, la même limite.
 - *Un bras à un pivot* : le Graal s'incline d'environ 60°.
 
+## ADR-061 — Le temps des déplacements se mesure : banc de référence, approche plus franche, actionneurs simulés mesurés
+
+> **Adoptée (octobre 2026).** Précise ADR-052 (réglage de la loi) et ADR-057
+> (`galileo_hal_sim`). Ne touche pas ADR-004 : le mouvement reste en trois
+> temps.
+
+**Contexte.** Les déplacements semblaient perdre leur temps en arrêts entre
+commandes. L'audit de la chaîne (navigation → `GoToPose` → carte moteurs)
+confirme qu'elle est faite de mouvements indépendants : la navigation attend
+chaque waypoint (`_follow`), le HAL refuse un but pendant un mouvement, et
+`motion.c` freine jusqu'à zéro sur chaque cible puis pivote sur place. Un
+banc dans Gazebo (six trajets entre lieux du tour, temps simulé, vitesse de
+`odom`) chiffre le reste : sur 47,7 s, 24,9 s de rotation sur place, 21,8 s
+de translation, mais seulement 0,9 s d'arrêt complet (cinq fois 0,13 s) :
+les temps morts entre commandes ne sont pas le problème.
+
+**Décision.**
+- **`k_lin` passe de 1,5 à 3.** La vitesse vaut `min(k · reste,
+  √(2 · a · reste))` ; à 1,5, le terme proportionnel prenait la main dès
+  0,71 m de la cible, d'où une approche exponentielle. Balayé avec le vrai
+  `motion.c` au pas de 20 ms (modèle cinématique, sans retard des moteurs),
+  l'arrêt reste à 0,4 mm près jusqu'à 3 et passe à 3,5 mm à 4. Mesuré dans
+  Gazebo, deux fois : 47,7 → 42,2 s (−11,4 %), translation 21,8 → 16,5 s,
+  erreurs d'arrivée vraies inchangées. `k_ang` (rotations) reste à 3 : à 4,
+  le modèle gagne environ 10 s mais l'erreur de cap passe de 0,0004 à
+  0,0044 rad, au-delà du test de 0,002 rad ; c'est une décision de précision
+  à prendre à part.
+- **Les actionneurs simulés mesurés lisent Gazebo.** Le passage à 3 a fait
+  échouer `test_grail` : les dents montaient dans Gazebo avec quelques
+  centimètres de retard sur la rampe de `galileo_hal_sim`, qui les disait
+  arrivées, et la palette redescendait avant d'avoir dépassé les cliquets.
+  Aucune consigne n'était perdue (les 215 consignes publiées arrivaient toutes
+  à Gazebo). Désormais, le système `JointStatePublisher` publie `lift_joint`
+  et `grail_lift_joint` sur `sim/joint_states`, et `SimulatedMechanisms`
+  mesure un actionneur par sa liaison (`joints.actuators`, `joints.names`,
+  fournis par le lancement) dès que Gazebo l'a prise en main, c'est-à-dire
+  vue une fois à la tolérance près de la position de la carte simulée : au
+  démarrage, tant que le pont n'a pas transmis de première consigne,
+  l'ascenseur avant repose où le robot s'est posé (−6 mm) et c'est encore le
+  modèle qui répond. Ensuite, `REACHED` veut dire arrivé dans Gazebo, comme
+  la recopie d'un servo sur le robot. L'ascenseur avant reçoit le gain de
+  celui du Graal (`p_gain` 25). La montée du Graal dure environ 1,3 s de plus
+  qu'annoncé avant. Une fois sur trois matchs avec le Graal, la mesure a
+  révélé des dents bloquées à 40 mm (« not reached in time ») : la palette
+  entrée de travers dans une baie à 2 mm de jeu, la bouche évasée n'étant
+  pas modélisée (ADR-060) ; l'arbre rentre alors à `start`.
+
+**Banc de référence** (`route_bench`, à reprendre sur le robot réel) : même
+parcours, au moins deux passages, temps total, temps à l'arrêt, en rotation
+et en translation, nombre d'arrêts, erreur vraie à chaque lieu, vitesse de
+pointe. Une optimisation n'est retenue que si elle gagne au moins 10 %, sans
+plus de 2 mm d'erreur moyenne en plus par lieu, sans dépasser les limites du
+profil et sans casser la suite d'acceptation.
+
+**Ensuite, par ordre de coût.** `k_ang` et la queue des rotations (précision
+à décider) ; un cap final facultatif là où l'arbre n'en a pas besoin
+(contrat de `NavigateTo`) ; passer les coins de contournement sans s'arrêter,
+ce qui demande d'envoyer la route entière à la carte, une vitesse non nulle
+aux transitions, un suivi de trajectoire et un nouveau calcul de l'emprise
+balayée en virage, et rouvre ADR-004.
+
+**Limites.** Tout est mesuré dans Gazebo, dont les moteurs n'ont ni le retard
+des MKS SERVO42D ni le patinage : la précision d'arrêt avec `k_lin` = 3 est
+à vérifier sur la mécanique. Les gardes de temps de l'arbre `walls`
+(ADR-060) ont été mesurées avant ces deux changements.
