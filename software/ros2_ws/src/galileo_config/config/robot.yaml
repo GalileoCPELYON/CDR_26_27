@@ -29,7 +29,7 @@ robot:
   # motors_stall) ; l'éditeur de stratégie en chronomètre les trajets.
   # Valeurs provisoires, à mesurer sur la mécanique.
   motion:
-    v_max: 0.4
+    v_max: 0.7
     w_max: 2.0
     v_min: 0.03
     w_min: 0.06
@@ -160,10 +160,11 @@ robot:
     # Caps on the base while a row sucks, or still vents (ADR-047): each stone
     # hangs on its two cups, which a hard start, stop or turn shears off; the
     # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
-    # HYPOTHESIS: half the simulated drive profile, to be measured on the real
-    # gripper by braking harder until a stack of three slips.
+    # HYPOTHESIS: 0.4 m/s and half the simulated drive profile otherwise (the
+    # pace the plan needs, ADR-059), to be measured on the real gripper by
+    # braking harder until a stack of three slips.
     carrying:
-      linear_speed: 0.2
+      linear_speed: 0.4
       angular_speed: 1.0
       linear_acceleration: 0.4
       angular_acceleration: 2.0

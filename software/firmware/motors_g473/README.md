@@ -270,7 +270,7 @@ Ce que le firmware ajoute au catalogue :
 ## Limites connues — à vérifier sur la carte réelle
 
 - **Réglages provisoires** : les profils de mouvement et d'accostage de `robot.yaml` (v_max
-  0,4 m/s, 0,8 m/s², tolérances 15 mm / 0,02 rad, fenêtre de blocage 0,6 s) ; les gains du PI et
+  0,7 m/s, 0,8 m/s², tolérances 15 mm / 0,02 rad, fenêtre de blocage 0,6 s) ; les gains du PI et
   le modèle de bruit de l'EKF sont des estimations. Tout est à mesurer sur le robot.
 - **Échelle du gyro** : les codeuses n'observent que la différence entre l'erreur d'échelle du
   gyro et l'erreur d'entraxe des codeuses. Le gyro est donc appris à la précision de l'entraxe

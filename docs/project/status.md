@@ -245,7 +245,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Charge portée** (ADR-047) : dès qu'une pompe aspire, ou relâche encore,
   le HAL publie sur `robot/load` une empreinte élargie à la pile (avant à
   0,245 m, demi-largeur 0,16 m, rayon de pivotement 0,293 m au lieu de
-  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
+  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,4 m/s, 1 rad/s,
   0,4 m/s², 2 rad/s², hypothèses), appliqués par son admission et par la
   carte moteurs simulée ; `robot/footprint` les montre dans RViz. La
   navigation garde le rayon et la bande de l'empreinte publiée, la
