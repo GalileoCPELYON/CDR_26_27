@@ -3,7 +3,7 @@
   Le Graal de l'équipe sur sa palette (ADR-060), debout dans la salle du trône
   à la pose de préparation de field.yaml : un plateau carré sur deux pieds qui
   courent le long de x sur ses bords, le canal des dents entre eux, et le
-  Graal lui-même, un cylindre, au-dessus. Le launch l'instancie quand on le
+  Graal lui-même, un calice doré, au-dessus. Le launch l'instancie quand on le
   demande ; toutes les cotes viennent de robot.yaml (robot.grail).
   Dynamique : l'ascenseur le soulève par contact, rien ne le soude au robot.
 -->
@@ -62,15 +62,41 @@
       <xacro:part name="right_foot" x="0" y="${-side/2.0+foot_width/2.0}" z="${feet/2.0}"
                   sx="${side}" sy="${foot_width}" sz="${feet}"/>
       <xacro:part name="deck" x="0" y="0" z="${feet+deck/2.0}" sx="${side}" sy="${side}" sz="${deck}"/>
+      <!-- Le Graal lui-même, un calice : pied, tige, nœud et coupe. Le contact
+           ne garde que son cylindre enveloppe, que rien ne touche en jeu. -->
       <collision name="cup">
         <pose>0 0 ${feet+deck+cup_height/2.0} 0 0 0</pose>
         <geometry><cylinder><radius>${cup_radius}</radius><length>${cup_height}</length></cylinder></geometry>
       </collision>
-      <visual name="cup">
-        <pose>0 0 ${feet+deck+cup_height/2.0} 0 0 0</pose>
-        <geometry><cylinder><radius>${cup_radius}</radius><length>${cup_height}</length></cylinder></geometry>
-        <material><ambient>0.85 0.7 0.2 1</ambient><diffuse>0.85 0.7 0.2 1</diffuse></material>
-      </visual>
+      <xacro:property name="base_z" value="${feet+deck}"/>
+      <xacro:property name="foot_height" value="0.008"/>
+      <xacro:property name="bowl_height" value="${cup_height*0.4}"/>
+      <xacro:property name="stem_height" value="${cup_height-foot_height-bowl_height-cup_radius*0.5}"/>
+      <xacro:macro name="gold" params="name z *geometry">
+        <visual name="${name}">
+          <pose>0 0 ${z} 0 0 0</pose>
+          <geometry><xacro:insert_block name="geometry"/></geometry>
+          <material>
+            <ambient>0.85 0.65 0.15 1</ambient><diffuse>0.95 0.75 0.2 1</diffuse>
+            <specular>1 0.9 0.5 1</specular><emissive>0.15 0.1 0 1</emissive>
+          </material>
+        </visual>
+      </xacro:macro>
+      <xacro:gold name="cup_foot" z="${base_z+foot_height/2.0}">
+        <cylinder><radius>${cup_radius*0.9}</radius><length>${foot_height}</length></cylinder>
+      </xacro:gold>
+      <xacro:gold name="cup_stem" z="${base_z+foot_height+stem_height/2.0}">
+        <cylinder><radius>${cup_radius*0.2}</radius><length>${stem_height}</length></cylinder>
+      </xacro:gold>
+      <xacro:gold name="cup_knot" z="${base_z+foot_height+stem_height/2.0}">
+        <sphere><radius>${cup_radius*0.35}</radius></sphere>
+      </xacro:gold>
+      <xacro:gold name="cup_belly" z="${base_z+foot_height+stem_height+cup_radius*0.5}">
+        <sphere><radius>${cup_radius*0.75}</radius></sphere>
+      </xacro:gold>
+      <xacro:gold name="cup_bowl" z="${base_z+cup_height-bowl_height/2.0}">
+        <cylinder><radius>${cup_radius}</radius><length>${bowl_height}</length></cylinder>
+      </xacro:gold>
     </link>
   </model>
 </sdf>

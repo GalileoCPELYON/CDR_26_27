@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulation-only operator hands: reset the robot near its corner and the stones."""
+"""Simulation-only operator hands: reset the robot near its corner, stand the Graal."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ import threading
 from typing import Any, Dict
 
 from galileo_config.geometry import is_finite_pose, Pose
-from galileo_interfaces.msg import HalStatus, LoadState
+from galileo_interfaces.msg import HalStatus, LoadState, MatchState
 from galileo_interfaces.srv import SimPlaceRobot
 from galileo_sim_operator.placement import (
-    hand_placement, parse_stones, set_pose_vector_request,
+    create_request, hand_placement, parse_stones, set_pose_vector_request,
 )
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
@@ -51,6 +51,9 @@ class SimOperator(Node):
         # One 'name x y z roll pitch yaw' line per stone the world stood,
         # empty when the table has none.
         self.declare_parameter('stones', '', read_only)
+        # The team's Graal on its pallet, an SDF model the operator stands in
+        # the throne room once the match is armed; empty when it stays out.
+        self.declare_parameter('grail', '', read_only)
         for name in ('envelope.position_bound', 'envelope.heading_bound'):
             self.declare_parameter(name, 0.0, read_only)
         for side in SIDES.values():
@@ -77,6 +80,7 @@ class SimOperator(Node):
             self._nominal[constant] = pose
         self._stones = parse_stones(str(self.get_parameter('stones').value))
         self._draw = random.Random(str(self.get_parameter('seed').value) or None)
+        self._grail = str(self.get_parameter('grail').value)
         self._lock = threading.Lock()
         self._status: Any = None
         self._load: Any = None
@@ -85,6 +89,8 @@ class SimOperator(Node):
         self.create_subscription(HalStatus, 'hal/status', self._on_status, state_qos)
         self.create_subscription(LoadState, 'robot/load', self._on_load, state_qos)
         self.create_service(SimPlaceRobot, 'sim/place_robot', self._on_place)
+        if self._grail:
+            self.create_subscription(MatchState, 'match/state', self._on_match, state_qos)
 
     def _on_status(self, message: HalStatus) -> None:
         with self._lock:
@@ -93,6 +99,18 @@ class SimOperator(Node):
     def _on_load(self, message: LoadState) -> None:
         with self._lock:
             self._load = message
+
+    def _on_match(self, message: MatchState) -> None:
+        # Once: the pawls system keeps the Graal it found, and the operator
+        # takes it off the robot by hand between two matches.
+        if message.state != MatchState.ARMED or not self._grail:
+            return
+        sdf, self._grail = self._grail, ''
+        problem = _gz_service('create', 'gz.msgs.EntityFactory', create_request(sdf), self._world)
+        if problem:
+            self.get_logger().error(f'The Graal could not be stood: {problem}')
+        else:
+            self.get_logger().info('Match armed: the Graal stands in the throne room')
 
     def _on_place(self, request: Any, response: Any) -> Any:
         response.success = False
@@ -116,25 +134,12 @@ class SimOperator(Node):
             self._nominal[int(request.side)],
             self._position_bound, self._heading_bound, self._draw,
         )
-        try:
-            completed = subprocess.run(
-                [
-                    'gz', 'service', '-s', f'/world/{self._world}/set_pose_vector',
-                    '--reqtype', 'gz.msgs.Pose_V', '--reptype', 'gz.msgs.Boolean',
-                    '--timeout', str(int(TELEPORT_TIMEOUT * 1000)),
-                    '--req', set_pose_vector_request(self._model, pose, self._stones),
-                ],
-                capture_output=True, text=True, timeout=TELEPORT_TIMEOUT + 1.0,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError) as error:
-            response.detail = f'Gazebo teleport failed: {error}'
-            return response
-        if completed.returncode != 0 or 'true' not in completed.stdout:
-            response.detail = (
-                f'Gazebo refused the teleport: {completed.stdout.strip()} '
-                f'{completed.stderr.strip()}'
-            ).strip()
+        problem = _gz_service(
+            'set_pose_vector', 'gz.msgs.Pose_V',
+            set_pose_vector_request(self._model, pose, self._stones), self._world,
+        )
+        if problem:
+            response.detail = f'Gazebo refused the teleport: {problem}'
             return response
         response.success = True
         response.detail = f'robot placed near the {SIDES[int(request.side)]} corner' + (
@@ -146,6 +151,26 @@ class SimOperator(Node):
             f'Robot placed at x={pose.x:.3f} y={pose.y:.3f} theta={pose.theta:.3f}'
         )
         return response
+
+
+def _gz_service(service: str, request_type: str, request: str, world: str) -> str:
+    """Call a Gazebo world service; return why it failed, or nothing."""
+    try:
+        completed = subprocess.run(
+            [
+                'gz', 'service', '-s', f'/world/{world}/{service}',
+                '--reqtype', request_type, '--reptype', 'gz.msgs.Boolean',
+                '--timeout', str(int(TELEPORT_TIMEOUT * 1000)),
+                '--req', request,
+            ],
+            capture_output=True, text=True, timeout=TELEPORT_TIMEOUT + 1.0,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        return str(error)
+    if completed.returncode != 0 or 'true' not in completed.stdout:
+        return f'{completed.stdout.strip()} {completed.stderr.strip()}'.strip() or 'no answer'
+    return ''
 
 
 def main() -> None:

@@ -131,14 +131,25 @@ def _remove_temporary_world(
     return []
 
 
-def _add_grail(world: Any, config: Any, side: str, simulation_share: str) -> None:
-    """Stand the team's Graal on its pallet where the operator puts it (ADR-060)."""
+def _grail_model(config: Any, side: str, simulation_share: str) -> Any:
+    """Return the team's Graal on its pallet where the operator stands it (ADR-060)."""
     model = xacro.process_file(
         os.path.join(simulation_share, 'worlds', 'grail.sdf'),
         mappings=config.grail_xacro_mappings(side),
     ).getElementsByTagName('model')[0]
+    # Sent as a service request when spawned later: comments, French
+    # included, would only weigh on it.
+    for element in [model, *model.getElementsByTagName('*')]:
+        for child in list(element.childNodes):
+            if child.nodeType == child.COMMENT_NODE:
+                element.removeChild(child)
+    return model
+
+
+def _add_grail(world: Any, config: Any, side: str, simulation_share: str) -> None:
+    """Stand the Graal in the world from the start."""
     (table,) = world.getElementsByTagName('world')
-    table.appendChild(world.importNode(model, True))
+    table.appendChild(world.importNode(_grail_model(config, side, simulation_share), True))
 
 
 def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> str:
@@ -239,8 +250,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     simulation_env = {'GZ_PARTITION': partition} if namespace else {}
     ros_remappings = [('/clock', 'clock'), ('/tf', 'tf'), ('/tf_static', 'tf_static')]
     start_side = LaunchConfiguration('start_side').perform(context).lower()
-    placement = LaunchConfiguration('placement').perform(context).lower()
     hmi_value = LaunchConfiguration('hmi').perform(context).lower()
+    placement = LaunchConfiguration('placement').perform(context).lower()
+    # The screen's start sequence declares the robot at its corner: with the
+    # screen, the robot appears there unless asked otherwise.
+    if placement == 'auto':
+        placement = 'corner' if hmi_value == 'true' else 'start'
     lidar_value = LaunchConfiguration('lidar').perform(context).lower()
     if lidar_value not in ('computed', 'rendered'):
         raise RuntimeError("lidar must be exactly 'computed' or 'rendered'")
@@ -261,8 +276,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if stones_value not in ('true', 'false'):
         raise RuntimeError("stones must be exactly 'true' or 'false'")
     grail_value = LaunchConfiguration('grail').perform(context).lower()
-    if grail_value not in ('true', 'false'):
-        raise RuntimeError("grail must be exactly 'true' or 'false'")
+    # The operator stands the Graal after the start sequence (ADR-060): with
+    # the screen, it appears once the match is armed.
+    if grail_value == 'auto':
+        grail_value = 'match' if hmi_value == 'true' else 'false'
+    if grail_value not in ('true', 'false', 'match'):
+        raise RuntimeError("grail must be exactly 'auto', 'true', 'false' or 'match'")
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
@@ -302,6 +321,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         stone_placements = _add_initial_stones(world_document, config, simulation_share)
     if grail_value == 'true':
         _add_grail(world_document, config, start_side, simulation_share)
+    grail_sdf = ''
+    if grail_value == 'match':
+        grail_sdf = (
+            '<sdf version="1.10">'
+            f'{_grail_model(config, start_side, simulation_share).toxml()}</sdf>'
+        )
     # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
     # serves the contract over its bus (ADR-054, ADR-057). Unique to this
     # launch: a simulator still shutting down keeps its name.
@@ -574,7 +599,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         name='game',
         output='screen',
         parameters=[
-            config.game_parameters(), {'grail_placed': grail_value == 'true'}, use_sim_time,
+            config.game_parameters(), {'grail_placed': grail_value != 'false'}, use_sim_time,
         ],
     )
     perception = Node(
@@ -753,6 +778,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'model': model_name,
             'seed': seed,
             'stones': stone_placements,
+            'grail': grail_sdf,
             'envelope.position_bound': position_bound,
             'envelope.heading_bound': heading_bound,
             **{f'{side}.placement.{axis}': getattr(
@@ -848,9 +874,10 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 'placement',
-                default_value='start',
+                default_value='auto',
                 description='spawn at the start pose, or at a random hand placement '
-                'near the table corner, before the start sequence',
+                'near the table corner, before the start sequence; auto: corner '
+                'with the operator screen, start otherwise',
             ),
             DeclareLaunchArgument(
                 'hmi',
@@ -883,9 +910,10 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 'grail',
-                default_value='false',
+                default_value='auto',
                 description="stand the team's Graal on its pallet in the throne room, "
-                'where field.yaml puts it before the match (ADR-060)',
+                'where field.yaml puts it (ADR-060): true from the start, match once '
+                'the match is armed, auto: match with the operator screen, false otherwise',
             ),
             DeclareLaunchArgument(
                 'stones',

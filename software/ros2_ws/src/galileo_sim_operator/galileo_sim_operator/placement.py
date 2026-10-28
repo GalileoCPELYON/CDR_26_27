@@ -104,3 +104,9 @@ def set_pose_vector_request(
         for stone in stones
     ]
     return ' '.join(f'pose: {{{entry}}}' for entry in entries)
+
+
+def create_request(sdf: str) -> str:
+    """Return the gz.msgs.EntityFactory text request that adds ``sdf`` to the world."""
+    escaped = sdf.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
+    return f'sdf: "{escaped}" allow_renaming: false'
