@@ -22,7 +22,10 @@ points:
   quarry_north_outer: {x: 0.750, y: 1.690, theta: 1.5708, at: quarry_north_outer}
   quarry_center_north: {x: 1.245, y: 1.500, theta: 0.0000, at: quarry_center_north}
   wall_north: {x: 0.320, y: 1.420, theta: 1.5708, at: wall_north}
-  courtyard_recalibration: {x: 0.400, y: 1.400, theta: 3.1416, wall: west, at: courtyard}
+  # Clear of the north walls once built, by the empty turning circle
+  # (0.195 m): 0.25 m off wall_north, 0.218 m off wall_north_diagonal. At
+  # y = 1.4 the north wall the tour had just built refused it (0.100 m).
+  courtyard_recalibration: {x: 0.400, y: 1.250, theta: 3.1416, wall: west, at: courtyard}
   # Facing north in the throne room, clear of the Graal by the turning circle;
   # backing 0.185 m from here (0.255 m to the Graal, less the 0.07 m from the
   # centre to the middle of the bay) puts its pallet in the bay (ADR-060).

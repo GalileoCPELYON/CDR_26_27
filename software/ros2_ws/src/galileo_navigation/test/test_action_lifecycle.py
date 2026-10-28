@@ -365,6 +365,9 @@ def _admission_node(state: LocalizationState) -> Any:
         _contact_reach=0.1, _back_contact_reach=0.0, _footprint=CHASSIS,
     )
     node._claim = lambda: Navigation._claim(node)
+    node.refusals = []
+    node.get_logger = lambda: SimpleNamespace(warning=node.refusals.append)
+    node._refuse = lambda reason: Navigation._refuse(node, reason)
     return node
 
 
@@ -400,7 +403,9 @@ def test_a_translation_never_brings_the_robot_closer_to_the_stones() -> None:
     state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.9, 0.0
     goal = NavigateTranslate.Goal()
     goal.distance = 0.33
-    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    node = _admission_node(state)
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
+    assert node.refusals and 'closer to a stone' in node.refusals[0]
     goal.distance = 0.3
     assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
     # Already too close, as after a wrong estimate: backing away stays allowed.
@@ -425,6 +430,22 @@ def test_an_approach_into_contact_is_short_and_forward() -> None:
         goal.distance = distance
         assert Navigation._admit_translation(
             _admission_node(state), goal) == GoalResponse.REJECT, distance
+
+
+def test_a_take_along_a_border_is_admitted_past_the_turning_clearance() -> None:
+    # An approach 75 mm from a stack by the south border, overshot by 11 mm:
+    # driving on would end where the robot cannot turn, but it fits, and it
+    # backs off from the stack before it turns.
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 0.755, 0.299, -math.pi / 2.0
+    goal = NavigateTranslate.Goal()
+    goal.distance, goal.contact = 0.11, True
+    node = _admission_node(state)
+    node._footprint_radius, node._contact_reach = 0.195, 0.15
+    assert Navigation._admit_translation(node, goal) == GoalResponse.ACCEPT
+    goal.contact = False
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
+    assert 'too close to a border' in node.refusals[0]
 
 
 def test_backing_into_contact_needs_a_bay_and_stays_within_its_reach() -> None:

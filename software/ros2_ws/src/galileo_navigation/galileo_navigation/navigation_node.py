@@ -332,32 +332,54 @@ class Navigation(Node):
                 or not math.isfinite(request.timeout) or request.timeout < 0.0):
             return GoalResponse.REJECT
         # The heading is kept: the arrival is known now. It must still leave
-        # room to turn, or the next route could not even start.
+        # room to turn, or the next route could not even start. Not into
+        # contact: it stops on what it meets and backs straight off before
+        # turning; its end needs only to lie on the table, else the 15 mm
+        # an approach may overshoot by would refuse a take along a border.
         heading = state.pose.theta
         arrival = Pose(
             state.pose.x + request.distance * math.cos(heading),
             state.pose.y + request.distance * math.sin(heading),
             heading,
         )
-        if not is_pose_within_field(
-            arrival, self._field_length, self._field_width, self._footprint_radius,
-        ):
-            return GoalResponse.REJECT
+        if request.contact:
+            fits = self._footprint is not None and self._footprint.turn_fits(
+                arrival, 0.0, self._field_length, self._field_width)
+        else:
+            fits = is_pose_within_field(
+                arrival, self._field_length, self._field_width, self._footprint_radius,
+            )
+        if not fits:
+            return self._refuse(
+                f'translation of {request.distance:.3f} m from ({state.pose.x:.3f}, '
+                f'{state.pose.y:.3f}) would end at ({arrival.x:.3f}, {arrival.y:.3f}), '
+                'too close to a border'
+            )
         if request.contact:
             # Into what lies straight ahead, a stack for the gripper, or
             # straight behind, the Graal's pallet into the bay (ADR-060):
             # short, it may end closer to the elements than passing needs.
             if not (0.0 < request.distance <= self._contact_reach
                     or -self._back_contact_reach <= request.distance < 0.0):
-                return GoalResponse.REJECT
+                return self._refuse(
+                    f'contact translation of {request.distance:.3f} m beyond its reach'
+                )
         # Nor may it bring the robot closer to the initial stones than turning
         # needs, unless it already stood closer and moves away.
         elif not leg_keeps_clear(
             self._obstacles or [], (state.pose.x, state.pose.y), (arrival.x, arrival.y),
             self._passing,
         ):
-            return GoalResponse.REJECT
+            return self._refuse(
+                f'translation of {request.distance:.3f} m would pass closer to a '
+                'stone than turning needs'
+            )
         return self._claim()
+
+    def _refuse(self, reason: str) -> GoalResponse:
+        # A refused goal reaches the caller with no word of why.
+        self.get_logger().warning(f'Goal refused: {reason}')
+        return GoalResponse.REJECT
 
     def _admit_rotation(self, request: NavigateRotate.Goal) -> GoalResponse:
         if (self._snapshot() is None or not math.isfinite(request.angle)

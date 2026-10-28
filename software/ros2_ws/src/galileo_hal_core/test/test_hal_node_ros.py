@@ -391,9 +391,9 @@ def test_a_motion_runs_under_the_caps_of_what_is_carried(harness: Harness) -> No
 def test_carrying_needs_room_for_the_load_and_forbids_docking(harness: Harness) -> None:
     harness.ready()
     harness.carrying(True)
-    # Facing west from x = 0.5: arriving at 0.3 leaves room for the chassis
-    # alone to turn, not for the load.
-    assert not _translate(harness, 0.2).accepted
+    # Facing west from x = 0.5: arriving at 0.2 leaves room for the chassis
+    # alone (0.1 m ahead of the axis), not for the stack it carries (0.25 m).
+    assert not _translate(harness, 0.3).accepted
     goal = Recalibrate.Goal()
     goal.wall = Recalibrate.Goal.WALL_WEST
     assert not harness.result(harness.recalibrate.send_goal_async(goal)).accepted

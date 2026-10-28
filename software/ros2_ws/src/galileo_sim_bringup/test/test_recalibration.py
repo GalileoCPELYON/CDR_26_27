@@ -38,13 +38,13 @@ from simulation_probe import believed_pose, SimulationProbe, true_pose  # noqa: 
 
 
 # The walls theme's courtyard_recalibration place, facing the west wall.
-APPROACH = (0.40, 1.40, 3.141592653589793)
+APPROACH = (0.40, 1.25, 3.141592653589793)
 # A post standing in for a PAMI 2 cm off the west wall: the robot stops about
 # 10 cm early, which the HAL still takes for the wall (its window is 0.18 m)
 # but which lies far outside the published envelope.
 MAST_RADIUS = 0.04
 MAST_HEIGHT = 0.40
-MAST = (0.06, 1.40)
+MAST = (0.06, 1.25)
 # Whatever the restored envelope, a kept false contact would be ~10 cm off.
 RESTORED_ERROR = 0.05
 

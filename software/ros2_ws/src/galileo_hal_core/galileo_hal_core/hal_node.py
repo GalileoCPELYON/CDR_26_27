@@ -386,12 +386,14 @@ class HalNode(Node):
     def _admit_translate(self, request: Translate.Goal) -> GoalResponse:
         motion = self._translate_motion(request)
         estimate, _ = self._estimate_snapshot()
+        # A straight drive turns nothing: the footprint need only fit where
+        # it ends, as a GoToPose's drive (ADR-047); a stack by a border is
+        # taken from closer than the turning circle, then backed off from.
         valid = (
             math.isfinite(motion.distance) and estimate is not None
-            and is_pose_within_field(
-                translation_target(estimate.pose, motion.distance),
+            and self._body().footprint.turn_fits(
+                translation_target(estimate.pose, motion.distance), 0.0,
                 self._config.field_length, self._config.field_width,
-                self._body().footprint.radius,
             )
         )
         return self._admit(
