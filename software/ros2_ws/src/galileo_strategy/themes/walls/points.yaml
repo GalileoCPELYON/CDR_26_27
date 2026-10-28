@@ -21,6 +21,13 @@ points:
   wall_front: {x: 0.670, y: 1.085, theta: 0.0000, at: wall_front}
   quarry_north_outer: {x: 0.750, y: 1.690, theta: 1.5708, at: quarry_north_outer}
   quarry_center_north: {x: 1.245, y: 1.500, theta: 0.0000, at: quarry_center_north}
+  quarry_north_inner: {x: 1.250, y: 1.690, theta: 1.5708, at: quarry_north_inner}
+  # From the moat side, facing south-west: the stack lies in the middle of
+  # the zone (21 mm across it) and, once released and backed off 0.12 m,
+  # the empty turning circle (0.195 m) keeps 26 mm off it; the north wall,
+  # built before it, stays out of the loaded one (0.293 m), as the front
+  # wall would.
+  wall_north_diagonal: {x: 0.817, y: 1.567, theta: -2.3562, at: wall_north_diagonal}
   wall_north: {x: 0.320, y: 1.420, theta: 1.5708, at: wall_north}
   # Clear of the north walls once built, by the empty turning circle
   # (0.195 m): 0.25 m off wall_north, 0.218 m off wall_north_diagonal. At

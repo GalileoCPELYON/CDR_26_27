@@ -3333,6 +3333,20 @@ jusque-là :
   salle (retour partiel). L'éditeur représente ce retour (`Plan.home_by`,
   sa garde de temps et ses drapeaux, `Plan.home_otherwise`) ; il ne le
   modifie pas encore à l'écran.
+- **Amendement (28 octobre 2026) : murs tant que le temps le permet, un
+  seul recalage.** À 0,7 m/s (ADR-059), le recalage du milieu du tour
+  n'est plus fait : les piles suivantes sont prises sans lui dans Gazebo.
+  Quatre murs prennent 106 s, et le dernier des deux diagonales et du mur
+  avant ferme le château : il ne se pose que depuis l'extérieur, et la
+  navigation ne trouve plus de route vers la salle. Le tour enchaîne donc
+  le mur diagonal sud (24,8 s), le mur nord (prise nord 13 s, mur 12,4 s)
+  et le mur diagonal nord depuis les douves (`wall_north_diagonal`,
+  0,817 ; 1,567 ; −135°, 22,6 s plus 5 s pour rentrer dans la cour), le mur
+  avant restant libre. Chaque garde laisse le recalage (32 s) et l'arrêt :
+  59, 47, 59, 46, 61 et 49 s. Le seul recalage reste `RecalibrateAt` sur
+  `courtyard_recalibration`, descendu à y = 1,25 pour rester hors du mur
+  nord construit (10,7 s, puis 15,2 s pour le Graal). Mesuré : deux murs,
+  le recalage et le Graal en 72,6 s ; le troisième mur est sauté.
 - **Lieux du thème revus.** Les murs construits sont des obstacles
   (ADR-042) : `wall_front` passe à y = 1,085, hors du cercle de pivotement
   chargé autour du mur diagonal (0,226 m à y = 1,0), et `wall_south_diagonal`

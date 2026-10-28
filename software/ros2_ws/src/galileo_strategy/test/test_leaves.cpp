@@ -1091,7 +1091,8 @@ PointTable walls_points()
 {
   const std::vector<std::string> names{
     "start", "quarry_south_outer", "wall_south_diagonal", "quarry_south_inner",
-    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north", "grail",
+    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north",
+    "quarry_north_inner", "quarry_center_north", "wall_north_diagonal", "grail",
     "home_loaded", "courtyard_recalibration"};
   std::map<Side, std::vector<std::string>> elements;
   std::vector<std::string> roles;

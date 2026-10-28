@@ -225,11 +225,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   L'arbre `walls` rentre par le Graal les mains vides, sinon à `start`, et
   chargé à `home_loaded`, en partie dans la salle. Chaque étape du tour ne
   commence que si sa durée mesurée dans Gazebo laisse le retour par le
-  Graal (gardes de 33 à 73 s) ; une étape qui déborde est coupée à 17 s.
-  Sans recalage au milieu du tour, aucune pile n'est prise après la
-  première ; un recalage sur le bord ouest précède le Graal s'il reste
-  32 s. `wall_front` et `wall_south_diagonal` ont bougé pour rester hors du
-  cercle de pivotement chargé du mur diagonal et du Graal. La stratégie
+  Graal (gardes de 46 à 61 s) ; une étape qui déborde est coupée à 17 s.
+  Le tour enchaîne, du moins cher au plus cher, le mur diagonal sud, le
+  mur nord et le mur diagonal nord (posé depuis les douves) ; le mur avant
+  reste libre, car il fermerait le château et laisserait le robot dehors.
+  Un seul recalage, sur le bord ouest à y = 1,25, précède le Graal s'il
+  reste 32 s. Dans Gazebo à 0,7 m/s : deux murs (45,8 s), le recalage et le
+  Graal, fin à 72,6 s ; le troisième mur manque de 0,2 s et est sauté. La stratégie
   journalise le détail de chaque échec. L'éditeur relit et réécrit ce
   retour sans le modifier à l'écran. Acceptation `test_walls_grail` : un
   match entier avec le Graal, au moins un mur, le Graal déclaré pris et sur
