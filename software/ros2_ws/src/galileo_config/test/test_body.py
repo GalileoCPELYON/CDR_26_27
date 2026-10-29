@@ -17,7 +17,7 @@
 
 import math
 
-from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
+from galileo_config.body import convex_hull, Footprint, MotionLimits, Pace, rectangle
 from galileo_config.geometry import Pose
 import pytest
 
@@ -69,3 +69,13 @@ def test_a_stack_turned_near_an_edge_fits_only_through_a_small_arc() -> None:
     assert not LOADED.turn_fits(near, math.radians(-80.0), 3.0, 2.0)
     assert not LOADED.turn_fits(Pose(0.24, 0.63, 0.0), 2.0 * math.pi, 3.0, 2.0)
     assert not LOADED.turn_fits(Pose(0.1, 0.63, math.pi), 0.0, 3.0, 2.0)
+
+
+def test_a_pace_caps_only_what_it_names_and_never_raises_a_limit() -> None:
+    profile = MotionLimits(1.0, 3.0, 0.8, 4.0)
+    assert Pace(linear_speed=0.15, linear_acceleration=2.0).limits(profile) == MotionLimits(
+        0.15, 3.0, 0.8, 4.0)
+    with pytest.raises(ValueError):
+        Pace()
+    with pytest.raises(ValueError):
+        Pace(angular_speed=-1.0)

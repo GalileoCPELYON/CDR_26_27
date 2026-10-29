@@ -1,38 +1,9 @@
 <?xml version="1.0"?>
 <!--
-  Walls of Camelot (rules E.1): the gripper takes a whole quarry stack and
-  sets it down on a wall zone as it is, a finished wall per trip, as many
-  as time allows, then one recalibration and the Graal on the roof.
-  Cheapest first: the south diagonal wall from the outer south quarry, the
-  north wall from the outer north quarry, the north diagonal wall from the
-  inner north quarry (retried once if blocked, else from the north centre
-  quarry), set down from the moat side. The front wall stays free: with
-  both diagonals, it closes the castle and can only be set down from
-  outside, which leaves the robot no way home (Gazebo, 0.7 m/s: no route
-  stays clear of the stones). The south wall stays free: it borders the
-  corner of the start sequence. The flag `stack_held` takes a stack only
-  with empty hands; one that could not be set down goes to the next wall.
-  Each step starts only if the time it takes, measured in Gazebo at
-  0.7 m/s, leaves the recalibration (32 s, below) and 1.5 s to stop, rounded
-  up: a take counts the wall that follows it. Steps: outer south take
-  11.4 s, south diagonal wall 13.4 s, outer north take 13 s (11.3 s from
-  the front wall), north wall 12.4 s, inner north take 12.1 s, north
-  diagonal wall 10.5 s, and 5 s more for the way back into the courtyard
-  from the moat. Then, empty-handed and only once, the robot recalibrates
-  on the west edge at the north side of the throne room if 32 s remain
-  (10.7 s, then 15.2 s to set the Graal: the drift of a match once left a
-  rear corner of the robot out of the room when it had backed onto the
-  Graal). A step that overruns is cut when 17 s remain: the plain way home
-  from the far side of the tour (14 s), the lift and the stop. Then the
-  lift rises and the robot comes home (E.3: it ends stopped inside the
-  throne room). Empty-handed, with 19 s left, it sets the Graal on its
-  roof on the way (E.2, ADR-060), ending in the room; otherwise, or if
-  that fails, it goes back to "start". Carrying, the robot cannot turn
-  there: it goes to "home_loaded", partly in the room. The time limit can
-  stop a take or a build with the plate down and the rows still sucking a
-  stack that stands on the table: turning would then drag it and end
-  blocked, so the lift first raises the plate, and the stack with it,
-  carried home.
+  Written by galileo_strategy_editor: the tour plays while more than
+  17 s remain, a step that fails being skipped; then back to
+  "start" (2027 rules, E.3: the robot ends stopped inside the throne room).
+  First, however the tour ended, lift goes to "carry".
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -41,9 +12,10 @@
         <ReactiveSequence>
           <TimeRemainingAbove seconds="17"/>
           <Sequence name="tour">
+            <ForceSuccess><NavigateTo target="place_1"/></ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="59"/>
+                <TimeRemainingAbove seconds="42"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <SubTree ID="TakeStack" place="quarry_south_outer"/>
                 <SetFlag flag="stack_held"/>
@@ -51,7 +23,7 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="47"/>
+                <TimeRemainingAbove seconds="31"/>
                 <FlagIs flag="stack_held"/>
                 <SubTree ID="BuildWall" place="wall_south_diagonal"/>
                 <SetFlag flag="stack_held" value="false"/>
@@ -59,7 +31,7 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="59"/>
+                <TimeRemainingAbove seconds="41"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <SubTree ID="TakeStack" place="quarry_north_outer"/>
                 <SetFlag flag="stack_held"/>
@@ -67,7 +39,7 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="46"/>
+                <TimeRemainingAbove seconds="31"/>
                 <FlagIs flag="stack_held"/>
                 <SubTree ID="BuildWall" place="wall_north"/>
                 <SetFlag flag="stack_held" value="false"/>
@@ -75,7 +47,7 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="61"/>
+                <TimeRemainingAbove seconds="56"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <Fallback>
                   <SubTree ID="TakeStack" place="quarry_north_inner"/>
@@ -91,15 +63,15 @@
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="49"/>
+                <TimeRemainingAbove seconds="43"/>
                 <FlagIs flag="stack_held"/>
-                <SubTree ID="BuildWall" place="wall_north_diagonal"/>
+                <SubTree ID="BuildWallFromMoat" place="wall_north_diagonal"/>
                 <SetFlag flag="stack_held" value="false"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <TimeRemainingAbove seconds="32"/>
+                <TimeRemainingAbove seconds="28"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <SubTree ID="RecalibrateAt" place="courtyard_recalibration"/>
               </Sequence>

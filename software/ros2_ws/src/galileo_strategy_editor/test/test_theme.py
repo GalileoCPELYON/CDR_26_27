@@ -336,14 +336,21 @@ def test_a_leg_through_a_quarry_is_timed_around_it() -> None:
 def test_carrying_drives_slower_and_turns_wider() -> None:
     """ADR-047: a pump on caps the pace and widens the room routes keep."""
     config = load_project_config(*installed_config_paths())
-    motion = MOTION.on(config)
+    profile = config.robot.motion
+    drive = Motion(v_max=profile['v_max'], w_max=profile['w_max'],
+                   linear_accel=profile['linear_accel_max'],
+                   angular_accel=profile['angular_accel_max'])
+    motion = drive.on(config)
     gripper = config.robot.gripper
     assert gripper is not None and motion.carrying is not None
     assert motion.pumps == gripper.vacuums
     assert motion.under({'vacuum_low': 0.0}) is motion
     loaded = motion.under({'vacuum_high': 1.0})
-    assert (loaded.v_max, loaded.w_max, loaded.linear_accel, loaded.angular_accel) == (
-        gripper.carrying.values)
+    # The caps only lower the drive profile, never raise it.
+    assert (loaded.v_max, loaded.w_max, loaded.linear_accel, loaded.angular_accel) == tuple(
+        min(drive, cap) for drive, cap in zip(
+            (drive.v_max, drive.w_max, drive.linear_accel, drive.angular_accel),
+            gripper.carrying.values))
     assert motion.roads is not None and loaded.roads is not None
     assert loaded.roads.turning == pytest.approx(config.loaded_footprint.radius)
     assert motion.roads.turning == pytest.approx(config.robot.footprint_radius)

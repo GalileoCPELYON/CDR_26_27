@@ -22,7 +22,7 @@ import time
 from typing import Any, Callable, List, Optional, Tuple
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
-from galileo_config.body import MotionLimits
+from galileo_config.body import MotionLimits, Pace
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_core.admission import (
@@ -181,7 +181,8 @@ class HalNode(Node):
         )
 
     def _parameter(self, name: str) -> Any:
-        if name == 'safety.required_permits':
+        # Lists that may be left out: no permits, or no paces (ADR-062).
+        if name == 'safety.required_permits' or name.startswith('paces.'):
             return self.get_parameter_or(name).value or ()
         return self.get_parameter(name).value
 
@@ -367,7 +368,7 @@ class HalNode(Node):
         return self._admit(
             motion if valid else None,
             'GoToPose target is invalid or outside field bounds',
-            request.lease_id,
+            request.lease_id, request.pace,
         )
 
     def _admit_rotate(self, request: Rotate.Goal) -> GoalResponse:
@@ -380,7 +381,7 @@ class HalNode(Node):
         return self._admit(
             motion if valid else None,
             'Rotate angle is invalid or the robot needs wall clearance',
-            request.lease_id,
+            request.lease_id, request.pace,
         )
 
     def _admit_translate(self, request: Translate.Goal) -> GoalResponse:
@@ -399,7 +400,7 @@ class HalNode(Node):
         return self._admit(
             motion if valid else None,
             'Translate target is invalid or outside field bounds',
-            request.lease_id,
+            request.lease_id, request.pace,
         )
 
     def _admit_recalibrate(self, request: Recalibrate.Goal) -> GoalResponse:
@@ -438,12 +439,15 @@ class HalNode(Node):
 
     def _admit(
         self, motion: Optional[Motion], invalid_reason: str, lease_id: str = '',
+        pace: str = '',
     ) -> GoalResponse:
         """Reserve the HAL for ``motion``, or reject it with its reason logged."""
         estimate, age = self._estimate_snapshot()
         reason = invalid_reason if motion is None else ''
         if motion is not None and estimate is not None:
             reason = self._backend.admission_error(motion, estimate) or ''
+        if not reason and pace and pace not in self._config.paces:
+            reason = f'Motion rejected: robot.yaml names no pace {pace!r}'
         if reason:
             self.get_logger().warning(reason)
             return GoalResponse.REJECT
@@ -521,6 +525,7 @@ class HalNode(Node):
         return await self._execute(
             goal_handle, 'GoToPose', GoToPose.Result(),
             self._goto_motion(goal_handle.request), self._config.goto_timeout, feedback,
+            goal_handle.request.pace,
         )
 
     async def _execute_rotate(self, goal_handle: Any) -> Rotate.Result:
@@ -532,6 +537,7 @@ class HalNode(Node):
         return await self._execute(
             goal_handle, 'Rotate', Rotate.Result(),
             self._rotate_motion(goal_handle.request), self._config.rotate_timeout, feedback,
+            goal_handle.request.pace,
         )
 
     async def _execute_translate(self, goal_handle: Any) -> Translate.Result:
@@ -543,7 +549,7 @@ class HalNode(Node):
         return await self._execute(
             goal_handle, 'Translate', Translate.Result(),
             self._translate_motion(goal_handle.request), self._config.translate_timeout,
-            feedback,
+            feedback, goal_handle.request.pace,
         )
 
     async def _execute_recalibrate(self, goal_handle: Any) -> Recalibrate.Result:
@@ -568,6 +574,7 @@ class HalNode(Node):
         motion: Motion,
         timeout: float,
         feedback: Feedback,
+        pace: str = '',
     ) -> Any:
         """Run one motion action with the shared safety and cleanup boundary."""
         # Every motion action shares this body so a change to the fault,
@@ -576,7 +583,9 @@ class HalNode(Node):
         try:
             with self._state_lock:
                 self._motion.start(timeout, time.monotonic())
-            outcome = await self._supervise(goal_handle, motion, feedback)
+            outcome = await self._supervise(
+                goal_handle, motion, feedback, self._config.paces.get(pace),
+            )
             if outcome.revision is not None and not await self._await_published_correction(
                 outcome.revision,
             ):
@@ -603,7 +612,9 @@ class HalNode(Node):
         finally:
             self._finish_motion()
 
-    async def _supervise(self, goal_handle: Any, motion: Motion, feedback: Feedback) -> Outcome:
+    async def _supervise(
+        self, goal_handle: Any, motion: Motion, feedback: Feedback, pace: Optional[Pace],
+    ) -> Outcome:
         """Begin the motion once the load is settled, then step it while the contract holds."""
         run: Optional[MotionRun] = None
         last_feedback = -math.inf
@@ -668,7 +679,8 @@ class HalNode(Node):
                     # A pump still switching: the drive has not been told anything yet.
                     await self._sleep(self._config.control_period)
                     continue
-                run = self._backend.begin(motion, limits)
+                # The pace asked for and the load's caps: the stricter wins (ADR-062).
+                run = self._backend.begin(motion, pace.limits(limits) if pace else limits)
             step = run.step()
             if isinstance(step, Outcome):
                 self._stop()

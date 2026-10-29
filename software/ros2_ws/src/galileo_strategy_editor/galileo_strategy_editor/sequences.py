@@ -22,7 +22,7 @@ import html
 import math
 import re
 import textwrap
-from typing import Dict, List, Mapping, Optional, Set
+from typing import Collection, Dict, List, Mapping, Optional, Set
 import xml.etree.ElementTree as ElementTree
 
 from galileo_config.configuration import ActuatorConfig
@@ -81,6 +81,9 @@ STONE_ROLES = {Kind.TAKE: frozenset({'quarry', 'grail'}),
 
 
 MOTIONS = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.RECALIBRATE, Kind.CONTACT})
+# Motions that take a pace of robot.yaml (ADR-062); a recalibration docks at
+# the board's own docking profile.
+PACED = frozenset({Kind.GO, Kind.TRANSLATE, Kind.ROTATE, Kind.CONTACT})
 
 
 @dataclass(frozen=True)
@@ -98,6 +101,8 @@ class Action:
     # FLAG: the flag of the match memory, raised or lowered.
     flag: str = ''
     raised: bool = True
+    # PACED: a pace of robot.yaml, empty for the full profile (ADR-062).
+    pace: str = ''
     # Done at the same time as the action before it (a BT Parallel).
     with_previous: bool = False
 
@@ -152,8 +157,11 @@ def _action(node: ElementTree.Element) -> Optional[Action]:
     if len(node):
         return None
     get = node.get
+    pace = str(get('pace', ''))
     try:
-        if kind in (Kind.GO, Kind.RECALIBRATE):
+        if kind is Kind.GO:
+            return Action(kind, target=str(get('target', '')), pace=pace)
+        if kind is Kind.RECALIBRATE:
             return Action(kind, target=str(get('target', '')))
         if kind in STONE_ROLES:
             return Action(kind, target=str(get('place', '')), value=int(get('count', '1')))
@@ -163,9 +171,9 @@ def _action(node: ElementTree.Element) -> Optional[Action]:
             # A contact approach is only read with its Fallback, as CONTACT.
             if get('contact', 'false') != 'false':
                 return None
-            return Action(kind, value=float(str(get('distance'))))
+            return Action(kind, value=float(str(get('distance'))), pace=pace)
         if kind is Kind.ROTATE:
-            return Action(kind, value=float(str(get('angle'))))
+            return Action(kind, value=float(str(get('angle'))), pace=pace)
         if kind is Kind.FLAG:
             value = get('value', 'true')
             if value not in ('true', 'false'):
@@ -186,7 +194,8 @@ def _contact(node: ElementTree.Element) -> Optional[Action]:
             or blocked.get('reason') != 'blocked'):
         return None
     try:
-        return Action(Kind.CONTACT, value=float(str(drive.get('distance'))))
+        return Action(Kind.CONTACT, value=float(str(drive.get('distance'))),
+                      pace=str(drive.get('pace', '')))
     except ValueError:
         return None
 
@@ -269,6 +278,10 @@ def parse_sequences(text: str, file: str = '') -> List[Sequence]:
 
 # -- writing -------------------------------------------------------------------
 
+def _paced(action: Action) -> str:
+    return f' pace="{html.escape(action.pace)}"' if action.pace else ''
+
+
 def _leaf(action: Action) -> str:
     kind = action.kind
     if kind is Kind.RECALIBRATE and action.target == NEAREST_WALL:
@@ -290,7 +303,7 @@ def _leaf(action: Action) -> str:
     else:
         attributes = (f'actuator="{html.escape(action.actuator)}" '
                       f'position="{html.escape(action.position)}"')
-    return f'<{kind.value} {attributes}/>'
+    return f'<{kind.value} {attributes}{_paced(action) if kind in PACED else ""}/>'
 
 
 def render_sequence(sequence: Sequence) -> str:
@@ -303,7 +316,8 @@ def render_sequence(sequence: Sequence) -> str:
         if len(group) == 1 and group[0].kind is Kind.CONTACT:
             body.extend([
                 '      <Fallback>',
-                f'        <Translate distance="{group[0].value:g}" contact="true"/>',
+                f'        <Translate distance="{group[0].value:g}" contact="true"'
+                f'{_paced(group[0])}/>',
                 '        <FailedBecause reason="blocked"/>',
                 '      </Fallback>',
             ])
@@ -358,11 +372,13 @@ def actuator_problem(
 def sequence_problems(
     sequence: Sequence, places: Mapping[str, Pose], walls: Mapping[str, str],
     actuators: Mapping[str, ActuatorConfig], roles: Optional[Mapping[str, str]] = None,
+    paces: Collection[str] = (),
 ) -> List[str]:
     """
     Return what would make galileo_strategy refuse the sequence, or play it wrong.
 
-    ``roles`` gives the role of the map element each place serves (ADR-040).
+    ``roles`` gives the role of the map element each place serves (ADR-040),
+    ``paces`` the paces of robot.yaml a motion may name (ADR-062).
     """
     roles = roles or {}
     where = f'séquence {sequence.name}'
@@ -380,6 +396,8 @@ def sequence_problems(
         found.append(f'{where} : aucune action')
     for index, action in enumerate(sequence.actions, start=1):
         step = f'{where}, action {index}'
+        if action.pace and action.pace not in paces:
+            found.append(f'{step} : allure inconnue « {action.pace} »')
         if action.kind is Kind.RECALIBRATE and action.target == NEAREST_WALL:
             continue
         if action.kind in PLACED:
@@ -510,8 +528,9 @@ def _perform(
     if action.kind in STONE_ROLES:
         # A record on the believed table: no time on the robot's side.
         return 0.0
-    # A pump on may hold a stone: slower, and wider to turn (ADR-047).
-    motion = motion.under(robot.actuators)
+    # A pump on may hold a stone: slower, and wider to turn (ADR-047); a
+    # pace slows it further (ADR-062).
+    motion = motion.under(robot.actuators).paced(action.pace)
     if action.kind is Kind.RECALIBRATE and action.target == NEAREST_WALL:
         # Where navigation would dock among the initial stones; the match
         # may choose otherwise, with stones moved.
@@ -571,18 +590,19 @@ def initial_actuators(actuators: Mapping[str, ActuatorConfig]) -> Dict[str, floa
 def describe(action: Action) -> str:
     """Say an action in the operator's words."""
     kind = action.kind
+    pace = f', allure {action.pace}' if action.pace else ''
     if kind is Kind.GO:
-        return f'Aller à {action.target}'
+        return f'Aller à {action.target}{pace}'
     if kind is Kind.WAIT:
         return f'Attendre {action.value:g} s'
     if kind is Kind.TRANSLATE:
         way = 'Avancer' if action.value >= 0 else 'Reculer'
-        return f'{way} de {abs(action.value) * 100:g} cm'
+        return f'{way} de {abs(action.value) * 100:g} cm{pace}'
     if kind is Kind.CONTACT:
         way = 'Avancer' if action.value >= 0 else 'Reculer'
-        return f'{way} jusqu’au contact, {abs(action.value) * 100:g} cm au plus'
+        return f'{way} jusqu’au contact, {abs(action.value) * 100:g} cm au plus{pace}'
     if kind is Kind.ROTATE:
-        return f'Tourner de {math.degrees(action.value):+.0f}°'
+        return f'Tourner de {math.degrees(action.value):+.0f}°{pace}'
     if kind is Kind.RECALIBRATE:
         if action.target == NEAREST_WALL:
             return 'Se recaler contre le mur le plus proche'

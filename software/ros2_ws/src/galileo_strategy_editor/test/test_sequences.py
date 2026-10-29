@@ -120,6 +120,34 @@ def test_a_contact_approach_is_written_as_a_blocked_end_that_succeeds() -> None:
                for problem in sequence_problems(still, PLACES, WALLS, ACTUATORS))
 
 
+def test_a_pace_is_read_written_described_checked_and_timed() -> None:
+    actions = [
+        Action(Kind.GO, target='tour_a', pace='approach'),
+        Action(Kind.CONTACT, value=0.11, pace='approach'),
+        Action(Kind.ROTATE, value=1.5708, pace='approach'),
+        Action(Kind.TRANSLATE, value=-0.12),
+    ]
+    take = Sequence('Take', [], actions)
+    text = render_sequence(take)
+    assert '<Translate distance="0.11" contact="true" pace="approach"/>' in text
+    assert '<Translate distance="-0.12"/>' in text
+    (read,) = parse_sequences(text, 'take.xml')
+    assert read.editable and read.actions == actions
+    assert describe(actions[1]) == 'Avancer jusqu’au contact, 11 cm au plus, allure approach'
+    assert sequence_problems(take, PLACES, WALLS, ACTUATORS, paces={'approach'}) == []
+    assert any('allure inconnue' in problem
+               for problem in sequence_problems(take, PLACES, WALLS, ACTUATORS))
+    # The pace slows what it caps, the timeline counts it.
+    config = load_project_config(*installed_config_paths())
+    motion = MOTION.on(config)
+    contact = [Action(Kind.CONTACT, value=0.11)]
+    fast = perform(contact, Robot(START, {}), PLACES, motion, ACTUATORS)
+    slow = perform([actions[1]], Robot(START, {}), PLACES, motion, ACTUATORS)
+    assert slow > fast
+    assert motion.paced('approach').v_max == config.robot.paces['approach'].linear_speed
+    assert motion.paced('unknown') is motion
+
+
 def test_render_then_parse_gives_the_same_sequence() -> None:
     (read,) = parse_sequences(render_sequence(PICK), 'pick.xml')
     assert read.actions == PICK.actions

@@ -276,10 +276,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if stones_value not in ('true', 'false'):
         raise RuntimeError("stones must be exactly 'true' or 'false'")
     grail_value = LaunchConfiguration('grail').perform(context).lower()
-    # The operator stands the Graal after the start sequence (ADR-060): with
-    # the screen, it appears once the match is armed.
+    # With the screen, the Graal stands on the table from the start: the
+    # start sequence runs from the north corner and never crosses it.
     if grail_value == 'auto':
-        grail_value = 'match' if hmi_value == 'true' else 'false'
+        grail_value = 'true' if hmi_value == 'true' else 'false'
     if grail_value not in ('true', 'false', 'match'):
         raise RuntimeError("grail must be exactly 'auto', 'true', 'false' or 'match'")
     field_path = LaunchConfiguration('field_config').perform(context)
@@ -653,8 +653,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[
             os.path.join(strategy_share, 'config', 'strategy.yaml'),
             strategy_themes,
-            # The actuators and positions trees may name, checked at startup.
-            config.actuator_parameters(),
+            # The actuators, positions and paces trees may name, checked at startup.
+            config.actuator_parameters(), config.pace_parameters(),
             use_sim_time,
         ],
     )
@@ -913,7 +913,7 @@ def generate_launch_description() -> LaunchDescription:
                 default_value='auto',
                 description="stand the team's Graal on its pallet in the throne room, "
                 'where field.yaml puts it (ADR-060): true from the start, match once '
-                'the match is armed, auto: match with the operator screen, false otherwise',
+                'the match is armed, auto: true with the operator screen, false otherwise',
             ),
             DeclareLaunchArgument(
                 'stones',

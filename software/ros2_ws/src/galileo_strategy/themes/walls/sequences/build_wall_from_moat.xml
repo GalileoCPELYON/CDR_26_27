@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!--
+  Set the stack held down on a wall zone reached from the moat, outside the
+  castle, as BuildWall does, then come back into the courtyard at the
+  approach of the recalibration on the west edge, so that whatever follows
+  starts inside the castle and the time it keeps for the Graal holds.
+  Parameter: `place`, the approach of a wall of game_map.
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="BuildWallFromMoat">
+    <Sequence>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <Parallel success_count="3" failure_count="1">
+        <MoveActuator actuator="vacuum_low" position="release"/>
+        <MoveActuator actuator="vacuum_middle" position="release"/>
+        <MoveActuator actuator="vacuum_high" position="release"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+      <PutStones place="{place}" count="3"/>
+      <Translate distance="-0.12"/>
+      <NavigateTo target="courtyard_recalibration"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="BuildWallFromMoat">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

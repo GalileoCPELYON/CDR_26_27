@@ -3347,6 +3347,26 @@ jusque-là :
   `courtyard_recalibration`, descendu à y = 1,25 pour rester hors du mur
   nord construit (10,7 s, puis 15,2 s pour le Graal). Mesuré : deux murs,
   le recalage et le Graal en 72,6 s ; le troisième mur est sauté.
+- **Amendement (29 octobre 2026) : départ du coin nord, profil plus rapide,
+  trois murs.** Le Graal reste en (0,25 ; 0,83) et peut être posé dès la
+  préparation : l'opérateur pose le robot au coin **nord** de sa couleur
+  (0,25 ; 1,75), la séquence accoste le bord nord puis le bord ouest à
+  y = 1,085 et rejoint la pose de départ sans jamais passer sur le Graal ;
+  dans Gazebo avec l'écran, `grail:=auto` le pose dès le lancement. Profil
+  `HYPOTHESIS` : 1 m/s, 3 rad/s, 0,8 m/s², 4 rad/s², 0,6 m/s et 2 rad/s
+  chargé (à 1,6 m/s², la prise au contact écrasait la pile contre la
+  bordure). Le tour : mur diagonal sud, mur nord, mur diagonal nord depuis
+  les douves puis retour dans la cour (`BuildWallFromMoat`) ; le mur avant
+  reste libre, le Graal ne laissant dans la cour aucune place pour pivoter
+  chargé avant de le poser, et posé de l'extérieur il enfermerait le robot
+  dehors. Une prise ne commence que si le mur qui la suit et le Graal
+  tiennent encore. Mesuré : trois murs, le recalage et le Graal en 92 s.
+  Les actionneurs simulés sont jugés en temps simulé (horloge du nœud) :
+  au temps du système, une simulation ralentie faisait croire bloqué un
+  ascenseur à peine parti, retenu ensuite en bas sous sa pile. Point
+  ouvert : dans Gazebo, l'ascenseur avant reste parfois collé en bas après
+  une prise (environ un match sur trois), sans appui de la pile contre la
+  bordure ; cause non trouvée.
 - **Lieux du thème revus.** Les murs construits sont des obstacles
   (ADR-042) : `wall_front` passe à y = 1,085, hors du cercle de pivotement
   chargé autour du mur diagonal (0,226 m à y = 1,0), et `wall_south_diagonal`
@@ -3481,3 +3501,89 @@ balayée en virage, et rouvre ADR-004.
 des MKS SERVO42D ni le patinage : la précision d'arrêt avec `k_lin` = 3 est
 à vérifier sur la mécanique. Les gardes de temps de l'arbre `walls`
 (ADR-060) ont été mesurées avant ces deux changements.
+
+## ADR-062 — Des allures nommées : rapide par défaut, lent au contact
+
+> **Adoptée (octobre 2026).** Précise ADR-004 (actions de mouvement), ADR-032
+> (feuilles relayées par la navigation) et ADR-047 (plafonds). Ne touche ni
+> le firmware ni le catalogue CAN : `motion_caps` portait déjà des plafonds
+> par mouvement.
+
+**Contexte.** Un seul profil réglait tout : le relever pour tenir trois murs
+et le Graal (ADR-060, amendement) faisait toucher une pile de carrière à
+environ 0,4 m/s (`√(2 · 0,8 · 0,11)`), et la palette du Graal à peu près
+autant en reculant ; à 1,6 m/s², la prise écrasait la pile contre la
+bordure. Seule la charge abaissait l'allure, et une approche se fait à vide.
+
+**Décision.**
+- **`robot.paces` dans `robot.yaml`** : des allures nommées, chacune un
+  ou plusieurs plafonds (`linear_speed`, `angular_speed`,
+  `linear_acceleration`, `angular_acceleration`) ; un plafond omis garde la
+  valeur du profil. Vérifiées au chargement : aucun au-dessus du profil de la
+  carte (il ne s'appliquerait jamais), aucune vitesse sous `v_min`/`w_min`.
+  Première allure : `approach` (0,15 m/s, 0,5 m/s²), `HYPOTHESIS`.
+- **Sans allure, le profil entier** : le déplacement rapide de base reste
+  le défaut, rien à écrire dans l'arbre.
+- **`string pace`** sur `GoToPose`, `Translate`, `Rotate` et leurs
+  pendants de navigation ; vide = profil entier. La navigation le relaie à
+  chaque mouvement HAL de l'action (waypoints, dégagement d'un mur compris).
+  Le HAL **rejette** un nom inconnu à l'admission, puis passe à `begin` le
+  profil abaissé aux plafonds de la charge **et** de l'allure, le plus
+  strict l'emportant : une allure ne relève jamais une limite. Un recalage
+  garde son profil d'accostage, sur la carte (ADR-053).
+- **Feuilles** `NavigateTo`, `Translate` et `Rotate` : port `pace`,
+  littéral (un paramètre de séquence est un lieu), refusé au démarrage s'il
+  n'est pas dans `robot.yaml`, comme un actionneur (ADR-033).
+- **Éditeur** : allure choisie dans le dialogue d'un mouvement, écrite,
+  relue, vérifiée et chronométrée.
+- `TakeStack` et `GrailToRoof` font leur approche au contact en `approach`.
+
+**Rejeté.** Des plafonds chiffrés dans l'arbre (des nombres que rien ne
+vérifie, et une deuxième source des allures) ; une allure implicite pour
+tout contact (moins de code, mais un choix caché à la stratégie, et rien pour
+les autres cas) ; une allure limitée au dernier tronçon d'un `NavigateTo`
+(à rouvrir si une arrivée lente sur un lieu lointain devient utile).
+
+**Limites.** Les valeurs d'`approach` sont à mesurer sur la mécanique : une
+pile qui glisse, une palette qui entre de travers. La détection de blocage
+(`stall_window`, 5 mm en 0,6 s) reste valable jusqu'à environ 0,01 m/s.
+
+## ADR-063 — La plaque ne descend jamais à moins de 3 mm du sol ; un actionneur pas en place empêche d'armer
+
+> **Adoptée (octobre 2026).** Précise ADR-044 (plaque du préhenseur),
+> ADR-061 (actionneurs simulés mesurés) et ADR-029/033 (armement,
+> actionneurs).
+
+**Contexte.** Dans Gazebo, le match `walls` échouait presque à chaque coup
+sur sa première prise : la plaque ne montait pas (« lift: stopped at -0.000,
+0.015 not reached in time »), le robot restait chargé et plus large, et tout
+le reste était refusé. Mesuré sur `sim/joint_states` : suivie en vitesse, la
+liaison descendait sous 0 à chaque `down` (jusqu'à −5 mm sans charge), et sa
+butée, un centimètre plus bas, laissait la plaque, à 5 mm de la table, s'y
+poser et y frotter quand le robot roulait ; posée sur sa butée, elle n'en
+repartait plus. Une première hypothèse, la pile serrée contre la bordure,
+est écartée : la panne se produisait loin de tout bord et sans pile.
+
+**Décision.**
+- **Garde au sol** : la plaque ne descend jamais à moins de
+  `gripper.floor_clearance` (3 mm) du sol, la butée mécanique de l'ascenseur,
+  vérifiée au chargement (`0 < floor_clearance <= bottom_z`). Gazebo pose la
+  butée basse de `lift_joint` à cette hauteur.
+- **Position basse à 13 mm** (`bottom_z`, au lieu de 5) : 10 mm au-dessus de
+  la butée, ce que la plaque peut descendre sous sa consigne (jeu, poids
+  d'une pile ; dans Gazebo, le dépassement du suivi en vitesse) ne l'y amène
+  jamais. Les ventouses gardent leurs hauteurs ; la plaque couvre toujours
+  la pierre du bas et les bordures.
+- **Rejeté** : l'ascenseur simulé suivi en effort (PID). Il suivait sa rampe
+  sans dépasser, mais bloquait dans Gazebo l'ascenseur du Graal vers 0,20 m
+  (cause non trouvée) ; et une butée à 2 mm sous `down` en suivi de vitesse,
+  où la plaque tombée au démarrage restait collée.
+- `ActuatorState.in_place` : mesuré à sa consigne à la tolérance près, ou
+  en boucle ouverte course finie. `galileo_match` refuse d'armer tant qu'un
+  actionneur ne l'est pas (« actionneur pas en place : lift »), sur le robot
+  comme dans Gazebo.
+
+**Limites.** La carte simulée répond par son modèle tant que la liaison
+n'a pas été vue à sa position : `in_place` n'y voit pas une plaque tombée
+sur sa butée au démarrage. Le jeu réel sous la consigne est à mesurer sur la
+crémaillère ; 10 mm est la marge que Gazebo demande.

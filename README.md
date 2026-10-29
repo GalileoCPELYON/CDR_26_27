@@ -347,31 +347,31 @@ recale sur deux murs puis se gare au centre de sa salle du trône. Aujourd'hui
 elle ne tourne qu'en simulation ; le bringup robot échoue tant que le firmware
 ne parle pas le catalogue CAN.
 
-**1. Poser le robot.** Près du coin de table **sud** de sa couleur (jaune :
-coin x = 0, y = 0 ; bleu : coin x = 3 m, y = 0), **face à la table**, à l'œil,
-**sans toucher les murs** :
+**1. Poser le robot.** Près du coin de table **nord** de sa couleur (jaune :
+coin x = 0, y = 2 m ; bleu : coin x = 3 m, y = 2 m), **face à la table**, à
+l'œil, **sans toucher les murs** :
 
 ```
-   y ▲                         jaune, vu de dessus
-     │
+   coin (0, 2 m)
+     ┌──────────────────────► x
+     │ ≥4 cm   ≥6 cm entre le flanc et le mur nord
      │   ┌──────────┐
      │   │  robot ─►│  face à la table (+x)
      │   └──────────┘
-     │ ≥4 cm   ≥6 cm entre le flanc et le mur sud
-     └──────────────────────► x
-   coin (0, 0)
+     │
+   y ▼                         jaune, vu de dessus
 ```
 
 - au moins **~4 cm** entre l'arrière et le mur ouest (est pour le bleu), et
-  **~6 cm** entre le flanc et le mur sud ; plus près, le robot ne peut pas
+  **~6 cm** entre le flanc et le mur nord ; plus près, le robot ne peut pas
   pivoter sans frotter ;
 - viser la pose nominale : **8,5 cm** derrière, **10 cm** sur le flanc, droit ;
   la séquence tolère ±4 cm et ±6° autour ;
-- le bleu est le miroir exact : même coin sud, arrière contre le mur est.
+- le bleu est le miroir exact : même coin nord, arrière contre le mur est.
 
-Ce coin est l'**écurie** : poser les PAMI une fois que le robot l'a quittée. Le
-chemin vers le mur sud puis la salle du trône doit être libre (Graal compris :
-le poser après la séquence).
+Ce coin est l'**écurie nord** : poser les PAMI une fois que le robot l'a quittée.
+Le chemin vers le mur nord puis la salle du trône doit être libre ; le Graal
+peut déjà être posé : la séquence ne passe jamais dessus.
 
 **2. Lancer le système.** En simulation, `placement:=corner` fait apparaître le
 robot à une pose **tirée au hasard** dans la tolérance (±4 cm, ±6°) autour de la

@@ -2,15 +2,15 @@
 <!--
   Take a whole quarry stack, three stones lying on one another (rules D.4),
   with the gripper: the plate down, the robot drives the last few
-  centimetres until its face meets the stack. Against a table border the
-  stack does not give way and the drive ends blocked: that is the contact
-  sought, any other failure stops the take. Only then do the three suction
-  rows run, the base at rest: from there on the robot is carrying, wider and
-  slower (ADR-047). The lift raises the stack off the table, the believed
-  table records the three stones (ADR-042), and the robot backs away before
-  it turns. No circuit has a pressure sensor: nothing proves the stones are
-  held. Parameter: `place`, the approach of a quarry of game_map, 75 mm from
-  its stack.
+  centimetres until its face meets the stack, at the approach pace so as not
+  to shove it (ADR-062). Against a table border the stack does not give way
+  and the drive ends blocked: that is the contact sought, any other failure
+  stops the take. Only then do the three suction rows run, the base at rest:
+  from there on the robot is carrying, wider and slower (ADR-047). The lift
+  raises the stack off the table, the believed table records the three
+  stones (ADR-042), and the robot backs away before it turns. No circuit has
+  a pressure sensor: nothing proves the stones are held. Parameter: `place`,
+  the approach of a quarry of game_map, 75 mm from its stack.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
@@ -21,7 +21,7 @@
         <MoveActuator actuator="lift" position="down"/>
       </Parallel>
       <Fallback>
-        <Translate distance="0.11" contact="true"/>
+        <Translate distance="0.11" contact="true" pace="approach"/>
         <FailedBecause reason="blocked"/>
       </Fallback>
       <Parallel success_count="3" failure_count="1">

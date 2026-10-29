@@ -63,6 +63,17 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   juge que l'arrivée, dans le firmware seul ; profil dans `robot.yaml`
   (`robot.motion`), compilé dans `robot_params.h` et lu par l'éditeur
   (ADR-057). Un `GoToPose` finit à 1 mm de sa cible au lieu de 15 mm.
+- **Allures nommées** (ADR-062) : `robot.paces` dans `robot.yaml`, port
+  `pace` des feuilles `NavigateTo`, `Translate` et `Rotate`, relayé par la
+  navigation, appliqué par le HAL avec les plafonds de la charge ; sans
+  allure, le profil entier. Les approches au contact d'une pile et du Graal
+  roulent en `approach` (0,15 m/s, `HYPOTHESIS`). L'éditeur la choisit, la
+  vérifie et la chronomètre.
+- **Garde au sol de la plaque et armement** (ADR-063) : la plaque ne
+  descend jamais à moins de 3 mm du sol (`gripper.floor_clearance`, butée
+  de `lift_joint` dans Gazebo), sa position basse à 13 mm ; le match
+  n'arme pas tant qu'un actionneur n'est pas à sa consigne
+  (`ActuatorState.in_place`).
 - **Backend CAN** `galileo_hal_can` (ADR-049) : la carte moteurs sous
   `galileo_hal_core`, sur SocketCAN par la bibliothèque standard. Lien ouvert
   au démarrage (sinon le HAL refuse de démarrer), pose de départ déclarée à la
@@ -226,18 +237,21 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   chargé à `home_loaded`, en partie dans la salle. Chaque étape du tour ne
   commence que si sa durée mesurée dans Gazebo laisse le retour par le
   Graal (gardes de 46 à 61 s) ; une étape qui déborde est coupée à 17 s.
-  Le tour enchaîne, du moins cher au plus cher, le mur diagonal sud, le
-  mur nord et le mur diagonal nord (posé depuis les douves) ; le mur avant
-  reste libre, car il fermerait le château et laisserait le robot dehors.
-  Un seul recalage, sur le bord ouest à y = 1,25, précède le Graal s'il
-  reste 32 s. Dans Gazebo à 0,7 m/s : deux murs (45,8 s), le recalage et le
-  Graal, fin à 72,6 s ; le troisième mur manque de 0,2 s et est sauté. La stratégie
+  Le tour enchaîne le mur diagonal sud, le mur nord et le mur diagonal
+  nord (posé depuis les douves, puis retour dans la cour) ; le mur avant
+  reste libre. Un seul recalage, sur le bord ouest à y = 1,25, précède le
+  Graal s'il reste 28 s. Dans Gazebo (profil `HYPOTHESIS` 1 m/s, 3 rad/s) :
+  trois murs, le recalage et le Graal en 92 s. La séquence de départ part du
+  coin nord : le Graal peut rester sur la table, elle n'y passe jamais.
+  **Point ouvert** : l'ascenseur
+  avant reste parfois collé en bas après une prise (environ un match sur
+  trois) ; le robot garde alors sa pile et perd le Graal. La stratégie
   journalise le détail de chaque échec. L'éditeur relit et réécrit ce
   retour sans le modifier à l'écran. Acceptation `test_walls_grail` : un
   match entier avec le Graal, au moins un mur, le Graal déclaré pris et sur
-  les cliquets, le robot entier dans la salle. Le Graal se pose après la séquence de départ ; posé plus tôt,
-  il ne la gêne plus : le contact ouest se fait à la hauteur de la pose de
-  départ (vérifié au chargement, recalage réussi avec `grail:=true`). Le 25 octobre 2026, la suite unitaire
+  les cliquets, le robot entier dans la salle. La séquence de départ part du coin nord : le Graal peut
+  rester sur la table, elle n'y passe jamais (acceptation avec
+  `grail:=true`). Le 25 octobre 2026, la suite unitaire
   passe (912 tests) et toutes les acceptations aussi, sauf `test_lidar`.
   **`test_lidar` échoue** : dès que le LiDAR quitte x = 0 (même à 0,02 m), le
   `gpu_lidar` rendu de Gazebo renvoie la portée minimale sur tous les rayons,

@@ -46,6 +46,9 @@ protected:
   virtual OperationPtr begin() = 0;
   // Every motion leaf reports why it failed on its `reason` output.
   static BT::PortsList with_reason(BT::PortsList ports);
+  // A leaf that drives the base also takes the pace it drives at (ADR-062).
+  static BT::PortsList with_pace(BT::PortsList ports);
+  std::string pace() const;
   Robot * robot_;
   OperationPtr operation_;
 };
@@ -227,6 +230,10 @@ std::vector<std::string> targets_without_wall(
 // Actuator moves a tree names that robot.yaml does not describe, written
 // "actuator.position". Both are literals: a sequence parameter is a place.
 std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorTable & actuators);
+
+// Paces the motion leaves of a tree name that robot.yaml does not describe
+// (ADR-062). A literal too: a sequence parameter is a place.
+std::vector<std::string> unknown_paces(BT::Tree & tree, const std::vector<std::string> & paces);
 
 // Places the tree drives to (NavigateTo, and Recalibrate's approach when
 // it names one), sequences included, in the order the tree visits them: what

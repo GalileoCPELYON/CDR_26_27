@@ -109,6 +109,38 @@ def test_carrying_caps_lower_the_drive() -> None:
         x for x, _ in config.loaded_footprint.vertices]
 
 
+def test_paces_reach_the_hal_and_the_trees_as_columns() -> None:
+    config = load_project_config(*installed_config_paths())
+    parameters = config.pace_parameters()
+    names = list(config.robot.paces)
+    assert parameters['paces.names'] == names and 'approach' in names
+    approach = config.robot.paces['approach']
+    index = names.index('approach')
+    # 0 where the pace keeps the profile's value.
+    assert [parameters[f'paces.{cap}'][index] for cap in (
+        'linear_speed', 'angular_speed', 'linear_acceleration', 'angular_acceleration',
+    )] == [cap or 0.0 for cap in approach.caps]
+    assert config.hal_parameters('yellow')['paces.names'] == names
+
+
+@pytest.mark.parametrize('pace, problem', [
+    ({'linear_speed': 5.0}, 'exceeds the motion profile'),
+    ({'angular_acceleration': 50.0}, 'exceeds the motion profile'),
+    ({'linear_speed': 0.01}, 'least motion speed'),
+    ({}, 'paces'),
+])
+def test_a_pace_that_would_not_apply_is_refused(
+    tmp_path: Path, pace: Dict[str, float], problem: str,
+) -> None:
+    field_path, _ = installed_config_paths()
+
+    def edit(robot: Any) -> None:
+        robot['paces'] = {'odd': pace}
+
+    with pytest.raises(ValueError, match=problem):
+        load_project_config(field_path, _write_robot(tmp_path, edit))
+
+
 def test_a_wall_place_must_hold_the_carried_stack(tmp_path: Path) -> None:
     """A place where stones are put is reached with them on the plate (ADR-047)."""
     config = load_project_config(*installed_config_paths())
@@ -255,6 +287,8 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     (lambda r: r['robot']['gripper']['rows'][0].update(z=0.12), 'stone 1'),
     (lambda r: r['robot']['gripper']['rows'].pop(), 'rows for stacks'),
     (lambda r: r['robot']['gripper'].update(cup_spacing=0.32), 'across the plate'),
+    (lambda r: r['robot']['gripper'].update(floor_clearance=0.02), 'off the table'),
+    (lambda r: r['robot']['gripper'].update(floor_clearance=0.0), 'floor_clearance'),
     (lambda r: r['robot']['gripper']['rows'][1].update(vacuum='vacuum_low'), 'own vacuum'),
     (lambda r: r['robot']['gripper'].update(lift='vacuum_low'), 'measured'),
     (lambda r: r['robot']['gripper'].update(bottom_z=0.08), 'table borders'),

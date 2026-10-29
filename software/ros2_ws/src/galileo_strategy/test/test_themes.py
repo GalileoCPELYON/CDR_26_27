@@ -68,6 +68,17 @@ def test_every_actuator_move_is_one_robot_yaml_describes(theme: str) -> None:
 
 
 @pytest.mark.parametrize('theme', sorted(path.name for path in THEMES.iterdir()))
+def test_every_pace_is_one_robot_yaml_describes(theme: str) -> None:
+    paces = load_project_config(*installed_config_paths()).robot.paces
+    files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]
+    named = {
+        node.get('pace') for file in files for node in ElementTree.parse(file).iter()
+        if node.tag in ('NavigateTo', 'Translate', 'Rotate') and node.get('pace')
+    }
+    assert named <= set(paces), f'{theme} names paces {named - set(paces)} robot.yaml lacks'
+
+
+@pytest.mark.parametrize('theme', sorted(path.name for path in THEMES.iterdir()))
 def test_every_flag_read_is_one_something_sets(theme: str) -> None:
     # The engine refuses the theme otherwise (ADR-036); say so before a build.
     files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]

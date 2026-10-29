@@ -55,6 +55,7 @@ def validate_theme(
                 **{f'themes.candidate.{key}': value for key, value in
                    config.strategy_parameters(str(folder / 'points.yaml')).items()},
                 **config.actuator_parameters(),
+                **config.pace_parameters(),
             }
             files = sorted(str(path) for path in sequence_dir.glob('*.xml'))
             if files:

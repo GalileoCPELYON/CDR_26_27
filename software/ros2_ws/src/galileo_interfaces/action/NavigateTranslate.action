@@ -12,6 +12,7 @@
 float32 distance            # m, signé (+ avant / - arrière), cap conservé
 float32 timeout             # budget total en secondes monotones ; 0 = défaut
 bool contact                # approche au contact, avant ou arrière
+string pace                 # allure nommée de robot.yaml (ADR-062) ; vide = profil entier
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

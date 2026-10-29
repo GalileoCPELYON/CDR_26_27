@@ -110,7 +110,7 @@ def test_exception_after_acceptance_retains_handle_for_cleanup() -> None:
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     with pytest.raises(RuntimeError, match='result transport fault'):
-        _run(Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx))
+        _run(Navigation._drive_waypoint(node, _paced_goal(), Pose(1., 1., 0.), tx))
     assert tx.handle is admitted.result() and tx.unsettled
     assert _run(Navigation._settle(node, tx))
     assert canceled
@@ -189,9 +189,14 @@ def test_rejection_does_not_claim_an_obstacle() -> None:
         _transport_timeout=0.1, _tick=lambda *_: None,
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
-    code, _ = _run(Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx))
+    code, _ = _run(Navigation._drive_waypoint(node, _paced_goal(), Pose(1., 1., 0.), tx))
     assert code == MotionOutcome.HAL_REJECTED
     assert not tx.unsettled
+
+
+def _paced_goal(pace: str = '') -> Any:
+    """Return a navigation goal handle whose request names only ``pace``."""
+    return SimpleNamespace(request=SimpleNamespace(pace=pace))
 
 
 def test_wall_departure_uses_the_route_lease_and_propagates_failure() -> None:
@@ -215,10 +220,12 @@ def test_wall_departure_uses_the_route_lease_and_propagates_failure() -> None:
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
 
-    code, detail = _run(Navigation._drive_departure(node, SimpleNamespace(), -0.10, tx))
+    code, detail = _run(Navigation._drive_departure(node, _paced_goal('approach'), -0.10, tx))
 
     assert sent[0].distance == pytest.approx(-0.10)
     assert sent[0].lease_id == 'route-lease'
+    # Every HAL motion of a navigation runs at the pace it asked for (ADR-062).
+    assert sent[0].pace == 'approach'
     assert code == MotionOutcome.BLOCKED and detail == 'done'
     assert not tx.unsettled
 

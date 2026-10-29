@@ -114,8 +114,13 @@ class Game(Node):
         changed = self._table.set_side(
             SIDES.get(message.side) if message.state != MatchState.UNKNOWN else None)
         # Armed, nobody touches the table any more: it is as play starts. What
-        # sequences did while preparing is forgotten (ADR-042).
-        if message.state == MatchState.ARMED and self._match != MatchState.ARMED:
+        # sequences did while preparing is forgotten (ADR-042). A new match is
+        # prepared on a table set up again: what the last one built is gone,
+        # and the start sequence, run again, must not drive around it.
+        armed = message.state == MatchState.ARMED and self._match != MatchState.ARMED
+        new_match = (message.state == MatchState.PREPARING
+                     and self._match == MatchState.FINISHED)
+        if armed or new_match:
             self._table.reset()
             changed = True
         if changed:

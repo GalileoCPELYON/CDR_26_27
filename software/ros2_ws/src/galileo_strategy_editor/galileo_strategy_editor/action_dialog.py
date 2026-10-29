@@ -20,7 +20,9 @@ from dataclasses import dataclass, field
 import math
 from typing import Dict, List, Optional
 
-from galileo_strategy_editor.sequences import Action, FLAG_NAME, Kind, NEAREST_WALL, STONE_ROLES
+from galileo_strategy_editor.sequences import (
+    Action, FLAG_NAME, Kind, NEAREST_WALL, PACED, STONE_ROLES,
+)
 from python_qt_binding.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -71,6 +73,8 @@ class ActionChoices:
     places: List[str] = field(default_factory=list)
     actuators: Dict[str, List[str]] = field(default_factory=dict)
     flags: List[str] = field(default_factory=list)
+    # The paces of robot.yaml a motion may name (ADR-062).
+    paces: List[str] = field(default_factory=list)
     # False for the first action: nothing before it to run with.
     can_join: bool = True
 
@@ -154,6 +158,16 @@ class ActionDialog(QDialog):
             form.addRow('Drapeau', self.flag)
             form.addRow('', self.problem)
             form.addRow('Le', self.raised)
+        # A motion at the full profile unless a pace of robot.yaml slows it;
+        # a pace the file no longer has stays shown, for the checks to name.
+        self.pace = QComboBox()
+        self.pace.addItem('Profil entier (rapide)', '')
+        for pace in [*choices.paces, *([current.pace] if current.pace and current.pace
+                                       not in choices.paces else [])]:
+            self.pace.addItem(pace, pace)
+        self.pace.setCurrentIndex(max(0, self.pace.findData(current.pace)))
+        if kind in PACED:
+            form.addRow('Allure', self.pace)
         self.together = QCheckBox('En même temps que l’action précédente')
         self.together.setChecked(current.with_previous and choices.can_join)
         self.together.setEnabled(choices.can_join)
@@ -189,7 +203,10 @@ class ActionDialog(QDialog):
         """Return the action the dialog shows."""
         kind, together = self._kind, self.together.isChecked()
         place = str(self.place.currentData() or '')
-        if kind in (Kind.GO, Kind.RECALIBRATE):
+        pace = str(self.pace.currentData() or '') if kind in PACED else ''
+        if kind is Kind.GO:
+            return Action(kind, target=place, pace=pace, with_previous=together)
+        if kind is Kind.RECALIBRATE:
             return Action(kind, target=place, with_previous=together)
         if kind in STONE_ROLES:
             return Action(kind, target=place,
@@ -208,4 +225,4 @@ class ActionDialog(QDialog):
             value /= 100.0
         elif kind is Kind.ROTATE:
             value = math.radians(value)
-        return Action(kind, value=value, with_previous=together)
+        return Action(kind, value=value, pace=pace, with_previous=together)

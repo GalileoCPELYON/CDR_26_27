@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
 #include <regex>
 #include <string>
 #include <functional>
@@ -93,6 +94,18 @@ BT::PortsList MotionLeaf::with_reason(BT::PortsList ports)
   return ports;
 }
 
+BT::PortsList MotionLeaf::with_pace(BT::PortsList ports)
+{
+  ports.insert(
+    BT::InputPort<std::string>("pace", "", "pace of robot.yaml; none: the full profile"));
+  return with_reason(ports);
+}
+
+std::string MotionLeaf::pace() const
+{
+  return required_input<std::string>(*this, "pace");
+}
+
 BT::NodeStatus MotionLeaf::onStart()
 {
   operation_ = begin();
@@ -122,19 +135,19 @@ void MotionLeaf::onHalted()
 
 BT::PortsList NavigateTo::providedPorts()
 {
-  return with_reason({BT::InputPort<std::string>("target", "named place of the theme")});
+  return with_pace({BT::InputPort<std::string>("target", "named place of the theme")});
 }
 
 OperationPtr NavigateTo::begin()
 {
   const auto target = required_input<std::string>(*this, "target");
   const auto pose = robot_->points().find(robot_->side(), target);
-  return pose ? robot_->start_navigation(*pose) : nullptr;
+  return pose ? robot_->start_navigation(*pose, pace()) : nullptr;
 }
 
 BT::PortsList Translate::providedPorts()
 {
-  return with_reason({
+  return with_pace({
       BT::InputPort<double>("distance", "m, + forward, - backward"),
       BT::InputPort<bool>("contact", false, "a short forward approach into what lies ahead"),
   });
@@ -143,12 +156,12 @@ BT::PortsList Translate::providedPorts()
 OperationPtr Translate::begin()
 {
   return robot_->start_translation(
-    required_input<double>(*this, "distance"), required_input<bool>(*this, "contact"));
+    required_input<double>(*this, "distance"), required_input<bool>(*this, "contact"), pace());
 }
 
 BT::PortsList Rotate::providedPorts()
 {
-  return with_reason({BT::InputPort<double>("angle", "rad, counterclockwise for yellow")});
+  return with_pace({BT::InputPort<double>("angle", "rad, counterclockwise for yellow")});
 }
 
 OperationPtr Rotate::begin()
@@ -157,7 +170,7 @@ OperationPtr Rotate::begin()
   // Blue plays the mirror image of yellow across the table's middle: a
   // reflection turns every rotation the other way. Places arrive mirrored
   // from galileo_config; a relative angle is the one thing left to mirror.
-  return robot_->start_rotation(robot_->side() == Side::kBlue ? -angle : angle);
+  return robot_->start_rotation(robot_->side() == Side::kBlue ? -angle : angle, pace());
 }
 
 BT::PortsList Recalibrate::providedPorts()
@@ -509,6 +522,26 @@ std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorT
         unknown.push_back(
           (actuator.empty() ? "<missing actuator>" : actuator) + "." +
           (position.empty() ? "<missing position>" : position));
+      }
+    });
+  return unknown;
+}
+
+std::vector<std::string> unknown_paces(BT::Tree & tree, const std::vector<std::string> & paces)
+{
+  std::vector<std::string> unknown;
+  tree.applyVisitor(
+    [&](BT::TreeNode * node) {
+      if (dynamic_cast<NavigateTo *>(node) == nullptr &&
+      dynamic_cast<Translate *>(node) == nullptr && dynamic_cast<Rotate *>(node) == nullptr)
+      {
+        return;
+      }
+      const auto & ports = static_cast<const BT::TreeNode *>(node)->config().input_ports;
+      const auto found = ports.find("pace");
+      const auto pace = found == ports.end() ? std::string() : found->second;
+      if (!pace.empty() && std::find(paces.begin(), paces.end(), pace) == paces.end()) {
+        unknown.push_back(pace);
       }
     });
   return unknown;

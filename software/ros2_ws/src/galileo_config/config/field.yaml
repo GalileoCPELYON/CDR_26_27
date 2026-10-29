@@ -41,23 +41,23 @@ start_zone:
     y: [0.75, 1.25]
 
 # On-demand start sequence (galileo_localization). The operator puts the robot
-# a few centimetres from the table corner on its colour's south side, facing
+# a few centimetres from the table corner on its colour's north side, facing
 # the table, without touching the walls: placement is the nominal pose declared
 # to the HAL, its envelope lives in start_calibration.yaml. The robot then docks
 # these edges in order, each from its staging pose, and drives to start_pose.
 # Two perpendicular edges are required: one contact never fixes the coordinate
 # along its wall. The last contact is the closest to start_pose, so the final
-# heading comes from the shortest leg. That corner is the yellow stables
-# (x < 0.20, y < 0.30): place the PAMI once the sequence has left it.
-# The Graal goes on the table after the sequence, but one stood there early
-# must not stop it: the west contact is made level with start_pose, where the
-# robot already turns clear of the pallet, and the slide to the wall passes
-# above it (both checked on load).
+# heading comes from the shortest leg. That corner is the yellow north stables
+# (x < 0.20, y > 1.70): place the PAMI once the sequence has left it.
+# The Graal stands in the throne room the whole time: from the north corner the
+# robot never crosses it, the west contact is made level with start_pose,
+# where it turns clear of the pallet, and the slide to the wall passes above
+# it (both checked on load).
 start_calibration:
-  placement: {x: 0.25, y: 0.25, theta: 0.0}
+  placement: {x: 0.25, y: 1.75, theta: 0.0}
   contacts:
-    - wall: south
-      staging: {x: 0.25, y: 0.25, theta: -1.5707963267948966}
+    - wall: north
+      staging: {x: 0.25, y: 1.75, theta: 1.5707963267948966}
     - wall: west
       staging: {x: 0.40, y: 1.085, theta: 3.141592653589793}
 

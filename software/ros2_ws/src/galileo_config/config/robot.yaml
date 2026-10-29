@@ -27,10 +27,14 @@ robot:
   # Profil de mouvement de la carte moteurs (ADR-052, ADR-057) : compilé dans
   # le firmware (robot_params.h), qui l'annonce au HAL (motors_profile,
   # motors_stall) ; l'éditeur de stratégie en chronomètre les trajets.
-  # Valeurs provisoires, à mesurer sur la mécanique.
+  # Valeurs provisoires, à mesurer sur la mécanique. HYPOTHESIS : allure,
+  # rotations et accélérations relevées pour tenir quatre murs, le recalage et
+  # le Graal en 100 s (ADR-060, amendement) ; à valider sur les MKS (couple à
+  # 1 m/s, 300 tr/min plafonnés par le firmware, soit 1,1 m/s) et les roues
+  # (glissement à 1,6 m/s²).
   motion:
-    v_max: 0.7
-    w_max: 2.0
+    v_max: 1.0
+    w_max: 3.0
     v_min: 0.03
     w_min: 0.06
     # La vitesse vaut min(k_lin · reste, √(2 · a · reste)) : à 1,5, le terme
@@ -61,6 +65,20 @@ robot:
     max_approach: 0.50
     max_contact_error: 0.18
     max_heading_error: 0.15
+  # Allures nommées qu'un mouvement de la stratégie peut demander (ADR-062,
+  # `pace="…"` d'une feuille) : des plafonds sous le profil de la carte, qui
+  # s'ajoutent à ceux de la charge, le plus strict l'emportant. Sans allure,
+  # le profil entier : le déplacement rapide de base. Un plafond omis garde
+  # la valeur du profil.
+  paces:
+    # Approche au contact d'une pile de carrière ou de la palette du Graal :
+    # la face touche à 0,15 m/s au lieu de 0,4, sans choc qui pousse la pile
+    # ou renverse le Graal, et le blocage cherché vient de l'appui seul.
+    # HYPOTHESIS : à mesurer sur la mécanique (pile qui glisse, ventouses
+    # qui portent sans être écrasées).
+    approach:
+      linear_speed: 0.15
+      linear_acceleration: 0.5
   mass:
     base: 5.0
     drive_wheel: 0.2
@@ -71,7 +89,7 @@ robot:
     # HYPOTHESIS: to weigh once the plate is drawn in the CAD.
     gripper: 0.4
   # Ball casters around the drive wheels (ADR-060): one in front on the axis,
-  # behind the gripper slab, which comes down to 5 mm above the table; a pair
+  # behind the gripper slab, which comes down to 13 mm above the table; a pair
   # behind, mirrored in y, either side of the Graal bay (|y| <= 0.053 m).
   # The pair stands midway in what is left: 0.08 m back clears the drive
   # wheels (0.035 + 0.035 m) and the rear face, 0.1015 m across clears the
@@ -142,7 +160,13 @@ robot:
     # HYPOTHESIS: to read on the CAD once the B35 cups and the rail are drawn.
     depth_x: 0.03
     # Plate bottom above the table with the lift down, and plate height.
-    bottom_z: 0.005
+    # 10 mm over the stop below: what the lift may sink under its command,
+    # by its play or a stack's weight, never brings the plate down to it.
+    bottom_z: 0.013
+    # Never closer to the floor: the lift's mechanical stop, under its lowest
+    # command, holds the plate there whatever pushes it down, so that it
+    # never rubs the table (ADR-063). Gazebo puts the joint's stop there.
+    floor_clearance: 0.003
     height_z: 0.3
     # Across the plate, between the two cups of a row: each cup lies on its
     # stone while the robot stands up to 160 - 90 - 17.5 = 52.5 mm off the
@@ -160,14 +184,14 @@ robot:
     # Caps on the base while a row sucks, or still vents (ADR-047): each stone
     # hangs on its two cups, which a hard start, stop or turn shears off; the
     # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
-    # HYPOTHESIS: 0.4 m/s and half the simulated drive profile otherwise (the
-    # pace the plan needs, ADR-059), to be measured on the real gripper by
-    # braking harder until a stack of three slips.
+    # HYPOTHESIS: 0.6 m/s and half the simulated drive profile otherwise (the
+    # pace four walls need, ADR-060 amendment), to be measured on the real
+    # gripper by braking harder until a stack of three slips.
     carrying:
-      linear_speed: 0.4
-      angular_speed: 1.0
-      linear_acceleration: 0.4
-      angular_acceleration: 2.0
+      linear_speed: 0.6
+      angular_speed: 2.0
+      linear_acceleration: 0.8
+      angular_acceleration: 4.0
     # Cup centres above the table with the lift down, bottom to top: the
     # middle of each stone of a stack.
     rows:

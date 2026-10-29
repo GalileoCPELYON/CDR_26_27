@@ -623,7 +623,7 @@ def _describe(
             'Le recalage sera possible dès que le robot est prêt (voir l’état en haut).',
         )
     return (
-        f'Poser le robot près du coin sud {colour}',
+        f'Poser le robot près du coin nord {colour}',
         'Face à la table, sans toucher les murs : ~4 cm derrière, ~6 cm sur le '
         'flanc au minimum. Puis « Lancer le recalage ».',
     )

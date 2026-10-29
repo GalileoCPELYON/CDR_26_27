@@ -135,12 +135,16 @@ public:
   virtual const PointTable & points() const = 0;
   // One motion at a time. A null operation means admission was refused.
   // A successor may wait for a canceled predecessor to confirm its stop.
-  virtual OperationPtr start_navigation(const Pose & target) = 0;
+  // `pace` names a pace of robot.yaml, empty for the full profile (ADR-062).
+  virtual OperationPtr start_navigation(const Pose & target, const std::string & pace) = 0;
   // Straight, heading kept: + forward, - backward (ADR-032); a contact
   // approach may end against what lies ahead (ADR-044).
-  virtual OperationPtr start_translation(double distance, bool contact) = 0;
+  virtual OperationPtr start_translation(
+    double distance, bool contact, const std::string & pace) = 0;
   // On the spot, relative to the current heading, counterclockwise positive.
-  virtual OperationPtr start_rotation(double angle) = 0;
+  virtual OperationPtr start_rotation(double angle, const std::string & pace) = 0;
+  // The paces of robot.yaml a motion may name, checked at startup.
+  virtual const std::vector<std::string> & paces() const = 0;
   // Reach `approach`, dock `wall`, and keep the contact only if believable.
   virtual OperationPtr start_recalibration(const Pose & approach, int wall) = 0;
   // The same against the nearest edge that can be docked, navigation's

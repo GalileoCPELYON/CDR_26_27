@@ -20,7 +20,10 @@ Les noms ci-dessous sont relatifs au namespace du robot. À la racine,
 | `motion/translate` | `distance` signée | Cap capturé au départ ; une distance négative fait reculer |
 | `motion/recalibrate` | `wall` | Orientation vers le bord puis accostage lent et borné |
 
-Chaque goal porte aussi `lease_id`. Un seul mouvement est réservé à la fois.
+Chaque goal porte aussi `lease_id`, et `GoToPose`, `Rotate` et `Translate`
+une allure `pace` : vide pour le profil entier de la carte, sinon une allure
+nommée de `robot.yaml` (`robot.paces`, ADR-062), rejetée si inconnue. Un seul
+mouvement est réservé à la fois.
 Un goal concurrent, non fini, hors limites, sans odométrie fraîche ou sans
 permission est rejeté avant exécution. Le HAL annonce les actions après sa
 première mesure valide. Un rejet ROS n'identifie pas sa cause : la navigation
@@ -171,7 +174,9 @@ la course plus 0,5 s, l'actionneur tenu là où il est. En boucle ouverte,
 `COMMANDED` dit seulement que la commande a été tenue le temps de la course.
 Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. Le HAL
 publie tous les actionneurs sur `actuators/state` (`ActuatorStates`, 10 Hz) :
-valeur, mesurée ou seulement commandée, et mouvement en cours. En
+valeur, mesurée ou seulement commandée, mouvement en cours, et `in_place` :
+mesuré à sa consigne à la tolérance près, ou en boucle ouverte course finie.
+Le match n'arme pas tant qu'un actionneur n'est pas en place (ADR-063). En
 simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
 servira depuis la carte actionneurs.
 
@@ -204,7 +209,8 @@ RViz ; aucun nœud Galileo ne la lit.
   `Recalibrate` est refusé en charge : la pile, pas la plaque, toucherait le
   bord, et la pose inférée serait fausse de sa profondeur.
 - Exécution : `begin(motion, limits)` reçoit le profil de la carte abaissé aux
-  plafonds de la charge ; un plafond n'élève jamais une limite. Une charge qui
+  plafonds de la charge et à ceux de l'allure demandée (ADR-062) ; un plafond
+  n'élève jamais une limite. Une charge qui
   change entre l'admission et la fin d'un mouvement le termine
   `INTERNAL_ERROR`, la base arrêtée.
 - Démarrage : `READY` n'est annoncé qu'une fois les pompes entendues ; jusque-là,

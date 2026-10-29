@@ -71,21 +71,25 @@ public:
   double remaining() const override {return 100.0 - clock;}
   Side side() const override {return playing;}
   const PointTable & points() const override {return table;}
-  OperationPtr start_navigation(const Pose & target) override
+  OperationPtr start_navigation(const Pose & target, const std::string & pace) override
   {
     sent.push_back(target);
+    paces_asked.push_back(pace);
     return started();
   }
-  OperationPtr start_translation(double distance, bool contact) override
+  OperationPtr start_translation(double distance, bool contact, const std::string & pace) override
   {
     moves.push_back({contact ? "contact" : "translate", distance});
+    paces_asked.push_back(pace);
     return started();
   }
-  OperationPtr start_rotation(double angle) override
+  OperationPtr start_rotation(double angle, const std::string & pace) override
   {
     moves.push_back({"rotate", angle});
+    paces_asked.push_back(pace);
     return started();
   }
+  const std::vector<std::string> & paces() const override {return pace_names;}
   OperationPtr start_recalibration(const Pose & approach, int wall) override
   {
     sent.push_back(approach);
@@ -124,6 +128,8 @@ public:
   std::vector<std::pair<std::string, std::string>> actuator_moves;
   std::map<std::string, std::shared_ptr<FakeOperation>> actuator_operations;
   std::vector<std::string> actuator_cancels;
+  std::vector<std::string> pace_names{"approach"};
+  std::vector<std::string> paces_asked;
   std::vector<std::tuple<StoneMove, std::string, int>> stone_moves;
   std::shared_ptr<FakeOperation> stone_operation;
 
@@ -356,6 +362,22 @@ TEST(Translate, AsksForAContactApproachOnlyWhenTold)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.moves.size(), 1u);
   EXPECT_EQ(robot.moves[0], (std::pair<std::string, double>{"contact", 0.085}));
+}
+
+TEST(MotionLeaf, AsksForItsPaceOrTheFullProfile)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><NavigateTo target=\"tour_a\"/>"
+    "<Translate distance=\"0.1\" contact=\"true\" pace=\"approach\"/>"
+    "<Rotate angle=\"0.5\" pace=\"approach\"/></Sequence>", robot, factory);
+  for (int step = 0; step < 3; ++step) {
+    tree.tickOnce();
+    robot.motion->state = MotionStatus::kSucceeded;
+  }
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(robot.paces_asked, (std::vector<std::string>{"", "approach", "approach"}));
 }
 
 TEST(Rotate, BlueTurnsTheOtherWay)
@@ -768,6 +790,19 @@ TEST(Playbook, AnActuatorMoveRobotYamlDoesNotDescribeStopsTheStartup)
           "</BehaviorTree><TreeNodesModel><SubTree ID=\"Grab\"><input_port name=\"p\"/>"
           "</SubTree></TreeNodesModel>")},
       demo_points()));
+}
+
+TEST(Playbook, APaceRobotYamlDoesNotDescribeStopsTheStartup)
+{
+  Files files;
+  FakeRobot robot;
+  const auto build = [&](const std::string & body) {
+      Playbook(&robot, files.write("tree.xml", main_tree(body)), {}, demo_points());
+    };
+  EXPECT_NO_THROW(build("<Translate distance=\"0.1\" pace=\"approach\"/>"));
+  EXPECT_ANY_THROW(build("<Translate distance=\"0.1\" pace=\"aproach\"/>"));
+  EXPECT_ANY_THROW(build("<NavigateTo target=\"tour_a\" pace=\"fast\"/>"));
+  EXPECT_ANY_THROW(build("<Rotate angle=\"1\" pace=\"slow\"/>"));
 }
 
 TEST(Themes, EveryTreeAndSequenceLoadsWithTheLeaves)

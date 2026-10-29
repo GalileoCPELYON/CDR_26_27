@@ -69,6 +69,19 @@ def test_closed_loop_reports_its_measure_open_loop_its_command() -> None:
     assert bank.reported('vacuum') == 0.0
 
 
+def test_in_place_once_measured_at_its_command_or_travelled() -> None:
+    bank, board = _bank()
+    # Sagged under its weight before its first command took hold.
+    board.measures['arm'] = 1.4
+    assert not bank.in_place('arm')
+    board.measures['arm'] = 1.58
+    assert bank.in_place('arm') and bank.in_place('vacuum')
+    bank.start('vacuum', 1.0, now=0.0)
+    assert not bank.in_place('vacuum'), 'still travelling'
+    bank.settle(0.3)
+    assert bank.in_place('vacuum')
+
+
 def test_named_positions_and_bounded_values_resolve_everything_else_is_refused() -> None:
     bank, _ = _bank()
     assert bank.resolve('arm', 'down', 0.0) == (0.2, 'down')

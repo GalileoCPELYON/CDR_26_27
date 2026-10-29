@@ -63,6 +63,7 @@
   <xacro:arg name="gripper_mass" default="0.0"/>
   <xacro:arg name="gripper_depth_x" default="0.0"/>
   <xacro:arg name="gripper_bottom_z" default="0.0"/>
+  <xacro:arg name="gripper_floor_clearance" default="0.0"/>
   <xacro:arg name="gripper_height_z" default="0.0"/>
   <xacro:arg name="gripper_cup_spacing" default="0.0"/>
   <xacro:arg name="gripper_cup_diameter" default="0.0"/>
@@ -324,6 +325,7 @@
     </xacro:if>
   </xacro:macro>
 
+  <xacro:property name="lift_stop_margin" value="0.01"/>
   <link name="lift">
     <visual>
       <origin xyz="${-cup_length/2.0} 0 0" rpy="0 0 0"/>
@@ -342,21 +344,26 @@
         izz="${gripper_mass*(gripper_depth*gripper_depth+base_y*base_y)/12.0}"/>
     </inertial>
   </link>
-  <!-- Les butées de Gazebo sont posées un centimètre hors de la course
-       commandable (min..max de robot.yaml). DART ignore la consigne de
-       vitesse d'une liaison posée sur sa butée : avec la butée basse en
-       down, la plaque y tombait sous son poids avant la première consigne
-       et n'en repartait que si un choc l'en décollait. L'ascenseur ne
-       suivait alors presque jamais ses consignes. -->
-  <xacro:property name="lift_stop_margin" value="0.01"/>
+  <!-- Les butées de Gazebo sont posées hors de la course commandable
+       (min..max de robot.yaml). DART ignore la consigne de vitesse d'une
+       liaison posée sur sa butée : avec la butée basse en down, la plaque y
+       tombait sous son poids avant la première consigne et n'en repartait
+       que si un choc l'en décollait. En haut, un centimètre au-dessus ; en
+       bas, la butée mécanique de robot.yaml (gripper.floor_clearance, 3 mm
+       du sol), 10 mm sous down : la plaque ne touche jamais la table, où
+       elle frottait et restait collée quand le robot roulait (ADR-063). -->
   <joint name="lift_joint" type="prismatic">
     <parent link="base_link"/>
     <child link="lift"/>
     <origin xyz="${front_contact_offset-gripper_depth/2.0} 0 ${plate_centre_z-wheel_radius}" rpy="0 0 0"/>
     <axis xyz="0 0 1"/>
-    <limit lower="${$(arg gripper_lift_min)-lift_stop_margin}"
+    <limit lower="${$(arg gripper_lift_min)-($(arg gripper_bottom_z)-$(arg gripper_floor_clearance))}"
            upper="${$(arg gripper_lift_max)+lift_stop_margin}"
            effort="50.0" velocity="$(arg gripper_lift_speed)"/>
+    <!-- La crémaillère se tient seule, comme celle d'un servo : plus de
+         frottement que le poids de la plaque et d'une pile (7 N), elle ne
+         tombe pas sur sa butée avant la première consigne (ADR-063). -->
+    <dynamics friction="10.0"/>
   </joint>
 
   <!-- ============ Ascenseur du Graal (ADR-060) ============ -->

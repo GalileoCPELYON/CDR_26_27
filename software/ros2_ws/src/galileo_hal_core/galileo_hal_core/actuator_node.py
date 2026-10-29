@@ -172,7 +172,7 @@ class ActuatorNode(Node):
             result.code, result.detail = Code.REFUSED, refusal
             return result
         assert target is not None
-        move, replaced = self._bank.start(request.actuator, target, time.monotonic())
+        move, replaced = self._bank.start(request.actuator, target, self._mechanism_time())
         if replaced is not None:
             self._conclude(replaced)
         self._publish_state()
@@ -238,16 +238,25 @@ class ActuatorNode(Node):
         finally:
             self.destroy_timer(timer)
 
+    def _mechanism_time(self) -> float:
+        # A mechanism moves in the time of its world: simulated in Gazebo,
+        # where it lags the wall clock whenever the simulation does, and the
+        # system's on the robot. Judged on the wall clock, a lift that a slow
+        # simulation had barely moved read as stuck and was held down under
+        # a stack (ADR-054). Freshness stays on the monotonic clock.
+        return self.get_clock().now().nanoseconds * 1e-9
+
     def _step(self) -> None:
         now = time.monotonic()
-        self._mechanisms.update(now)
+        moved = self._mechanism_time()
+        self._mechanisms.update(moved)
         for ident, (goal_handle, _) in list(self._pending.items()):
             if goal_handle.is_cancel_requested:
                 ending = self._bank.cancel(ident)
                 if ending is not None:
                     self._conclude(ending)
         refusal = self._refusal(now)
-        endings = self._bank.interrupt(refusal) if refusal else self._bank.settle(now)
+        endings = self._bank.interrupt(refusal) if refusal else self._bank.settle(moved)
         for ending in endings:
             self._conclude(ending)
         if self._moving() != self._published_moving:
@@ -273,6 +282,7 @@ class ActuatorNode(Node):
             state.value = self._bank.reported(name)
             state.measured = self._bank.measured(name)
             state.moving = self._bank.moving(name)
+            state.in_place = self._bank.in_place(name)
             message.actuators.append(state)
         self._state_pub.publish(message)
 

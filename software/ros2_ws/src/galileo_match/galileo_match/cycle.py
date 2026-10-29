@@ -70,6 +70,8 @@ class Observations:
     pose_valid: bool = False
     # Largest of the published x and y position envelopes, None when unknown.
     position_bound: Optional[float] = None
+    # Actuators the HAL reports away from their command (ADR-033, amendment).
+    misplaced: Tuple[str, ...] = ()
 
 
 @dataclass
@@ -113,6 +115,8 @@ class MatchCycle:
             problems.append('tirette : carte muette')
         elif seen.cord is not Cord.INSERTED:
             problems.append('tirette absente')
+        if seen.misplaced:
+            problems.append(f'actionneur pas en place : {", ".join(seen.misplaced)}')
         if not seen.pose_valid:
             problems.append('pose périmée')
         elif seen.position_bound is None or seen.position_bound > self.max_position_bound:

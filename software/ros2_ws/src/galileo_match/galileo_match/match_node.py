@@ -21,7 +21,9 @@ import time
 from typing import Any, List, Optional
 
 from builtin_interfaces.msg import Time
-from galileo_interfaces.msg import HalStatus, LocalizationState, MatchState, StartCord
+from galileo_interfaces.msg import (
+    ActuatorStates, HalStatus, LocalizationState, MatchState, StartCord,
+)
 from galileo_interfaces.srv import SetMatchSide, SetMotionPermit
 from galileo_match.cycle import Cord, MatchCycle, Observations, Side
 from rcl_interfaces.msg import ParameterDescriptor
@@ -82,6 +84,8 @@ class Match(Node):
         self._localization: Optional[LocalizationState] = None
         self._cord: Optional[StartCord] = None
         self._cord_received = -math.inf
+        self._actuators: Optional[ActuatorStates] = None
+        self._actuators_received = -math.inf
         self._published: Optional[tuple] = None
 
         state_qos = QoSProfile(
@@ -94,6 +98,10 @@ class Match(Node):
             LocalizationState, 'localization/state', self._on_localization, state_qos,
         )
         self.create_subscription(StartCord, 'match_io/start_cord', self._on_cord, state_qos)
+        self.create_subscription(
+            ActuatorStates, 'actuators/state', self._on_actuators,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+        )
         self._permit = self.create_client(SetMotionPermit, 'motion/permit')
         self.create_service(SetMatchSide, 'match/set_side', self._on_set_side)
         self.create_service(Trigger, 'match/arm', self._on_arm)
@@ -116,6 +124,10 @@ class Match(Node):
     def _on_localization(self, message: LocalizationState) -> None:
         self._localization = message
 
+    def _on_actuators(self, message: ActuatorStates) -> None:
+        self._actuators = message
+        self._actuators_received = time.monotonic()
+
     def _on_cord(self, message: StartCord) -> None:
         self._cord = message
         self._cord_received = time.monotonic()
@@ -124,6 +136,8 @@ class Match(Node):
         now = time.monotonic()
         status = self._status if now - self._status_received <= STATUS_MAX_AGE else None
         localization = self._localization
+        actuators = (self._actuators if now - self._actuators_received <= STATUS_MAX_AGE
+                     else None)
         cord = self._cord
         try:
             cord_state = Cord(int(cord.state)) if cord is not None else Cord.UNKNOWN
@@ -140,6 +154,11 @@ class Match(Node):
                 max(localization.error_bound_x, localization.error_bound_y)
                 if localization is not None else None
             ),
+            # The HAL is not ready without the actuators it needs heard; a
+            # fresh report says which mechanism has not reached its command.
+            misplaced=tuple(
+                state.name for state in actuators.actuators if not state.in_place
+            ) if actuators is not None else (),
         )
 
     def _now(self) -> float:

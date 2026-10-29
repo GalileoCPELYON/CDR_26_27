@@ -73,6 +73,9 @@ PARAMETERS = {
     'load.vacuums': ['pump'],
     'carrying.linear_speed': 0.1, 'carrying.angular_speed': 5.0,
     'carrying.linear_acceleration': 0.4, 'carrying.angular_acceleration': 2.0,
+    # A slow pace that leaves the turns to the profile (ADR-062).
+    'paces.names': ['approach'], 'paces.linear_speed': [0.15], 'paces.angular_speed': [0.0],
+    'paces.linear_acceleration': [0.5], 'paces.angular_acceleration': [0.0],
     'start_pose.x': START.x, 'start_pose.y': START.y, 'start_pose.theta': START.theta,
     'start_pose.position_bound': 0.01, 'start_pose.heading_bound': 0.01,
     'control.period': PERIOD, 'control.feedback_period': 0.1, 'publication.period': PERIOD,
@@ -291,10 +294,11 @@ def harness() -> Iterator[Harness]:
         rclpy.shutdown()
 
 
-def _translate(harness: Harness, distance: float, lease_id: str = '') -> Any:
+def _translate(harness: Harness, distance: float, lease_id: str = '', pace: str = '') -> Any:
     goal = Translate.Goal()
     goal.distance = distance
     goal.lease_id = lease_id
+    goal.pace = pace
     return harness.result(harness.translate.send_goal_async(goal))
 
 
@@ -386,6 +390,26 @@ def test_a_motion_runs_under_the_caps_of_what_is_carried(harness: Harness) -> No
     assert handle.accepted
     harness.result(handle.get_result_async())
     assert harness.board.limits == [NOMINAL, CARRYING]
+
+
+def test_a_motion_runs_at_the_pace_it_names_under_the_load_caps(harness: Harness) -> None:
+    harness.ready()
+    for carrying in (False, True):
+        harness.carrying(carrying)
+        handle = _translate(harness, 0.05, pace='approach')
+        assert handle.accepted
+        harness.result(handle.get_result_async())
+    harness.carrying(False)
+    # The pace caps what it names and keeps the rest; the load's caps still
+    # apply, the stricter of each winning.
+    assert harness.board.limits == [
+        MotionLimits(0.15, 2.0, 0.5, 4.0), MotionLimits(0.1, 2.0, 0.4, 2.0)]
+
+
+def test_a_pace_robot_yaml_does_not_name_is_refused(harness: Harness) -> None:
+    harness.ready()
+    assert not _translate(harness, 0.05, pace='aproach').accepted
+    assert harness.board.limits == []
 
 
 def test_carrying_needs_room_for_the_load_and_forbids_docking(harness: Harness) -> None:

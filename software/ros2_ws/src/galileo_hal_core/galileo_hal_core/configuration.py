@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import math
 from typing import Any, Callable, Mapping, Optional, Tuple
 
-from galileo_config.body import Footprint, MotionLimits
+from galileo_config.body import Footprint, MotionLimits, Pace, PACE_CAPS
 from galileo_config.geometry import is_pose_within_field, Pose
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
@@ -65,6 +65,8 @@ class HalConfiguration:
     # the caps on the drive meanwhile; none without a gripper.
     vacuums: Tuple[str, ...]
     carrying: Optional[MotionLimits]
+    # Paces a motion goal may name, applied under the drive's profile (ADR-062).
+    paces: Mapping[str, Pace]
     bumper_offset: float
     start_pose: Pose
     # Envelope the HAL boots with around start_pose: only whoever put the
@@ -114,6 +116,9 @@ def declare_parameters(node: Any) -> None:
     for name in FOOTPRINT_PARAMETERS:
         node.declare_parameter(name, rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
     node.declare_parameter('load.vacuums', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
+    node.declare_parameter('paces.names', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
+    for cap in PACE_CAPS:
+        node.declare_parameter(f'paces.{cap}', rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
     for wall in WALL_NAMES:
         node.declare_parameter(f'docking.{wall}.min', 0.0, descriptor)
         node.declare_parameter(f'docking.{wall}.max', 0.0, descriptor)
@@ -141,6 +146,7 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         vacuums=vacuums,
         carrying=MotionLimits(*(float(value(name)) for name in CARRYING_LIMITS))
         if vacuums else None,
+        paces=_paces(value),
         bumper_offset=float(value('robot.bumper_offset')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
         start_position_bound=float(value('start_pose.position_bound')),
@@ -165,6 +171,20 @@ def _footprint(value: Callable[[str], Any], name: str) -> Footprint:
     if len(xs) != len(ys):
         raise ValueError(f'footprint.{name}.x and .y must list as many vertices')
     return Footprint(tuple(zip((float(x) for x in xs), (float(y) for y in ys))))
+
+
+def _paces(value: Callable[[str], Any]) -> Mapping[str, Pace]:
+    """Read the paces, one column per cap, 0 where a pace keeps the profile's."""
+    names = [str(name) for name in value('paces.names') or ()]
+    columns = [list(value(f'paces.{cap}') or ()) for cap in PACE_CAPS]
+    if any(len(column) != len(names) for column in columns):
+        raise ValueError('every paces column must list one cap per pace name')
+    if '' in names or len(set(names)) != len(names):
+        raise ValueError('pace names must be distinct and not empty')
+    return {
+        name: Pace(*(float(column[index]) or None for column in columns))
+        for index, name in enumerate(names)
+    }
 
 
 def validate_configuration(config: HalConfiguration) -> None:

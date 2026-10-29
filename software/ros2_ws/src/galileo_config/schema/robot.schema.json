@@ -46,6 +46,15 @@
         "docking": {
           "$ref": "#/definitions/docking"
         },
+        "paces": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/pace"
+          }
+        },
         "mass": {
           "$ref": "#/definitions/mass"
         },
@@ -334,6 +343,25 @@
         }
       }
     },
+    "pace": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "linear_speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "angular_speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "linear_acceleration": {
+          "$ref": "#/definitions/positive"
+        },
+        "angular_acceleration": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
     "mass": {
       "type": "object",
       "additionalProperties": false,
@@ -393,6 +421,7 @@
       "required": [
         "depth_x",
         "bottom_z",
+        "floor_clearance",
         "height_z",
         "cup_spacing",
         "cup_diameter",
@@ -408,6 +437,9 @@
         "bottom_z": {
           "type": "number",
           "minimum": 0
+        },
+        "floor_clearance": {
+          "$ref": "#/definitions/positive"
         },
         "height_z": {
           "$ref": "#/definitions/positive"

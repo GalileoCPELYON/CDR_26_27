@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Iterable, Sequence, Tuple
+from typing import Iterable, Optional, Sequence, Tuple
 
 from galileo_config.geometry import Pose
 
@@ -155,3 +155,39 @@ class MotionLimits:
         """Return the stricter of the two, cap by cap: a cap never raises a limit."""
         return MotionLimits(*(min(mine, theirs)
                               for mine, theirs in zip(self.values, other.values)))
+
+
+# The caps of a pace, in MotionLimits order; also its ROS parameters.
+PACE_CAPS = ('linear_speed', 'angular_speed', 'linear_acceleration', 'angular_acceleration')
+
+
+@dataclass(frozen=True)
+class Pace:
+    """
+    A pace a motion asks for by name (ADR-062): caps under the drive's profile.
+
+    A cap left out (None) keeps the profile's value. A pace only ever slows
+    the base: it combines with the carrying caps, the stricter winning.
+    """
+
+    linear_speed: Optional[float] = None
+    angular_speed: Optional[float] = None
+    linear_acceleration: Optional[float] = None
+    angular_acceleration: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if not any(cap is not None for cap in self.caps):
+            raise ValueError('a pace caps at least one limit')
+        if not all(cap is None or (math.isfinite(cap) and cap > 0.0) for cap in self.caps):
+            raise ValueError('pace caps must be finite and positive')
+
+    @property
+    def caps(self) -> Tuple[Optional[float], ...]:
+        """Return the four caps, in MotionLimits order, None where left out."""
+        return (self.linear_speed, self.angular_speed,
+                self.linear_acceleration, self.angular_acceleration)
+
+    def limits(self, profile: MotionLimits) -> MotionLimits:
+        """Return ``profile`` under this pace."""
+        return MotionLimits(*(value if cap is None else min(value, cap)
+                              for value, cap in zip(profile.values, self.caps)))

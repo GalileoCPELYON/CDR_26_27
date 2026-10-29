@@ -684,7 +684,8 @@ class EditorWindow(QWidget):
         places = {HOME_DEFAULT: self._config.field.start_pose('yellow'), **self._points}
         for sequence in self._sequences.values():
             found.extend(sequence_problems(
-                sequence, places, self._walls, self._config.robot.actuators, roles))
+                sequence, places, self._walls, self._config.robot.actuators, roles,
+                self._config.robot.paces))
         if not self._points:
             found.append('ajoutez au moins un lieu')
             return found
@@ -1340,7 +1341,8 @@ class EditorWindow(QWidget):
         actuators = self._config.robot.actuators
         choices = ActionChoices(
             actuators={name: list(config.positions) for name, config in actuators.items()},
-            flags=flags_raised(self._plan or Plan(), self._sequences), can_join=row > 0)
+            flags=flags_raised(self._plan or Plan(), self._sequences),
+            paces=list(self._config.robot.paces), can_join=row > 0)
         parameters = [f'{{{name}}}' for name in sequence.parameters]
         if kind is Kind.GO:
             choices.places = parameters + [HOME_DEFAULT, *self._points]

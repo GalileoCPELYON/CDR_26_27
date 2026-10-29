@@ -1,45 +1,20 @@
 # Named places of the theme, yellow side only: galileo_config generates
 # blue, and `start` (the start pose of field.yaml) always exists. A place
 # `at` an element of game_map (field.yaml) is named after it.
-# A quarry place faces its stack from the turning clearance of the stones,
-# its front face 75 mm from the stack; a wall place stands where the carried
-# stack (110 mm ahead of the gripper) lies on the wall zone, and leaves room
-# to turn with it (ADR-047): a stone counts with part of it in the zone.
+# Written by galileo_strategy_editor.
 schema_version: 2
 points:
   quarry_south_outer: {x: 0.750, y: 0.310, theta: -1.5708, at: quarry_south_outer}
-  # 80 mm north-east along the zone from its middle: the loaded turning
-  # circle (0.293 m) keeps 12 mm off the Graal's pallet, which it reached
-  # (0.260 m) from the middle; the stack still lies in the zone (ADR-060).
   wall_south_diagonal: {x: 0.605, y: 0.759, theta: -0.7854, at: wall_south_diagonal}
   quarry_south_inner: {x: 1.250, y: 0.310, theta: -1.5708, at: quarry_south_inner}
   quarry_center_south: {x: 1.245, y: 0.500, theta: 0.0000, at: quarry_center_south}
-  # North of the zone's middle: the south diagonal wall, built before it,
-  # stands among the obstacles (ADR-042); at y = 1.0 the loaded turning
-  # circle (0.293 m) reached it (0.226 m) and navigation refused the place.
-  # Here it keeps 14 mm off, the stack still wholly in the zone (y 0.8-1.2).
   wall_front: {x: 0.670, y: 1.085, theta: 0.0000, at: wall_front}
   quarry_north_outer: {x: 0.750, y: 1.690, theta: 1.5708, at: quarry_north_outer}
   quarry_center_north: {x: 1.245, y: 1.500, theta: 0.0000, at: quarry_center_north}
   quarry_north_inner: {x: 1.250, y: 1.690, theta: 1.5708, at: quarry_north_inner}
-  # From the moat side, facing south-west: the stack lies in the middle of
-  # the zone (21 mm across it) and, once released and backed off 0.12 m,
-  # the empty turning circle (0.195 m) keeps 26 mm off it; the north wall,
-  # built before it, stays out of the loaded one (0.293 m), as the front
-  # wall would.
   wall_north_diagonal: {x: 0.817, y: 1.567, theta: -2.3562, at: wall_north_diagonal}
   wall_north: {x: 0.320, y: 1.420, theta: 1.5708, at: wall_north}
-  # Clear of the north walls once built, by the empty turning circle
-  # (0.195 m): 0.25 m off wall_north, 0.218 m off wall_north_diagonal. At
-  # y = 1.4 the north wall the tour had just built refused it (0.100 m).
   courtyard_recalibration: {x: 0.400, y: 1.250, theta: 3.1416, wall: west, at: courtyard}
-  # Facing north in the throne room, clear of the Graal by the turning circle;
-  # backing 0.185 m from here (0.255 m to the Graal, less the 0.07 m from the
-  # centre to the middle of the bay) puts its pallet in the bay (ADR-060).
   grail: {x: 0.250, y: 1.085, theta: 1.5708, at: grail}
-  # Home when the robot comes back carrying: the whole loaded turning circle
-  # (0.293 m) stays on the table, 12 mm off the west edge, and 17 mm off the
-  # Graal's pallet, whatever way the robot arrives. "start" lets neither
-  # (0.25 m from the edge, 0.205 m from the pallet). Only part of the robot
-  # is in the throne room: the partial return.
   home_loaded: {x: 0.305, y: 1.190, theta: 0.0000}
+  place_1: {x: 0.760, y: 1.260, theta: -1.5708}

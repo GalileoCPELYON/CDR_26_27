@@ -3,10 +3,11 @@
   Set the Graal on the roof (rules E.2, level 4; ADR-060): from the throne
   room, the robot turns north clear of the Graal, then backs onto it until
   its pallet sits in the bay, the lift's tines under the deck: an approach
-  into contact, the pallet against the carriage ending it as well. The lift
-  raises the pallet past the pawls and comes back down: the pallet stays on
-  the pawls, free of any actuator, and the believed table no longer counts
-  the Graal standing in the room. The robot ends wholly in the throne room.
+  into contact at the approach pace (ADR-062), the pallet against the
+  carriage ending it as well. The lift raises the pallet past the pawls and
+  comes back down: the pallet stays on the pawls, free of any actuator, and
+  the believed table no longer counts the Graal standing in the room. The
+  robot ends wholly in the throne room.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
@@ -17,7 +18,7 @@
         <MoveActuator actuator="grail_lift" position="down"/>
       </Parallel>
       <Fallback>
-        <Translate distance="-0.185" contact="true"/>
+        <Translate distance="-0.185" contact="true" pace="approach"/>
         <FailedBecause reason="blocked"/>
       </Fallback>
       <MoveActuator actuator="grail_lift" position="up"/>

@@ -120,6 +120,14 @@ ActuatorTable load_actuators(rclcpp::Node & node)
   return ActuatorTable(positions);
 }
 
+// The paces of robot.yaml (ADR-062), as galileo_config lists them; a robot
+// without any leaves the names out.
+std::vector<std::string> load_paces(rclcpp::Node & node)
+{
+  return node.declare_parameter<std::vector<std::string>>(
+    "paces.names", std::vector<std::string>{});
+}
+
 // Every theme the bringup offers, each with its own places and sequences,
 // all checked now: a malformed tree or a misspelt place stops the bringup,
 // not the robot after the operator picked it (ADR-030, ADR-031).
@@ -159,6 +167,7 @@ public:
       .start_parameter_event_publisher(!validate_only).enable_rosout(!validate_only)),
     // Before the themes: each one checks its actuator moves against them.
     actuators_(load_actuators(*this)),
+    paces_(load_paces(*this)),
     themes_(load_themes(*this, this)),
     theme_(declare_parameter<std::string>("theme", themes_.begin()->first)),
     operations_(steady_seconds, {
@@ -229,27 +238,30 @@ public:
 
   const PointTable & points() const override {return themes_.at(theme_)->points();}
 
-  OperationPtr start_navigation(const Pose & target) override
+  OperationPtr start_navigation(const Pose & target, const std::string & pace) override
   {
     NavigateAction::Goal goal;
     goal.target.x = target.x;
     goal.target.y = target.y;
     goal.target.theta = target.theta;
+    goal.pace = pace;
     return send_motion<NavigateAction>(navigate_, goal);
   }
 
-  OperationPtr start_translation(double distance, bool contact) override
+  OperationPtr start_translation(double distance, bool contact, const std::string & pace) override
   {
     TranslateAction::Goal goal;
     goal.distance = static_cast<float>(distance);
     goal.contact = contact;
+    goal.pace = pace;
     return send_motion<TranslateAction>(translate_, goal);
   }
 
-  OperationPtr start_rotation(double angle) override
+  OperationPtr start_rotation(double angle, const std::string & pace) override
   {
     RotateAction::Goal goal;
     goal.angle = static_cast<float>(angle);
+    goal.pace = pace;
     return send_motion<RotateAction>(rotate_, goal);
   }
 
@@ -272,6 +284,8 @@ public:
   }
 
   const ActuatorTable & actuators() const override {return actuators_;}
+
+  const std::vector<std::string> & paces() const override {return paces_;}
 
   OperationPtr start_actuator(
     const std::string & actuator, const std::string & position) override
@@ -576,6 +590,7 @@ private:
   }
 
   ActuatorTable actuators_;
+  std::vector<std::string> paces_;
   std::map<std::string, std::unique_ptr<Playbook>> themes_;
   std::string theme_;
   std::unique_ptr<BT::Tree> tree_;

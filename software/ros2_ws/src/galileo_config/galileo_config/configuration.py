@@ -24,7 +24,9 @@ import os
 from types import MappingProxyType
 from typing import Any, Dict, Iterator, List, Mapping, Tuple
 
-from galileo_config.body import convex_hull, Footprint, MotionLimits, rectangle
+from galileo_config.body import (
+    convex_hull, Footprint, MotionLimits, Pace, PACE_CAPS, rectangle,
+)
 from galileo_config.docking import DockingTable
 from galileo_config.field_map import (
     Circle,
@@ -199,6 +201,8 @@ class GripperConfig:
     # Plate bottom above the table with the lift down, and plate height.
     bottom_z: float
     height_z: float
+    # Plate bottom above the table at the lift's mechanical stop, its lowest.
+    floor_clearance: float
     cup_spacing: float
     cup_diameter: float
     # How far ahead of the face a cup still seals.
@@ -276,6 +280,8 @@ class RobotConfig:
     # firmware (ADR-057).
     motion: Mapping[str, float] = MappingProxyType({})
     docking: Mapping[str, float] = MappingProxyType({})
+    # Paces a motion may ask for by name, under the motion profile (ADR-062).
+    paces: Mapping[str, Pace] = MappingProxyType({})
     # Beacon support mast holding the LiDAR, and the emergency stop button.
     mast: Mapping[str, float] = MappingProxyType({})
     emergency_stop: Mapping[str, float] = MappingProxyType({})
@@ -416,11 +422,28 @@ class ProjectConfig:
                  'angular_acceleration'), gripper.carrying.values)})
         return values
 
+    def pace_parameters(self) -> Dict[str, Any]:
+        """
+        Return the paces for the HAL that applies them and the trees that name them.
+
+        One column per cap, 0 where a pace leaves it to the profile. Empty
+        without paces: an empty list has no ROS parameter type, and every
+        consumer declares the names with an empty default.
+        """
+        paces = self.robot.paces
+        if not paces:
+            return {}
+        values: Dict[str, Any] = {'paces.names': list(paces)}
+        for index, cap in enumerate(PACE_CAPS):
+            values[f'paces.{cap}'] = [pace.caps[index] or 0.0 for pace in paces.values()]
+        return values
+
     def hal_parameters(self, start_side: str) -> Dict[str, Any]:
         """Return backend-neutral ROS parameters derived from domain config."""
         start = self.field.start_pose(start_side)
         return {
             **self.load_parameters(),
+            **self.pace_parameters(),
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
             **self.docking_parameters(),
@@ -776,6 +799,7 @@ class ProjectConfig:
                 'gripper_mass': robot.mass['gripper'],
                 'gripper_depth_x': gripper.depth_x,
                 'gripper_bottom_z': gripper.bottom_z,
+                'gripper_floor_clearance': gripper.floor_clearance,
                 'gripper_height_z': gripper.height_z,
                 'gripper_cup_spacing': gripper.cup_spacing,
                 'gripper_cup_diameter': gripper.cup_diameter,
@@ -924,6 +948,11 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
         lidar=_immutable_float_mapping(robot_values['sensors']['lidar']),
         motion=_immutable_float_mapping(robot_values['motion']),
         docking=_immutable_float_mapping(robot_values['docking']),
+        paces=MappingProxyType({
+            name: Pace(**{cap: _finite_float(value, f'paces.{name}.{cap}')
+                          for cap, value in caps.items()})
+            for name, caps in robot_values.get('paces', {}).items()
+        }),
         mast=_immutable_float_mapping(robot_values['mast']),
         emergency_stop=_immutable_float_mapping(robot_values['emergency_stop']),
         rules=_immutable_float_mapping(robot_doc['rules']),
@@ -983,10 +1012,30 @@ def _validate_rules(robot: RobotConfig) -> None:
         raise ValueError('the LiDAR slot must lie below the beacon support')
 
 
+def _validate_paces(robot: RobotConfig) -> None:
+    """
+    Refuse a pace that would not do what its caps say (ADR-062).
+
+    A cap above the board's profile would never apply; a speed under the
+    profile's least speed would leave the board unable to finish a motion.
+    """
+    motion = robot.motion
+    profile = MotionLimits(motion['v_max'], motion['w_max'],
+                           motion['linear_accel_max'], motion['angular_accel_max'])
+    floors = (motion['v_min'], motion['w_min'], 0.0, 0.0)
+    for name, pace in robot.paces.items():
+        for cap_name, cap, top, floor in zip(PACE_CAPS, pace.caps, profile.values, floors):
+            if cap is not None and cap > top:
+                raise ValueError(f'pace {name}: {cap_name} exceeds the motion profile')
+            if cap is not None and cap <= floor:
+                raise ValueError(f'pace {name}: {cap_name} lies under the least motion speed')
+
+
 def _gripper(values: Mapping[str, Any]) -> GripperConfig:
     return GripperConfig(
         **{key: _finite_float(values[key], f'gripper.{key}') for key in (
-            'depth_x', 'bottom_z', 'height_z', 'cup_spacing', 'cup_diameter', 'cup_reach')},
+            'depth_x', 'bottom_z', 'height_z', 'floor_clearance', 'cup_spacing',
+            'cup_diameter', 'cup_reach')},
         lift=str(values['lift']),
         carrying=MotionLimits(*(
             _finite_float(values['carrying'][key], f'gripper.carrying.{key}') for key in (
@@ -1017,6 +1066,9 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('gripper: the plate slab reaches into the front caster')
     if gripper.cup_spacing / 2.0 + radius > width / 2.0:
         raise ValueError('gripper: the cups of a row must fit across the plate')
+    if not 0.0 < gripper.floor_clearance <= gripper.bottom_z:
+        raise ValueError('gripper: the lift stop must hold the plate off the table, '
+                         'at or under its lowest command')
     if gripper.bottom_z >= field.border_height_z:
         raise ValueError('gripper: the plate, the front face, must overlap the table borders')
     lift = robot.actuators.get(gripper.lift)
@@ -1259,6 +1311,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
     if robot.scan_height <= robot.chassis_top:
         raise ValueError('the LiDAR scan plane must clear the chassis it sits on')
     _validate_rules(robot)
+    _validate_paces(robot)
     _validate_gripper(field, robot)
     _validate_grail_lift(robot)
     if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:

@@ -85,6 +85,13 @@ def obstacles_of(message: GameState) -> List[Obstacle]:
     return obstacles
 
 
+def _pace(goal: Any) -> str:
+    """Return the pace every HAL motion of ``goal`` runs at (ADR-062)."""
+    # The HAL checks the name; a wall approach names none, its docking has
+    # the board's own profile.
+    return str(getattr(goal.request, 'pace', ''))
+
+
 class RouteStopped(Exception):
     """A route must stop and reconcile before reporting this outcome."""
 
@@ -702,6 +709,7 @@ class Navigation(Node):
         motion = Translate.Goal()
         motion.distance = goal.request.distance
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._translate, motion, 'the translation')
 
     async def _drive_rotation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
@@ -713,6 +721,7 @@ class Navigation(Node):
         motion = Rotate.Goal()
         motion.angle = goal.request.angle
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._rotate, motion, 'the rotation')
 
     async def _clear_wall(
@@ -741,6 +750,7 @@ class Navigation(Node):
         motion = Translate.Goal()
         motion.distance = distance
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._translate, motion, 'wall departure')
 
     async def _await_departure_pose(
@@ -776,6 +786,7 @@ class Navigation(Node):
             waypoint.x, waypoint.y, waypoint.theta,
         )
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._goto, motion, 'the waypoint')
 
     async def _drive_hal_motion(
