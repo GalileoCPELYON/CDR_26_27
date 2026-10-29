@@ -262,25 +262,39 @@ def _flag(node: ElementTree.Element) -> Optional[FlagState]:
     return str(node.get('flag')), value == 'true'
 
 
-def _attempts(node: ElementTree.Element) -> Optional[Step]:
+def _attempts(node: ElementTree.Element, when: Tuple[FlagState, ...] = ()) -> Optional[Step]:
     """Read the retries and alternative of a Fallback, around its action."""
+    # Each retry and the alternative check the step's flags again, ``when``:
+    # the first attempt may have changed them before it failed.
+    def guarded(children: List[ElementTree.Element]) -> bool:
+        return [_flag(child) if child.tag == 'FlagIs' else None
+                for child in children] == list(when)
+
     if not len(node):
         return None
     action = _plain(node[0])
     if action is None:
         return None
     retries, wait, otherwise = 0, RETRY_WAIT, None
+    guards = len(when)
     for index, child in enumerate(node[1:], start=1):
-        if child.tag == 'Sequence' and otherwise is None:
-            if (len(child) != 3 or child[0].tag != 'FailedBecause'
-                    or child[0].get('reason') != 'blocked' or child[1].tag != 'Wait'
-                    or _plain(child[2]) != action):
+        if child.tag == 'Sequence' and otherwise is None and child[:1] and (
+                child[0].tag == 'FailedBecause'):
+            if (len(child) != 3 + guards or child[0].get('reason') != 'blocked'
+                    or not guarded(list(child)[1:1 + guards])
+                    or child[1 + guards].tag != 'Wait'
+                    or _plain(child[2 + guards]) != action):
                 return None
-            again = _plain(child[1])
+            again = _plain(child[1 + guards])
             if again is None or (retries and again.seconds != wait):
                 return None
             retries, wait = retries + 1, again.seconds
         elif index == len(node) - 1:
+            if guards:
+                if (child.tag != 'Sequence' or len(child) != 1 + guards
+                        or not guarded(list(child)[:guards])):
+                    return None
+                child = child[guards]
             otherwise = _plain(child)
             if otherwise is None:
                 return None
@@ -322,7 +336,8 @@ def _step(wrapper: ElementTree.Element) -> Optional[Step]:
         then.insert(0, state)
     if len(children) != 1:
         return None
-    core = _attempts(children[0]) if children[0].tag == 'Fallback' else _plain(children[0])
+    core = (_attempts(children[0], tuple(when)) if children[0].tag == 'Fallback'
+            else _plain(children[0]))
     if core is None:
         return None
     return replace(core, time_above=time_above, when=tuple(when), then=tuple(then))
@@ -445,15 +460,23 @@ def _step_lines(step: Step) -> List[str]:
     core = [_node(step.plain)]
     if step.retries or step.otherwise is not None:
         core = ['<Fallback>', f'  {_node(step.plain)}']
+        # The first attempt may have changed the step's flags before it
+        # failed: a stack taken, say. Each retry and the alternative check
+        # them again.
+        guards = [_flag_node('FlagIs', state) for state in step.when]
         for _ in range(step.retries):
             core += [
                 '  <Sequence>',
                 '    <FailedBecause reason="blocked"/>',
+                *(f'    {guard}' for guard in guards),
                 f'    <Wait seconds="{step.retry_wait:g}"/>',
                 f'    {_node(step.plain)}',
                 '  </Sequence>',
             ]
-        if step.otherwise is not None:
+        if step.otherwise is not None and guards:
+            core += ['  <Sequence>', *(f'    {guard}' for guard in guards),
+                     f'    {_node(step.otherwise)}', '  </Sequence>']
+        elif step.otherwise is not None:
             core.append(f'  {_node(step.otherwise)}')
         core.append('</Fallback>')
     guards = (

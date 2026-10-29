@@ -17,4 +17,3 @@ points:
   courtyard_recalibration: {x: 0.400, y: 1.250, theta: 3.1416, wall: west, at: courtyard}
   grail: {x: 0.250, y: 1.085, theta: 1.5708, at: grail}
   home_loaded: {x: 0.305, y: 1.190, theta: 0.0000}
-  place_1: {x: 0.760, y: 1.260, theta: -1.5708}

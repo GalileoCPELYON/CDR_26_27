@@ -1301,13 +1301,23 @@ facultatives, chacune rendue en BehaviorTree.CPP standard :
 |---|---|
 | ne commencer que s'il reste plus de X s | `TimeRemainingAbove` en tête d'une `Sequence` |
 | ne jouer que si des drapeaux sont levés / baissés | `FlagIs flag="…" [value="false"]` en tête |
-| bloquée : réessayer N fois (N ≤ 3) après W s | `Fallback` : l'action, puis N fois `Sequence(FailedBecause blocked, Wait W, action)` |
-| sinon, jouer une autre étape | dernier enfant du `Fallback` |
+| bloquée : réessayer N fois (N ≤ 3) après W s | `Fallback` : l'action, puis N fois `Sequence(FailedBecause blocked, FlagIs…, Wait W, action)` |
+| sinon, jouer une autre étape | dernier enfant du `Fallback`, dans `Sequence(FlagIs…, étape)` si l'étape a des drapeaux |
 | en cas de réussite, lever / baisser des drapeaux | `SetFlag flag="…" [value="false"]` en fin de `Sequence` |
 
 L'étape reste sous son `ForceSuccess` : ne pas jouer ou échouer quand même la
 fait sauter, sans arrêter le tour (ADR-030). Une étape de remplacement ne
 décide rien elle-même.
+
+*Amendement (29 octobre 2026).* Chaque réessai et l'étape de remplacement
+revérifient les drapeaux de l'étape : la première tentative a pu les changer
+avant d'échouer. Dans le thème `walls`, `TakeStack` lève `stack_held` avant
+d'allumer la première pompe et `BuildWall` le baisse dès le lâcher : le
+drapeau suit les pompes, pas la réussite de l'étape. Une prise qui échoue
+après l'aspiration (ascenseur resté en bas) laisse donc la pile tenue, qui
+est posée au mur suivant au lieu d'être poussée dans une autre carrière. Un
+arbre écrit avant, aux réessais sans ces gardes, reste lisible par le moteur
+mais en lecture seule dans l'éditeur.
 
 Le retour peut commencer par **un actionneur mis en place**, sous son propre
 `ForceSuccess` entre le tour et `RetryUntilSuccessful` : il se joue quelle
@@ -3367,6 +3377,46 @@ jusque-là :
   ouvert : dans Gazebo, l'ascenseur avant reste parfois collé en bas après
   une prise (environ un match sur trois), sans appui de la pile contre la
   bordure ; cause non trouvée.
+- **Amendement (29 octobre 2026) : le mur avant posé de l'intérieur, plus
+  de passage par les douves.** Mesuré dans Gazebo, le recalage avant le
+  Graal n'était jamais joué, et le tour perdait son temps en détours :
+  - la troisième prise visait `quarry_north_inner`, où le robot chargé,
+    aspiré contre le bord nord, ne peut ni reculer (la carrière centrale
+    nord est trop près, à quelques centimètres d'arrivée près) ni pivoter
+    (0,24 m du bord pour un rayon chargé de 0,293 m) ; le mur des douves
+    n'était posé qu'en repartant vers `quarry_center_north` la pile aux
+    ventouses, et le temps perdu sautait le recalage ;
+  - posé depuis les douves, le mur diagonal nord fermait la cour : 5 points
+    de passage et 22 s pour rentrer jusqu'au recalage ;
+  - au départ, la première carrière (sud) obligeait à contourner le Graal.
+  Le tour devient : pile nord extérieure au mur nord, pile sud extérieure
+  au mur diagonal sud, pile centrale nord (réessayée si bloquée) au **mur
+  avant**, posé de l'intérieur de la cour en (0,67 ; 1,085 ; 0°), puis le
+  recalage et le Graal. Le premier trajet va droit au nord, loin du Graal.
+  Les lieux ont été cherchés par le planificateur de la navigation, la pile
+  tenue modélisée à 0,18 m devant l'axe (0,32 × 0,11 m). Au mur avant, le
+  cap 0° pose la pile parallèle à la zone (87 % de sa projection dedans,
+  92° mesurés dans Gazebo pour une zone à 90°) ; un cap de −15° en couvrait
+  99 % mais la posait de travers, et plus au sud le mur diagonal sud empêche
+  de pivoter chargé. Le château reste ouvert au nord-est et chaque trajet
+  tient en un seul point de passage.
+  `BuildWallFromMoat` est retirée. `wall_south` (le long du bord sud) a été
+  écarté : de l'intérieur, le Graal empêche d'y pivoter chargé, et posé de
+  la bande sud, il y enferme le robot. Un recalage au milieu du tour aussi :
+  le reste du tour laissait 24 mm d'erreur latérale à l'enfourchage, plus
+  que les 2 mm de jeu de la palette, et le Graal était poussé. Mesuré, deux
+  matchs : murs posés à 16,5, 35 et 54 s, recalage à 64 s, Graal monté à
+  72 s, arbre fini à 77 s (contre 90 s), `test_strategy` (pierres dans les
+  zones de mur sur la vérité Gazebo) et `test_walls_grail` passent. Les
+  gardes de temps n'ont pas changé : il reste environ 20 s inutilisées, et
+  elles ne suffisent pas à une quatrième pile. Aucun quatrième mur n'est
+  faisable (diagonale nord ou mur sud, depuis toute carrière restante, sans
+  pivot chargé dégagé ou sans retour au Graal) ; une pile posée en partie
+  sur la zone de tour nord coûterait environ 20 s pour 3 points au mieux
+  et ferait sauter le recalage, donc le Graal. Ces 20 s restent une marge
+  pour le robot réel, plus lent et gêné par l'adversaire.
+  L'éditeur ne trace ni le Graal ni les murs construits : il ne montre pas
+  ces détours.
 - **Lieux du thème revus.** Les murs construits sont des obstacles
   (ADR-042) : `wall_front` passe à y = 1,085, hors du cercle de pivotement
   chargé autour du mur diagonal (0,226 m à y = 1,0), et `wall_south_diagonal`

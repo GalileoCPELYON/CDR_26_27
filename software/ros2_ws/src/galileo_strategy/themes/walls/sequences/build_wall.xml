@@ -18,6 +18,7 @@
         <MoveActuator actuator="vacuum_middle" position="release"/>
         <MoveActuator actuator="vacuum_high" position="release"/>
       </Parallel>
+      <SetFlag flag="stack_held" value="false"/>
       <Wait seconds="0.3"/>
       <PutStones place="{place}" count="3"/>
       <Translate distance="-0.12"/>

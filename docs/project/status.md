@@ -237,11 +237,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   chargé à `home_loaded`, en partie dans la salle. Chaque étape du tour ne
   commence que si sa durée mesurée dans Gazebo laisse le retour par le
   Graal (gardes de 46 à 61 s) ; une étape qui déborde est coupée à 17 s.
-  Le tour enchaîne le mur diagonal sud, le mur nord et le mur diagonal
-  nord (posé depuis les douves, puis retour dans la cour) ; le mur avant
-  reste libre. Un seul recalage, sur le bord ouest à y = 1,25, précède le
-  Graal s'il reste 28 s. Dans Gazebo (profil `HYPOTHESIS` 1 m/s, 3 rad/s) :
-  trois murs, le recalage et le Graal en 92 s. La séquence de départ part du
+  Le tour enchaîne le mur nord, le mur diagonal sud et le mur avant, posé
+  de l'intérieur de la cour avec la pile de la carrière centrale nord ; le
+  mur diagonal nord reste libre et le château ouvert. Un seul recalage, sur
+  le bord ouest à y = 1,25, précède le Graal s'il reste 28 s. Dans Gazebo
+  (profil `HYPOTHESIS` 1 m/s, 3 rad/s), deux matchs : trois murs à 54 s,
+  le recalage à 64 s, le Graal monté à 72 s. La séquence de départ part du
   coin nord : le Graal peut rester sur la table, elle n'y passe jamais.
   **Point ouvert** : l'ascenseur
   avant reste parfois collé en bas après une prise (environ un match sur
@@ -311,7 +312,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   sur une zone de mur (`BuildWall`) : mur diagonal sud, mur avant (carrière
   intérieure sud réessayée si bloquée, sinon centrale sud), mur nord s'il
   reste 40 s. Drapeau `stack_held` pour ne prendre une pile que les mains
-  vides. Retour dans la salle du trône, marge de 15 s, ascenseur levé
+  vides, levé avant la première pompe et baissé au lâcher (amendement
+  ADR-036) : une prise ratée après l'aspiration ne repart jamais vers une
+  autre carrière avec la pile. Retour dans la salle du trône, marge de 15 s, ascenseur levé
   d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
   la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.

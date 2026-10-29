@@ -17,6 +17,7 @@
 from dataclasses import replace
 import math
 from pathlib import Path
+import re
 from typing import Optional
 
 from galileo_config import installed_config_paths, load_project_config
@@ -207,29 +208,38 @@ def test_a_decided_step_is_written_as_the_engine_plays_it() -> None:
     text = render_tree(Plan([DECIDED]))
     lines = [line.strip() for line in text.splitlines()]
     start = lines.index('<ForceSuccess>')
-    assert lines[start:start + 21] == [
+    # Each retry and the alternative check the flags again: the first
+    # attempt may have changed them before it failed, a stack taken say.
+    guards = ['<FlagIs flag="holding" value="false"/>', '<FlagIs flag="seen"/>']
+    retry = ['<Sequence>', '<FailedBecause reason="blocked"/>', *guards,
+             '<Wait seconds="1.5"/>', '<NavigateTo target="a"/>', '</Sequence>']
+    expected = [
         '<ForceSuccess>',
         '<Sequence>',
         '<TimeRemainingAbove seconds="30"/>',
-        '<FlagIs flag="holding" value="false"/>',
-        '<FlagIs flag="seen"/>',
+        *guards,
         '<Fallback>',
         '<NavigateTo target="a"/>',
-        '<Sequence>',
-        '<FailedBecause reason="blocked"/>',
-        '<Wait seconds="1.5"/>',
-        '<NavigateTo target="a"/>',
-        '</Sequence>',
-        '<Sequence>',
-        '<FailedBecause reason="blocked"/>',
-        '<Wait seconds="1.5"/>',
-        '<NavigateTo target="a"/>',
-        '</Sequence>',
-        '<NavigateTo target="b"/>',
+        *retry,
+        *retry,
+        '<Sequence>', *guards, '<NavigateTo target="b"/>', '</Sequence>',
         '</Fallback>',
         '<SetFlag flag="holding"/>',
         '</Sequence>',
     ]
+    assert lines[start:start + len(expected)] == expected
+
+
+def test_retries_that_do_not_check_the_flags_again_leave_the_tree_alone() -> None:
+    # Written before the retries checked the step's flags: read-only, so
+    # that saving never changes what an older tree plays without a word.
+    text = render_tree(Plan([DECIDED]))
+    retry_guards = re.compile(
+        r'(<FailedBecause reason="blocked"/>)\s*<FlagIs flag="holding" value="false"/>'
+        r'\s*<FlagIs flag="seen"/>')
+    unguarded, count = retry_guards.subn(r'\1', text)
+    assert count == 2
+    assert parse_tree(unguarded) is None
 
 
 def test_a_decision_the_editor_did_not_write_leaves_the_tree_alone() -> None:

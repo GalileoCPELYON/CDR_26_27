@@ -12,29 +12,11 @@
         <ReactiveSequence>
           <TimeRemainingAbove seconds="17"/>
           <Sequence name="tour">
-            <ForceSuccess><NavigateTo target="place_1"/></ForceSuccess>
             <ForceSuccess>
               <Sequence>
                 <TimeRemainingAbove seconds="42"/>
                 <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakeStack" place="quarry_south_outer"/>
-                <SetFlag flag="stack_held"/>
-              </Sequence>
-            </ForceSuccess>
-            <ForceSuccess>
-              <Sequence>
-                <TimeRemainingAbove seconds="31"/>
-                <FlagIs flag="stack_held"/>
-                <SubTree ID="BuildWall" place="wall_south_diagonal"/>
-                <SetFlag flag="stack_held" value="false"/>
-              </Sequence>
-            </ForceSuccess>
-            <ForceSuccess>
-              <Sequence>
-                <TimeRemainingAbove seconds="41"/>
-                <FlagIs flag="stack_held" value="false"/>
                 <SubTree ID="TakeStack" place="quarry_north_outer"/>
-                <SetFlag flag="stack_held"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
@@ -42,7 +24,20 @@
                 <TimeRemainingAbove seconds="31"/>
                 <FlagIs flag="stack_held"/>
                 <SubTree ID="BuildWall" place="wall_north"/>
-                <SetFlag flag="stack_held" value="false"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="41"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_south_outer"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="31"/>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildWall" place="wall_south_diagonal"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
@@ -50,23 +45,21 @@
                 <TimeRemainingAbove seconds="56"/>
                 <FlagIs flag="stack_held" value="false"/>
                 <Fallback>
-                  <SubTree ID="TakeStack" place="quarry_north_inner"/>
+                  <SubTree ID="TakeStack" place="quarry_center_north"/>
                   <Sequence>
                     <FailedBecause reason="blocked"/>
+                    <FlagIs flag="stack_held" value="false"/>
                     <Wait seconds="2"/>
-                    <SubTree ID="TakeStack" place="quarry_north_inner"/>
+                    <SubTree ID="TakeStack" place="quarry_center_north"/>
                   </Sequence>
-                  <SubTree ID="TakeStack" place="quarry_center_north"/>
                 </Fallback>
-                <SetFlag flag="stack_held"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
                 <TimeRemainingAbove seconds="43"/>
                 <FlagIs flag="stack_held"/>
-                <SubTree ID="BuildWallFromMoat" place="wall_north_diagonal"/>
-                <SetFlag flag="stack_held" value="false"/>
+                <SubTree ID="BuildWall" place="wall_front"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
