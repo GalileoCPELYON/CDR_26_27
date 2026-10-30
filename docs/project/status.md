@@ -22,7 +22,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   pierre prise est crue sur un mur jaune ou en main, et Gazebo la trouve
   réellement dans une zone de mur jaune.
 - **Pierres initiales** (ADR-041) : obstacles de la navigation (rayon de
-  pivotement gardé, détour par graphe de visibilité), lieux trop proches ou
+  pivotement gardé, détour par graphe de visibilité, deux coins de suite fusionnés quand c'est dégagé), lieux trop proches ou
   accostages à travers des pierres refusés au chargement et dans l'éditeur,
   qui dessine et chronomètre les mêmes détours que la navigation ; 30 pierres dynamiques dans Gazebo, masse et
   frottement supposés. Acceptation Gazebo : la routine de waypoints contourne la
@@ -217,6 +217,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   le Graal sur les cliquets à 5 mm près, dans la baie, l'ascenseur redescendu,
   le robot entier dans la salle du trône (5 passages sur 5). Les cliquets
   attendent la FAQ et un essai sur maquette.
+  **Choisir une couleur à l'écran remet la table à zéro** : nouveau match si
+  le précédent est fini (désarmé s'il était armé), couleur, chaque actionneur
+  à sa position initiale (pompes d'abord), puis, dans Gazebo, les mains
+  simulées reposent le robot au coin de cette couleur, les pierres et le
+  Graal, décroché des cliquets (service `/model/<robot>/pawls/release` du
+  système `Pawls`), dans la salle du trône de la couleur. Essayé : `castle`
+  en jaune, Graal sur les cliquets, puis bleu, puis jaune.
 - **Temps des déplacements** (ADR-061) : sur un banc de six trajets dans
   Gazebo, 52 % du temps part en rotations sur place et 0,9 s seulement en
   arrêts entre commandes. `k_lin` passe de 1,5 à 3 : 47,7 → 42,2 s, erreurs
@@ -372,6 +379,17 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   l'identique. Les
   séquences du thème démo sont des sorties de l'éditeur, relues à
   l'identique. Testé hors écran, gestes compris.
+  **Gazebo à côté** (ADR-064) : `ros2 run galileo_strategy_editor
+  strategy_editor --sim`, depuis le dépôt, lance la simulation sans moteur de
+  stratégie (`strategy:=false`) ; l'éditeur le fait tourner sur ses thèmes
+  sources et le relance à chaque enregistrement. Sous la table : au départ,
+  ▶ séquence (celle de l'onglet au lieu sélectionné, ou l'étape choisie),
+  ▶ match, arrêter ; le robot simulé (pose publiée) et sa trace sur la table.
+  Essayé dans Gazebo sans rendu : départ, `GoAndBack`, rechargement, match
+  lancé puis arrêté, retour au départ. **Importer** des lieux et séquences
+  d'un autre thème, la séquence apportant ses lieux. Interface refaite
+  (en-tête, cartes, table sur fond sombre, trajets chargé/à vide fléchés,
+  noms en pastilles masquables, légende).
 - **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du
   thème choisi et étapes numérotées dans l'ordre de l'arbre, du côté joué,
   publiés par le moteur dans `strategy/state`.

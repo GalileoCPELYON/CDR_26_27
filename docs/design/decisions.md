@@ -1585,6 +1585,18 @@ table. Une marge de sécurité en plus du rayon de pivotement : les approches de
 carrière n'ont que quelques centimètres, et le disque circonscrit est déjà
 large de 5,6 cm par côté en translation.
 
+*Amendement (30 octobre 2026).* Chaque point de passage est un arrêt complet
+et une rotation sur place (ADR-004). Deux coins qui se suivent sont donc
+remplacés par le seul point où se croisent la branche qui arrive au premier et
+celle qui part du second, si ce point garde le rayon de pivotement, si les deux
+branches gardent la bande de translation et si le détour n'excède pas
+`MERGE_DETOUR` (0,3 m, environ un arrêt et une rotation, ADR-061). Mesuré dans
+Gazebo sur le thème `castle`, du mur nord diagonal construit à la carrière sud
+extérieure : 3 → 2 points de passage, 10,5 → 7,4 s. La précision visée à
+chaque point de passage (ADR-052) n'a pas changé : un point intermédiaire
+atteint seulement à sa tolérance demanderait un nouveau champ dans
+`GoToPose` et le catalogue CAN.
+
 ## ADR-042 — La table crue par le robot, déduite de ses propres actions
 
 **Contexte.** Une carrière vidée ne doit plus bloquer la navigation, une tour
@@ -3637,3 +3649,57 @@ est écartée : la panne se produisait loin de tout bord et sans pile.
 n'a pas été vue à sa position : `in_place` n'y voit pas une plaque tombée
 sur sa butée au démarrage. Le jeu réel sous la consigne est à mesurer sur la
 crémaillère ; 10 mm est la marge que Gazebo demande.
+
+---
+
+## ADR-064 — L'éditeur de stratégie essaie le thème dans Gazebo, et passe lieux et séquences d'un thème à l'autre
+
+> **Adoptée (octobre 2026).** Précise ADR-026 (clients des interfaces
+> publiques), ADR-030/031 (thèmes, séquences) et ADR-013/014 (bringup sim).
+
+**Contexte.** Mettre au point un thème demandait d'enregistrer, reconstruire
+ou relancer le bringup, puis de jouer la séquence depuis l'écran opérateur.
+Les séquences et les lieux utiles à plusieurs thèmes se recopiaient à la
+main d'un dossier à l'autre. La liste des paramètres de thèmes du moteur
+était écrite deux fois (bringup sim et validation de l'éditeur).
+
+**Décision.**
+- **Une source pour les paramètres des thèmes** :
+  `ProjectConfig.strategy_themes_parameters(themes, theme)` (fichiers
+  `tree.xml`, `sequences/*.xml`, lieux miroités) sert le bringup sim, la
+  validation de l'éditeur et le moteur que l'éditeur lance.
+- **`strategy:=false`** dans `galileo_sim_bringup` : le bringup ne lance pas
+  le moteur de stratégie, qui n'est alors pas critique. Défaut `true`,
+  inchangé.
+- **`strategy_editor --sim`** lance Gazebo ainsi, Graal posé (`grail:=true`),
+  à côté de l'éditeur ;
+  l'éditeur y fait tourner le moteur sur ses **thèmes sources** et le
+  relance à chaque enregistrement (un seul moteur à la fois). Si un bringup
+  lancé à part a son propre moteur, l'éditeur le voit (`strategy/state`
+  publié par un autre) et ne recharge rien.
+- **L'éditeur est un client des interfaces publiques**, comme l'écran
+  (ADR-026) : sous la table, « Au départ » (fin du match par l'arrêt
+  d'urgence relâché aussitôt, nouveau match, actionneurs à leur position
+  initiale, pompes d'abord, mains simulées, séquence de départ),
+  « ▶ Séquence » (`strategy/run_sequence`, la séquence de l'onglet au lieu
+  sélectionné ou l'étape choisie du plan), « ▶ Match » (au départ d'abord
+  si l'armement est bloqué, puis armer, tirette simulée), « ■ Arrêter ».
+  Chaque essai enregistre d'abord : le moteur ne joue que ce qui est écrit.
+  La pose publiée (`localization/state`) est dessinée sur la table avec sa
+  trace ; jamais la vérité Gazebo (ADR-019).
+- **Importer d'un autre thème** : lieux et séquences cochés ; une séquence
+  importée apporte les lieux qu'elle nomme elle-même, avec leur mur et leur
+  élément ; ce qui diffère ici est gardé sauf « Remplacer » ; une séquence
+  écrite à la main n'est jamais copiée ni remplacée. Une étape d'annulation,
+  rien d'écrit avant l'enregistrement.
+
+**Limites.** L'éditeur ne joue que le côté choisi par le match ; ses lieux
+restent jaunes.
+
+*Amendement (30 octobre 2026).* Choisir une couleur à l'écran (ADR-026)
+prépare toute la table : nouveau match ou désarmement, couleur, actionneurs
+à leur position initiale (pompes d'abord), puis les mains simulées
+(`sim/place_robot`) : robot au coin, pierres, et Graal décroché des cliquets
+(`Pawls` relâche sa liaison sur demande) dans la salle du trône de la
+couleur. « Au départ » de l'éditeur reprend les mêmes mains. Sur le robot
+réel, seuls le match, la couleur et les actionneurs sont concernés. Gazebo et le moteur lancés par l'éditeur s'arrêtent avec lui.
