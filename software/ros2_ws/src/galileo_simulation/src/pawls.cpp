@@ -22,6 +22,10 @@
 // held where it comes back down to their top, through a fixed joint, within
 // one step of travel. The pawls themselves have no collision.
 //
+// The operator takes the Graal off the robot between two matches: the
+// service /model/<model>/pawls/release (gz.msgs.Empty -> gz.msgs.Boolean)
+// removes the joint at the next step and answers once it is gone.
+//
 // <plugin filename="galileo_pawls_system" name="galileo_simulation::Pawls">
 //   <link>base_footprint</link>   the link the bay is cut in, x forward, z up
 //   <grail>grail</grail>          the model the pawls catch, its first link
@@ -30,8 +34,14 @@
 //   <clearance>0.0095</clearance> how far over them the pallet must rise
 // </plugin>
 
+#include <gz/msgs/boolean.pb.h>
+#include <gz/msgs/empty.pb.h>
+
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include <gz/common/Console.hh>
@@ -44,6 +54,7 @@
 #include <gz/sim/Model.hh>
 #include <gz/sim/System.hh>
 #include <gz/sim/Util.hh>
+#include <gz/transport/Node.hh>
 
 namespace galileo_simulation
 {
@@ -71,10 +82,38 @@ public:
     if (link_ == gz::sim::kNullEntity) {
       gzerr << "Pawls: no link [" << link_name_ << "] in the model\n";
     }
+    const auto service = "/model/" + model_.Name(ecm) + "/pawls/release";
+    if (!node_.Advertise(service, &Pawls::OnRelease, this)) {
+      gzerr << "Pawls: could not advertise [" << service << "]\n";
+    }
+  }
+
+  // Served on the transport's thread: the joint goes at the next step.
+  bool OnRelease(const gz::msgs::Empty &, gz::msgs::Boolean & reply)
+  {
+    std::unique_lock<std::mutex> lock(mutex_);
+    release_ = true;
+    const bool done = released_.wait_for(
+      lock, std::chrono::seconds(2), [this]() {return !release_;});
+    reply.set_data(done);
+    return true;
   }
 
   void PreUpdate(const gz::sim::UpdateInfo & info, gz::sim::EntityComponentManager & ecm) override
   {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (release_) {
+        if (joint_ != gz::sim::kNullEntity) {
+          ecm.RequestRemoveEntity(joint_);
+          joint_ = gz::sim::kNullEntity;
+          gzdbg << "Pawls: the Graal is taken off the robot\n";
+        }
+        cleared_ = false;
+        release_ = false;
+        released_.notify_all();
+      }
+    }
     if (info.paused || link_ == gz::sim::kNullEntity || joint_ != gz::sim::kNullEntity) {
       return;
     }
@@ -121,6 +160,10 @@ private:
   double pawl_z_{0.0};
   double clearance_{0.0};
   bool cleared_{false};
+  gz::transport::Node node_;
+  std::mutex mutex_;
+  std::condition_variable released_;
+  bool release_{false};
 };
 
 }  // namespace galileo_simulation
