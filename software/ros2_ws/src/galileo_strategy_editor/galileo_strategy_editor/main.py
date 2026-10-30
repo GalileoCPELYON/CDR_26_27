@@ -24,6 +24,8 @@ from typing import Optional
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from galileo_config import installed_config_paths, load_project_config, ProjectConfig
 from galileo_strategy_editor.editor_window import EditorWindow
+from galileo_strategy_editor.live import Live
+from galileo_strategy_editor.style import apply_style
 from galileo_strategy_editor.theme import Motion
 from python_qt_binding.QtWidgets import QApplication
 
@@ -64,16 +66,29 @@ def main() -> None:
     """Open the editor window."""
     parser = argparse.ArgumentParser(description='Éditeur de thèmes de galileo_strategy')
     parser.add_argument('--themes', type=Path, help='dossier themes/ à éditer')
+    parser.add_argument(
+        '--sim', action='store_true',
+        help='lancer Gazebo à côté : chaque enregistrement relance la stratégie dans la sim')
+    parser.add_argument(
+        '--no-ros', action='store_true', help='éditer seulement, sans panneau de simulation')
     arguments, qt_arguments = parser.parse_known_args()
     themes = arguments.themes or find_themes(Path.cwd())
     if themes is None:
         parser.error('dossier themes/ introuvable : lancer depuis le dépôt ou passer --themes')
     app = QApplication([sys.argv[0], *qt_arguments])
+    apply_style(app)
     config = load_project_config(*installed_config_paths())
-    window = EditorWindow(config, load_motion(config), themes, table_image())
+    simulation = None if arguments.no_ros else Live(config, themes)
+    window = EditorWindow(config, load_motion(config), themes, table_image(), simulation)
+    if simulation is not None and arguments.sim:
+        simulation.launch_gazebo(window.theme_box.currentText())
     window.show()
     run = getattr(app, 'exec', None) or getattr(app, 'exec_')
-    sys.exit(run())
+    code = run()
+    if simulation is not None:
+        # Gazebo and the engine the editor started stop with it.
+        simulation.close()
+    sys.exit(code)
 
 
 if __name__ == '__main__':

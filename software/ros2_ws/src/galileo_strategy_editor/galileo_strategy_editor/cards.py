@@ -19,7 +19,7 @@ from __future__ import annotations
 from enum import Enum
 
 from python_qt_binding.QtCore import QModelIndex, QPointF, QRectF, QSize, Qt
-from python_qt_binding.QtGui import QColor, QFont, QPainter, QPalette, QPen
+from python_qt_binding.QtGui import QColor, QFont, QPainter, QPen
 from python_qt_binding.QtWidgets import (
     QListWidgetItem,
     QStyle,
@@ -35,12 +35,24 @@ BADGE = Qt.ItemDataRole.UserRole + 3
 STATE = Qt.ItemDataRole.UserRole + 4
 # Actions done with the one before are drawn under it, shifted right.
 INDENTED = Qt.ItemDataRole.UserRole + 5
+# Colour of the stripe on the card's left edge: what kind of thing it does.
+ACCENT = Qt.ItemDataRole.UserRole + 6
 
 BADGE_RADIUS = 11.0
 PADDING = 6.0
 INDENT = 26.0
+# Space between two cards, and the rounding of their corners.
+GAP = 3.0
+RADIUS = 8.0
+STRIPE = 4.0
 # The badge takes the canvas marker colour: the same number on the map.
 ROUTE = QColor('#ff1744')
+SURFACE = QColor('#ffffff')
+SELECTED = QColor('#e3effc')
+BORDER = QColor('#dde3ea')
+SELECTED_BORDER = QColor('#1565c0')
+HOVER_BORDER = QColor('#9fb7d3')
+TEXT = QColor('#1f2933')
 
 
 class CardState(Enum):
@@ -61,7 +73,7 @@ BADGE_COLOURS = {
 
 def card(
     text: str, title: str, detail: str = '', badge: str = '',
-    state: CardState = CardState.PLAYED, indented: bool = False,
+    state: CardState = CardState.PLAYED, indented: bool = False, accent: str = '',
 ) -> QListWidgetItem:
     """Return a list item drawn as a card; ``text`` stays what the item says."""
     item = QListWidgetItem(text)
@@ -70,6 +82,7 @@ def card(
     item.setData(BADGE, badge)
     item.setData(STATE, state.value)
     item.setData(INDENTED, indented)
+    item.setData(ACCENT, accent)
     return item
 
 
@@ -81,36 +94,44 @@ class CardDelegate(QStyledItemDelegate):
     ) -> QSize:
         lines = 2 if index.data(DETAIL) else 1
         height = option.fontMetrics.height()
-        return QSize(200, int(max(2 * BADGE_RADIUS, lines * height + 2) + 2 * PADDING))
+        return QSize(
+            200, int(max(2 * BADGE_RADIUS, lines * height + 2) + 2 * PADDING + 2 * GAP + 4))
 
     def paint(  # noqa: D102 (Qt override)
         self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex,
     ) -> None:
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        style = option.widget.style() if option.widget is not None else None
-        if style is not None:
-            # Selection and hover backgrounds as the platform draws them.
-            plain = QStyleOptionViewItem(option)
-            self.initStyleOption(plain, index)
-            plain.text = ''
-            style.drawControl(QStyle.ControlElement.CE_ItemViewItem, plain, painter,
-                              option.widget)
         state = CardState(index.data(STATE) or '')
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        palette = option.palette
-        text_colour = palette.color(
-            QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        indented = bool(index.data(INDENTED))
+        # A card of its own, a little inside the row: rows read apart.
+        shape = QRectF(option.rect).adjusted(
+            2.0 + (INDENT if indented else 0.0), GAP, -2.0, -GAP)
+        border = (SELECTED_BORDER if selected else QColor('#e65100')
+                  if state is CardState.WRONG else HOVER_BORDER if hovered else BORDER)
+        painter.setPen(QPen(border, 1.5 if selected else 1.0))
+        painter.setBrush(SELECTED if selected else SURFACE)
+        painter.drawRoundedRect(shape, RADIUS, RADIUS)
+        accent = str(index.data(ACCENT) or '')
+        if accent:
+            stripe = QRectF(shape.left() + 1.0, shape.top() + 6.0, STRIPE,
+                            shape.height() - 12.0)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(accent))
+            painter.drawRoundedRect(stripe, 2.0, 2.0)
+        text_colour = QColor(TEXT)
         muted = QColor(text_colour)
-        muted.setAlphaF(0.65)
+        muted.setAlphaF(0.6)
         if state is CardState.DIMMED:
             text_colour = muted
-        area = QRectF(option.rect).adjusted(PADDING, PADDING, -PADDING, -PADDING)
-        if index.data(INDENTED):
-            painter.setPen(QPen(muted, 2.0))
-            painter.drawLine(QPointF(area.left() + 6.0, area.top() - PADDING),
-                             QPointF(area.left() + 6.0, area.bottom() + PADDING))
-            area.setLeft(area.left() + INDENT)
+        area = shape.adjusted(PADDING + STRIPE + 2.0, PADDING - GAP, -PADDING, -PADDING + GAP)
+        if indented:
+            painter.setPen(QPen(BORDER, 2.0))
+            painter.drawLine(QPointF(option.rect.left() + 2.0 + INDENT / 2.0, option.rect.top()),
+                             QPointF(option.rect.left() + 2.0 + INDENT / 2.0,
+                                     option.rect.bottom()))
         badge = str(index.data(BADGE) or '')
         if badge:
             centre = QPointF(area.left() + BADGE_RADIUS, area.center().y())
@@ -126,8 +147,7 @@ class CardDelegate(QStyledItemDelegate):
         title_font = QFont(option.font)
         title_font.setBold(True)
         painter.setFont(title_font)
-        painter.setPen(QColor('#e65100') if state is CardState.WRONG and not selected
-                       else text_colour)
+        painter.setPen(QColor('#e65100') if state is CardState.WRONG else text_colour)
         height = option.fontMetrics.height()
         top = area.center().y() - (height if detail else height / 2.0)
         title = str(index.data(TITLE) or index.data(Qt.ItemDataRole.DisplayRole) or '')

@@ -26,7 +26,15 @@ from galileo_strategy_editor.action_dialog import ActionChoices, ActionDialog
 from galileo_strategy_editor.canvas import Mode, snap, snap_heading
 from galileo_strategy_editor.cards import CardState, STATE
 from galileo_strategy_editor.editor_window import EditorWindow
-from galileo_strategy_editor.sequences import Action, Kind, parse_sequences, Sequence
+from galileo_strategy_editor.import_dialog import ImportDialog
+from galileo_strategy_editor.live import LiveState, PREPARING, RUNNING
+from galileo_strategy_editor.sequences import (
+    Action,
+    Kind,
+    parse_sequences,
+    render_sequence,
+    Sequence,
+)
 from galileo_strategy_editor.step_options import StepOptionsDialog
 from galileo_strategy_editor.theme import (
     dump_points,
@@ -39,6 +47,7 @@ from galileo_strategy_editor.theme import (
     render_tree,
     Step,
 )
+from galileo_strategy_editor.transfer import read_parts, ThemeParts
 import pytest
 from python_qt_binding.QtCore import QEvent, QPoint, Qt
 from python_qt_binding.QtGui import QMouseEvent
@@ -622,3 +631,133 @@ def test_a_step_is_added_only_once_filled_in(editor: EditorWindow) -> None:
     editor._fill_step_menu()
     titles = [action.text() for action in editor.step_menu.actions()]
     assert titles == ['Aller à un lieu', 'Jouer une séquence', 'Attendre…']
+
+
+def _other_theme(tmp_path: Path) -> None:
+    """Save a second theme beside the demo, with a sequence that docks a wall."""
+    folder = tmp_path / 'other'
+    (folder / 'sequences').mkdir(parents=True)
+    places = {'recal': Pose(0.4, 1.0, 3.1416), 'tour_a': Pose(0.5, 0.5, 0.0)}
+    (folder / 'points.yaml').write_text(
+        dump_points(places, walls={'recal': 'west'}), encoding='utf-8')
+    (folder / 'tree.xml').write_text(render_tree(Plan()), encoding='utf-8')
+    dock = Sequence('Dock', ['place'], [
+        Action(Kind.GO, target='{place}'), Action(Kind.RECALIBRATE, target='recal')])
+    (folder / 'sequences' / 'dock.xml').write_text(render_sequence(dock), encoding='utf-8')
+
+
+def test_places_and_sequences_come_from_another_theme(
+    editor: EditorWindow, tmp_path: Path,
+) -> None:
+    _other_theme(tmp_path)
+    editor._reload_theme_list('demo')
+    assert editor.other_themes() == ['other']
+    said = editor.import_from('other', ['tour_a'], ['Dock'])
+    # tour_a differs here: kept; the sequence brings the wall place it docks.
+    assert 'Dock' in said and 'tour_a' in said
+    assert editor._points['tour_a'] == PLACES['tour_a']
+    assert editor._points['recal'].x == pytest.approx(0.4)
+    assert editor._walls['recal'] == 'west'
+    assert 'Dock' in editor._sequences and editor.errors() == []
+    editor.undo()
+    assert 'Dock' not in editor._sequences and 'recal' not in editor._points
+    editor.redo()
+    assert editor.save()
+    written = (tmp_path / 'demo' / 'sequences' / 'dock.xml').read_text(encoding='utf-8')
+    assert '<Recalibrate target="recal"/>' in written
+    # Nothing new the second time: no undo step for it.
+    depth = len(editor._undo)
+    assert 'Rien de nouveau' in editor.import_from('other', [], ['Dock'])
+    assert len(editor._undo) == depth
+
+
+def test_the_import_dialog_says_what_would_come(
+    application: QApplication, editor: EditorWindow, tmp_path: Path,
+) -> None:
+    _other_theme(tmp_path)
+    editor._reload_theme_list('demo')
+    target = ThemeParts(editor._points, editor._walls, editor._anchors, editor._sequences)
+    dialog = ImportDialog(['other'], lambda name: read_parts(tmp_path / name), target)
+    labels = [dialog.places.item(row).text() for row in range(dialog.places.count())]
+    assert any('tour_a' in label and 'différent' in label for label in labels)
+    ok = dialog.buttons.button(QDialogButtonBox.StandardButton.Ok)
+    assert not ok.isEnabled(), 'nothing checked yet'
+    dialog.sequences.item(0).setCheckState(Qt.CheckState.Checked)
+    assert ok.isEnabled() and 'recal' in dialog.preview.text()
+    assert dialog.choice().sequences == ['Dock'] and not dialog.choice().overwrite
+    assert 'Dock' not in editor._sequences, 'the preview imports into a copy'
+
+
+class FakeSimulation:
+    """Answers as a prepared simulation would, and remembers what it was asked."""
+
+    def __init__(self) -> None:
+        self.live = LiveState(connected=True, match=PREPARING, engine='editor')
+        self.asked: List[tuple] = []
+
+    def state(self) -> LiveState:
+        return self.live
+
+    def follow(self, theme: str) -> None:
+        pass
+
+    def reload(self, theme: str) -> bool:
+        self.asked.append(('reload', theme))
+        return True
+
+    def launch_gazebo(self, theme: str) -> None:
+        self.asked.append(('gazebo', theme))
+
+    def play_sequence(self, theme: str, sequence: str, parameters: List[str],
+                      places: List[str]) -> bool:
+        self.asked.append(('sequence', theme, sequence, parameters, places))
+        return True
+
+    def play_match(self, theme: str) -> bool:
+        self.asked.append(('match', theme))
+        return True
+
+    def stop(self) -> bool:
+        return True
+
+    def reset(self) -> bool:
+        return True
+
+
+def test_the_simulation_plays_what_the_table_shows_once_saved(
+    application: QApplication, tmp_path: Path,
+) -> None:
+    folder = tmp_path / 'demo'
+    folder.mkdir()
+    (folder / 'points.yaml').write_text(dump_points(PLACES), encoding='utf-8')
+    (folder / 'tree.xml').write_text(render_tree(Plan()), encoding='utf-8')
+    simulation = FakeSimulation()
+    window = EditorWindow(load_project_config(*installed_config_paths()), MOTION, tmp_path,
+                          simulation=simulation)
+    window.confirm_discard = lambda: True
+    panel = window.sim_panel
+    assert panel is not None
+    window.new_sequence('Pick')
+    _answers(window, Action(Kind.GO, target='{place}'))
+    window.add_action(Kind.GO)
+    window.tabs.setCurrentWidget(window._sequences_page)
+    window._select('tour_b')
+    assert window.sequence_to_play() == ('Pick', ['place'], ['tour_b'])
+    panel.poll()
+    assert panel.sequence_button.isEnabled()
+    # Unsaved: saved first, the engine started again on it, then played.
+    assert panel.play_sequence()
+    assert not window._dirty
+    assert simulation.asked == [
+        ('reload', 'demo'), ('sequence', 'demo', 'Pick', ['place'], ['tour_b'])]
+    window.add_call('Pick', 'tour_c')
+    window.tabs.setCurrentWidget(window._plan_page)
+    assert window.sequence_to_play() == ('Pick', ['place'], ['tour_c'])
+    window.steps.setCurrentRow(-1)
+    assert window.sequence_to_play() is None
+    panel.poll()
+    assert not panel.sequence_button.isEnabled()
+    simulation.live = replace(simulation.live, match=RUNNING, robot=Pose(1.0, 1.0, 0.0))
+    panel.poll()
+    assert not panel.match_button.isEnabled() and panel.stop_button.isEnabled()
+    assert window.canvas._robot == Pose(1.0, 1.0, 0.0)

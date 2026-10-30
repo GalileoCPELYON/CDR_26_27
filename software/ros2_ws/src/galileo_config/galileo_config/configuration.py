@@ -658,6 +658,36 @@ class ProjectConfig:
             self._element_role(anchors[name]) if name in anchors else '' for name in yellow]
         return values
 
+    def strategy_themes_parameters(
+        self, themes: Mapping[str, str], theme: str,
+    ) -> Dict[str, Any]:
+        """
+        Return what galileo_strategy reads of the themes it offers (ADR-030).
+
+        ``themes`` maps each theme to its folder: its tree.xml, its
+        sequences/*.xml (ADR-031) and its points.yaml, mirrored here. The
+        bringups, the editor's engine check and the editor's simulation all
+        hand the engine the same parameters.
+        """
+        if theme not in themes:
+            raise ValueError(f'unknown strategy theme {theme!r}, offered: {sorted(themes)}')
+        values: Dict[str, Any] = {'themes.names': list(themes), 'theme': theme}
+        for name, folder in themes.items():
+            values[f'themes.{name}.tree_file'] = os.path.join(folder, 'tree.xml')
+            # An empty list is left out: a ROS parameter cannot be declared from one.
+            sequences = os.path.join(folder, 'sequences')
+            files = sorted(
+                os.path.join(sequences, file) for file in os.listdir(sequences)
+                if file.endswith('.xml')
+            ) if os.path.isdir(sequences) else []
+            if files:
+                values[f'themes.{name}.sequence_files'] = files
+            values.update({
+                f'themes.{name}.{key}': value for key, value in
+                self.strategy_parameters(os.path.join(folder, 'points.yaml')).items()
+            })
+        return values
+
     def _element_name(self, element: str, side: str) -> str:
         if element == GRAIL:
             return f'{side}_{GRAIL}'

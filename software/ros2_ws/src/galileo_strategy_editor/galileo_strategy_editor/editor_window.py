@@ -32,6 +32,7 @@ from galileo_config.geometry import normalize_angle
 from galileo_strategy_editor.action_dialog import ActionChoices, ActionDialog, TITLES
 from galileo_strategy_editor.canvas import HEADING_STEP, Mode, TableCanvas
 from galileo_strategy_editor.cards import card, CardDelegate, CardState
+from galileo_strategy_editor.import_dialog import ImportChoice, ImportDialog
 from galileo_strategy_editor.sequences import (
     Action,
     bind,
@@ -42,7 +43,6 @@ from galileo_strategy_editor.sequences import (
     Kind,
     NEAREST_WALL,
     PARAMETER_NAME,
-    parse_sequences,
     PLACED,
     render_sequence,
     RESERVED,
@@ -52,16 +52,15 @@ from galileo_strategy_editor.sequences import (
     sequence_problems,
     STONE_ROLES,
 )
+from galileo_strategy_editor.sim_panel import Played, SimPanel, Simulation
 from galileo_strategy_editor.step_options import StepOptionsDialog
+from galileo_strategy_editor.style import BAD, GOOD, MUTED, STYLE, WARN
 from galileo_strategy_editor.theme import (
     ActuatorMove,
     dump_points,
     estimate,
     flags_raised,
     HOME_DEFAULT,
-    load_anchors,
-    load_points,
-    load_walls,
     map_steps,
     Motion,
     parse_tree,
@@ -75,6 +74,7 @@ from galileo_strategy_editor.theme import (
     Timing,
 )
 from galileo_strategy_editor.timeline import TimelineBar
+from galileo_strategy_editor.transfer import import_parts, read_parts, ThemeParts
 from galileo_strategy_editor.validation import validate_theme
 from python_qt_binding.QtCore import QPointF, Qt
 from python_qt_binding.QtGui import QKeySequence
@@ -85,6 +85,7 @@ from python_qt_binding.QtWidgets import (
     QComboBox,
     QDialog,
     QDoubleSpinBox,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -133,15 +134,17 @@ ACTION_MENU = (
     ('Temps', (Kind.WAIT,)),
     ('Mémoire du match', (Kind.FLAG, Kind.TAKE, Kind.PUT)),
 )
+# Stripe of a card, by what it acts on: the sections of ACTION_MENU.
+SECTION_ACCENTS = {
+    'Déplacement': '#1e88e5', 'Mécanisme': '#00897b', 'Temps': '#90a4ae',
+    'Mémoire du match': '#8e24aa',
+}
+KIND_ACCENTS = {
+    kind: SECTION_ACCENTS[section] for section, kinds in ACTION_MENU for kind in kinds}
+# A plan step that plays a sequence; one that goes or waits takes its action's.
+CALL_ACCENT = '#f4511e'
 NO_ELEMENT = '(aucun)'
 NOTHING_BEFORE_HOME = 'ne rien bouger'
-STYLE = """
-QPushButton#primary { background: #1565c0; color: white; font-weight: bold;
-                      padding: 5px 18px; border-radius: 4px; border: none; }
-QPushButton#primary:disabled { background: #b0bec5; }
-QLabel#hint { color: #616161; }
-QGroupBox { font-weight: bold; }
-"""
 
 
 class ElementDelegate(QStyledItemDelegate):
@@ -193,9 +196,11 @@ class EditorWindow(QWidget):
 
     def __init__(
         self, config: ProjectConfig, motion: Motion, themes_dir: Path, table_image: str = '',
+        simulation: Optional[Simulation] = None,
     ) -> None:
         super().__init__()
         self.resize(1480, 860)
+        self.setObjectName('editor')
         self.setStyleSheet(STYLE)
         self._config, self._themes_dir = config, themes_dir
         # Timed along the routes navigation drives, around the stones (ADR-041).
@@ -225,8 +230,14 @@ class EditorWindow(QWidget):
             [Kind, ActionChoices, Optional[Action]], Optional[Action]] = self._ask_action_dialog
         # A plan step and its decisions (ADR-036), in one dialog; replaced in tests.
         self.ask_options: Callable[[Step], Optional[Step]] = self._ask_options
+        # Places and sequences to take from another theme; replaced in tests.
+        self.ask_import: Callable[[], Optional[ImportChoice]] = self._ask_import
 
         self.canvas = TableCanvas(config, table_image)
+        # Tries the theme in Gazebo beside the editor; absent without ROS.
+        self.sim_panel: Optional[SimPanel] = None if simulation is None else SimPanel(
+            simulation, lambda: self._theme, self._saved_for_simulation,
+            self.sequence_to_play, self.canvas.set_robot, self.canvas.clear_trail)
         self._build_widgets()
         self._build_layout()
         self._connect()
@@ -240,6 +251,9 @@ class EditorWindow(QWidget):
         self.theme_box = QComboBox()
         self.theme_box.setMinimumContentsLength(16)
         self.new_button = QPushButton('Nouveau thème…')
+        self.import_button = QPushButton('⇩ Importer…')
+        self.import_button.setToolTip(
+            'Prendre des lieux et des séquences d’un autre thème')
         self.undo_button = QPushButton('↶ Annuler')
         self.undo_button.setToolTip('Annuler (Ctrl+Z)')
         self.redo_button = QPushButton('↷ Rétablir')
@@ -260,6 +274,9 @@ class EditorWindow(QWidget):
         self.grid_box = QComboBox()
         self.grid_box.addItems([label for label, _ in GRIDS])
         self.grid_box.setToolTip('Pas des déplacements à la souris')
+        self.names_box = QCheckBox('Noms')
+        self.names_box.setChecked(True)
+        self.names_box.setToolTip('Écrire le nom de chaque lieu ; sinon seulement au survol')
         self.mirror_box = QCheckBox('Côté bleu')
         self.mirror_box.setToolTip('Montrer en transparence les lieux miroités côté bleu')
         self.layout_box = QCheckBox('Plan initial')
@@ -302,8 +319,9 @@ class EditorWindow(QWidget):
             'Arbre écrit à la main : seuls les lieux se modifient ici ; '
             'l’arbre se retouche dans Groot2.')
         self.custom_label.setWordWrap(True)
-        self.custom_label.setStyleSheet('color: #ef6c00;')
+        self.custom_label.setObjectName('notice')
         self.steps = QListWidget()
+        self.steps.setObjectName('cards')
         # Reordering by dragging works with a mouse and a trackpad alike.
         self.steps.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.steps.setItemDelegate(CardDelegate(self.steps))
@@ -348,8 +366,9 @@ class EditorWindow(QWidget):
         self.hand_written_label = QLabel(
             'Écrite à la main : elle se joue depuis le plan, et se retouche dans Groot2.')
         self.hand_written_label.setWordWrap(True)
-        self.hand_written_label.setStyleSheet('color: #ef6c00;')
+        self.hand_written_label.setObjectName('notice')
         self.actions = QListWidget()
+        self.actions.setObjectName('cards')
         self.actions.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.actions.setItemDelegate(CardDelegate(self.actions))
         self.action_menu = QMenu(self)
@@ -376,26 +395,38 @@ class EditorWindow(QWidget):
             arrow.setFixedWidth(40)
         # Under the tabs: what the engine would refuse, and the last result.
         self.problems_title = QLabel()
+        # Whether the engine would take the theme, always in sight.
+        self.check_state = QLabel()
         self.problems = QListWidget()
         self.problems.setToolTip('Cliquer sur un problème pour aller à ce qu’il concerne')
         self.messages = QLabel()
         self.messages.setWordWrap(True)
 
     def _build_layout(self) -> None:
-        header = _row(QLabel('<b>Thème</b>'), self.theme_box, self.new_button)
-        header.addSpacing(24)
+        topbar = QFrame()
+        topbar.setObjectName('topbar')
+        brand = QLabel('◆ Galileo · Stratégie')
+        brand.setObjectName('brand')
+        header = _row(brand, self.theme_box, self.new_button, self.import_button)
+        header.setContentsMargins(14, 8, 14, 8)
+        header.setSpacing(8)
+        header.insertSpacing(1, 18)
+        header.addSpacing(18)
         for widget in (self.undo_button, self.redo_button):
             header.addWidget(widget)
         header.addStretch(1)
         header.addWidget(self.save_state)
         header.addWidget(self.save_button)
-        tools = _row(self.select_button, self.add_button, QLabel('  Grille'), self.grid_box,
-                     QLabel('  Afficher :'), self.mirror_box, self.layout_box, None)
+        topbar.setLayout(header)
+        tools = _row(self.select_button, self.add_button, _hint('  Grille'), self.grid_box,
+                     _hint('   Afficher'), self.names_box, self.mirror_box, self.layout_box, None)
+        tools.setSpacing(6)
         left = QVBoxLayout()
-        left.setContentsMargins(0, 0, 0, 0)
+        left.setContentsMargins(10, 8, 4, 8)
         left.addLayout(tools)
         left.addWidget(self.canvas, 1)
-        left.addWidget(self.status)
+        if self.sim_panel is not None:
+            left.addWidget(self.sim_panel)
         self._places_page = self._places_tab()
         self._sequences_page = self._sequences_tab()
         self._plan_page = self._plan_tab()
@@ -405,11 +436,16 @@ class EditorWindow(QWidget):
         self.tabs.addTab(self._sequences_page, 'Séquences')
         self.tabs.addTab(self._plan_page, 'Plan de match')
         self.tabs.setCurrentWidget(self._plan_page)
+        self.problems_box = QFrame()
+        self.problems_box.setObjectName('problems')
+        problems = QVBoxLayout(self.problems_box)
+        problems.setContentsMargins(8, 6, 8, 6)
+        problems.addWidget(self.problems_title)
+        problems.addWidget(self.problems)
         side = QVBoxLayout()
-        side.setContentsMargins(0, 0, 0, 0)
+        side.setContentsMargins(4, 4, 10, 8)
         side.addWidget(self.tabs, 1)
-        side.addWidget(self.problems_title)
-        side.addWidget(self.problems)
+        side.addWidget(self.problems_box)
         side.addWidget(self.messages)
         # The operator gives the table or the lists more room by dragging.
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -420,9 +456,18 @@ class EditorWindow(QWidget):
         self.splitter.setStretchFactor(0, 3)
         self.splitter.setStretchFactor(1, 2)
         self.splitter.setSizes([860, 600])
+        self.status.setWordWrap(False)
+        statusbar = QFrame()
+        statusbar.setObjectName('statusbar')
+        status = _row(self.status, None, self.check_state)
+        status.setContentsMargins(12, 4, 12, 4)
+        statusbar.setLayout(status)
         layout = QVBoxLayout(self)
-        layout.addLayout(header)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(topbar)
         layout.addWidget(self.splitter, 1)
+        layout.addWidget(statusbar)
 
     def _places_tab(self) -> QWidget:
         tab = QWidget()
@@ -491,11 +536,13 @@ class EditorWindow(QWidget):
         self.theme_box.activated.connect(
             lambda _: self._switch_theme(self.theme_box.currentText()))
         self.new_button.clicked.connect(self._ask_new_theme)
+        self.import_button.clicked.connect(self._ask_and_import)
         self.save_button.clicked.connect(self.save)
         self.select_button.clicked.connect(lambda: self.set_mode(Mode.SELECT))
         self.add_button.clicked.connect(lambda: self.set_mode(Mode.ADD))
         self.grid_box.currentIndexChanged.connect(self._set_grid)
         self.mirror_box.toggled.connect(lambda _: self.refresh())
+        self.names_box.toggled.connect(self.canvas.set_names_visible)
         self.layout_box.toggled.connect(self.canvas.set_initial_layout_visible)
         self.undo_button.clicked.connect(self.undo)
         self.redo_button.clicked.connect(self.redo)
@@ -615,16 +662,11 @@ class EditorWindow(QWidget):
     def load_theme(self, name: str) -> None:
         """Read a theme folder; a hand-written tree keeps only its places editable."""
         folder = self._themes_dir / name
-        text = (folder / 'points.yaml').read_text(encoding='utf-8')
-        self._points, self._walls = load_points(text), load_walls(text)
-        self._anchors = load_anchors(text)
+        parts = read_parts(folder)
+        self._points, self._walls, self._anchors = parts.points, parts.walls, parts.anchors
         tree = folder / 'tree.xml'
         self._plan = parse_tree(tree.read_text(encoding='utf-8')) if tree.is_file() else Plan()
-        self._sequences, self._removed_files = {}, set()
-        for path in sorted((folder / 'sequences').glob('*.xml')):
-            for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name):
-                # A name defined twice stops the engine: the first one is shown.
-                self._sequences.setdefault(sequence.name, sequence)
+        self._sequences, self._removed_files = parts.sequences, set()
         self._sequence = next(iter(self._sequences), '')
         self._theme, self._selected, self._dirty = name, '', False
         self.theme_box.setCurrentText(name)
@@ -659,6 +701,57 @@ class EditorWindow(QWidget):
             problem = self.new_theme(str(name).strip())
             if problem:
                 self._say(problem)
+
+    def other_themes(self) -> List[str]:
+        """Return the saved themes other than the one edited."""
+        return [name for name in (self.theme_box.itemText(index)
+                                  for index in range(self.theme_box.count()))
+                if name != self._theme and (self._themes_dir / name / 'points.yaml').is_file()]
+
+    def import_from(
+        self, theme: str, places: List[str], sequences: List[str], overwrite: bool = False,
+    ) -> str:
+        """
+        Take places and sequences of a saved theme; one undo step.
+
+        A sequence brings the places it names; what differs here is kept
+        unless ``overwrite``. Nothing is written before saving.
+        """
+        if not self._theme or theme == self._theme:
+            return 'Choisir un autre thème.'
+        before = self._snapshot()
+        target = ThemeParts(self._points, self._walls, self._anchors, self._sequences)
+        report = import_parts(target, read_parts(self._themes_dir / theme), places,
+                              sequences, overwrite)
+        if not report.places and not report.sequences:
+            self._say(report.text())
+            return report.text()
+        self._undo.append(before)
+        del self._undo[:-UNDO_DEPTH]
+        self._redo.clear()
+        for name in report.sequences:
+            # A replaced sequence may take other parameters: its calls follow.
+            self._update_calls(self._sequences[name])
+        if report.sequences:
+            self._sequence = report.sequences[0]
+        self._changed()
+        self._say(report.text(), good=True)
+        return report.text()
+
+    def _ask_import(self) -> Optional[ImportChoice]:
+        target = ThemeParts(self._points, self._walls, self._anchors, self._sequences)
+        dialog = ImportDialog(
+            self.other_themes(), lambda name: read_parts(self._themes_dir / name), target, self)
+        run = getattr(dialog, 'exec', None) or getattr(dialog, 'exec_')
+        return dialog.choice() if run() == QDialog.DialogCode.Accepted else None
+
+    def _ask_and_import(self) -> None:
+        if not self.other_themes():
+            self._say('Aucun autre thème enregistré à importer.')
+            return
+        chosen = self.ask_import()
+        if chosen is not None:
+            self.import_from(chosen.theme, chosen.places, chosen.sequences, chosen.overwrite)
 
     def _ask_discard(self) -> bool:
         answer = QMessageBox.question(
@@ -724,6 +817,8 @@ class EditorWindow(QWidget):
         self._save_sequences(folder / 'sequences')
         installed = self._publish_installed(folder)
         self._dirty = False
+        if self.sim_panel is not None:
+            self.sim_panel.saved(self._theme)
         self.refresh()
         self._say(
             f'Enregistré dans {folder}.'
@@ -731,6 +826,32 @@ class EditorWindow(QWidget):
                else ' Reconstruire galileo_strategy pour le jouer.'),
             good=True)
         return True
+
+    def _saved_for_simulation(self) -> bool:
+        """Save before trying: the engine plays only what is written."""
+        return not self._dirty or self.save()
+
+    def sequence_to_play(self) -> Optional[Played]:
+        """
+        Return the sequence the table shows, to play alone in the simulation.
+
+        In its tab, at the selected place as the table draws it; in the plan,
+        the selected step's call with its places.
+        """
+        page = self.tabs.currentWidget()
+        if page is self._sequences_page:
+            sequence = self._current()
+            if sequence is None:
+                return None
+            where = self._selected if self._selected in self._points else HOME_DEFAULT
+            return sequence.name, list(sequence.parameters), [where] * len(sequence.parameters)
+        row = self.steps.currentRow()
+        if page is self._plan_page and self._plan is not None and (
+                0 <= row < len(self._plan.steps)) and self._plan.steps[row].is_call:
+            step = self._plan.steps[row]
+            return step.sequence, [name for name, _ in step.places], [
+                place for _, place in step.places]
+        return None
 
     def _save_sequences(self, folder: Path) -> None:
         """Write the editor-made sequences; hand-written files stay as they are."""
@@ -1427,7 +1548,7 @@ class EditorWindow(QWidget):
     # -- display --------------------------------------------------------------
 
     def _say(self, text: str, good: bool = False) -> None:
-        self.messages.setStyleSheet(f"color: {'#2e7d32' if good else '#c62828'};")
+        self.messages.setStyleSheet(f'color: {GOOD if good else BAD}; padding: 2px 4px;')
         self.messages.setText(text)
 
     def _changed(
@@ -1562,9 +1683,9 @@ class EditorWindow(QWidget):
         if not self._theme:
             state, colour = '', ''
         elif self._dirty:
-            state, colour = '● Modifications non enregistrées', '#ef6c00'
+            state, colour = '● Modifications non enregistrées', '#ffb74d'
         else:
-            state, colour = '✓ Enregistré', '#2e7d32'
+            state, colour = '✓ Enregistré', '#81c784'
         self.save_state.setText(state)
         self.save_state.setStyleSheet(f'color: {colour};' if colour else '')
         self.setWindowTitle(
@@ -1583,17 +1704,18 @@ class EditorWindow(QWidget):
             item = QListWidgetItem(f'⚠  {problem}')
             item.setData(Qt.ItemDataRole.UserRole, problem)
             self.problems.addItem(item)
+        self.problems_title.setText(
+            f'<b style="color:{BAD}">{len(found)} problème(s)</b> '
+            f'<span style="color:{MUTED}">— le moteur refuserait le thème ; '
+            'cliquer pour y aller</span>')
         if found:
-            self.problems_title.setText(
-                f'<b style="color:#c62828">{len(found)} problème(s)</b> '
-                '<span style="color:gray">— le moteur refuserait le thème ; '
-                'cliquer pour y aller</span>')
+            self.check_state.setText(f'<b style="color:{BAD}">⚠ {len(found)} problème(s)</b>')
         else:
-            self.problems_title.setText(
-                '<span style="color:#2e7d32">✓ Aucun problème</span>' if self._theme else '')
+            self.check_state.setText(
+                f'<span style="color:{GOOD}">✓ Aucun problème</span>' if self._theme else '')
         row = max(self.problems.sizeHintForRow(0), 18)
         self.problems.setFixedHeight(min(len(found), 5) * row + 6)
-        self.problems.setVisible(bool(found))
+        self.problems_box.setVisible(bool(found))
 
     def _fill_places(self) -> None:
         self.places.setRowCount(len(self._points))
@@ -1639,8 +1761,10 @@ class EditorWindow(QWidget):
             elif timing.cut_at is not None and index > timing.cut_at:
                 state, detail = CardState.DIMMED, _joined(
                     detail, 'après l’heure du retour')
+            accent = (CALL_ACCENT if step.is_call
+                      else KIND_ACCENTS[Kind.WAIT if step.is_wait else Kind.GO])
             item = card(f'{index + 1}.  {step.label()}', step.action_label(), detail,
-                        str(index + 1), state)
+                        str(index + 1), state, accent=accent)
             # The step index survives a drag, which reorders items only.
             item.setData(Qt.ItemDataRole.UserRole, index)
             called = self._sequences.get(step.sequence)
@@ -1684,6 +1808,7 @@ class EditorWindow(QWidget):
                        self.remove_action_button):
             widget.setEnabled(editable)
         self.new_sequence_button.setEnabled(bool(self._theme))
+        self.import_button.setEnabled(bool(self._theme))
         self.sequence_description.setText(sequence.description if sequence else '')
         # A long description reads from its start.
         self.sequence_description.setCursorPosition(0)
@@ -1705,7 +1830,8 @@ class EditorWindow(QWidget):
                 item = card(
                     f'{prefix}  {describe(action)}', describe(action),
                     'en même temps que la précédente' if member else '', str(number),
-                    CardState.WRONG if problems_here else CardState.PLAYED, member > 0)
+                    CardState.WRONG if problems_here else CardState.PLAYED, member > 0,
+                    KIND_ACCENTS[action.kind])
                 item.setToolTip('\n'.join(problems_here))
                 item.setData(Qt.ItemDataRole.UserRole, index + member)
                 self.actions.addItem(item)
@@ -1733,7 +1859,7 @@ class EditorWindow(QWidget):
             duration, plan.home_margin, segments,
             (f'Retour à {plan.home}', start, timing.home_arrival, verdict),
         )
-        colour = {'ok': '#2e7d32', 'tight': '#ef6c00', 'late': '#c62828'}[verdict]
+        colour = {'ok': GOOD, 'tight': WARN, 'late': BAD}[verdict]
         skipped = (len(plan.steps) - timing.cut_at - 1) if timing.cut_at is not None else 0
         cut = (f' — {skipped} étape(s) sautée(s) par la marge' if skipped > 0 else '')
         if timing.skipped:

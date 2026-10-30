@@ -146,6 +146,23 @@ def _grail_model(config: Any, side: str, simulation_share: str) -> Any:
     return model
 
 
+def _grail_placements(config: Any, simulation_share: str) -> str:
+    """
+    Return where the Graal stands for each colour, as its model's SDF ``<pose>``.
+
+    One ``side x y z roll pitch yaw`` line per colour: the operator's hands
+    move it to the colour the screen chooses (ADR-060).
+    """
+    lines = []
+    for side in ('yellow', 'blue'):
+        model = _grail_model(config, side, simulation_share)
+        pose = next(
+            child for child in model.childNodes if getattr(child, 'tagName', '') == 'pose'
+        )
+        lines.append(f'{side} {pose.firstChild.data.strip()}')
+    return '\n'.join(lines)
+
+
 def _add_grail(world: Any, config: Any, side: str, simulation_share: str) -> None:
     """Stand the Graal in the world from the start."""
     (table,) = world.getElementsByTagName('world')
@@ -322,6 +339,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if grail_value == 'true':
         _add_grail(world_document, config, start_side, simulation_share)
     grail_sdf = ''
+    grail_placements = ''
+    if grail_value in ('true', 'match'):
+        grail_placements = _grail_placements(config, simulation_share)
     if grail_value == 'match':
         grail_sdf = (
             '<sdf version="1.10">'
@@ -623,27 +643,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         if os.path.isfile(os.path.join(themes_dir, name, 'tree.xml'))
     )
     theme = LaunchConfiguration('strategy_theme').perform(context)
-    if theme not in themes:
-        raise RuntimeError(f'unknown strategy theme {theme!r}, offered: {themes}')
     # Every installed theme, each with both colours' places mirrored by
     # galileo_config: the operator picks one on the screen (ADR-030).
-    strategy_themes: dict = {'themes.names': themes, 'theme': theme}
-    for name in themes:
-        folder = os.path.join(themes_dir, name)
-        strategy_themes[f'themes.{name}.tree_file'] = os.path.join(folder, 'tree.xml')
-        # Reusable subtrees of the theme (ADR-031); an empty list is left out,
-        # since a ROS parameter cannot be declared from one.
-        sequences = os.path.join(folder, 'sequences')
-        sequence_files = [
-            os.path.join(sequences, file) for file in sorted(os.listdir(sequences))
-            if file.endswith('.xml')
-        ] if os.path.isdir(sequences) else []
-        if sequence_files:
-            strategy_themes[f'themes.{name}.sequence_files'] = sequence_files
-        strategy_themes.update({
-            f'themes.{name}.{key}': value for key, value in
-            config.strategy_parameters(os.path.join(folder, 'points.yaml')).items()
-        })
+    try:
+        strategy_themes = config.strategy_themes_parameters(
+            {name: os.path.join(themes_dir, name) for name in themes}, theme)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from error
+    strategy_value = LaunchConfiguration('strategy').perform(context).lower()
+    if strategy_value not in ('true', 'false'):
+        raise RuntimeError("strategy must be exactly 'true' or 'false'")
     strategy = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_strategy',
@@ -729,7 +738,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (game, 'game exited'),
         (opponents, 'simulated opponents exited'),
         (entity_bridge, 'simulation entity bridge exited'),
-        (strategy, 'strategy exited'),
         (start_cord, 'simulation start cord exited'),
         (actuators, 'simulation actuators exited'),
     ]
@@ -761,8 +769,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         readiness,
         navigation,
         start_calibration,
-        strategy,
     ]
+    if strategy_value == 'true':
+        critical.append((strategy, 'strategy exited'))
+        robot_stack.append(strategy)
+    # Otherwise the strategy editor runs the engine on its source themes, and
+    # starts it again on each save (galileo_strategy_editor --sim).
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))
         simulator.append(gazebo_gui)
@@ -779,6 +791,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'seed': seed,
             'stones': stone_placements,
             'grail': grail_sdf,
+            'grail_placements': grail_placements,
+            'start_side': start_side,
             'envelope.position_bound': position_bound,
             'envelope.heading_bound': heading_bound,
             **{f'{side}.placement.{axis}': getattr(
@@ -888,6 +902,12 @@ def generate_launch_description() -> LaunchDescription:
                 'strategy_theme',
                 default_value='walls',
                 description='galileo_strategy theme played until the operator picks another',
+            ),
+            DeclareLaunchArgument(
+                'strategy',
+                default_value='true',
+                description='run the strategy engine; false leaves it to the strategy '
+                'editor, which plays its source themes and restarts it on each save',
             ),
             DeclareLaunchArgument(
                 'odometry_stress',

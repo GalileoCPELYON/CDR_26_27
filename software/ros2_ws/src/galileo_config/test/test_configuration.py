@@ -555,6 +555,29 @@ def test_strategy_points_are_mirrored_for_blue(tmp_path: Path) -> None:
     assert values['points.yellow.y'] == values['points.blue.y']
 
 
+def test_every_theme_reaches_the_engine_with_its_files_and_places(tmp_path: Path) -> None:
+    config = load_project_config(*installed_config_paths())
+    for name in ('alpha', 'beta'):
+        folder = tmp_path / name
+        (folder / 'sequences').mkdir(parents=True)
+        (folder / 'points.yaml').write_text(
+            'schema_version: 2\npoints:\n  tour_a: {x: 0.9, y: 1.4, theta: 0.0}\n',
+            encoding='utf-8')
+    (tmp_path / 'alpha' / 'sequences' / 'pick.xml').write_text('<root/>', encoding='utf-8')
+    (tmp_path / 'alpha' / 'sequences' / 'notes.txt').write_text('', encoding='utf-8')
+    themes = {name: str(tmp_path / name) for name in ('alpha', 'beta')}
+    values = config.strategy_themes_parameters(themes, 'beta')
+    assert values['themes.names'] == ['alpha', 'beta'] and values['theme'] == 'beta'
+    assert values['themes.alpha.tree_file'] == str(tmp_path / 'alpha' / 'tree.xml')
+    assert values['themes.alpha.sequence_files'] == [
+        str(tmp_path / 'alpha' / 'sequences' / 'pick.xml')]
+    # An empty list has no ROS parameter type: a theme without sequences names none.
+    assert 'themes.beta.sequence_files' not in values
+    assert values['themes.beta.points.names'] == ['start', 'tour_a']
+    with pytest.raises(ValueError, match='unknown strategy theme'):
+        config.strategy_themes_parameters(themes, 'gamma')
+
+
 def test_a_place_carries_its_edge_mirrored_for_blue(tmp_path: Path) -> None:
     config = load_project_config(*installed_config_paths())
     values = config.strategy_parameters(_points(
