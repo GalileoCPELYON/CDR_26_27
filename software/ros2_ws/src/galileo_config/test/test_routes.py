@@ -172,3 +172,19 @@ def test_a_route_goes_around_a_built_tower() -> None:
 def test_passing_may_not_exceed_turning() -> None:
     with pytest.raises(ValueError, match='passing clearance'):
         plan_route(Pose(1, 1, 0), Pose(2, 1, 0), [], RADIUS, RADIUS + 0.01, 3.0, 2.0)
+
+
+def test_two_corners_in_a_row_merge_where_their_legs_meet() -> None:
+    # The diagonal north wall built, the robot backed off it (castle theme):
+    # the shortest way south wraps two octagon corners 16 cm apart, each a
+    # stop and a turn on the spot. Navigation's clearances for this robot.
+    wall = Rectangle((0.675, 1.425), (0.4, 0.2), -math.pi / 4.0)
+    turning, passing = 0.1953, 0.17
+    start, target = Pose(0.902, 1.652, -2.3562), Pose(0.75, 0.31, -1.5708)
+    route = plan_route(start, target, [wall], turning, passing, 3.0, 2.0)
+    assert len(route) == 2 and route[-1] == target
+    corner = route[0]
+    assert point_distance(wall, (corner.x, corner.y)) >= turning
+    for a, b in ((start, corner), (corner, target)):
+        assert segment_distance(wall, (a.x, a.y), (b.x, b.y)) >= passing - 1e-9
+    assert corner.theta == pytest.approx(math.atan2(target.y - corner.y, target.x - corner.x))
