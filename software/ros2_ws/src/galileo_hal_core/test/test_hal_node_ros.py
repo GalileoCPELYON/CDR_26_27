@@ -65,7 +65,7 @@ CARRYING = MotionLimits(0.1, 2.0, 0.4, 2.0)
 START = Pose(0.5, 1.0, math.pi)
 PARAMETERS = {
     'field.length_x': 3.0, 'field.width_y': 2.0,
-    'robot.bumper_offset': 0.1,
+    'robot.dock_offset': 0.1,
     # A chassis turning on 0.197 m; holding, a load 0.15 m ahead turns on 0.302 m.
     'footprint.empty.x': [0.1, -0.1, -0.1, 0.1], 'footprint.empty.y': [0.17, 0.17, -0.17, -0.17],
     'footprint.loaded.x': [0.25, -0.1, -0.1, 0.25],
@@ -412,16 +412,15 @@ def test_a_pace_robot_yaml_does_not_name_is_refused(harness: Harness) -> None:
     assert harness.board.limits == []
 
 
-def test_carrying_needs_room_for_the_load_and_forbids_docking(harness: Harness) -> None:
+def test_carrying_needs_room_for_the_load_and_still_docks(harness: Harness) -> None:
     harness.ready()
     harness.carrying(True)
     # Facing west from x = 0.5: arriving at 0.2 leaves room for the chassis
     # alone (0.1 m ahead of the axis), not for the stack it carries (0.25 m).
     assert not _translate(harness, 0.3).accepted
+    # The stack hangs in front, the rear face docks (ADR-065).
     goal = Recalibrate.Goal()
     goal.wall = Recalibrate.Goal.WALL_WEST
-    assert not harness.result(harness.recalibrate.send_goal_async(goal)).accepted
-    harness.carrying(False)
     assert harness.result(harness.recalibrate.send_goal_async(goal)).accepted
 
 

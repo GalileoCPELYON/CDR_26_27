@@ -34,6 +34,19 @@ void bsp_gpio_init(void)
     HAL_GPIO_Init(GPIOC, &g);
     g.Pin = GPIO_PIN_2;
     HAL_GPIO_Init(GPIOD, &g);
+
+    /* Rear limit switches, NC to ground: pulled up, a press or a cut wire
+     * reads high. */
+    g.Pin = DOCK_SWITCH_LEFT_PIN | DOCK_SWITCH_RIGHT_PIN;
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(DOCK_SWITCH_PORT, &g);
+}
+
+bool bsp_dock_switch(unsigned side)
+{
+    const uint16_t pin = side == 0 ? DOCK_SWITCH_LEFT_PIN : DOCK_SWITCH_RIGHT_PIN;
+    return HAL_GPIO_ReadPin(DOCK_SWITCH_PORT, pin) == GPIO_PIN_SET;
 }
 
 void bsp_led(bool on)

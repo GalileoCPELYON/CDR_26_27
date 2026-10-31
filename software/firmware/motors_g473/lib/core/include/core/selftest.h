@@ -22,6 +22,7 @@ typedef enum {
     ST_CAN_SYS_LOOP,   /* FDCAN3 internal loopback */
     ST_MKS_LEFT,       /* SERVO42D answers on the private bus */
     ST_MKS_RIGHT,
+    ST_DOCK_SWITCHES,  /* rear limit switches released, and pressed at a contact */
     ST_COUNT
 } selftest_item_t;
 

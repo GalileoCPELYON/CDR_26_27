@@ -104,6 +104,7 @@ def test_the_ros_status_never_contradicts_the_outcome() -> None:
     """ADR-023: only a success code may end a goal succeeded."""
     assert terminal_state(MotionOutcome.SUCCEEDED) is Terminal.SUCCEEDED
     assert terminal_state(MotionOutcome.CONTACT_INFERRED) is Terminal.SUCCEEDED
+    assert terminal_state(MotionOutcome.CONTACT_CONFIRMED) is Terminal.SUCCEEDED
     assert terminal_state(MotionOutcome.CANCELED) is Terminal.CANCELED
     for code in (MotionOutcome.UNKNOWN, MotionOutcome.BLOCKED, MotionOutcome.ESTOPPED,
                  MotionOutcome.CONTACT_UNCONFIRMED, MotionOutcome.NO_CONTACT):

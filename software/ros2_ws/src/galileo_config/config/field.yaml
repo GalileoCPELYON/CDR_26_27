@@ -44,7 +44,8 @@ start_zone:
 # a few centimetres from the table corner on its colour's north side, facing
 # the table, without touching the walls: placement is the nominal pose declared
 # to the HAL, its envelope lives in start_calibration.yaml. The robot then docks
-# these edges in order, each from its staging pose, and drives to start_pose.
+# these edges in order, each from its staging pose, its back to the edge since
+# it docks with its rear face (ADR-065), and drives to start_pose.
 # Two perpendicular edges are required: one contact never fixes the coordinate
 # along its wall. The last contact is the closest to start_pose, so the final
 # heading comes from the shortest leg. That corner is the yellow north stables
@@ -57,9 +58,9 @@ start_calibration:
   placement: {x: 0.25, y: 1.75, theta: 0.0}
   contacts:
     - wall: north
-      staging: {x: 0.25, y: 1.75, theta: 1.5707963267948966}
+      staging: {x: 0.25, y: 1.75, theta: -1.5707963267948966}
     - wall: west
-      staging: {x: 0.40, y: 1.085, theta: 3.141592653589793}
+      staging: {x: 0.40, y: 1.085, theta: 0.0}
 
 # Match cycle (general rules H.2): the robot plays for this long after the
 # start cord is pulled, then stops (galileo_match, ADR-029).

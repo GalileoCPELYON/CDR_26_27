@@ -20,6 +20,8 @@ bool bsp_clock_hse_ok(void);
 
 void bsp_gpio_init(void);
 void bsp_led(bool on);
+/* Rear limit switch of side (0 left, 1 right) pressed, or its wire cut. */
+bool bsp_dock_switch(unsigned side);
 
 uint32_t bsp_millis(void);
 void bsp_delay_ms(uint32_t ms);

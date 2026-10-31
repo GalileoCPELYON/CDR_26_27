@@ -72,7 +72,12 @@ FLOAT_PARAMETERS = (
     'consistency.heading_agreement', 'timeout',
     'transport_timeout', 'pose_timeout', 'lease_duration', 'result_grace',
 )
-SUCCESS_CODES = (MotionOutcome.SUCCEEDED, MotionOutcome.CONTACT_INFERRED)
+SUCCESS_CODES = (
+    MotionOutcome.SUCCEEDED, MotionOutcome.CONTACT_INFERRED, MotionOutcome.CONTACT_CONFIRMED,
+)
+# What a docking may end on: measured by the rear switches, or their
+# sensorless fallback (ADR-065).
+CONTACT_CODES = (MotionOutcome.CONTACT_CONFIRMED, MotionOutcome.CONTACT_INFERRED)
 
 
 def _pose(message: Any) -> Pose:
@@ -410,13 +415,16 @@ class StartCalibration(Node):
         # Two perpendicular edges, each judged consistent with the envelope it
         # corrected, now vouch for the pose (ADR-022 amendment). Declared once
         # parked: a declaration forgets the last contact, which navigation
-        # still needs to back away from a wall before turning.
+        # still needs to back away from a wall before turning. Contacts the
+        # rear switches measured may already have made it tighter (ADR-065):
+        # both are bounds, the tighter one holds.
         await self._acquire(run)
         parked = self._require_state()
         await self._await_revision(run, await self._declare(
             run, Pose(parked.pose.x, parked.pose.y, parked.pose.theta),
-            self._calibrated_position_bound, self._calibrated_position_bound,
-            self._calibrated_heading_bound,
+            min(self._calibrated_position_bound, parked.error_bound_x),
+            min(self._calibrated_position_bound, parked.error_bound_y),
+            min(self._calibrated_heading_bound, parked.error_bound_theta),
         ))
         await self._release(run)
         return (
@@ -477,7 +485,7 @@ class StartCalibration(Node):
         code, detail, reply = await self._delegate(
             run, self._recalibrate, docking, f'{wall.name} contact',
         )
-        if code != MotionOutcome.CONTACT_INFERRED:
+        if code not in CONTACT_CODES:
             raise SequenceStopped(code, f'{wall.name} contact: {detail}')
         await self._release(run)
         after = await self._await_revision(run, int(reply.correction_revision))

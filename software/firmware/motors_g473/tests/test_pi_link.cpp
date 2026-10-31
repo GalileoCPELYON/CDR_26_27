@@ -548,70 +548,157 @@ TEST(PiLink, TheEnvelopeContainsTheTruthAndGrowsWithTravel)
     EXPECT_LT(b.x, 0.2) << "a lap of the table keeps a usable envelope";
 }
 
-// --- Docking (ADR-053) ---------------------------------------------------------------
+// --- Docking (ADR-053, ADR-065) ------------------------------------------------------
 
 namespace {
 
-// The robot on the table, with its footprint: an edge stops it (ADR-020).
-// The reference point stands kFront from an edge it pushes.
-constexpr float kFront = 0.125f;
+// The robot on the table, with its footprint: an edge stops it (ADR-020),
+// and its rear switches press within trigger_reach of one (ADR-065).
+// The reference point stands kRear from an edge its rear face is flush with.
+constexpr float kRear = 0.125f;
 
 void on_table(SimRobot &r)
 {
     r.table.enabled = true;
     r.table.length_x = 3.0;
     r.table.width_y = 2.0;
-    r.table.front = kFront;
-    r.table.back = 0.125;
+    r.table.front = 0.125;
+    r.table.back = kRear;
     r.table.half_width = 0.15;
 }
 
-// Docked against the west edge from (0.40, 1.0) facing east, where the Pi
-// believes the robot 3 cm further east than it stands.
+using Fault = SimBoard::SwitchFault;
+
+// Backed against the west edge from (0.40, 1.0), facing east, where the Pi
+// believes the robot 3 cm further east than it stands, heading 0 whatever
+// the true heading.
 struct Docked {
-    Linked t{0.40, 1.0, 0.0};
+    Linked t;
     uint16_t revision_before = 0;
     float bound_before = 0.0f;
     size_t from = 0;
     cc_motion_state_t end = CC_MOTION_STATE_UNKNOWN;
 
-    explicit Docked(float span_min = 0.3f, float span_max = 1.7f, bool table = true)
+    explicit Docked(float span_min = 0.3f, float span_max = 1.7f, bool table = true, double theta = 0.0,
+                    Fault left = Fault::None, Fault right = Fault::None)
+        : t(0.40, 1.0, theta)
     {
         if (table) {
             on_table(t.r);
         }
+        t.r.dock_switch_fault[0] = left;
+        t.r.dock_switch_fault[1] = right;
         pi::declare(t.r, 2, 0.43f, 1.0f, 0.0f);
         t.r.run_ms(20);
         revision_before = t.r.app.link.revision;
         bound_before = t.r.app.link.envelope.x;
         from = t.r.sys_frames.size();
         pi::caps(t.r, 1);
-        pi::dock(t.r, 1, CC_DOCK_DIRECTION_X_NEGATIVE, kFront, span_min, span_max);
+        pi::dock(t.r, 1, CC_DOCK_DIRECTION_X_NEGATIVE, kRear, span_min, span_max);
         end = pi::drive(t.r, 1, 15000);
+    }
+
+    cc_dock_verdict_t verdict() const
+    {
+        const auto results = pi::dock_results(t.r, from);
+        return results.empty() ? CC_DOCK_VERDICT_UNKNOWN : results.back().verdict;
     }
 };
 
 }  // namespace
 
-TEST(PiLink, ADockingLandsTheContactInTheCorrection)
+TEST(PiLink, BothRearSwitchesConfirmTheContact)
 {
     Docked d;
     ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << d.t.r.uart;
     const auto results = pi::dock_results(d.t.r, d.from);
     ASSERT_FALSE(results.empty());
     EXPECT_EQ(results[0].txn, 1);
-    EXPECT_EQ(results[0].verdict, CC_DOCK_VERDICT_INFERRED);
+    EXPECT_EQ(results[0].verdict, CC_DOCK_VERDICT_CONFIRMED);
     EXPECT_EQ(results[0].revision, d.revision_before + 1);
-    // Where it believed to stand when the edge stopped it.
+    const dock_config_t &c = d.t.r.cfg.dock;
+    // Where it believed to stand when the switches pressed.
     EXPECT_NEAR(results[0].normal_residual, 0.03, 0.005);
-    EXPECT_NEAR(d.t.r.x, kFront, 0.002) << "the edge stops the robot";
+    EXPECT_NEAR(d.t.r.x, kRear + c.trigger_reach, 0.002) << "the switches stop the robot before its face touches";
     // Across and heading pinned, along kept.
     const pose2d_t pose = app_table_pose(&d.t.r.app);
-    EXPECT_NEAR(pose.x, kFront, 0.001);
+    EXPECT_NEAR(pose.x, d.t.r.x, 0.002);
     EXPECT_NEAR(pose.y, 1.0, 0.005);
-    EXPECT_NEAR(std::remainder(pose.theta - kPi, 2 * kPi), 0.0, 0.001);
+    EXPECT_NEAR(std::remainder(pose.theta - d.t.r.theta, 2 * kPi), 0.0, 0.002);
+    // A measurement: the envelope is what the switches measure, grown only
+    // by the few milliseconds since.
+    EXPECT_GE(d.t.r.app.link.envelope.x, c.switch_tolerance);
+    EXPECT_LT(d.t.r.app.link.envelope.x, c.switch_tolerance + 0.001f);
+    EXPECT_GE(d.t.r.app.link.envelope.theta, c.switch_tolerance / c.switch_y);
+    EXPECT_LT(d.t.r.app.link.envelope.theta, c.switch_tolerance / c.switch_y + 0.001f);
+    EXPECT_LT(d.t.r.app.link.envelope.x, d.bound_before);
+    // And the heartbeat shows both levers held.
+    d.t.r.run_ms(100);
+    const auto beat = pi::sent(d.t.r, CC_MOTORS_HEARTBEAT_ID, cc_motors_heartbeat_decode).back();
+    EXPECT_TRUE(beat.status.rear_left_switch);
+    EXPECT_TRUE(beat.status.rear_right_switch);
+}
+
+TEST(PiLink, AfterAContactTheRobotDrivesOffTheEdge)
+{
+    Docked d;
+    ASSERT_EQ(d.verdict(), CC_DOCK_VERDICT_CONFIRMED) << d.t.r.uart;
+    const double from = d.t.r.x;
+    pi::caps(d.t.r, 2);
+    pi::translate(d.t.r, 2, 0.12f);
+    EXPECT_EQ(pi::drive(d.t.r, 2, 5000), CC_MOTION_STATE_SUCCEEDED) << d.t.r.uart;
+    EXPECT_NEAR(d.t.r.x - from, 0.12, 0.01);
+}
+
+TEST(PiLink, OneSwitchFirstPivotsUntilTheOtherPresses)
+{
+    // Truly turned 0.06 rad, believed square: the left switch meets the edge first.
+    Docked d(0.3f, 1.7f, true, 0.06);
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << d.t.r.uart;
+    EXPECT_EQ(d.verdict(), CC_DOCK_VERDICT_CONFIRMED) << d.t.r.uart;
+    EXPECT_NEAR(std::remainder(d.t.r.theta, 2 * kPi), 0.0, 0.01) << "flush against the edge";
+    const pose2d_t pose = app_table_pose(&d.t.r.app);
+    EXPECT_NEAR(std::remainder(pose.theta - d.t.r.theta, 2 * kPi), 0.0, 0.01);
+    EXPECT_NEAR(pose.x, d.t.r.x, 0.003);
+}
+
+TEST(PiLink, SilentSwitchesFallBackOnTheStall)
+{
+    Docked d(0.3f, 1.7f, true, 0.0, Fault::Dead, Fault::Dead);
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << d.t.r.uart;
+    const auto results = pi::dock_results(d.t.r, d.from);
+    ASSERT_FALSE(results.empty());
+    EXPECT_EQ(results[0].verdict, CC_DOCK_VERDICT_INFERRED);
+    EXPECT_EQ(results[0].revision, d.revision_before + 1);
+    EXPECT_NEAR(results[0].normal_residual, 0.03, 0.005);
+    EXPECT_NEAR(d.t.r.x, kRear, 0.002) << "the edge stops the robot";
+    const pose2d_t pose = app_table_pose(&d.t.r.app);
+    EXPECT_NEAR(pose.x, kRear, 0.001);
+    EXPECT_NEAR(pose.y, 1.0, 0.005);
+    EXPECT_NEAR(std::remainder(pose.theta, 2 * kPi), 0.0, 0.001);
     // A stall is no measurement: the envelope keeps the 3 cm it moved by.
     EXPECT_GE(d.t.r.app.link.envelope.x, d.bound_before + 0.029f);
+    // And the switches are suspect.
+    EXPECT_EQ(d.t.r.app.selftest.verdict[ST_DOCK_SWITCHES], ST_WARN);
+    d.t.r.run_ms(500);
+    EXPECT_TRUE(pi::sent(d.t.r, CC_MOTORS_HEALTH_ID, cc_motors_health_decode).back().warnings.dock_switches);
+}
+
+TEST(PiLink, CutWiresNeverConfirmAContact)
+{
+    // Pressed from the start, never seen released: no press counts.
+    Docked d(0.3f, 1.7f, true, 0.0, Fault::Cut, Fault::Cut);
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << d.t.r.uart;
+    EXPECT_EQ(d.verdict(), CC_DOCK_VERDICT_INFERRED);
+    EXPECT_GE(d.t.r.app.link.envelope.x, d.bound_before + 0.029f);
+}
+
+TEST(PiLink, OneSwitchAloneIsUnconfirmedAndCorrectsNothing)
+{
+    Docked d(0.3f, 1.7f, true, 0.0, Fault::None, Fault::Dead);
+    ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << d.t.r.uart;
+    EXPECT_EQ(d.verdict(), CC_DOCK_VERDICT_UNCONFIRMED) << d.t.r.uart;
+    EXPECT_EQ(d.t.r.app.link.revision, d.revision_before);
 }
 
 TEST(PiLink, ADockingReportsItsPhasesThenItsVerdictBeforeItsEnd)
@@ -650,13 +737,13 @@ TEST(PiLink, ADockingReportsItsPhasesThenItsVerdictBeforeItsEnd)
     EXPECT_GE(pi::dock_results(d.t.r, after).size(), 2u);
 }
 
-TEST(PiLink, AStallOutsideTheSpanIsUnconfirmedAndCorrectsNothing)
+TEST(PiLink, AContactOutsideTheSpanIsUnconfirmedAndCorrectsNothing)
 {
     Docked d(1.2f, 1.7f);
     ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED);
-    EXPECT_EQ(pi::dock_results(d.t.r, d.from).back().verdict, CC_DOCK_VERDICT_UNCONFIRMED);
+    EXPECT_EQ(d.verdict(), CC_DOCK_VERDICT_UNCONFIRMED);
     EXPECT_EQ(d.t.r.app.link.revision, d.revision_before);
-    EXPECT_NEAR(d.t.table_x(), kFront + 0.03, 0.005) << "the believed pose stays";
+    EXPECT_NEAR(d.t.table_x(), kRear + d.t.r.cfg.dock.trigger_reach + 0.03, 0.005) << "the believed pose stays";
 }
 
 TEST(PiLink, APushThatTouchesNothingIsNoContact)
@@ -671,7 +758,7 @@ TEST(PiLink, ADockingBeyondTheBudgetIsRefused)
 {
     Linked t(1.5, 1.0, 0.0);
     pi::caps(t.r, 1);
-    pi::dock(t.r, 1, CC_DOCK_DIRECTION_X_NEGATIVE, kFront, 0.3f, 1.7f);
+    pi::dock(t.r, 1, CC_DOCK_DIRECTION_X_NEGATIVE, kRear, 0.3f, 1.7f);
     t.r.run_ms(1);
     const cc_motion_status_t s = pi::statuses(t.r).back();
     EXPECT_EQ(s.state, CC_MOTION_STATE_REJECTED);

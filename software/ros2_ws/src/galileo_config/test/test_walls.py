@@ -38,41 +38,45 @@ def test_wall_constants_match_the_published_action() -> None:
     assert Wall.WEST == goal.WALL_WEST
 
 
-def test_each_wall_pins_one_axis_and_the_facing_heading() -> None:
-    """A flush contact fixes where the robot centre sits and where it looks."""
+def test_each_wall_pins_one_axis_and_the_heading_back_to_it() -> None:
+    """A flush rear contact fixes where the robot centre sits and where it looks (ADR-065)."""
     contacts = {
         wall: wall_contact(3.0, 2.0, wall, 0.125) for wall in Wall
     }
 
     assert contacts[Wall.WEST].axis is ContactAxis.X
     assert math.isclose(contacts[Wall.WEST].coordinate, 0.125)
-    assert math.isclose(contacts[Wall.WEST].heading, math.pi)
+    assert math.isclose(contacts[Wall.WEST].heading, 0.0)
 
     assert contacts[Wall.EAST].axis is ContactAxis.X
     assert math.isclose(contacts[Wall.EAST].coordinate, 2.875)
-    assert math.isclose(contacts[Wall.EAST].heading, 0.0)
+    assert math.isclose(contacts[Wall.EAST].heading, math.pi)
 
     assert contacts[Wall.SOUTH].axis is ContactAxis.Y
     assert math.isclose(contacts[Wall.SOUTH].coordinate, 0.125)
-    assert math.isclose(contacts[Wall.SOUTH].heading, -math.pi / 2.0)
+    assert math.isclose(contacts[Wall.SOUTH].heading, math.pi / 2.0)
 
     assert contacts[Wall.NORTH].axis is ContactAxis.Y
     assert math.isclose(contacts[Wall.NORTH].coordinate, 1.875)
-    assert math.isclose(contacts[Wall.NORTH].heading, math.pi / 2.0)
+    assert math.isclose(contacts[Wall.NORTH].heading, -math.pi / 2.0)
+    # The robot backs into the wall: it pushes opposite its heading.
+    for contact in contacts.values():
+        assert math.isclose(math.cos(contact.push), -math.cos(contact.heading), abs_tol=1e-12)
+        assert math.isclose(math.sin(contact.push), -math.sin(contact.heading), abs_tol=1e-12)
 
 
 def test_a_contact_never_claims_to_know_the_tangential_coordinate() -> None:
     """The wall says nothing about where along it the robot stands."""
     contact = wall_contact(3.0, 2.0, Wall.WEST, 0.125)
-    corrected = contact.corrected(Pose(0.4, 1.234, 3.0))
+    corrected = contact.corrected(Pose(0.4, 1.234, 0.1))
 
     assert math.isclose(corrected.x, 0.125)
     assert corrected.y == 1.234
-    assert math.isclose(corrected.theta, math.pi)
+    assert math.isclose(corrected.theta, 0.0)
 
 
-def test_remaining_approach_measures_forward_travel_only() -> None:
-    """Approaching means driving toward the wall, never reversing away."""
+def test_remaining_approach_measures_travel_toward_the_wall_only() -> None:
+    """Approaching means backing toward the wall, never moving away from it."""
     west = wall_contact(3.0, 2.0, Wall.WEST, 0.125)
     east = wall_contact(3.0, 2.0, Wall.EAST, 0.125)
     north = wall_contact(3.0, 2.0, Wall.NORTH, 0.125)
@@ -98,7 +102,7 @@ def test_a_mirrored_contact_is_the_contact_of_the_mirrored_wall() -> None:
     """Colour symmetry holds for recalibration, not only for start poses."""
     config = load_project_config(*installed_config_paths())
     field = config.field
-    offset = config.robot.bumper_offset
+    offset = config.robot.dock_offset
     contact = field.wall_contact(Wall.WEST, offset)
     mirrored = field.wall_contact(Wall.WEST.mirrored(), offset)
 
@@ -113,20 +117,21 @@ def test_a_mirrored_contact_is_the_contact_of_the_mirrored_wall() -> None:
     )
 
 
-def test_bumper_offset_comes_from_the_authoritative_footprint() -> None:
+def test_the_docking_face_is_the_rear_face_of_the_authoritative_footprint() -> None:
     config = load_project_config(*installed_config_paths())
+    footprint = config.robot.footprint
 
     assert math.isclose(
-        config.robot.bumper_offset,
-        config.robot.footprint['front_contact_offset'],
+        config.robot.dock_offset,
+        footprint['length_x'] - footprint['front_contact_offset'],
     )
-    assert config.hal_parameters('yellow')['robot.bumper_offset'] == (
-        config.robot.bumper_offset
+    assert config.hal_parameters('yellow')['robot.dock_offset'] == (
+        config.robot.dock_offset
     )
 
 
-def test_a_negative_bumper_offset_is_rejected() -> None:
-    with pytest.raises(ValueError, match='bumper_offset must be finite'):
+def test_a_negative_dock_offset_is_rejected() -> None:
+    with pytest.raises(ValueError, match='dock_offset must be finite'):
         wall_contact(3.0, 2.0, Wall.WEST, -0.1)
 
 

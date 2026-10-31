@@ -702,7 +702,7 @@ def _located(x: float, y: float, bound: float = 0.0) -> LocalizationState:
     return state
 
 
-def test_a_wall_approach_faces_the_nearest_edge_and_says_which() -> None:
+def test_a_wall_approach_backs_onto_the_nearest_edge_and_says_which() -> None:
     feedback: list[Any] = []
     node, sent = _wall_node(_located(1.5, 0.45, 0.02), LoadState.EMPTY, [])
     goal = SimpleNamespace(publish_feedback=feedback.append)
@@ -710,17 +710,18 @@ def test_a_wall_approach_faces_the_nearest_edge_and_says_which() -> None:
         node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0)))
     assert code == MotionOutcome.SUCCEEDED and choice is not None
     assert choice.wall is Wall.SOUTH
-    # Turning room and the envelope from the edge, straight below the robot.
-    assert sent[-1] == pytest.approx(Pose(1.5, CHASSIS.radius + 0.02, -math.pi / 2.0))
+    # Turning room and the envelope from the edge, straight below the robot,
+    # its back to the edge (ADR-065).
+    assert sent[-1] == pytest.approx(Pose(1.5, CHASSIS.radius + 0.02, math.pi / 2.0))
     assert feedback and all(message.wall == int(Wall.SOUTH) for message in feedback)
 
 
-def test_no_wall_is_approached_while_carrying() -> None:
+def test_a_wall_is_approached_while_carrying() -> None:
+    # The stack hangs in front, the rear face docks (ADR-065).
     node, sent = _wall_node(_located(1.5, 0.45), LoadState.CARRYING, [])
-    code, detail, choice = _run(Navigation._drive_wall_approach(
+    code, _, choice = _run(Navigation._drive_wall_approach(
         node, _goal(Pose(0., 0., 0.)), RouteTransaction('session', 0, time.monotonic() + 1.0)))
-    assert code == MotionOutcome.NO_ROUTE and 'hold stones' in detail
-    assert choice is None and not sent
+    assert code == MotionOutcome.SUCCEEDED and choice is not None and sent
 
 
 def test_without_a_dockable_edge_nothing_moves() -> None:

@@ -165,7 +165,7 @@ class Navigation(Node):
                      'route.contact_reach', 'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
-                     'lease_duration', 'admission_wait', 'robot.bumper_offset',
+                     'lease_duration', 'admission_wait', 'robot.dock_offset',
                      'route.back_contact_reach'):
             self.declare_parameter(name, 0.0, read_only)
         for wall in Wall:
@@ -207,7 +207,7 @@ class Navigation(Node):
         # Where the HAL admits docking each edge: the choice of the edge to
         # recalibrate against keeps to it (ADR-055).
         self._docking = DockingTable(
-            self._field_length, self._field_width, value('robot.bumper_offset'),
+            self._field_length, self._field_width, value('robot.dock_offset'),
             {wall: (value(f'docking.{wall.name.lower()}.min'),
                     value(f'docking.{wall.name.lower()}.max')) for wall in Wall},
         )
@@ -637,13 +637,10 @@ class Navigation(Node):
     async def _drive_wall_approach(
         self, goal: Any, tx: RouteTransaction,
     ) -> Tuple[int, str, Optional[WallChoice]]:
-        """Face the nearest edge that can be docked, by the shortest route (ADR-055)."""
+        """Turn the back to the nearest dockable edge, by the shortest route (ADR-055)."""
+        # A held stack hangs in front, the rear face docks (ADR-065): the
+        # approach keeps the turning circle of whatever the robot carries.
         self._tick(tx, goal)
-        if self._load is None or self._load.state != LoadState.EMPTY:
-            # The HAL would refuse the docking: a held stack, not the plate,
-            # would meet the edge (ADR-047). Nothing moves.
-            return (MotionOutcome.NO_ROUTE,
-                    'the gripper may hold stones: no edge can be docked', None)
         start, failure = await self._clear_wall(goal, tx)
         if failure is not None:
             return (*failure, None)
@@ -727,7 +724,7 @@ class Navigation(Node):
     async def _clear_wall(
         self, goal: Any, tx: RouteTransaction,
     ) -> Tuple[Pose, Optional[Tuple[int, str]]]:
-        """Back straight away from a just-touched wall; return where turning may start."""
+        """Drive straight off a just-touched wall; return where turning may start."""
         state = self._snapshot()
         assert state is not None
         start = Pose(state.pose.x, state.pose.y, state.pose.theta)
@@ -738,7 +735,7 @@ class Navigation(Node):
         )
         if departure is None:
             return start, None
-        self.get_logger().info(f'Backing away from wall by {-departure:.3f} m')
+        self.get_logger().info(f'Leaving the wall by {departure:+.3f} m')
         code, detail = await self._drive_departure(goal, departure, tx)
         if code != MotionOutcome.SUCCEEDED:
             return start, (code, f'wall departure: {detail}')

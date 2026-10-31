@@ -38,6 +38,12 @@ static void set_led(void *ctx, bool on)
     bsp_led(on);
 }
 
+static bool dock_switch(void *ctx, unsigned side)
+{
+    (void)ctx;
+    return bsp_dock_switch(side);
+}
+
 static bool check_hse(void *ctx)
 {
     (void)ctx;
@@ -93,6 +99,7 @@ int main(void)
         .boot_id = boot_id,
         .uart_write = uart_write,
         .set_led = set_led,
+        .dock_switch = dock_switch,
         .ctx = NULL,
         .checks =
             {

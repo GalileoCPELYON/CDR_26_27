@@ -150,7 +150,8 @@ def _square_up(probe: SimulationProbe, wall: Wall) -> None:
         handle.get_result_async(),
         timeout=RECALIBRATE_TIMEOUT,
     ).result
-    assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, (
+    # The rear switches measure the contact in Gazebo too (ADR-065).
+    assert result.outcome.code == MotionOutcome.CONTACT_CONFIRMED, (
         f'{wall.name}: {result.outcome.detail}'
     )
     probe.wait_for(

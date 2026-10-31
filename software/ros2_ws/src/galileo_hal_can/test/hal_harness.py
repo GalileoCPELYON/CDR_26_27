@@ -19,7 +19,6 @@ Shared by the tests against the fake board (test_backend_ros.py) and against
 the firmware compiled for the PC (test_firmware_vcan.py, ADR-051).
 """
 
-import math
 from pathlib import Path
 import threading
 import time
@@ -37,11 +36,11 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 
 CONFIG = Path(__file__).resolve().parents[1] / 'config' / 'hal_can.yaml'
-START = (0.5, 1.0, math.pi)
+START = (0.5, 1.0, 0.0)
 # The contract inputs the robot bringup will give; the link settings come from hal_can.yaml.
 PARAMETERS = {
     'field.length_x': 3.0, 'field.width_y': 2.0,
-    'robot.bumper_offset': 0.1,
+    'robot.dock_offset': 0.1,
     'footprint.empty.x': [0.1, -0.1, -0.1, 0.1], 'footprint.empty.y': [0.17, 0.17, -0.17, -0.17],
     'footprint.loaded.x': [0.25, -0.1, -0.1, 0.25],
     'footprint.loaded.y': [0.17, 0.17, -0.17, -0.17],

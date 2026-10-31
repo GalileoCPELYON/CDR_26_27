@@ -42,19 +42,26 @@ def test_an_unusable_route_configuration_is_rejected() -> None:
 
 
 @pytest.mark.parametrize(
-    'wall,start',
+    'wall,start,forward',
     [
-        (Wall.WEST, Pose(0.125, 1.0, math.pi)),
-        (Wall.EAST, Pose(2.875, 1.0, 0.0)),
-        (Wall.SOUTH, Pose(1.0, 0.125, -math.pi / 2.0)),
-        (Wall.NORTH, Pose(1.0, 1.875, math.pi / 2.0)),
+        # Docked with the rear face (ADR-065): off the wall is forward.
+        (Wall.WEST, Pose(0.125, 1.0, 0.0), True),
+        (Wall.EAST, Pose(2.875, 1.0, math.pi), True),
+        (Wall.SOUTH, Pose(1.0, 0.125, math.pi / 2.0), True),
+        (Wall.NORTH, Pose(1.0, 1.875, -math.pi / 2.0), True),
+        # Touched with the front: off the wall is backward.
+        (Wall.WEST, Pose(0.125, 1.0, math.pi), False),
+        (Wall.EAST, Pose(2.875, 1.0, 0.0), False),
+        (Wall.SOUTH, Pose(1.0, 0.125, -math.pi / 2.0), False),
+        (Wall.NORTH, Pose(1.0, 1.875, math.pi / 2.0), False),
     ],
 )
-def test_wall_departure_clears_all_four_edges(wall: Wall, start: Pose) -> None:
+def test_wall_departure_clears_all_four_edges(wall: Wall, start: Pose, forward: bool) -> None:
     radius = math.hypot(0.125, 0.11)
     distance = plan_wall_departure(start, int(wall), 3.0, 2.0, radius, CONFIG)
 
-    assert distance is not None and -CONFIG.max_departure_length <= distance < 0.0
+    assert distance is not None and CONFIG.max_departure_length >= abs(distance) > 0.0
+    assert (distance > 0.0) is forward
     end = Pose(
         start.x + distance * math.cos(start.theta),
         start.y + distance * math.sin(start.theta),
@@ -75,8 +82,9 @@ def test_wall_departure_requires_current_contact_geometry() -> None:
         Pose(1.0, 0.25, -math.pi / 2.0), int(Wall.SOUTH),
         3.0, 2.0, radius, CONFIG,
     ) is None
+    # Along the wall, no straight move leaves it.
     assert plan_wall_departure(
-        Pose(1.0, 0.125, math.pi / 2.0), int(Wall.SOUTH),
+        Pose(1.0, 0.125, 0.0), int(Wall.SOUTH),
         3.0, 2.0, radius, CONFIG,
     ) is None
 

@@ -27,6 +27,8 @@
 //   <caster_separation_scale>1.0</caster_separation_scale>
 //   <gyro_scale>0.0</gyro_scale>                 sensitivity error of the MPU6050
 //   <gyro_bias_dps>0.4</gyro_bias_dps>
+//   <left_switch>dock_switch_left</left_switch>  collisions of the chassis whose
+//   <right_switch>dock_switch_right</right_switch> contacts press the rear switches
 // </plugin>
 //
 // Time: the firmware runs on simulated time only. After each physics step it
@@ -34,6 +36,10 @@
 // and the gyro following the chassis' motion over that step at constant speed.
 // The wheel speeds it reached are applied over the next step: actuation lags
 // sensing by one physics step, as a bus and a driver do on the robot.
+//
+// The rear limit switches (ADR-065) are the levers' collisions: whatever the
+// physics finds touching one presses it, a table border as well as an
+// opponent's flank, read over the step the firmware catches up on.
 
 #include <gz/msgs/twist.pb.h>
 
@@ -49,7 +55,10 @@
 #include <gz/common/Console.hh>
 #include <gz/math/Pose3.hh>
 #include <gz/plugin/Register.hh>
+#include <gz/sim/components/ContactSensorData.hh>
 #include <gz/sim/components/JointVelocityCmd.hh>
+#include <gz/sim/components/Name.hh>
+#include <gz/sim/Link.hh>
 #include <gz/sim/Model.hh>
 #include <gz/sim/System.hh>
 #include <gz/sim/Util.hh>
@@ -104,6 +113,17 @@ public:
     board_.geo.odo_separation_m *= sdf->Get<double>("caster_separation_scale", 1.0).first;
     board_.gyro_scale = sdf->Get<double>("gyro_scale", 0.0).first;
     board_.gyro_bias_dps = sdf->Get<double>("gyro_bias_dps", board_.gyro_bias_dps).first;
+    // The physics fills the contacts of a collision that holds this component.
+    const char * const tags[2] = {"left_switch", "right_switch"};
+    for (int side = 0; side < 2; ++side) {
+      switches_[side] = collision_named(ecm, sdf->Get<std::string>(tags[side], "").first);
+      if (switches_[side] == gz::sim::kNullEntity) {
+        gzwarn << "MotorBoard: no " << tags[side] << " collision: every docking is sensorless\n";
+        board_.dock_switches = false;
+        continue;
+      }
+      ecm.CreateComponent(switches_[side], gz::sim::components::ContactSensorData());
+    }
     // The board draws it from its hardware RNG at every boot.
     std::random_device rng;
     board_.boot_id = static_cast<uint16_t>(1u + rng() % 0xFFFFu);
@@ -158,6 +178,11 @@ public:
     while (bus_->receive(frame)) {
       board_.pi_send(frame);
     }
+    for (int side = 0; side < 2; ++side) {
+      const auto * contacts = switches_[side] == gz::sim::kNullEntity ? nullptr :
+        ecm.Component<gz::sim::components::ContactSensorData>(switches_[side]);
+      board_.dock_switch_touched[side] = contacts != nullptr && contacts->Data().contact_size() > 0;
+    }
     for (int64_t k = 0; k < steps; ++k) {
       wheels_ = board_.drive();
       board_.sense(v, w);
@@ -167,6 +192,23 @@ public:
   }
 
 private:
+  // The chassis collision a lever is: the URDF converter lumps the fixed
+  // joints into the canonical link and decorates the name it was given.
+  gz::sim::Entity collision_named(
+    const gz::sim::EntityComponentManager & ecm, const std::string & name) const
+  {
+    if (name.empty()) {
+      return gz::sim::kNullEntity;
+    }
+    for (const auto collision : gz::sim::Link(body_).Collisions(ecm)) {
+      const auto * label = ecm.Component<gz::sim::components::Name>(collision);
+      if (label != nullptr && label->Data().find(name) != std::string::npos) {
+        return collision;
+      }
+    }
+    return gz::sim::kNullEntity;
+  }
+
   // What the firmware asks of the motors, as the chassis twist it means.
   void publish_command()
   {
@@ -199,6 +241,7 @@ private:
   gz::sim::Entity left_{gz::sim::kNullEntity};
   gz::sim::Entity right_{gz::sim::kNullEntity};
   gz::sim::Entity body_{gz::sim::kNullEntity};
+  gz::sim::Entity switches_[2]{gz::sim::kNullEntity, gz::sim::kNullEntity};
   WheelSpeeds wheels_;
   gz::math::Pose3d last_;
   int64_t origin_ms_{0};

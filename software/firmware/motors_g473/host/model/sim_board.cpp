@@ -35,6 +35,20 @@ SimBoard::SimBoard()
     io_.checks.ctx = this;
 }
 
+bool SimBoard::read_dock_switch(void *ctx, unsigned side)
+{
+    const auto *self = static_cast<const SimBoard *>(ctx);
+    switch (self->dock_switch_fault[side]) {
+    case SwitchFault::Cut:
+        return true;
+    case SwitchFault::Dead:
+        return false;
+    case SwitchFault::None:
+    default:
+        return self->dock_switch_touched[side];
+    }
+}
+
 int SimBoard::sys_send(void *ctx, const can_frame_t *f)
 {
     auto *self = static_cast<SimBoard *>(ctx);
@@ -72,6 +86,7 @@ void SimBoard::boot()
 {
     mpu.gyro_dps = {0.0, 0.0, gyro_bias_dps};
     io_.boot_id = boot_id;
+    io_.dock_switch = dock_switches ? &SimBoard::read_dock_switch : nullptr;
     app_init(&app, &cfg, &io_);
     app_selftest(&app, now_ms);
 }

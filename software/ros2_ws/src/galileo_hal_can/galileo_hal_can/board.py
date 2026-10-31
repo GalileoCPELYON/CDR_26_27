@@ -95,7 +95,7 @@ class MotionStatus:
 
 @dataclass(frozen=True)
 class DockResult:
-    """The verdict of one docking: the contact is in the correction of revision if inferred."""
+    """The verdict of one docking: the contact is in the correction of revision if believed."""
 
     verdict: str
     revision: int
@@ -180,10 +180,11 @@ class MotorBoard:
         self._statuses: Dict[int, MotionStatus] = {}
         self._results: Dict[int, DockResult] = {}
         # The edge each docking pushes, and the last contact the board
-        # inferred: its correction revision, edge, and the time of the first
-        # estimate that carried it. A later revision forgets it (ADR-020).
+        # believed: its correction revision, edge, whether the rear switches
+        # measured it (ADR-065), and the time of the first estimate that
+        # carried it. A later revision forgets it (ADR-020).
         self._walls: Dict[int, int] = {}
-        self._contact: Optional[Tuple[int, int, Optional[Time]]] = None
+        self._contact: Optional[Tuple[int, int, bool, Optional[Time]]] = None
         self._declared: Dict[int, Tuple[str, int]] = {}
         self._handlers: Dict[str, Callable[[Values, float], None]] = {
             'link_ack': self._on_link_ack,
@@ -309,8 +310,10 @@ class MotorBoard:
         )
         # Read before the first estimate of the contact's revision, which the
         # board sends after it: that estimate already carries the contact.
-        if result.verdict == 'inferred' and txn in self._walls and txn not in self._results:
-            self._contact = (result.revision, self._walls[txn], None)
+        if (result.verdict in ('inferred', 'confirmed') and txn in self._walls
+                and txn not in self._results):
+            self._contact = (
+                result.revision, self._walls[txn], result.verdict == 'confirmed', None)
         self._results[txn] = result
         while len(self._results) > KEPT_MOTIONS:
             del self._results[next(iter(self._results))]
@@ -361,10 +364,11 @@ class MotorBoard:
             for index in (14, 21, 28):
                 covariance[index] = UNOBSERVED_VARIANCE
             stamp_time = _ros_time(seconds)
-            wall, contact_stamp = -1, None
+            wall, confirmed, contact_stamp = -1, False, None
             if self._contact is not None and self._contact[0] == revision:
-                wall, contact_stamp = self._contact[1], self._contact[2] or stamp_time
-                self._contact = (revision, wall, contact_stamp)
+                _, wall, confirmed, contact_stamp = self._contact
+                contact_stamp = contact_stamp or stamp_time
+                self._contact = (revision, wall, confirmed, contact_stamp)
             self._estimate = Estimate(
                 stamp=stamp_time,
                 received=now,
@@ -377,6 +381,7 @@ class MotorBoard:
                 covariance=tuple(covariance),
                 last_contact_wall=wall,
                 last_contact_stamp=contact_stamp,
+                last_contact_confirmed=confirmed,
             )
             self._last_stamp = stamp
             self._rejected = False
@@ -543,11 +548,11 @@ class MotorBoard:
             return 'motion_translate', {'distance': motion.distance}
         if isinstance(motion, RecalibrateMotion):
             contact = motion.contact
-            # The way the robot pushes, which is its heading at contact.
+            # The way the robot pushes, its rear first (ADR-065).
             if contact.axis is ContactAxis.X:
-                direction = 'x_positive' if math.cos(contact.heading) > 0.0 else 'x_negative'
+                direction = 'x_positive' if math.cos(contact.push) > 0.0 else 'x_negative'
             else:
-                direction = 'y_positive' if math.sin(contact.heading) > 0.0 else 'y_negative'
+                direction = 'y_positive' if math.sin(contact.push) > 0.0 else 'y_negative'
             return 'motion_dock', {
                 'direction': direction, 'coordinate': contact.coordinate,
                 'span_min': motion.span[0], 'span_max': motion.span[1],

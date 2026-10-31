@@ -62,7 +62,7 @@ class Roads:
         return cls(config.field.game_map.stone_groups, footprint.radius,
                    min(footprint.half_width + passing_margin(), footprint.radius),
                    config.field.length_x, config.field.width_y,
-                   config.field.docking_table(config.robot.bumper_offset),
+                   config.field.docking_table(config.robot.dock_offset),
                    footprint.half_width)
 
     def waypoints(self, start: Pose, target: Pose) -> List[Pose]:

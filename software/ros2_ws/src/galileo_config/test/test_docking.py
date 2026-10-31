@@ -46,19 +46,19 @@ def _choose(
     return choice.wall, choice.approach
 
 
-def test_the_nearest_edge_is_faced_from_the_robots_projection() -> None:
+def test_the_nearest_edge_is_backed_onto_from_the_robots_projection() -> None:
     wall, approach = _choose(Pose(0.5, 1.1, 0.3))
     assert wall is Wall.WEST
-    assert approach == pytest.approx(Pose(TURNING, 1.1, math.pi))
+    assert approach == pytest.approx(Pose(TURNING, 1.1, 0.0))
     wall, approach = _choose(Pose(2.0, 1.7, 0.0))
     assert wall is Wall.NORTH
-    assert approach == pytest.approx(Pose(2.0, 2.0 - TURNING, math.pi / 2.0))
+    assert approach == pytest.approx(Pose(2.0, 2.0 - TURNING, -math.pi / 2.0))
 
 
 def test_the_envelope_moves_the_approach_away_from_the_edge() -> None:
     # The robot must be able to turn wherever it really is in its envelope.
     _, approach = _choose(Pose(2.6, 1.0, 0.0), bounds=(0.04, 0.01))
-    assert approach == pytest.approx(Pose(3.0 - TURNING - 0.04, 1.0, 0.0))
+    assert approach == pytest.approx(Pose(3.0 - TURNING - 0.04, 1.0, math.pi))
 
 
 def test_an_edge_whose_span_leaves_no_room_is_not_docked() -> None:

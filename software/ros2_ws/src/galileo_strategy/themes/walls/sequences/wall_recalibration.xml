@@ -1,16 +1,16 @@
 <?xml version="1.0"?>
 <!--
-  Recalibrate from a place that names its edge, then back away, turn around
-  and come back to the start: exercises mid-match recalibration and the
-  small moves (ADR-032). Parameter: `place`, a place of the theme that
-  carries a `wall`.
+  Recalibrate from a place that names its edge, then drive off it, its rear
+  face having docked (ADR-065), turn and come back to the start: exercises
+  mid-match recalibration and the small moves (ADR-032). Parameter: `place`,
+  a place of the theme that carries a `wall`.
   Written by galileo_strategy_editor.
 -->
 <root BTCPP_format="4">
   <BehaviorTree ID="WallRecalibration">
     <Sequence>
       <Recalibrate target="{place}"/>
-      <Translate distance="-0.15"/>
+      <Translate distance="0.15"/>
       <Rotate angle="3.1416"/>
       <NavigateTo target="start"/>
     </Sequence>

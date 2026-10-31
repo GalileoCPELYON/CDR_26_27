@@ -35,7 +35,7 @@ CARRYING_LIMITS = (
     'carrying.linear_acceleration', 'carrying.angular_acceleration',
 )
 FLOAT_PARAMETERS = (
-    'field.length_x', 'field.width_y', 'robot.bumper_offset',
+    'field.length_x', 'field.width_y', 'robot.dock_offset',
     'start_pose.x', 'start_pose.y', 'start_pose.theta',
     'start_pose.position_bound', 'start_pose.heading_bound',
     'control.period', 'control.feedback_period', 'publication.period',
@@ -67,7 +67,8 @@ class HalConfiguration:
     carrying: Optional[MotionLimits]
     # Paces a motion goal may name, applied under the drive's profile (ADR-062).
     paces: Mapping[str, Pace]
-    bumper_offset: float
+    # From the reference point to the rear face, which docks (ADR-065).
+    dock_offset: float
     start_pose: Pose
     # Envelope the HAL boots with around start_pose: only whoever put the
     # robot there can vouch for it (ADR-029).
@@ -147,7 +148,7 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         carrying=MotionLimits(*(float(value(name)) for name in CARRYING_LIMITS))
         if vacuums else None,
         paces=_paces(value),
-        bumper_offset=float(value('robot.bumper_offset')),
+        dock_offset=float(value('robot.dock_offset')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
         start_position_bound=float(value('start_pose.position_bound')),
         start_heading_bound=float(value('start_pose.heading_bound')),
@@ -192,7 +193,7 @@ def validate_configuration(config: HalConfiguration) -> None:
     positive = {
         'field.length_x': config.field_length,
         'field.width_y': config.field_width,
-        'robot.bumper_offset': config.bumper_offset,
+        'robot.dock_offset': config.dock_offset,
         'start_pose.position_bound': config.start_position_bound,
         'start_pose.heading_bound': config.start_heading_bound,
         'control.period': config.control_period,
@@ -222,5 +223,5 @@ def validate_configuration(config: HalConfiguration) -> None:
         config.footprint_radius,
     ):
         raise ValueError('configured starting pose is outside field bounds')
-    if config.bumper_offset >= config.footprint_radius:
-        raise ValueError('robot.bumper_offset must stay inside the footprint radius')
+    if config.dock_offset >= config.footprint_radius:
+        raise ValueError('robot.dock_offset must stay inside the footprint radius')

@@ -239,10 +239,12 @@ class HalNode(Node):
             and time.monotonic() - estimate.received <= stale
         )
         message.last_contact_wall = estimate.last_contact_wall
-        message.contact_evidence = (
-            LocalizationState.CONTACT_INFERRED if estimate.last_contact_wall >= 0
-            else LocalizationState.CONTACT_NONE
-        )
+        message.contact_evidence = LocalizationState.CONTACT_NONE
+        if estimate.last_contact_wall >= 0:
+            message.contact_evidence = (
+                LocalizationState.CONTACT_CONFIRMED if estimate.last_contact_confirmed
+                else LocalizationState.CONTACT_INFERRED
+            )
         if estimate.last_contact_stamp is not None:
             message.last_contact_stamp = estimate.last_contact_stamp
         return message
@@ -408,12 +410,8 @@ class HalNode(Node):
             motion = self._recalibrate_motion(request)
         except ValueError:
             return self._admit(None, 'Recalibrate wall constant is unknown', request.lease_id)
-        if self._body().state != LoadState.EMPTY:
-            # A held stack, not the plate, would meet the edge: the pose the
-            # contact infers would be off by the stack's depth (ADR-047).
-            return self._admit(
-                None, 'Recalibrate refused: the gripper may hold stones', request.lease_id,
-            )
+        # A held stack hangs in front: the rear face docks all the same
+        # (ADR-065), and the turn to it sweeps the footprint carried.
         estimate, _ = self._estimate_snapshot()
         valid = False
         if estimate is not None:
@@ -507,7 +505,7 @@ class HalNode(Node):
             wall=wall,
             contact=wall_contact(
                 self._config.field_length, self._config.field_width, wall,
-                self._config.bumper_offset,
+                self._config.dock_offset,
             ),
             span=self._config.docking[int(wall)],
         )

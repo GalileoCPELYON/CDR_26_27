@@ -57,7 +57,7 @@ def test_angle_error_wraps_at_pi() -> None:
 
 def test_probe_wall_geometry_matches_the_shared_definition() -> None:
     """Pin the black-box wall expectations to the one domain definition."""
-    geometry = {'length_x': 3.0, 'width_y': 2.0, 'bumper_offset': 0.125}
+    geometry = {'length_x': 3.0, 'width_y': 2.0, 'dock_offset': 0.125}
     constants = {
         Wall.NORTH: Recalibrate.Goal.WALL_NORTH,
         Wall.SOUTH: Recalibrate.Goal.WALL_SOUTH,
@@ -70,7 +70,7 @@ def test_probe_wall_geometry_matches_the_shared_definition() -> None:
             geometry['length_x'],
             geometry['width_y'],
             wall,
-            geometry['bumper_offset'],
+            geometry['dock_offset'],
         )
         axis, coordinate, heading = _wall_contact(constant, geometry)
 
@@ -81,7 +81,7 @@ def test_probe_wall_geometry_matches_the_shared_definition() -> None:
 
 def test_probe_approach_distance_matches_the_shared_definition() -> None:
     """The probe and the backends must agree on what is still to be driven."""
-    geometry = {'length_x': 3.0, 'width_y': 2.0, 'bumper_offset': 0.125}
+    geometry = {'length_x': 3.0, 'width_y': 2.0, 'dock_offset': 0.125}
     samples = ((0.6, 1.0, 0.0), (0.05, 0.05, 1.0), (2.9, 1.95, -2.0))
     constants = (
         Recalibrate.Goal.WALL_NORTH,
@@ -96,7 +96,7 @@ def test_probe_approach_distance_matches_the_shared_definition() -> None:
                 geometry['length_x'],
                 geometry['width_y'],
                 Wall(constant),
-                geometry['bumper_offset'],
+                geometry['dock_offset'],
             ).remaining_approach(Pose(*sample))
 
             assert math.isclose(

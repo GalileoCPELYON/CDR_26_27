@@ -54,9 +54,10 @@ robot:
     min_linear_progress: 0.005
     min_angular_progress: 0.02
   # Profil d'accostage du recalage mur, propre à la carte (ADR-018, ADR-053) :
-  # le robot pousse la distance qu'il CROIT le séparer du bord, plus
-  # contact_margin, et c'est précisément cette croyance qui a dérivé. Les
-  # erreurs admises ne jugent que la plausibilité d'un contact.
+  # le robot recule, face arrière la première (ADR-065), la distance qu'il
+  # CROIT le séparer du bord, plus contact_margin, et c'est précisément cette
+  # croyance qui a dérivé. Les erreurs admises ne jugent que la plausibilité
+  # d'un contact.
   docking:
     approach_speed: 0.12
     contact_window: 0.4
@@ -65,6 +66,19 @@ robot:
     max_approach: 0.50
     max_contact_error: 0.18
     max_heading_error: 0.15
+    # Deux fins de course à levier en bas des deux bords de la face arrière,
+    # câblés NC sur la carte moteurs (ADR-065) : à ±switch_y de l'axe, hors de
+    # la baie du Graal et des roulettes, à switch_z au-dessus de la table,
+    # sous le haut des bordures. Le levier commute quand la face arrière est à
+    # trigger_reach du bord : un contact confirmé se tient d'autant plus loin
+    # qu'un contact inféré, face plaquée. switch_tolerance borne l'erreur de
+    # la position mesurée aux deux leviers (répétabilité, bordure) ; le cap
+    # en découle sur leur écartement.
+    # HYPOTHESIS : à relever dans la CAO et à mesurer au banc.
+    switch_y: 0.13
+    switch_z: 0.05
+    trigger_reach: 0.002
+    switch_tolerance: 0.002
   # Allures nommées qu'un mouvement de la stratégie peut demander (ADR-062,
   # `pace="…"` d'une feuille) : des plafonds sous le profil de la carte, qui
   # s'ajoutent à ceux de la charge, le plus strict l'emportant. Sans allure,

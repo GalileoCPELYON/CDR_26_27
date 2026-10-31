@@ -68,6 +68,8 @@ class Estimate:
     covariance: Tuple[float, ...]
     last_contact_wall: int = -1
     last_contact_stamp: Optional[Time] = None
+    # The last contact was measured by the rear switches (ADR-065), not inferred.
+    last_contact_confirmed: bool = False
 
     @property
     def pose(self) -> Pose:

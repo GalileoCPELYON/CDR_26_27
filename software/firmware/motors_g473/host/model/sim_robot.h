@@ -8,15 +8,22 @@
 
 #include "sim_board.h"
 
+extern "C" {
+#include "robot_params.h"
+}
+
 // The table's edges, when the robot stands on one: a footprint corner that
 // would leave [0, length_x] x [0, width_y] stops the robot there, its drive
 // wheels slipping, as a border does (ADR-020: the playing area is the inner
 // face of the borders).
+// The rear limit switches (ADR-065) stand on the rear face at +/-switch_y and
+// press when their point comes within trigger_reach of an edge.
 struct SimTable {
     bool enabled = false;
     double length_x = 0, width_y = 0;
     double start_x = 0, start_y = 0, start_theta = 0;  // where the robot boots on it
     double front = 0, back = 0, half_width = 0;         // footprint around the reference point
+    double switch_y = ROBOT_DOCKING_SWITCH_Y, trigger_reach = ROBOT_DOCKING_TRIGGER_REACH;
 };
 
 class SimRobot : public SimBoard {
@@ -34,4 +41,5 @@ public:
 
 private:
     bool inside_table(double px, double py, double pth) const;
+    void touch_switches();
 };

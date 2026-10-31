@@ -87,6 +87,9 @@
   <xacro:arg name="grail_tine_width" default="0.0"/>
   <xacro:arg name="grail_tine_thickness" default="0.0"/>
   <xacro:arg name="grail_carriage_height" default="0.0"/>
+  <xacro:arg name="dock_switch_y" default="0.0"/>
+  <xacro:arg name="dock_switch_z" default="0.0"/>
+  <xacro:arg name="dock_trigger_reach" default="0.0"/>
 
   <xacro:property name="base_x" value="$(arg base_x)"/>
   <xacro:property name="base_y" value="$(arg base_y)"/>
@@ -267,6 +270,32 @@
     </visual>
   </xacro:macro>
 
+  <!-- Fins de course arrière (ADR-065) : le levier de chaque côté, à
+       ±dock_switch_y, dépasse la face arrière de dock_trigger_reach, là où il
+       commute. Un lien fixé au châssis, dont la collision (son nom contient
+       dock_switch_<side>) est l'entrée que MotorBoard lit ; sans frottement,
+       comme la roulette d'un levier, il glisse sur la bordure au lieu de s'y
+       coincer. Plus profond que sa saillie, il reste un seul bloc avec la
+       paroi. -->
+  <xacro:property name="lever_depth" value="0.01"/>
+  <xacro:macro name="dock_switch" params="side reflect">
+    <link name="dock_switch_${side}">
+      <visual>
+        <geometry><box size="${lever_depth} 0.02 0.01"/></geometry>
+        <material name="switch_mat"><color rgba="0.1 0.1 0.1 1"/></material>
+      </visual>
+      <collision>
+        <geometry><box size="${lever_depth} 0.02 0.01"/></geometry>
+      </collision>
+    </link>
+    <joint name="dock_switch_${side}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="dock_switch_${side}"/>
+      <origin xyz="${rear_x-$(arg dock_trigger_reach)+lever_depth/2.0} ${reflect*$(arg dock_switch_y)} ${$(arg dock_switch_z)-wheel_radius}" rpy="0 0 0"/>
+    </joint>
+    <gazebo reference="dock_switch_${side}"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
+  </xacro:macro>
+
   <!-- base_link : origine à la hauteur de l'axe des roues. -->
   <link name="base_link">
     <xacro:chassis_block x0="${rear_x+bay_depth}" x1="${rear_x+chassis_x}"
@@ -290,6 +319,8 @@
 
   <xacro:wheel prefix="left" reflect="1"/>
   <xacro:wheel prefix="right" reflect="-1"/>
+  <xacro:dock_switch side="left" reflect="1"/>
+  <xacro:dock_switch side="right" reflect="-1"/>
   <!-- One caster in front on the axis, a pair behind off it: the Graal arm
        sweeps the middle of the rear (ADR-060). -->
   <xacro:caster prefix="front" x="$(arg caster_front_x)" y="0"/>
@@ -569,6 +600,8 @@
       <caster_separation_scale>$(arg caster_separation_scale)</caster_separation_scale>
       <gyro_scale>$(arg gyro_scale)</gyro_scale>
       <gyro_bias_dps>$(arg gyro_bias_dps)</gyro_bias_dps>
+      <left_switch>dock_switch_left</left_switch>
+      <right_switch>dock_switch_right</right_switch>
     </plugin>
     <!-- Ground truth of the chassis, never republished (ADR-019): for the
          tests and the computed scan of the simulated opponents only. -->

@@ -11,6 +11,7 @@ static const char *const names[ST_COUNT] = {
     [ST_ENC_LEFT] = "ENC_LEFT",         [ST_ENC_RIGHT] = "ENC_RIGHT",
     [ST_CAN_MOT_LOOP] = "CAN_MOT_LOOP", [ST_CAN_SYS_LOOP] = "CAN_SYS_LOOP",
     [ST_MKS_LEFT] = "MKS_LEFT",         [ST_MKS_RIGHT] = "MKS_RIGHT",
+    [ST_DOCK_SWITCHES] = "DOCK_SWITCHES",
 };
 
 static const char *const verdicts[] = {"----", "PASS", "WARN", "FAIL", "SKIP"};

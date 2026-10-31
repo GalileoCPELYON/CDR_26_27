@@ -59,7 +59,8 @@ class TestNamespaceAndLease(unittest.TestCase):
                 {
                     'length_x': config.field.length_x,
                     'width_y': config.field.width_y,
-                    'bumper_offset': config.robot.bumper_offset,
+                    'dock_offset': config.robot.dock_offset,
+                    'trigger_reach': config.robot.docking['trigger_reach'],
                 },
             )
             assert probe.localization is not None

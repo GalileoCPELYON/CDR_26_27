@@ -4,13 +4,14 @@
 # incohérent (PAMI, robot adverse) est annulé : la pose d'avant l'accostage est
 # redéclarée au HAL, avec une enveloppe au moins aussi large, et le résultat
 # vaut CALIBRATION_INCONSISTENT. Un contact sans capteur ne réduit jamais
-# l'enveloppe (ADR-022, ADR-028).
+# l'enveloppe (ADR-022, ADR-028) ; un contact confirmé par les fins de course
+# arrière la resserre (ADR-065).
 # Deux façons de désigner le bord ; zéro est réservé et refusé (ADR-023).
 uint8 MODE_AT_PLACE=1      # `approach` et `wall` donnés par l'appelant
 uint8 MODE_NEAREST_WALL=2  # la navigation choisit le bord et l'approche (ADR-055)
 # Goal
 uint8 mode
-galileo_interfaces/Pose2D approach  # MODE_AT_PLACE : repère table, face au bord de préférence
+galileo_interfaces/Pose2D approach  # MODE_AT_PLACE : repère table, dos au bord de préférence
 uint8 wall                          # MODE_AT_PLACE : constantes WALL_* de Recalibrate
 float32 timeout                     # budget total en secondes monotones ; 0 = défaut
 ---

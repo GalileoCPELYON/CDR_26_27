@@ -317,7 +317,11 @@
         "contact_margin",
         "max_approach",
         "max_contact_error",
-        "max_heading_error"
+        "max_heading_error",
+        "switch_y",
+        "switch_z",
+        "trigger_reach",
+        "switch_tolerance"
       ],
       "properties": {
         "approach_speed": {
@@ -339,6 +343,18 @@
           "$ref": "#/definitions/positive"
         },
         "max_heading_error": {
+          "$ref": "#/definitions/positive"
+        },
+        "switch_y": {
+          "$ref": "#/definitions/positive"
+        },
+        "switch_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "trigger_reach": {
+          "$ref": "#/definitions/positive"
+        },
+        "switch_tolerance": {
           "$ref": "#/definitions/positive"
         }
       }

@@ -28,6 +28,8 @@
 #ifndef CORE_ENVELOPE_H
 #define CORE_ENVELOPE_H
 
+#include <stdbool.h>
+
 /* "Anywhere": the envelope before any declaration. */
 #define ENVELOPE_UNKNOWN_M 1000.0f
 
@@ -63,6 +65,11 @@ void envelope_unknown(envelope_t *e, const envelope_config_t *cfg);
 /* After a sensorless inference moved the pose by shift: every position admitted
  * before stays admitted (ADR-022), so the bounds widen by the shift. */
 void envelope_recenter(envelope_t *e, float shift_x, float shift_y, float shift_theta);
+
+/* After a measured contact (ADR-065): the bounds across the edge (x when
+ * across_x, y otherwise) and on the heading become what the switches measure;
+ * the bound along the edge, which no contact measures, is kept. */
+void envelope_measured(envelope_t *e, bool across_x, float across, float theta);
 
 /* Account for one odometry displacement, its rotation and the time it took. */
 void envelope_advance(envelope_t *e, float dx, float dy, float dtheta, float elapsed_s);

@@ -19,7 +19,8 @@ MOTION = (
 )
 DOCKING = (
     "approach_speed", "contact_window", "contact_progress", "contact_margin",
-    "max_approach", "max_contact_error", "max_heading_error",
+    "max_approach", "max_contact_error", "max_heading_error", "switch_y", "trigger_reach",
+    "switch_tolerance",
 )
 WANTED = {
     ("robot", "odometry", "wheel_diameter"): "ROBOT_ODOM_WHEEL_DIAMETER_M",

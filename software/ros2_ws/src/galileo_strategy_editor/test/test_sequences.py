@@ -186,11 +186,11 @@ def test_a_recalibration_without_a_place_docks_the_nearest_edge() -> None:
     assert route(dock.actions or []) == ['tour_a']
     assert describe(nearest) == 'Se recaler contre le mur le plus proche'
     # Timed to where navigation would dock among the initial stones: from
-    # the middle of the west half, the west edge, straight ahead.
+    # the middle of the west half, the west edge, its back to it (ADR-065).
     motion = MOTION.on(load_project_config(*installed_config_paths()))
     robot = Robot(Pose(0.4, 1.0, 0.0), {})
     assert perform([nearest], robot, PLACES, motion, ACTUATORS) > 0.0
-    assert robot.pose.theta == pytest.approx(math.pi)
+    assert robot.pose.theta == pytest.approx(0.0)
     assert robot.pose.y == pytest.approx(1.0)
 
 

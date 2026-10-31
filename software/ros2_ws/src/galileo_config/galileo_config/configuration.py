@@ -147,13 +147,13 @@ class FieldConfig:
         """Reflect a table pose about the field symmetry axis."""
         return reflect_pose(pose, 2.0 * self.symmetry_axis_x)
 
-    def wall_contact(self, wall: Wall, bumper_offset: float) -> WallContact:
-        """Return the pose constraint a flush contact on ``wall`` produces."""
-        return _wall_contact(self.length_x, self.width_y, wall, bumper_offset)
+    def wall_contact(self, wall: Wall, dock_offset: float) -> WallContact:
+        """Return the pose constraint a flush rear-face contact on ``wall`` produces."""
+        return _wall_contact(self.length_x, self.width_y, wall, dock_offset)
 
-    def docking_table(self, bumper_offset: float) -> DockingTable:
-        """Return the edges and their docking spans, for a robot of ``bumper_offset``."""
-        return DockingTable(self.length_x, self.width_y, bumper_offset, MappingProxyType({
+    def docking_table(self, dock_offset: float) -> DockingTable:
+        """Return the edges and their docking spans, for a robot of ``dock_offset``."""
+        return DockingTable(self.length_x, self.width_y, dock_offset, MappingProxyType({
             Wall[name.upper()]: span for name, span in self.docking.items()}))
 
 
@@ -320,13 +320,18 @@ class RobotConfig:
 
     @property
     def bumper_offset(self) -> float:
-        """Return the reference-point to front-face distance used on contact."""
+        """Return the reference-point to front-face distance: the gripper plate's."""
         return self.footprint['front_contact_offset']
 
     @property
     def rear_reach(self) -> float:
         """Return the reference-point to rear-face distance."""
         return self.footprint['length_x'] - self.bumper_offset
+
+    @property
+    def dock_offset(self) -> float:
+        """Return the reference-point to docking-face distance: the rear face (ADR-065)."""
+        return self.rear_reach
 
     def footprint_corners(self, pose: Pose) -> List[Tuple[float, float]]:
         """Return the table coordinates of the rectangular chassis corners."""
@@ -343,7 +348,7 @@ class RobotConfig:
 
 def _docking_problem(field: FieldConfig, robot: RobotConfig, pose: Pose, wall: Wall) -> str:
     """Return why ``wall`` cannot be docked from ``pose`` before the match, or nothing."""
-    table = field.docking_table(robot.bumper_offset)
+    table = field.docking_table(robot.dock_offset)
     if not table.within_span(wall, pose):
         return f'faces {wall.name} outside its docking span'
     if not table.corridor_clear(
@@ -371,7 +376,7 @@ def _grail_docking_problem(
     if clearance < robot.footprint_radius:
         return (f'turns into the Graal ({clearance:.3f} m from it, '
                 f'{robot.footprint_radius:.3f} m needed)')
-    if not field.docking_table(robot.bumper_offset).corridor_clear(
+    if not field.docking_table(robot.dock_offset).corridor_clear(
             wall, pose, [pallet], robot.empty_footprint.half_width):
         return f'docks {wall.name} through the Graal'
     return ''
@@ -453,9 +458,9 @@ class ProjectConfig:
         }
 
     def docking_parameters(self) -> Dict[str, float]:
-        """Return the contact face and the docking span of each edge, as ROS parameters."""
+        """Return the docking face and the docking span of each edge, as ROS parameters."""
         return {
-            'robot.bumper_offset': self.robot.bumper_offset,
+            'robot.dock_offset': self.robot.dock_offset,
             **{f'docking.{wall}.{bound}': span[index]
                for wall, span in self.field.docking.items()
                for index, bound in enumerate(('min', 'max'))},
@@ -821,6 +826,9 @@ class ProjectConfig:
             'estop_y': robot.emergency_stop['y'],
             'estop_diameter': robot.emergency_stop['diameter'],
             'estop_height': robot.emergency_stop['height'],
+            'dock_switch_y': robot.docking['switch_y'],
+            'dock_switch_z': robot.docking['switch_z'],
+            'dock_trigger_reach': robot.docking['trigger_reach'],
         }
         gripper = robot.gripper
         if gripper is not None:
@@ -1316,6 +1324,29 @@ def _validate_casters(robot: RobotConfig) -> None:
         raise ValueError('a rear caster lies on a drive wheel')
 
 
+def _validate_dock_switches(field: FieldConfig, robot: RobotConfig) -> None:
+    """
+    Refuse rear limit switches that cannot meet a table border (ADR-065).
+
+    Both stand on the rear face, either side of the axis: within its width,
+    clear of the Graal bay, below the top of the borders; their tolerance
+    must make a heading tighter than the plausibility window it confirms.
+    """
+    docking = robot.docking
+    across = docking['switch_y']
+    if across >= robot.footprint['width_y'] / 2.0:
+        raise ValueError('the rear switches lie beyond the side faces')
+    if robot.grail_lift is not None and across <= robot.grail_lift.bay_half_width:
+        raise ValueError('the rear switches lie in the Graal bay')
+    if docking['switch_z'] >= field.border_height_z:
+        raise ValueError('the rear switches pass over the table borders')
+    if docking['trigger_reach'] >= docking['contact_margin']:
+        raise ValueError('the rear switches trigger beyond the docking margin')
+    if (docking['switch_tolerance'] >= docking['max_contact_error']
+            or docking['switch_tolerance'] / across >= docking['max_heading_error']):
+        raise ValueError('the rear switches measure no tighter than the docking window')
+
+
 def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
     for wall, (lower, upper) in field.docking.items():
         extent = field.length_x if wall in ('north', 'south') else field.width_y
@@ -1344,6 +1375,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
     _validate_paces(robot)
     _validate_gripper(field, robot)
     _validate_grail_lift(robot)
+    _validate_dock_switches(field, robot)
     if not robot.lidar['visual_radius'] < robot.lidar['range_min'] < robot.lidar['range_max']:
         raise ValueError(
             'LiDAR ranges must start beyond its own housing and end past their start'
@@ -1438,7 +1470,7 @@ def _validate_start_sequence(field: FieldConfig, robot: RobotConfig) -> None:
             if problem:
                 raise ValueError(f'{side} {wall.name} staging pose {problem}')
     axes = {
-        field.wall_contact(wall, robot.bumper_offset).axis
+        field.wall_contact(wall, robot.dock_offset).axis
         for wall, _ in field.yellow_calibration
     }
     if axes != {ContactAxis.X, ContactAxis.Y}:

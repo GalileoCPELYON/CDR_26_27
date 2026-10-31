@@ -14,6 +14,6 @@ points:
   quarry_north_inner: {x: 1.250, y: 1.690, theta: 1.5708, at: quarry_north_inner}
   wall_north_diagonal: {x: 0.817, y: 1.567, theta: -2.3562, at: wall_north_diagonal}
   wall_north: {x: 0.320, y: 1.420, theta: 1.5708, at: wall_north}
-  courtyard_recalibration: {x: 0.400, y: 1.250, theta: 3.1416, wall: west, at: courtyard}
+  courtyard_recalibration: {x: 0.400, y: 1.250, theta: 0.0000, wall: west, at: courtyard}
   grail: {x: 0.250, y: 1.085, theta: 1.5708, at: grail}
   home_loaded: {x: 0.305, y: 1.190, theta: 0.0000}

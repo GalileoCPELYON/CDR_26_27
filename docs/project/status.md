@@ -52,11 +52,16 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   disparu. Testé sur PC face à un faux Pi, sous ASan/UBSan, et sous Renode
   sur le binaire ARM (lien, déclaration, mouvement sous droit de rouler, arrêt
   à son expiration) ; tout cela en CI, compilation croisée comprise.
-- **Recalage sur le catalogue** (ADR-053) : `motion_dock` envoie la géométrie
-  du contact ; la carte se tourne vers le bord, pousse avec son propre profil
-  d'accostage (`robot.docking` de `robot.yaml`), juge le blocage (`dock.c`) et, s'il est
-  plausible, corrige elle-même coordonnée normale et cap, élargit l'enveloppe
-  et incrémente la révision ; `dock_result` porte le verdict. Le HAL refuse un
+- **Recalage sur le catalogue** (ADR-053, ADR-065) : `motion_dock` envoie la
+  géométrie du contact ; la carte tourne le dos au bord et recule avec son
+  propre profil d'accostage (`robot.docking` de `robot.yaml`). Ses deux fins de
+  course arrière l'arrêtent dès qu'ils sont appuyés (pivot sur un seul jusqu'à
+  l'autre) ; elle juge le contact (`dock.c`) et, s'il est plausible, corrige
+  elle-même coordonnée normale et cap et incrémente la révision : contact
+  **confirmé**, enveloppe resserrée à ce que mesurent les leviers ; leviers muets
+  à un blocage, repli sans capteur, enveloppe élargie et défaut
+  `DOCK_SWITCHES` signalé. `dock_result` porte le verdict, le heartbeat l'état
+  des leviers. Le HAL refuse un
   accostage hors du budget annoncé par la carte (`motors_docking`) et publie le
   dernier contact avec la révision qui le porte.
 - **Loi de mouvement** (ADR-052) : chaque phase vise sa cible, la tolérance ne
@@ -119,11 +124,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   carte (`envelope.c`) : un aller-retour se compense au lieu de s'additionner.
   Un test du firmware vérifie à chaque pas que l'erreur réelle du modèle reste
   dedans (ADR-028).
-- **Accostage sensorless borné** : approche lente avec surcourse dans les zones
-  configurées, rejet des blocages précoces ou de travers, correction nominale
-  `CONTACT_INFERRED`. Un mur n'est pas identifié par le blocage seul ; aucune
-  réduction d'incertitude n'est revendiquée, sauf à la fin d'une séquence de
-  départ réussie. Voir ADR-022 et ADR-028.
+- **Accostage par la face arrière** (ADR-065) : approche lente en reculant
+  avec surcourse dans les zones configurées. Deux leviers appuyés là où le bord
+  doit être : `CONTACT_CONFIRMED`, normale et cap mesurés, enveloppe resserrée,
+  en match aussi. Leviers muets : repli sensorless, rejet des blocages précoces
+  ou de travers, correction nominale `CONTACT_INFERRED` sans réduction
+  d'incertitude. Un appui hors de la fenêtre, ou un seul levier, ne corrige
+  rien. Voir ADR-022, ADR-028 et ADR-065.
 - **Localisation cohérente** : pose table, correction, session, révision, date
   source et enveloppes d'erreur dans `localization/state`, publiée avec `odom`
   et la TF à 25 Hz (`publication.period`, ADR-058). Les doublons ne
@@ -134,7 +141,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   bouger (ADR-041). La carte moteurs borne les variations de vitesse et
   corrige le cap pendant la translation, avec des limites provisoires à
   calibrer sur la mécanique (`robot.motion`). La lease couvre
-  toute la route. Après contact contre un mur, recul droit calculé et borné
+  toute la route. Après contact contre un mur, dégagement droit calculé et borné
+  (en avant après un accostage arrière)
   sous cette même lease si la pose courante manque de dégagement pour tourner ;
   nouvelle pose observée avant les waypoints. Attentes bornées, nettoyage sur
   exception et annulation, expiration indépendante puis récupération explicite
@@ -276,7 +284,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   perception s'arrête plus loin (pile en avant, freinage plafonné), l'écran
   dessine la pile, l'éditeur trace et chronomètre les trajets chargés, et un
   lieu `at:` d'un mur ou d'une tour est vérifié au chargement avec le rayon
-  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage refusé en charge.
+  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage permis en charge,
+  par la face arrière (ADR-065).
   Rotations jugées sur l'arc réellement balayé (HAL et rotation finale de la
   navigation). `TakeStack` accoste avant d'aspirer ; `wall_north` (walls)
   passe à x = 0,32 m ; le thème `test` pose son mur à x = 0,24 m en y
@@ -341,12 +350,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   un lieu qui porte son bord (`wall`, miroité par `galileo_config`),
   orchestré par `localization/recalibrate` qui juge le contact et annule un
   contact incohérent. Acceptation Gazebo : séquence `WallRecalibration` (accostage
-  ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
-  rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
-  pose d'avant restaurée, à moins de 5 cm de la vérité.
+  ouest jugé cohérent, dégagement en avant, retour), puis séquence de départ
+  rejouée sur place avant d'armer ; panneau à 6 cm du mur, qui appuie les deux
+  leviers : contact confirmé par la carte, jugé incohérent, pose d'avant
+  restaurée, à moins de 5 cm de la vérité.
   **Recalage à mur choisi** (ADR-055) : `<Recalibrate/>` sans lieu ; la
   navigation (`navigation/approach_wall`) retient le bord accostable de plus
-  court trajet sur les pierres crues, refuse en charge ou sans bord
+  court trajet sur les pierres crues, dos au bord, refuse sans bord
   (`refused`), puis la localisation accoste et juge comme avant. L'éditeur le
   propose et le chronomètre sur les pierres initiales.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le

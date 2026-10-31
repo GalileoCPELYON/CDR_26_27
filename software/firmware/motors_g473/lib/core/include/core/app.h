@@ -70,6 +70,10 @@ typedef struct {
     uint16_t boot_id;            /* drawn at every boot (hardware RNG); zero is replaced */
     void (*uart_write)(void *ctx, const char *s, size_t len);
     void (*set_led)(void *ctx, bool on);
+    /* Whether the rear limit switch of side (0 left, 1 right) is pressed, its
+     * NC wiring read; a cut wire reads pressed (ADR-065). NULL: no switches,
+     * every docking is sensorless. */
+    bool (*dock_switch)(void *ctx, unsigned side);
     void *ctx;
     app_board_checks_t checks;
 } app_io_t;
@@ -112,10 +116,25 @@ typedef struct {
     uint32_t tx_refused;         /* frames the codec refused to encode (not sent) */
 } app_link_t;
 
-/* A docking in progress: facing the edge, then pushing towards it. */
+/* A rear limit switch, read every millisecond. Only a press the docking saw
+ * coming counts: released at some point, then pressed. */
+typedef struct {
+    bool pressed;
+    bool armed;                  /* seen released since the approach began */
+    bool hit;                    /* pressed since it was armed */
+    uint32_t pressed_ms;         /* last millisecond it was, once hit */
+} app_switch_t;
+
+typedef enum {
+    APP_DOCK_FACE = 0,           /* turning the rear face to the edge */
+    APP_DOCK_APPROACH,           /* backing towards it */
+    APP_DOCK_PIVOT,              /* pivoting on the one switch pressed */
+} app_dock_phase_t;
+
+/* A docking in progress (ADR-053, ADR-065). */
 typedef struct {
     bool active;
-    bool approaching;
+    app_dock_phase_t phase;
     dock_contact_t contact;
     motion_config_t approach;    /* the approach profile, under the motion's caps */
 } app_dock_t;
@@ -137,6 +156,7 @@ typedef struct {
     pose2d_t map_from_odom;    /* table correction: declarations (ADR-012) */
     motion_t motion;
     app_dock_t dock;
+    app_switch_t dock_switch[2]; /* left, right */
     drive_t drive;
     motion_step_t last_step;
     float ctl_last_distance;   /* odometry at the previous control period */

@@ -107,17 +107,23 @@ def outcome(status: MotionStatus) -> Outcome:
 
 
 def dock_outcome(result: DockResult) -> Outcome:
-    """Return the HAL outcome of a docking's verdict (ADR-020, ADR-022)."""
+    """Return the HAL outcome of a docking's verdict (ADR-020, ADR-022, ADR-065)."""
+    if result.verdict == 'confirmed':
+        return Outcome(
+            MotionOutcome.CONTACT_CONFIRMED,
+            'wall contact measured by both rear switches; envelope tightened',
+            revision=result.revision,
+        )
     if result.verdict == 'inferred':
         return Outcome(
             MotionOutcome.CONTACT_INFERRED,
-            'sensorless wall contact inferred; uncertainty retained',
+            'rear switches silent: sensorless wall contact inferred; uncertainty retained',
             revision=result.revision,
         )
     if result.verdict == 'unconfirmed':
         return Outcome(
             MotionOutcome.CONTACT_UNCONFIRMED,
-            f'unconfirmed stall: normal residual {result.normal_residual:.3f} m, '
+            f'unconfirmed contact: normal residual {result.normal_residual:.3f} m, '
             f'heading residual {result.heading_residual:.3f} rad; pose not corrected',
         )
     return Outcome(

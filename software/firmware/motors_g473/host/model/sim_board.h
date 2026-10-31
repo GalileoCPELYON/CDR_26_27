@@ -57,6 +57,13 @@ public:
     int left_counter_sign = 1;
     int right_counter_sign = 1;
     uint16_t boot_id = 0x5A17;       // what the hardware RNG drew at this boot
+    // The rear limit switches (ADR-065): fitted or not, then what touches
+    // them, set by whatever moves the robot before each millisecond, and
+    // their wiring faults: a cut wire reads pressed, a dead lever released.
+    bool dock_switches = true;
+    bool dock_switch_touched[2] = {false, false};   // left, right
+    enum class SwitchFault { None, Cut, Dead };
+    SwitchFault dock_switch_fault[2] = {SwitchFault::None, SwitchFault::None};
 
     FakeMksBus mks;
     FakeMpu6050 mpu;
@@ -92,6 +99,7 @@ private:
     static bool check_hse(void *ctx);
     static bool check_loop(void *ctx, unsigned bus);
     static bool check_supply(void *ctx, float *vdda, float *vbat);
+    static bool read_dock_switch(void *ctx, unsigned side);
     WheelSpeeds wheel_speeds(double left_rpm, double right_rpm) const;
 
     double caster_pos_[2] = {0, 0};          // left, right ticks (fractional)

@@ -82,42 +82,54 @@ Un accord ou un retrait qui change les sources bloquantes publie `hal/status`
 aussitôt, sans attendre la période : les actionneurs et le match y lisent la
 permission.
 
-## Accostage sans capteur de contact
+## Accostage par la face arrière, sur deux fins de course
 
 L'appelant rejoint une position d'approche dans une zone configurée de
-`field.yaml`, puis demande le bord. Le HAL tourne face au bord, pousse lentement
-sur la distance estimée **plus une marge**, et s'arrête sur absence de progression
-mesurée. Cette mesure doit venir des roues libres/IMU ou d'une autre estimation
-du châssis ; la rotation des roues motrices qui patinent ne suffit pas.
+`field.yaml`, puis demande le bord. La carte tourne **le dos** au bord et recule
+lentement sur la distance estimée **plus une marge** (ADR-065). Deux fins de
+course, aux deux bouts du bas de la face arrière (`robot.docking.switch_y`,
+`switch_z`), l'arrêtent dès qu'ils sont appuyés tous les deux ; un seul appuyé,
+elle pivote autour de lui, son point tenu sur le bord, jusqu'à l'autre, dans
+deux fois la fenêtre de cap. Ils commutent quand la face est à
+`trigger_reach` du bord. Leviers muets, elle s'arrête sur absence de
+progression mesurée par les roues libres et l'IMU : la rotation des roues
+motrices qui patinent ne suffit pas.
 
-Une perte de progression prouve un obstacle, pas son identité ni un appui
-mécanique parfaitement parallèle. La configuration de zone n'est pas une mesure
-d'absence d'adversaire. La simulation ne prétend donc pas confirmer le mur.
+Deux leviers appuyés prouvent un appui plat, pas qu'il s'agit du mur : le flanc
+d'un adversaire en donne autant. La fenêtre où le bord doit être reste exigée,
+et la localisation juge encore le contact contre l'enveloppe d'avant
+(ADR-032). La configuration de zone n'est pas une mesure d'absence d'adversaire.
 
 | Résultat d'accostage | Effet |
 |---|---|
-| `CONTACT_INFERRED` | Arrêt plausible dans la fenêtre normale et angulaire ; pose nominale corrigée, incertitude conservée |
-| `CONTACT_UNCONFIRMED` | Arrêt trop loin de la face ou avec un cap incompatible ; aucune correction |
-| `NO_CONTACT` | Tout le budget a été parcouru sans arrêt de progression ; aucune correction |
+| `CONTACT_CONFIRMED` | Deux leviers appuyés dans la fenêtre normale et angulaire ; normale et cap mesurés, pose corrigée, enveloppe ramenée à ce que mesurent les leviers (`switch_tolerance`, et `switch_tolerance / switch_y` en cap) |
+| `CONTACT_INFERRED` | Leviers muets, arrêt plausible dans la fenêtre ; pose nominale corrigée, incertitude conservée, leviers signalés en défaut |
+| `CONTACT_UNCONFIRMED` | Appui ou arrêt trop loin de la face, cap incompatible, ou un seul levier ; aucune correction |
+| `NO_CONTACT` | Tout le budget a été parcouru sans appui ni arrêt de progression ; aucune correction |
 | Autre échec | Annulation, timeout, odométrie périmée, e-stop ou perte d'autorité propagés |
 
-La face de contact est `robot.footprint.front_contact_offset`. Une correction
-nominale fixe la coordonnée normale au bord et le cap sortant ; elle conserve la
-coordonnée tangentielle. Elle est écrite entièrement dans `map -> odom`.
-L'odométrie locale reste continue. L'enveloppe d'erreur est agrandie du déplacement
-de la pose nominale pour conserver toutes les positions admises avant
-l'inférence. Aucune confiance supplémentaire n'est créée par un simple blocage.
+La face d'accostage est la face arrière (`robot.dock_offset`, déduit de
+l'empreinte) ; un contact confirmé se tient `trigger_reach` plus loin du bord.
+Une correction fixe la coordonnée normale au bord et le cap, dos au bord ; elle
+conserve la coordonnée tangentielle. Elle est écrite entièrement dans
+`map -> odom`. L'odométrie locale reste continue. Inférée, elle agrandit
+l'enveloppe du déplacement de la pose nominale pour conserver toutes les
+positions admises avant ; un simple blocage ne crée aucune confiance. Seul un
+levier vu relâché puis appuyé pendant l'accostage compte : un fil coupé, qui se
+lit appuyé, ne confirme jamais rien. `LocalizationState.contact_evidence` dit
+lequel des deux a corrigé la pose. Le recalage est permis en charge : la pile
+est devant.
 
 Le profil d'accostage de la carte est explicite dans `robot.yaml`
 (`robot.docking`) : approche 0,12 m/s, portée maximale 0,50 m plus marge
 0,20 m, fenêtre normale 0,18 m et angulaire 0,15 rad. Ces valeurs sont
 provisoires ; elles ne constituent pas une calibration du robot réel.
 
-Pour rejoindre un coin : accoster un bord, **reculer suffisamment pour libérer
-le rayon de rotation**, rejoindre l'approche du bord perpendiculaire, puis
-accoster à nouveau. Cette séquence peut améliorer la pose nominale dans une
+Pour rejoindre un coin : accoster un bord, **s'en dégager en avant
+suffisamment pour libérer le rayon de rotation**, rejoindre l'approche du bord
+perpendiculaire, puis accoster à nouveau. Cette séquence peut améliorer la pose nominale dans une
 zone connue libre ; elle ne certifie pas une position exacte sans observation
-indépendante. Aucun capteur de contact n'est ajouté au modèle.
+indépendante.
 
 Le résultat contient `session_id`, `correction_revision` et `stamp`. Le HAL
 attend la publication de la révision avant de répondre. L'appelant doit ensuite

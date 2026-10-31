@@ -30,6 +30,26 @@ bool SimRobot::inside_table(double px, double py, double pth) const
     return true;
 }
 
+void SimRobot::touch_switches()
+{
+    for (int side = 0; side < 2; side++) {
+        dock_switch_touched[side] = false;
+    }
+    if (!table.enabled) {
+        return;
+    }
+    double tx, ty, th;
+    table_pose(tx, ty, th);
+    const double reach = table.trigger_reach;
+    for (int side = 0; side < 2; side++) {
+        const double across = side == 0 ? table.switch_y : -table.switch_y;
+        const double px = tx - table.back * std::cos(th) - across * std::sin(th);
+        const double py = ty - table.back * std::sin(th) + across * std::cos(th);
+        dock_switch_touched[side] =
+            px <= reach || px >= table.length_x - reach || py <= reach || py >= table.width_y - reach;
+    }
+}
+
 void SimRobot::run_ms(uint32_t ms)
 {
     const double dt = 1e-3;
@@ -54,6 +74,7 @@ void SimRobot::run_ms(uint32_t ms)
             y = ny;
             theta = nth;
         }
+        touch_switches();
         sense(v, w);
     }
 }

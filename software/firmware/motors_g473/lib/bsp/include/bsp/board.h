@@ -18,6 +18,9 @@
  *  59, 60, 62 | PB6/7, PB9 | TIM4 CH1/CH2 encoder 2 A/B, CH4 index Z (U6, J21)
  *  61         | PB8   | BOOT0 (SW2, R5 pull-down)
  *   7         | NRST  | SW1, J2 pin 10
+ *  J11        | PC6/PC7 | rear limit switches left/right (ADR-065), NC to
+ *             |         | ground, internal pull-up: high when pressed or cut
+ * HYPOTHESIS: PC6/PC7 are J11's free digital pins; to confirm on the wiring.
  */
 #ifndef BSP_BOARD_H
 #define BSP_BOARD_H
@@ -54,6 +57,10 @@
 #define IMU_AD0_PIN GPIO_PIN_4
 #define IMU_INT_PORT GPIOB
 #define IMU_INT_PIN GPIO_PIN_5
+
+#define DOCK_SWITCH_PORT GPIOC
+#define DOCK_SWITCH_LEFT_PIN GPIO_PIN_6
+#define DOCK_SWITCH_RIGHT_PIN GPIO_PIN_7
 
 #define UART_PORT GPIOA
 #define UART_PINS (GPIO_PIN_9 | GPIO_PIN_10)

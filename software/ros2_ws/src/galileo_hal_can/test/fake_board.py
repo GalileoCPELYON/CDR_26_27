@@ -44,9 +44,11 @@ DONE = 1e-3
 FIRST_GRANT = 0.5
 STALL = 0.3
 MAX_APPROACH = 0.5
+# The heading in contact for each pushing direction: the board backs into
+# the edge with its rear face (ADR-065).
 HEADINGS = {
-    'x_negative': math.pi, 'x_positive': 0.0,
-    'y_negative': -math.pi / 2.0, 'y_positive': math.pi / 2.0,
+    'x_negative': 0.0, 'x_positive': math.pi,
+    'y_negative': math.pi / 2.0, 'y_positive': -math.pi / 2.0,
 }
 
 
@@ -138,7 +140,7 @@ class FakeMotorBoard:
         self.blocked = False
         # What a docking ends with, and how far the robot then believes it
         # stood from the edge.
-        self.dock_verdict = 'inferred'
+        self.dock_verdict = 'confirmed'
         self.dock_residual = 0.02
         self.executed: Dict[int, int] = collections.Counter()
         self.applied: Dict[int, Tuple[float, float]] = {}
@@ -332,7 +334,7 @@ class FakeMotorBoard:
         believed = (Pose(stop, believed.y, believed.theta) if direction.startswith('x')
                     else Pose(believed.x, stop, believed.theta))
         self.map_from_odom = compose_pose(believed, inverse_pose(self.odom))
-        if self.dock_verdict == 'inferred':
+        if self.dock_verdict in ('confirmed', 'inferred'):
             corrected = (Pose(coordinate, believed.y, HEADINGS[direction])
                          if direction.startswith('x')
                          else Pose(believed.x, coordinate, HEADINGS[direction]))

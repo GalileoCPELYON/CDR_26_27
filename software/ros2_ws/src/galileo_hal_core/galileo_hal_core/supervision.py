@@ -58,7 +58,8 @@ def evaluate_motion_safety(
 def terminal_state(code: int) -> Terminal:
     """Return the ROS status matching an outcome, so the two never disagree."""
     # ADR-023: a consumer distrusts a SUCCEEDED the ROS status contradicts.
-    if code in (MotionOutcome.SUCCEEDED, MotionOutcome.CONTACT_INFERRED):
+    if code in (MotionOutcome.SUCCEEDED, MotionOutcome.CONTACT_INFERRED,
+                MotionOutcome.CONTACT_CONFIRMED):
         return Terminal.SUCCEEDED
     if code == MotionOutcome.CANCELED:
         return Terminal.CANCELED

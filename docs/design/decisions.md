@@ -3703,3 +3703,94 @@ prépare toute la table : nouveau match ou désarmement, couleur, actionneurs
 (`Pawls` relâche sa liaison sur demande) dans la salle du trône de la
 couleur. « Au départ » de l'éditeur reprend les mêmes mains. Sur le robot
 réel, seuls le match, la couleur et les actionneurs sont concernés. Gazebo et le moteur lancés par l'éditeur s'arrêtent avec lui.
+
+---
+
+## ADR-065 — Recalage par la face arrière, sur deux fins de course lus par la carte moteurs
+
+> **Adoptée (31 octobre 2026).** Révise ADR-020/022/053 (accostage sans
+> capteur, gardé en repli), rouvre ADR-028 (enveloppe en match) comme elle le
+> prévoyait, lève le refus de recalage en charge d'ADR-047.
+
+**Contexte.** Le recalage pousse aujourd'hui la face avant, c'est-à-dire la
+plaque du préhenseur, contre la bordure, et la carte déduit le contact d'une
+perte de progression des roues folles : un blocage prouve un obstacle, pas le
+mur, et le cap n'est que supposé aligné. La mécanique pose deux fins de course
+à l'arrière, côté libre du robot, l'avant étant pris par la pince.
+
+**Décision.**
+- **Capteurs** : deux fins de course à levier, en bas des deux bords de la
+  face arrière, câblés en **NC** (un fil coupé se voit) sur deux GPIO libres
+  de la carte moteurs G473. Hauteur entre la garde au sol (35 mm) et le haut
+  de la bordure (70 mm) ; en largeur, hors de la baie du Graal
+  (|y| ≤ 0,052 m) et des roulettes arrière (y = ±0,101 m), vers y = ±0,13 m ;
+  le levier commute quelques millimètres avant la face. Cotes dans
+  `robot.yaml`, `HYPOTHESIS` jusqu'à la CAO.
+- **Recalage par l'arrière seulement** : le robot tourne le dos au bord et
+  recule à `docking.approach_speed`. La face de contact du recalage devient
+  la face arrière ; la face avant ne sert plus qu'aux approches de la pince
+  (`TakeStack`), qui restent sans capteur (blocage cherché, ADR-062).
+- **La carte juge** (ADR-015, ADR-053) : elle lit les deux leviers dans sa
+  boucle et arrête la poussée dès le contact, sans attendre le Pi. Un seul
+  levier appuyé : elle pivote autour de lui, borné par
+  `docking.max_heading_error`, jusqu'au second ; sinon `CONTACT_UNCONFIRMED`.
+- **`CONTACT_CONFIRMED`**, nouveau verdict : les deux leviers appuyés, arrêt
+  dans la fenêtre où le bord doit être (`max_contact_error`). La coordonnée
+  normale et le cap sont **mesurés** ; la tangentielle n'est jamais corrigée.
+  La fenêtre reste exigée : deux leviers appuyés peuvent aussi être le flanc
+  plat d'un adversaire.
+- **Enveloppe** (ADR-028 rouverte) : un contact confirmé la resserre en
+  normale et en cap, en match comme au départ ; un contact inféré ne la
+  réduit toujours pas.
+- **Repli sans capteur** : un levier déjà appuyé quand le robot commence à
+  reculer (fil coupé, ou robot déjà plaqué) ne compte pas tant qu'il n'a pas
+  été vu relâché ; si aucun levier ne confirme, l'accostage actuel s'applique
+  (`CONTACT_INFERRED`, progression des roues folles), et un blocage dans la
+  fenêtre sans aucun levier appuyé signale le défaut. Les MKS SERVO42D ne publient pas
+  d'effort ; leur erreur d'angle ou leur protection de blocage pourraient
+  s'y ajouter comme indice, après mesure au banc.
+- **Recalage en charge permis** : une pile tenue à l'avant ne touche pas la
+  face arrière. La rotation qui tourne le dos au bord reste admise sur
+  l'empreinte chargée (ADR-047) ; plafonds d'allure inchangés.
+- **Contrat** : catalogue CAN (état des leviers et verdict dans
+  `dock_result`, défaut des leviers), firmware (`dock.c`), HAL et contrat
+  partagé ; la séquence de départ accoste ses deux bords en reculant.
+- **Sim-first** : deux capteurs de contact Gazebo à l'arrière du châssis,
+  lus par `galileo_sim_motors::MotorBoard` comme les GPIO de la carte
+  (et par `host/model` pour les tests de scénario) ; acceptance de la
+  séquence de départ et d'un recalage en match, chargé.
+
+**Mise en œuvre.**
+- `robot.yaml` : `robot.docking.switch_y` (0,13 m), `switch_z` (0,05 m),
+  `trigger_reach` (2 mm), `switch_tolerance` (2 mm), `HYPOTHESIS`, vérifiés au
+  chargement (dans la largeur, hors de la baie, sous les bordures, plus serrés
+  que la fenêtre) et compilés dans `robot_params.h`. `robot.dock_offset` (la
+  face arrière) remplace `bumper_offset` dans tout ce qui accoste ;
+  `WallContact.heading` est le cap dos au bord, `push` le sens de l'approche.
+- Firmware : leviers lus chaque milliseconde (`app_io_t.dock_switch`,
+  PC6/PC7 sur J11, NC à la masse, pull-up : à confirmer sur le câblage) ;
+  un appui ne compte que vu venir (relâché puis appuyé), tenu 100 ms ; deux
+  appuyés : fin, verdict `confirmed` ; un seul pendant l'approche : roues
+  arrêtées à la milliseconde, puis pivot (`motion_start_pivot`, rotation
+  dont la vitesse linéaire tient le levier sur le bord) ; blocage sans levier
+  appuyé : `inferred`, `DOCK_SWITCHES` en avertissement. Enveloppe
+  `envelope_measured` sur un contact confirmé.
+- Catalogue : `dock_verdict.confirmed`, bits `rear_left_switch` /
+  `rear_right_switch` du heartbeat, item `dock_switches` de la santé.
+- Pi : `MotionOutcome.CONTACT_CONFIRMED` (18), `contact_evidence` publié,
+  admission en charge, navigation qui approche dos au bord et se dégage du
+  mur dans le sens qui l'en éloigne ; la séquence de départ ne déclare jamais
+  une enveloppe plus large que celle que les leviers ont mesurée.
+- Gazebo : un lien sans frottement par levier, dépassant la face de
+  `trigger_reach` ; `MotorBoard` lit ses contacts comme l'entrée de la carte.
+  Acceptation `test_recalibration` : contact confirmé au mur, puis panneau
+  plat à 6 cm du mur qui appuie les deux leviers, confirmé par la carte,
+  rejeté par la localisation, pose restaurée.
+
+**Limites.** Pivoter sur un levier frotte le coin contre le bord : à
+vérifier sur la mécanique. La position des leviers, leur course et leurs
+broches sont à relever ; la précision du cap mesuré (≈ 15 mrad pour 2 mm sur
+0,26 m) aussi.
+
+**On reviendrait dessus si** les leviers se montraient peu fiables au banc
+(repli permanent), ou si un recalage par l'avant devenait nécessaire.

@@ -16,9 +16,12 @@
  *    whole in map -> odom, sets the envelope to exactly the bounds and
  *    increments the revision, whose correction leaves before the estimates
  *    that carry it;
- *  - a docking (ADR-053) is a motion like the others; a contact it infers
- *    lands in map -> odom too, widens the envelope by the shift and
- *    increments the revision, before its dock_result and its status.
+ *  - a docking (ADR-053) is a motion like the others, backed into the edge
+ *    with the rear face (ADR-065); a contact it believes lands in
+ *    map -> odom too and increments the revision, before its dock_result and
+ *    its status. Measured by both rear switches, it sets the envelope to
+ *    what they measure across the edge and on the heading; inferred from a
+ *    stall, it widens the envelope by the shift.
  */
 #include <math.h>
 #include <string.h>
@@ -165,6 +168,8 @@ static void send_heartbeat(app_t *app)
                 .imu_ok = app->imu_ok,
                 .driving = app->lease.active && motion_active(&app->motion),
                 .diverged = app->odo.divergence,
+                .rear_left_switch = app->dock_switch[0].pressed,
+                .rear_right_switch = app->dock_switch[1].pressed,
             },
     };
     uint8_t data[CC_MOTORS_HEARTBEAT_SIZE];
@@ -186,6 +191,7 @@ static void send_heartbeat(app_t *app)
         (bits).robot_bus = (v)[ST_CAN_SYS_LOOP] == (verdict);   \
         (bits).left_motor = (v)[ST_MKS_LEFT] == (verdict);      \
         (bits).right_motor = (v)[ST_MKS_RIGHT] == (verdict);    \
+        (bits).dock_switches = (v)[ST_DOCK_SWITCHES] == (verdict); \
     } while (0)
 
 static void send_health(app_t *app)
@@ -425,7 +431,7 @@ void app_link_motion_step(app_t *app, const motion_step_t *s)
     l->distance_remaining = s->distance_remaining;
     l->angle_remaining = s->angle_remaining;
     if (l->dock) {
-        l->phase = app->dock.approaching ? CC_MOTION_PHASE_APPROACH : CC_MOTION_PHASE_FACE_WALL;
+        l->phase = app->dock.phase == APP_DOCK_FACE ? CC_MOTION_PHASE_FACE_WALL : CC_MOTION_PHASE_APPROACH;
     } else if (l->kind == MOTION_KIND_GOTO) {
         static const cc_motion_phase_t phases[] = {
             [MOTION_ROTATE_INIT] = CC_MOTION_PHASE_ROTATE_INITIAL,
@@ -454,13 +460,20 @@ void app_link_dock_concluded(app_t *app, const dock_contact_t *contact, dock_ver
     if (l->state != CC_MOTION_STATE_RUNNING || !l->dock) {
         return;
     }
-    if (verdict == DOCK_INFERRED) {
-        /* A stall is not an independent observation: recentring the pose
-         * keeps every position admitted before (ADR-022). */
-        const pose2d_t corrected = dock_corrected(contact, at);
+    const dock_config_t *d = &app->cfg.dock;
+    if (verdict == DOCK_INFERRED || verdict == DOCK_CONFIRMED) {
+        const pose2d_t corrected = dock_corrected(d, contact, at, verdict);
         app_declare_pose(app, corrected);
-        envelope_recenter(&l->envelope, corrected.x - at.x, corrected.y - at.y,
-                          odometry_wrap_angle(corrected.theta - at.theta));
+        if (verdict == DOCK_CONFIRMED) {
+            /* Both switches measured where the edge is and which way it runs. */
+            envelope_measured(&l->envelope, contact->axis == DOCK_AXIS_X, dock_confirmed_across_bound(d),
+                              dock_confirmed_heading_bound(d));
+        } else {
+            /* A stall is not an independent observation: recentring the
+             * pose keeps every position admitted before (ADR-022). */
+            envelope_recenter(&l->envelope, corrected.x - at.x, corrected.y - at.y,
+                              odometry_wrap_angle(corrected.theta - at.theta));
+        }
         l->revision++;
         send_correction(app); /* before the result and any estimate that carry it */
     }
@@ -468,13 +481,14 @@ void app_link_dock_concluded(app_t *app, const dock_contact_t *contact, dock_ver
         [DOCK_INFERRED] = CC_DOCK_VERDICT_INFERRED,
         [DOCK_UNCONFIRMED] = CC_DOCK_VERDICT_UNCONFIRMED,
         [DOCK_NO_CONTACT] = CC_DOCK_VERDICT_NO_CONTACT,
+        [DOCK_CONFIRMED] = CC_DOCK_VERDICT_CONFIRMED,
     };
     /* Diagnostics: a residual beyond its field reads as its end. */
     l->result = (cc_dock_result_t){
         .txn = l->txn,
         .verdict = verdicts[verdict],
         .revision = l->revision,
-        .normal_residual = saturate(dock_across(contact, at) - contact->coordinate,
+        .normal_residual = saturate(dock_across(contact, at) - dock_contact_coordinate(d, contact, verdict),
                                     CC_DOCK_RESULT_NORMAL_RESIDUAL_MIN, CC_DOCK_RESULT_NORMAL_RESIDUAL_MAX),
         .heading_residual = odometry_wrap_angle(at.theta - contact->heading),
     };
@@ -590,13 +604,14 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
     case CC_MOTION_DOCK_ID: {
         cc_motion_dock_t m;
         if ((ok = cc_motion_dock_decode(f->data, f->len, &m))) {
-            /* The way the robot pushes: its heading at contact. */
+            /* The way the robot pushes, its rear first: its heading at
+             * contact is the opposite one (ADR-065). */
             const bool along_x = m.direction == CC_DOCK_DIRECTION_X_NEGATIVE || m.direction == CC_DOCK_DIRECTION_X_POSITIVE;
             static const float headings[] = {
-                [CC_DOCK_DIRECTION_X_NEGATIVE] = PI_F,
-                [CC_DOCK_DIRECTION_X_POSITIVE] = 0.0f,
-                [CC_DOCK_DIRECTION_Y_NEGATIVE] = -PI_F / 2.0f,
-                [CC_DOCK_DIRECTION_Y_POSITIVE] = PI_F / 2.0f,
+                [CC_DOCK_DIRECTION_X_NEGATIVE] = 0.0f,
+                [CC_DOCK_DIRECTION_X_POSITIVE] = PI_F,
+                [CC_DOCK_DIRECTION_Y_NEGATIVE] = PI_F / 2.0f,
+                [CC_DOCK_DIRECTION_Y_POSITIVE] = -PI_F / 2.0f,
             };
             const dock_contact_t contact = {
                 .axis = along_x ? DOCK_AXIS_X : DOCK_AXIS_Y,
