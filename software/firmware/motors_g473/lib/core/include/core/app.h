@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "can_catalog.h"
+#include "core/approach.h"
 #include "core/can_frame.h"
 #include "core/can_queue.h"
 #include "core/cli.h"
@@ -29,6 +30,7 @@
 #include "core/odometry.h"
 #include "core/selftest.h"
 #include "core/status_led.h"
+#include "core/tof.h"
 
 #define APP_CONTROL_PERIOD_MS 20u
 
@@ -46,6 +48,7 @@ typedef struct {
     uint8_t drive_acc;         /* SERVO42D ramp between two control periods */
     motion_config_t motion;    /* the board's profile: the Pi may only lower it */
     dock_config_t dock;        /* the board's docking profile (ADR-018) */
+    approach_config_t approach; /* the gripper's ToF approach (ADR-066) */
     drive_config_t drive;
     envelope_config_t envelope;
     uint32_t firmware_build;   /* sent in motors_identity, zero when unknown */
@@ -74,6 +77,10 @@ typedef struct {
      * NC wiring read; a cut wire reads pressed (ADR-065). NULL: no switches,
      * every docking is sensorless. */
     bool (*dock_switch)(void *ctx, unsigned side);
+    /* The gripper's ToF sensors (ADR-066): their bus (I2C4) and their XSHUT,
+     * row 0 the lowest. NULL: none, every approach stops on a stall. */
+    const i2c_bus_t *tof_bus;
+    void (*tof_enable)(void *ctx, unsigned row, bool on);
     void *ctx;
     app_board_checks_t checks;
 } app_io_t;
@@ -97,6 +104,9 @@ typedef struct {
     bool dock;                   /* the motion is a docking against contact */
     dock_contact_t contact;
     cc_dock_result_t result;     /* verdict of the last docking, once concluded */
+    bool approach;               /* the motion is an approach on the ToF sensors */
+    approach_target_t target;
+    cc_approach_result_t approach_result; /* verdict of the last approach, once concluded */
     bool started;                /* the motion machine runs from the first grant on */
     uint32_t begun_ms;
     cc_motion_status_t sent;     /* last status sent: a change goes out at once */
@@ -157,6 +167,11 @@ typedef struct {
     motion_t motion;
     app_dock_t dock;
     app_switch_t dock_switch[2]; /* left, right */
+    tof_t tof;
+    struct {
+        bool active;             /* an approach runs: the sensors may stop it */
+        approach_target_t target;
+    } approach;
     drive_t drive;
     motion_step_t last_step;
     float ctl_last_distance;   /* odometry at the previous control period */

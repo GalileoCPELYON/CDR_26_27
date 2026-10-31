@@ -6,6 +6,8 @@
 // interface (ADR-051).
 #pragma once
 
+#include <vector>
+
 #include "sim_board.h"
 
 extern "C" {
@@ -16,14 +18,25 @@ extern "C" {
 // would leave [0, length_x] x [0, width_y] stops the robot there, its drive
 // wheels slipping, as a border does (ADR-020: the playing area is the inner
 // face of the borders).
+// A quarry stack on the table, axis-aligned, as high as its stones.
+struct SimStack {
+    double x0, y0, x1, y1, height;
+};
+
 // The rear limit switches (ADR-065) stand on the rear face at +/-switch_y and
-// press when their point comes within trigger_reach of an edge.
+// press when their point comes within trigger_reach of an edge. The gripper's
+// ToF sensors (ADR-066) look ahead from tof_ahead of the reference point, at
+// the heights of their rows: the stacks stop the robot and whatever is
+// higher than a row stops its beam, the borders too below border_height.
 struct SimTable {
     bool enabled = false;
     double length_x = 0, width_y = 0;
     double start_x = 0, start_y = 0, start_theta = 0;  // where the robot boots on it
     double front = 0, back = 0, half_width = 0;         // footprint around the reference point
     double switch_y = ROBOT_DOCKING_SWITCH_Y, trigger_reach = ROBOT_DOCKING_TRIGGER_REACH;
+    std::vector<SimStack> stacks;
+    double tof_ahead = 0, border_height = 0.07;
+    double tof_z[3] = {0.055, 0.165, 0.275};
 };
 
 class SimRobot : public SimBoard {
@@ -42,4 +55,5 @@ public:
 private:
     bool inside_table(double px, double py, double pth) const;
     void touch_switches();
+    void aim_tofs();
 };

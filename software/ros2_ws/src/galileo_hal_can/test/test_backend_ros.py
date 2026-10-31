@@ -97,6 +97,33 @@ def test_a_translation_runs_on_the_board_under_its_caps(harness: FakeBoardHarnes
     assert harness.board.table_pose.x == pytest.approx(START[0] + 0.15, abs=2e-3)
 
 
+def test_a_sensed_approach_names_the_stack_ahead(harness: FakeBoardHarness) -> None:
+    """Forward into a stack: the board stops on its ToF sensors, the face is a landmark."""
+    harness.ready()
+    goal = Translate.Goal()
+    goal.distance, goal.sensed = 0.3, True
+    result = _send(harness, harness.translate, goal)
+    assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
+    sent = harness.bus.sent(harness.board.catalog, 'pi', 'motion_approach')[-1]
+    assert sent['direction'] == 'x_positive' and sent['landmark']
+    # The plate face 0.1 m ahead of the reference point on the face.
+    assert sent['coordinate'] == pytest.approx(0.645, abs=1e-4)
+    assert sent['distance'] == pytest.approx(0.3, abs=1e-3)
+    assert sent['tolerance'] == pytest.approx(0.007, abs=1e-3)
+    # The sensors look ahead only.
+    goal.distance = -0.1
+    assert not harness.result(harness.translate.send_goal_async(goal)).accepted
+
+
+def test_an_approach_nothing_saw_is_a_stall(harness: FakeBoardHarness) -> None:
+    harness.ready()
+    harness.board.approach_verdict = 'stalled'
+    goal = Translate.Goal()
+    goal.distance, goal.sensed = 0.1, True
+    result = _send(harness, harness.translate, goal)
+    assert result.outcome.code == MotionOutcome.BLOCKED, result.outcome.detail
+
+
 def test_a_goto_reaches_its_target_in_three_phases(harness: FakeBoardHarness) -> None:
     """Rotate towards the target, drive, rotate to the final heading."""
     harness.ready()

@@ -83,6 +83,11 @@ PARAMETERS = {
     'timeout.rotate': 5.0, 'timeout.translate': 10.0,
     'timeout.go_to_pose': 10.0, 'timeout.recalibrate': 10.0,
     'docking.west.min': 0.3, 'docking.west.max': 1.7,
+    # One quarry stack along the south edge (ADR-066).
+    'robot.front_offset': 0.1,
+    'landmarks.x': [0.75], 'landmarks.y': [0.055], 'landmarks.length': [0.32],
+    'landmarks.width': [0.11], 'landmarks.yaw': [0.0],
+    'landmarks.tolerance': 0.007, 'landmarks.heading_window': 0.15,
 }
 
 

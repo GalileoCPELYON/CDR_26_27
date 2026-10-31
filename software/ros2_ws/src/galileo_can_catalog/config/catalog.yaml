@@ -84,6 +84,12 @@ enums:
     unconfirmed: 2
     no_contact: 3
     confirmed: 4
+  approach_verdict:
+    unknown: 0
+    measured: 1
+    stopped: 2
+    stalled: 3
+    travelled: 4
 
 messages:
 
@@ -233,6 +239,42 @@ messages:
       - {name: span_min, type: u16, scale: 0.0001, unit: m, round: up, description: Free span along the edge.}
       - {name: span_max, type: u16, scale: 0.0001, unit: m, round: down}
 
+  motion_approach:
+    node: motors
+    class: command
+    index: 8
+    completes: {message: motion_caps, key: txn}
+    description: >-
+      Forward approach of a quarry stack (ADR-066): drive straight ahead, on
+      the current heading, at most distance, and stop as soon as the
+      gripper's ToF sensors see the face stop_distance away (robot.yaml),
+      without pushing. Unseen, a stall stops it as a translation would. With
+      landmark, the stack face is where the Pi expects it: when all three
+      sensors agree on the face, the heading is square to direction and the
+      robot stands within its envelope plus tolerance of where the face says,
+      the board lands that axis alone in the correction, sets its envelope
+      bound to the lower of its own and tolerance, and increments the
+      revision; approach_result tells which.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - name: distance
+        type: u16
+        scale: 0.001
+        unit: m
+        round: down
+        description: Longest travel ahead.
+      - name: direction
+        type: enum
+        enum: dock_direction
+        description: The table axis and way the robot drives, its heading.
+      - {name: landmark, type: bool}
+      - name: coordinate
+        type: u16
+        scale: 0.0001
+        unit: m
+        description: Where the robot reference point stands across the face with its front face on it.
+      - {name: tolerance, type: u8, scale: 0.001, unit: m, round: up, description: Error of one landmark correction.}
+
   # Motor board -> Pi ---------------------------------------------------------
 
   link_ack:
@@ -291,6 +333,31 @@ messages:
         unit: m
         description: Estimate minus coordinate, across the edge.
       - {name: heading_residual, type: i16, scale: 0.0001, unit: rad}
+
+  approach_result:
+    node: motors
+    class: reply
+    index: 4
+    period: 0.1
+    description: >-
+      Verdict of the approach txn, sent when it ends, before its
+      motion_status concluded, then with every periodic status while it is
+      the last motion. measured: stopped by the sensors, the stack face
+      landed in the correction of revision. stopped: stopped by the sensors,
+      nothing corrected (no landmark, sensors disagreeing, askew, or beyond
+      the envelope). stalled: no sensor saw anything, a stall stopped it.
+      travelled: the whole distance driven, nothing seen. rows: the sensors
+      that saw the face when it stopped.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: verdict, type: enum, enum: approach_verdict}
+      - {name: revision, type: u16, description: Of the correction after the approach.}
+      - name: residual
+        type: i16
+        scale: 0.0001
+        unit: m
+        description: Estimate minus where the face says, across it; zero without a landmark.
+      - {name: rows, type: flags8, bits: [low, middle, high]}
 
   pose_declared:
     node: motors
@@ -441,6 +508,22 @@ messages:
     fields:
       - {name: window, type: u16, scale: 0.001, unit: s, round: up}
 
+  gripper_ranges:
+    node: motors
+    class: heartbeat
+    index: 6
+    period: 0.1
+    description: >-
+      What the gripper's ToF sensors see ahead of the plate face, one per
+      row (ADR-066): a stone of a stack in front, or nothing within range.
+      A range beyond its field, or a sensor without a fresh valid reading,
+      clears its bit.
+    fields:
+      - {name: low, type: u16, scale: 0.001, unit: m}
+      - {name: middle, type: u16, scale: 0.001, unit: m}
+      - {name: high, type: u16, scale: 0.001, unit: m}
+      - {name: seen, type: flags8, bits: [low, middle, high]}
+
   motors_health:
     node: motors
     class: heartbeat
@@ -464,6 +547,7 @@ messages:
           - left_motor
           - right_motor
           - dock_switches
+          - tof_sensors
       - {name: warnings, type: flags16, bits: *selftest_items}
       - {name: battery, type: u16, scale: 0.01, unit: V}
       - {name: imu_temperature, type: i8, scale: 1.0, unit: degC}

@@ -189,6 +189,18 @@ class GripperRow:
 
 
 @dataclass(frozen=True)
+class GripperTof:
+    """The ToF sensors of the gripper, one per row (ADR-066)."""
+
+    # Behind the plate face, where a reading starts.
+    recess: float
+    # Bound on one reading's error on a stone.
+    accuracy: float
+    # Face-to-stack distance an approach stops at.
+    stop_distance: float
+
+
+@dataclass(frozen=True)
 class GripperConfig:
     """
     The front plate on its lift, with rows of suction cups (theme E.1).
@@ -212,6 +224,7 @@ class GripperConfig:
     rows: Tuple[GripperRow, ...]
     # Caps on the base while a row holds, or may hold, a stone (ADR-047).
     carrying: MotionLimits
+    tof: GripperTof
 
     @property
     def vacuums(self) -> Tuple[str, ...]:
@@ -452,6 +465,7 @@ class ProjectConfig:
             'field.length_x': self.field.length_x,
             'field.width_y': self.field.width_y,
             **self.docking_parameters(),
+            **self.landmark_parameters(),
             'start_pose.x': start.x,
             'start_pose.y': start.y,
             'start_pose.theta': start.theta,
@@ -464,6 +478,29 @@ class ProjectConfig:
             **{f'docking.{wall}.{bound}': span[index]
                for wall, span in self.field.docking.items()
                for index, bound in enumerate(('min', 'max'))},
+        }
+
+    def landmark_parameters(self) -> Dict[str, Any]:
+        """
+        Return the quarry stacks the gripper's ToF sensors may correct on (ADR-066).
+
+        Their footprints before play, the front face that meets them, and the
+        bound on one correction: a reading's error and the stack's placement.
+        """
+        stacks = self.field.game_map.stone_groups
+        gripper = self.robot.gripper
+        tolerance = 0.0 if gripper is None else (
+            gripper.tof.accuracy + self.field.game_map.placement_tolerance)
+        return {
+            'robot.front_offset': self.robot.bumper_offset,
+            'landmarks.x': [stack.center[0] for stack in stacks],
+            'landmarks.y': [stack.center[1] for stack in stacks],
+            'landmarks.length': [stack.size[0] for stack in stacks],
+            'landmarks.width': [stack.size[1] for stack in stacks],
+            'landmarks.yaw': [stack.yaw for stack in stacks],
+            'landmarks.tolerance': tolerance,
+            # Square to a face within the window a docking admits.
+            'landmarks.heading_window': self.robot.docking['max_heading_error'],
         }
 
     def localization_parameters(self) -> Dict[str, Any]:
@@ -849,6 +886,13 @@ class ProjectConfig:
                 # Xacro reads both lists as Python literals.
                 'gripper_rows_z': repr([row.z for row in gripper.rows]),
                 'gripper_rows_vacuum': repr([row.vacuum for row in gripper.rows]),
+                # What the ToF sensors see in Gazebo (ADR-066): the stones and
+                # the table borders.
+                'gripper_tof_recess': gripper.tof.recess,
+                'tof_stone_size': ' '.join(
+                    str(v) for v in self.field.game_map.initial_objects[0].size),
+                'tof_table': f'{self.field.length_x} {self.field.width_y} '
+                             f'{self.field.border_height_z}',
             })
         grail_lift = robot.grail_lift
         if grail_lift is not None:
@@ -1083,6 +1127,8 @@ def _gripper(values: Mapping[str, Any]) -> GripperConfig:
             GripperRow(_finite_float(row['z'], f'gripper.rows[{index}].z'), str(row['vacuum']))
             for index, row in enumerate(values['rows'])
         ),
+        tof=GripperTof(**{key: _finite_float(values['tof'][key], f'gripper.tof.{key}')
+                          for key in ('recess', 'accuracy', 'stop_distance')}),
     )
 
 
@@ -1109,6 +1155,8 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
                          'at or under its lowest command')
     if gripper.bottom_z >= field.border_height_z:
         raise ValueError('gripper: the plate, the front face, must overlap the table borders')
+    if not gripper.tof.stop_distance < gripper.cup_reach:
+        raise ValueError('gripper: an approach must stop where the cups still seal')
     lift = robot.actuators.get(gripper.lift)
     if lift is None:
         raise ValueError(f'gripper: lift {gripper.lift!r} is not an actuator')

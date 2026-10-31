@@ -125,7 +125,7 @@ def test_fields_must_all_be_given(catalog: Catalog) -> None:
     ('drive_grant', bytes([0x01, 0x02, 0x00, 0x00]), 'not a bool'),
     ('link_ack', bytes([0x01, 0x00, 0x01, 0x00, 0x00]), 'not a link_verdict'),
     ('link_ack', bytes([0x01, 0x00, 0x01, 0x00, 0x09]), 'not a link_verdict'),
-    ('motors_health', bytes([0x00, 0x20, 0, 0, 0, 0, 0]), 'undeclared bits'),
+    ('motors_health', bytes([0x00, 0x40, 0, 0, 0, 0, 0]), 'undeclared bits'),
     ('motors_health', bytes([0, 0, 0x00, 0x40, 0, 0, 0]), 'undeclared bits'),
 ])
 def test_malformed_payloads_are_refused(

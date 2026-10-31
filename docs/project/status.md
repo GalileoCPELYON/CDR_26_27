@@ -61,7 +61,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   **confirmé**, enveloppe resserrée à ce que mesurent les leviers ; leviers muets
   à un blocage, repli sans capteur, enveloppe élargie et défaut
   `DOCK_SWITCHES` signalé. `dock_result` porte le verdict, le heartbeat l'état
-  des leviers. Le HAL refuse un
+  des leviers.
+- **Approche des piles sur les ToF** (ADR-066) : trois VL53L4CD lus par la
+  carte (ULD de ST portée, testée contre un modèle de registres) ; la prise
+  d'une pile s'arrête à 4 mm de sa face sans la pousser, et recale l'axe qui
+  la traverse quand les trois rangées concordent. Testé sur PC (arrêt,
+  repère, pile déplacée rejetée, capteurs absents, bordure vue par la seule
+  rangée basse) et dans Gazebo (rayons contre les pierres et les bordures).
+  BSP de l'I2C4 non compilé pour l'ARM ici. Le HAL refuse un
   accostage hors du budget annoncé par la carte (`motors_docking`) et publie le
   dernier contact avec la révision qui le porte.
 - **Loi de mouvement** (ADR-052) : chaque phase vise sa cible, la tolérance ne

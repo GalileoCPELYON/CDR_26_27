@@ -57,6 +57,12 @@ PARAMETERS = {
     'timeout.rotate': 5.0, 'timeout.translate': 10.0,
     'timeout.go_to_pose': 10.0, 'timeout.recalibrate': 10.0,
     'docking.west.min': 0.3, 'docking.west.max': 1.7,
+    # A quarry stack turned a quarter, its narrow face at x = 0.745 straight
+    # ahead of the start (ADR-066).
+    'robot.front_offset': 0.1,
+    'landmarks.x': [0.8], 'landmarks.y': [1.0], 'landmarks.length': [0.32],
+    'landmarks.width': [0.11], 'landmarks.yaw': [1.5707963267948966],
+    'landmarks.tolerance': 0.007, 'landmarks.heading_window': 0.15,
 }
 
 

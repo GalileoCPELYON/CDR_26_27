@@ -733,3 +733,24 @@ def test_without_a_dockable_edge_nothing_moves() -> None:
         node, _goal(Pose(0., 0., 0.)), RouteTransaction('session', 0, time.monotonic() + 1.0)))
     assert code == MotionOutcome.NO_ROUTE and detail.startswith('no dockable edge')
     assert choice is None and not sent
+
+
+def test_only_a_sensed_approach_takes_in_a_new_correction(monkeypatch: Any) -> None:
+    """A stack's face may correct the pose under the approach itself (ADR-066)."""
+    monkeypatch.setattr('galileo_navigation.navigation_node.rclpy.ok', lambda: True)
+    state = LocalizationState()
+    state.session_id, state.correction_revision = 'current', 3
+    node = _node(_snapshot=lambda: state)
+    goal = SimpleNamespace(is_cancel_requested=False)
+    tx = RouteTransaction('current', 3, time.monotonic() + 5.0)
+    state.correction_revision = 4
+    with pytest.raises(RouteStopped) as caught:
+        Navigation._tick(node, tx, goal)
+    assert caught.value.code == MotionOutcome.POSE_CHANGED
+    tx.adopts_corrections = True
+    Navigation._tick(node, tx, goal)
+    assert tx.revision == 4
+    # Never another session, which a restarted HAL would be.
+    state.session_id = 'restarted'
+    with pytest.raises(RouteStopped):
+        Navigation._tick(node, tx, goal)

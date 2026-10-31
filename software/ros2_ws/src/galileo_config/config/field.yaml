@@ -168,6 +168,11 @@ game_map:
     # Lying lengthwise: along the quarry yaw, across it, then up.
     size: [0.32, 0.11, 0.11]
     source: stone_size
+    # How far a quarry stack stands from its nominal place before play: the
+    # referees lay them precisely. Bounds a correction the gripper's ToF
+    # sensors take on a stack (ADR-066).
+    # HYPOTHESIS: to measure on the competition tables.
+    placement_tolerance: 0.002
   stones_per_quarry: 3
   quarries:
     quarry_south_outer:

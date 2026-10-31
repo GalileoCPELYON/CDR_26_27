@@ -74,6 +74,9 @@
   <xacro:arg name="gripper_lift_speed" default="0.0"/>
   <xacro:arg name="gripper_rows_z" default="[]"/>
   <xacro:arg name="gripper_rows_vacuum" default="[]"/>
+  <xacro:arg name="gripper_tof_recess" default="0.0"/>
+  <xacro:arg name="tof_stone_size" default="0 0 0"/>
+  <xacro:arg name="tof_table" default="0 0 0"/>
   <xacro:arg name="grail_lift" default=""/>
   <xacro:arg name="grail_lift_min" default="0.0"/>
   <xacro:arg name="grail_lift_max" default="0.0"/>
@@ -602,6 +605,16 @@
       <gyro_bias_dps>$(arg gyro_bias_dps)</gyro_bias_dps>
       <left_switch>dock_switch_left</left_switch>
       <right_switch>dock_switch_right</right_switch>
+      <!-- Les ToF du préhenseur (ADR-066) : sur la plaque, en retrait de sa
+           face, à la hauteur de chaque rangée. -->
+      <xacro:if value="${'$(arg gripper_lift)' != ''}">
+        <xacro:property name="tof_rows" value="${$(arg gripper_rows_z)}"/>
+        <tof_link>lift</tof_link>
+        <tof_x>${gripper_depth/2.0-$(arg gripper_tof_recess)}</tof_x>
+        <tof_z>${tof_rows[0]-plate_centre_z} ${tof_rows[1]-plate_centre_z} ${tof_rows[2]-plate_centre_z}</tof_z>
+        <stone_size>$(arg tof_stone_size)</stone_size>
+        <table>$(arg tof_table)</table>
+      </xacro:if>
     </plugin>
     <!-- Ground truth of the chassis, never republished (ADR-019): for the
          tests and the computed scan of the simulated opponents only. -->

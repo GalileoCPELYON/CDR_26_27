@@ -49,6 +49,11 @@ bool SimBoard::read_dock_switch(void *ctx, unsigned side)
     }
 }
 
+void SimBoard::enable_tof(void *ctx, unsigned row, bool on)
+{
+    static_cast<SimBoard *>(ctx)->tofs.enable(row, on);
+}
+
 int SimBoard::sys_send(void *ctx, const can_frame_t *f)
 {
     auto *self = static_cast<SimBoard *>(ctx);
@@ -87,6 +92,8 @@ void SimBoard::boot()
     mpu.gyro_dps = {0.0, 0.0, gyro_bias_dps};
     io_.boot_id = boot_id;
     io_.dock_switch = dock_switches ? &SimBoard::read_dock_switch : nullptr;
+    io_.tof_bus = tof_sensors ? tofs.bus() : nullptr;
+    io_.tof_enable = tof_sensors ? &SimBoard::enable_tof : nullptr;
     app_init(&app, &cfg, &io_);
     app_selftest(&app, now_ms);
 }
@@ -160,5 +167,6 @@ void SimBoard::sense(double v, double w)
     }
 
     mpu.gyro_dps = {0.0, 0.0, w * (1.0 + gyro_scale) * 180.0 / kPi + gyro_bias_dps};
+    tofs.step_ms();
     app_tick(&app, now_ms, enc_raw[0], enc_raw[1]);
 }

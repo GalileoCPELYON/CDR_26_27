@@ -30,6 +30,8 @@ WANTED = {
     ("robot", "drive", "wheel_separation"): "ROBOT_DRIVE_WHEEL_SEPARATION_M",
     **{("robot", "motion", key): f"ROBOT_MOTION_{key.upper()}" for key in MOTION},
     **{("robot", "docking", key): f"ROBOT_DOCKING_{key.upper()}" for key in DOCKING},
+    **{("robot", "gripper", "tof", key): f"ROBOT_TOF_{key.upper()}"
+       for key in ("recess", "accuracy", "stop_distance")},
 }
 
 

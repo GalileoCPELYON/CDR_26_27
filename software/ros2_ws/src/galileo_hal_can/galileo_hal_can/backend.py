@@ -23,7 +23,9 @@ from typing import Callable, Dict, Optional, Tuple, Union
 from galileo_can_catalog import Catalog, load_catalog
 from galileo_config.body import MotionLimits
 from galileo_config.geometry import Pose
-from galileo_hal_can.board import DockResult, LinkError, MotionStatus, MotorBoard, NODE
+from galileo_hal_can.board import (
+    ApproachResult, DockResult, LinkError, MotionStatus, MotorBoard, NODE,
+)
 from galileo_hal_can.configuration import CanSettings, declare_parameters, load_settings
 from galileo_hal_can.transport import (
     DATAGRAM_PREFIX, DatagramTransport, SocketCanTransport, Transport,
@@ -133,12 +135,28 @@ def dock_outcome(result: DockResult) -> Outcome:
     )
 
 
+def approach_outcome(result: ApproachResult) -> Outcome:
+    """Return the HAL outcome of an approach's verdict (ADR-066)."""
+    rows = ', '.join(sorted(result.rows)) or 'none'
+    if result.verdict == 'measured':
+        return Outcome(
+            MotionOutcome.SUCCEEDED,
+            f'stopped at the stack, its face measured one axis ({result.residual:+.4f} m)',
+            revision=result.revision,
+        )
+    if result.verdict == 'stopped':
+        return Outcome(MotionOutcome.SUCCEEDED, f'stopped at what the sensors saw (rows: {rows})')
+    if result.verdict == 'stalled':
+        return Outcome(MotionOutcome.BLOCKED, 'no sensor saw anything: stopped by a stall')
+    return Outcome(MotionOutcome.SUCCEEDED, 'travelled the whole distance, nothing seen')
+
+
 class CanRun(MotionRun):
     """One motion carried out by the board, followed through its transaction."""
 
     def __init__(
         self, board: MotorBoard, txn: int, settings: CanSettings, start: Progress,
-        phases: Dict[str, int], docking: bool = False,
+        phases: Dict[str, int], docking: bool = False, approaching: bool = False,
     ) -> None:
         self._board = board
         self._txn = txn
@@ -146,6 +164,7 @@ class CanRun(MotionRun):
         self._progress = start
         self._phases = phases
         self._docking = docking
+        self._approaching = approaching
         self._sent = time.monotonic()
         self._attempts = 1
 
@@ -165,7 +184,10 @@ class CanRun(MotionRun):
             return self._progress
         if status.state == 'concluded':
             # The verdict leaves before the status: until it is read again,
-            # the docking is still being concluded.
+            # the docking or the approach is still being concluded.
+            if self._approaching:
+                approach = self._board.approach_result(self._txn)
+                return self._progress if approach is None else approach_outcome(approach)
             result = self._board.dock_result(self._txn)
             if result is None:
                 return self._progress
@@ -300,7 +322,9 @@ class CanBackend(MotionBackend):
             return CanRun(self._board, txn, self._settings, self._initial(motion),
                           DOCK_PHASES, docking=True)
         phases = GOTO_PHASES if isinstance(motion, GoToMotion) else {}
-        return CanRun(self._board, txn, self._settings, self._initial(motion), phases)
+        approaching = isinstance(motion, TranslateMotion) and motion.sensed
+        return CanRun(self._board, txn, self._settings, self._initial(motion), phases,
+                      approaching=approaching)
 
     def grant(self, session: str, valid_until: float, allowed: bool) -> None:
         """Renew the board's right to drive, as a duration counted from reception."""

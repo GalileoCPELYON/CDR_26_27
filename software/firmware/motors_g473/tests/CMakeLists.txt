@@ -24,6 +24,7 @@ endif()
 
 add_executable(core_tests
     test_app_scenarios.cpp
+    test_approach.cpp
     test_can_queue.cpp
     test_can_timing.cpp
     test_cli.cpp
@@ -44,6 +45,7 @@ add_executable(core_tests
     test_robot_params.cpp
     test_selftest.cpp
     test_status_led.cpp
+    test_tof.cpp
     test_vbat.cpp
 )
 target_include_directories(core_tests PRIVATE support)

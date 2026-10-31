@@ -61,6 +61,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_library(board_model STATIC
         "${MOTORS_ROOT}/host/model/fake_mks.cpp"
         "${MOTORS_ROOT}/host/model/fake_mpu6050.cpp"
+        "${MOTORS_ROOT}/host/model/fake_vl53l4cd.cpp"
         "${MOTORS_ROOT}/host/model/sim_board.cpp"
         "${MOTORS_ROOT}/host/model/sim_robot.cpp"
     )

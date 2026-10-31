@@ -444,7 +444,8 @@
         "cup_reach",
         "lift",
         "carrying",
-        "rows"
+        "rows",
+        "tof"
       ],
       "properties": {
         "depth_x": {
@@ -513,6 +514,26 @@
               "vacuum": {
                 "$ref": "#/definitions/name"
               }
+            }
+          }
+        },
+        "tof": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "recess",
+            "accuracy",
+            "stop_distance"
+          ],
+          "properties": {
+            "recess": {
+              "$ref": "#/definitions/positive"
+            },
+            "accuracy": {
+              "$ref": "#/definitions/positive"
+            },
+            "stop_distance": {
+              "$ref": "#/definitions/positive"
             }
           }
         }

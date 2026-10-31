@@ -21,7 +21,11 @@
  *    map -> odom too and increments the revision, before its dock_result and
  *    its status. Measured by both rear switches, it sets the envelope to
  *    what they measure across the edge and on the heading; inferred from a
- *    stall, it widens the envelope by the shift.
+ *    stall, it widens the envelope by the shift;
+ *  - an approach (ADR-066) is a forward translation the gripper's ToF
+ *    sensors stop; a stack face it measures lands one axis in map -> odom,
+ *    that bound at most the landmark's tolerance, before its approach_result
+ *    and its status.
  */
 #include <math.h>
 #include <string.h>
@@ -134,6 +138,38 @@ static void send_stall(app_t *app)
     queue(app, cc_motors_stall_encode(&m, data), CC_MOTORS_STALL_ID, CC_MOTORS_STALL_SIZE, data);
 }
 
+static void send_approach_result(app_t *app)
+{
+    uint8_t data[CC_APPROACH_RESULT_SIZE];
+    queue(app, cc_approach_result_encode(&app->link.approach_result, data), CC_APPROACH_RESULT_ID,
+          CC_APPROACH_RESULT_SIZE, data);
+}
+
+/* What the sensors see ahead of the plate face, for the diagnostics. */
+static void send_gripper_ranges(app_t *app)
+{
+    cc_gripper_ranges_t m;
+    memset(&m, 0, sizeof m);
+    float face[TOF_ROWS] = {0.0f, 0.0f, 0.0f};
+    bool seen[TOF_ROWS] = {false, false, false};
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        float range = 0.0f;
+        if (tof_range(&app->tof, row, app->now_ms, &range)) {
+            face[row] = approach_face_distance(&app->cfg.approach, range);
+            /* Beyond its field, or behind the face: no bit, never a wrong value. */
+            seen[row] = face[row] >= CC_GRIPPER_RANGES_LOW_MIN && face[row] <= CC_GRIPPER_RANGES_LOW_MAX;
+        }
+    }
+    m.low = seen[0] ? face[0] : 0.0f;
+    m.middle = seen[1] ? face[1] : 0.0f;
+    m.high = seen[2] ? face[2] : 0.0f;
+    m.seen.low = seen[0];
+    m.seen.middle = seen[1];
+    m.seen.high = seen[2];
+    uint8_t data[CC_GRIPPER_RANGES_SIZE];
+    queue(app, cc_gripper_ranges_encode(&m, data), CC_GRIPPER_RANGES_ID, CC_GRIPPER_RANGES_SIZE, data);
+}
+
 static void send_dock_result(app_t *app)
 {
     uint8_t data[CC_DOCK_RESULT_SIZE];
@@ -192,6 +228,7 @@ static void send_heartbeat(app_t *app)
         (bits).left_motor = (v)[ST_MKS_LEFT] == (verdict);      \
         (bits).right_motor = (v)[ST_MKS_RIGHT] == (verdict);    \
         (bits).dock_switches = (v)[ST_DOCK_SWITCHES] == (verdict); \
+        (bits).tof_sensors = (v)[ST_TOF] == (verdict);          \
     } while (0)
 
 static void send_health(app_t *app)
@@ -266,6 +303,7 @@ static void forget(app_link_t *l)
     l->angle_remaining = 0.0f;
     l->kind = MOTION_KIND_NONE;
     l->dock = false;
+    l->approach = false;
     l->started = false;
     l->bounds_valid = false;
     l->declared_req = 0;
@@ -324,8 +362,9 @@ static bool caps_valid(const cc_motion_caps_t *c)
            c->angular_acceleration > 0.0f;
 }
 
-/* contact is NULL, except for a docking. */
-static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3], const dock_contact_t *contact)
+/* contact is NULL, except for a docking; target, except for an approach. */
+static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3], const dock_contact_t *contact,
+                  const approach_target_t *target)
 {
     app_link_t *l = &app->link;
     if (txn == l->txn) {
@@ -344,6 +383,8 @@ static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3
         refusal = CC_MOTION_CAUSE_INVALID;
     } else if (!app_motors_online(app)) {
         refusal = CC_MOTION_CAUSE_MOTORS_OFFLINE;
+    } else if (target != NULL && !(arg[0] > 0.0f)) {
+        refusal = CC_MOTION_CAUSE_INVALID;
     } else if (contact != NULL && !(contact->span_min <= contact->span_max)) {
         refusal = CC_MOTION_CAUSE_INVALID;
     } else if (contact != NULL &&
@@ -355,6 +396,10 @@ static void begin(app_t *app, uint8_t txn, motion_kind_t kind, const float arg[3
     l->txn = txn;
     l->kind = kind;
     l->dock = contact != NULL;
+    l->approach = target != NULL;
+    if (target != NULL) {
+        l->target = *target;
+    }
     l->started = false;
     l->begun_ms = app->now_ms;
     l->distance_remaining = 0.0f;
@@ -417,6 +462,8 @@ static void on_drive_grant(app_t *app, const cc_drive_grant_t *g)
                                                          l->caps.linear_acceleration, l->caps.angular_acceleration);
         if (l->dock) {
             app_start_dock(app, &cfg, &l->contact);
+        } else if (l->approach) {
+            app_start_approach(app, &cfg, l->arg[0], &l->target);
         } else {
             app_start_motion(app, &cfg, l->kind, l->arg);
         }
@@ -493,6 +540,51 @@ void app_link_dock_concluded(app_t *app, const dock_contact_t *contact, dock_ver
         .heading_residual = odometry_wrap_angle(at.theta - contact->heading),
     };
     send_dock_result(app);
+    l->state = CC_MOTION_STATE_CONCLUDED;
+    l->cause = CC_MOTION_CAUSE_NONE;
+    l->distance_remaining = 0.0f;
+    l->angle_remaining = 0.0f;
+    l->started = false;
+    send_status(app);
+}
+
+void app_link_approach_concluded(app_t *app, const approach_target_t *target, approach_verdict_t verdict,
+                                 pose2d_t at, float across, float residual, uint8_t rows)
+{
+    app_link_t *l = &app->link;
+    if (l->state != CC_MOTION_STATE_RUNNING || !l->approach) {
+        return;
+    }
+    if (verdict == APPROACH_MEASURED) {
+        /* One axis measured, the other and the heading kept; its bound no
+         * looser than it was. */
+        const bool across_x = target->axis == DOCK_AXIS_X;
+        pose2d_t corrected = at;
+        if (across_x) {
+            corrected.x = across;
+        } else {
+            corrected.y = across;
+        }
+        app_declare_pose(app, corrected);
+        const float bound = fminf(across_x ? l->envelope.x : l->envelope.y, target->tolerance);
+        envelope_measured(&l->envelope, across_x, bound, l->envelope.theta);
+        l->revision++;
+        send_correction(app); /* before the result and any estimate that carry it */
+    }
+    static const cc_approach_verdict_t verdicts[] = {
+        [APPROACH_MEASURED] = CC_APPROACH_VERDICT_MEASURED,
+        [APPROACH_STOPPED] = CC_APPROACH_VERDICT_STOPPED,
+        [APPROACH_STALLED] = CC_APPROACH_VERDICT_STALLED,
+        [APPROACH_TRAVELLED] = CC_APPROACH_VERDICT_TRAVELLED,
+    };
+    l->approach_result = (cc_approach_result_t){
+        .txn = l->txn,
+        .verdict = verdicts[verdict],
+        .revision = l->revision,
+        .residual = saturate(residual, CC_APPROACH_RESULT_RESIDUAL_MIN, CC_APPROACH_RESULT_RESIDUAL_MAX),
+        .rows = {.low = (rows & 1u) != 0u, .middle = (rows & 2u) != 0u, .high = (rows & 4u) != 0u},
+    };
+    send_approach_result(app);
     l->state = CC_MOTION_STATE_CONCLUDED;
     l->cause = CC_MOTION_CAUSE_NONE;
     l->distance_remaining = 0.0f;
@@ -581,7 +673,7 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_motion_goto_t m;
         if ((ok = cc_motion_goto_decode(f->data, f->len, &m))) {
             const float arg[3] = {m.x, m.y, m.theta};
-            begin(app, m.txn, MOTION_KIND_GOTO, arg, NULL);
+            begin(app, m.txn, MOTION_KIND_GOTO, arg, NULL, NULL);
         }
         break;
     }
@@ -589,7 +681,7 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_motion_rotate_t m;
         if ((ok = cc_motion_rotate_decode(f->data, f->len, &m))) {
             const float arg[3] = {m.angle, 0.0f, 0.0f};
-            begin(app, m.txn, MOTION_KIND_ROTATE, arg, NULL);
+            begin(app, m.txn, MOTION_KIND_ROTATE, arg, NULL, NULL);
         }
         break;
     }
@@ -597,7 +689,7 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_motion_translate_t m;
         if ((ok = cc_motion_translate_decode(f->data, f->len, &m))) {
             const float arg[3] = {m.distance, 0.0f, 0.0f};
-            begin(app, m.txn, MOTION_KIND_TRANSLATE, arg, NULL);
+            begin(app, m.txn, MOTION_KIND_TRANSLATE, arg, NULL, NULL);
         }
         break;
     }
@@ -621,7 +713,30 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
                 .span_max = m.span_max,
             };
             const float none[3] = {0.0f, 0.0f, 0.0f};
-            begin(app, m.txn, MOTION_KIND_ROTATE, none, &contact);
+            begin(app, m.txn, MOTION_KIND_ROTATE, none, &contact, NULL);
+        }
+        break;
+    }
+    case CC_MOTION_APPROACH_ID: {
+        cc_motion_approach_t m;
+        if ((ok = cc_motion_approach_decode(f->data, f->len, &m))) {
+            /* The way the robot drives, front first: its heading. */
+            static const float headings[] = {
+                [CC_DOCK_DIRECTION_X_NEGATIVE] = PI_F,
+                [CC_DOCK_DIRECTION_X_POSITIVE] = 0.0f,
+                [CC_DOCK_DIRECTION_Y_NEGATIVE] = -PI_F / 2.0f,
+                [CC_DOCK_DIRECTION_Y_POSITIVE] = PI_F / 2.0f,
+            };
+            const bool along_x = m.direction == CC_DOCK_DIRECTION_X_NEGATIVE || m.direction == CC_DOCK_DIRECTION_X_POSITIVE;
+            const approach_target_t target = {
+                .axis = along_x ? DOCK_AXIS_X : DOCK_AXIS_Y,
+                .heading = headings[m.direction],
+                .landmark = m.landmark,
+                .coordinate = m.coordinate,
+                .tolerance = m.tolerance,
+            };
+            const float arg[3] = {m.distance, 0.0f, 0.0f};
+            begin(app, m.txn, MOTION_KIND_TRANSLATE, arg, NULL, &target);
         }
         break;
     }
@@ -666,14 +781,19 @@ void app_link_tick(app_t *app)
         send_estimate(app);
     }
     if (now % STATUS_PERIOD_MS == 0) {
-        /* A terminal result lost on the bus is read again, a docking's verdict first. */
+        /* A terminal result lost on the bus is read again, its verdict first. */
         if (l->state == CC_MOTION_STATE_CONCLUDED) {
-            send_dock_result(app);
+            if (l->approach) {
+                send_approach_result(app);
+            } else {
+                send_dock_result(app);
+            }
         }
         send_status(app);
     }
     if (now % HEARTBEAT_PERIOD_MS == 0) {
         send_heartbeat(app);
+        send_gripper_ranges(app);
     }
     if (now % HEALTH_PERIOD_MS == 0) {
         send_health(app);

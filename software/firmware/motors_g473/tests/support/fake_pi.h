@@ -148,6 +148,24 @@ inline std::vector<cc_dock_result_t> dock_results(const SimRobot &r, size_t from
     return sent(r, CC_DOCK_RESULT_ID, cc_dock_result_decode, from);
 }
 
+inline void approach(SimRobot &r, uint8_t txn, float distance, cc_dock_direction_t direction, bool landmark,
+                     float coordinate, float tolerance)
+{
+    cc_motion_approach_t m{};
+    m.txn = txn;
+    m.distance = distance;
+    m.direction = direction;
+    m.landmark = landmark;
+    m.coordinate = coordinate;
+    m.tolerance = tolerance;
+    r.pi_send(frame(CC_MOTION_APPROACH_ID, CC_MOTION_APPROACH_SIZE, cc_motion_approach_encode, m));
+}
+
+inline std::vector<cc_approach_result_t> approach_results(const SimRobot &r, size_t from = 0)
+{
+    return sent(r, CC_APPROACH_RESULT_ID, cc_approach_result_decode, from);
+}
+
 // Run while renewing the grant of txn every 20 ms, as the HAL supervision
 // does, until the board reports a final state for txn or ms ran out.
 inline cc_motion_state_t drive(SimRobot &r, uint8_t txn, uint32_t ms, float duration = 0.1f)

@@ -115,6 +115,9 @@ class RouteTransaction:
     renew_at: float = 0.0
     renew_deadline: float = 0.0
     unsettled: bool = False
+    # A sensed approach may land a stack's face in the correction (ADR-066):
+    # a straight leg whose end never depended on the pose takes it in.
+    adopts_corrections: bool = False
 
 
 class Navigation(Node):
@@ -458,6 +461,9 @@ class Navigation(Node):
             raise RouteStopped(
                 MotionOutcome.ODOM_STALE, f'localization is stale: {self._staleness()}',
             )
+        if (tx.adopts_corrections and state.session_id == tx.session
+                and state.correction_revision > tx.revision):
+            tx.revision = state.correction_revision
         if state.session_id != tx.session or state.correction_revision != tx.revision:
             raise RouteStopped(
                 MotionOutcome.POSE_CHANGED, 'localization session or revision changed',
@@ -707,7 +713,15 @@ class Navigation(Node):
         motion.distance = goal.request.distance
         motion.lease_id = tx.lease
         motion.pace = _pace(goal)
-        return await self._drive_hal_motion(goal, tx, self._translate, motion, 'the translation')
+        # Forward into contact is the gripper meeting a stack: its ToF sensors
+        # stop it short of pushing, and may measure the stack (ADR-066).
+        motion.sensed = bool(goal.request.contact and goal.request.distance > 0.0)
+        tx.adopts_corrections = motion.sensed
+        try:
+            return await self._drive_hal_motion(
+                goal, tx, self._translate, motion, 'the translation')
+        finally:
+            tx.adopts_corrections = False
 
     async def _drive_rotation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)

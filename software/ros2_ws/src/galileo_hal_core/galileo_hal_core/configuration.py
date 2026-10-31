@@ -21,6 +21,7 @@ import math
 from typing import Any, Callable, Mapping, Optional, Tuple
 
 from galileo_config.body import Footprint, MotionLimits, Pace, PACE_CAPS
+from galileo_config.field_map import Rectangle
 from galileo_config.geometry import is_pose_within_field, Pose
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
@@ -30,12 +31,17 @@ WALL_NAMES = ('north', 'south', 'east', 'west')
 FOOTPRINT_PARAMETERS = (
     'footprint.empty.x', 'footprint.empty.y', 'footprint.loaded.x', 'footprint.loaded.y',
 )
+# The quarry stacks the gripper's ToF sensors may correct on (ADR-066).
+LANDMARK_COLUMNS = (
+    'landmarks.x', 'landmarks.y', 'landmarks.length', 'landmarks.width', 'landmarks.yaw',
+)
 CARRYING_LIMITS = (
     'carrying.linear_speed', 'carrying.angular_speed',
     'carrying.linear_acceleration', 'carrying.angular_acceleration',
 )
 FLOAT_PARAMETERS = (
-    'field.length_x', 'field.width_y', 'robot.dock_offset',
+    'field.length_x', 'field.width_y', 'robot.dock_offset', 'robot.front_offset',
+    'landmarks.tolerance', 'landmarks.heading_window',
     'start_pose.x', 'start_pose.y', 'start_pose.theta',
     'start_pose.position_bound', 'start_pose.heading_bound',
     'control.period', 'control.feedback_period', 'publication.period',
@@ -69,6 +75,13 @@ class HalConfiguration:
     paces: Mapping[str, Pace]
     # From the reference point to the rear face, which docks (ADR-065).
     dock_offset: float
+    # From the reference point to the front face, the gripper plate's.
+    front_offset: float
+    # Quarry stacks before play, the bound on one correction on them, and the
+    # heading window square to a face (ADR-066).
+    landmarks: Tuple[Rectangle, ...]
+    landmark_tolerance: float
+    landmark_heading_window: float
     start_pose: Pose
     # Envelope the HAL boots with around start_pose: only whoever put the
     # robot there can vouch for it (ADR-029).
@@ -114,7 +127,7 @@ def declare_parameters(node: Any) -> None:
         node.declare_parameter(name, default, descriptor)
     for name in FLOAT_PARAMETERS + CARRYING_LIMITS:
         node.declare_parameter(name, 0.0, descriptor)
-    for name in FOOTPRINT_PARAMETERS:
+    for name in FOOTPRINT_PARAMETERS + LANDMARK_COLUMNS:
         node.declare_parameter(name, rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
     node.declare_parameter('load.vacuums', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
     node.declare_parameter('paces.names', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
@@ -149,6 +162,10 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         if vacuums else None,
         paces=_paces(value),
         dock_offset=float(value('robot.dock_offset')),
+        front_offset=float(value('robot.front_offset')),
+        landmarks=_landmarks(value),
+        landmark_tolerance=float(value('landmarks.tolerance')),
+        landmark_heading_window=float(value('landmarks.heading_window')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
         start_position_bound=float(value('start_pose.position_bound')),
         start_heading_bound=float(value('start_pose.heading_bound')),
@@ -172,6 +189,14 @@ def _footprint(value: Callable[[str], Any], name: str) -> Footprint:
     if len(xs) != len(ys):
         raise ValueError(f'footprint.{name}.x and .y must list as many vertices')
     return Footprint(tuple(zip((float(x) for x in xs), (float(y) for y in ys))))
+
+
+def _landmarks(value: Callable[[str], Any]) -> Tuple[Rectangle, ...]:
+    columns = [[float(v) for v in value(name) or ()] for name in LANDMARK_COLUMNS]
+    if any(len(column) != len(columns[0]) for column in columns):
+        raise ValueError('every landmarks column must list one value per stack')
+    return tuple(Rectangle((x, y), (length, width), yaw)
+                 for x, y, length, width, yaw in zip(*columns))
 
 
 def _paces(value: Callable[[str], Any]) -> Mapping[str, Pace]:

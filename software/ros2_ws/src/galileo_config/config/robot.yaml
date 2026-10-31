@@ -206,6 +206,16 @@ robot:
       angular_speed: 2.0
       linear_acceleration: 0.8
       angular_acceleration: 4.0
+    # One VL53L4CD per row (ADR-066), read by the motor board: on the plate's
+    # axis, at its row's height, recess behind the face through a hole. An
+    # approach to a stack stops when the face is stop_distance from it, where
+    # the cups seal without pushing; accuracy bounds one reading on a stone.
+    # HYPOTHESIS: mounting from the CAD to come, accuracy to measure on the
+    # bench on cardboard and on the ArUco tag.
+    tof:
+      recess: 0.010
+      accuracy: 0.005
+      stop_distance: 0.004
     # Cup centres above the table with the lift down, bottom to top: the
     # middle of each stone of a stack.
     rows:

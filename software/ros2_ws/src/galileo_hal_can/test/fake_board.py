@@ -141,6 +141,10 @@ class FakeMotorBoard:
         # What a docking ends with, and how far the robot then believes it
         # stood from the edge.
         self.dock_verdict = 'confirmed'
+        # What an approach on the ToF sensors ends with (ADR-066), and the
+        # last one it was asked.
+        self.approach_verdict = 'stopped'
+        self.approaching: Optional[Dict[str, Value]] = None
         self.dock_residual = 0.02
         self.executed: Dict[int, int] = collections.Counter()
         self.applied: Dict[int, Tuple[float, float]] = {}
@@ -228,6 +232,10 @@ class FakeMotorBoard:
 
     def _on_motion_dock(self, values: Dict[str, Value]) -> None:
         self._begin('dock', values)
+
+    def _on_motion_approach(self, values: Dict[str, Value]) -> None:
+        self.approaching = values
+        self._begin('translate', values)
 
     def _begin(self, kind: str, values: Dict[str, Value]) -> None:
         txn = values['txn']
@@ -321,6 +329,15 @@ class FakeMotorBoard:
         sign = 1.0 if direction.endswith('positive') else -1.0
         return max(0.0, (_number(values, 'coordinate') - across) * sign)
 
+    def _conclude_approach(self) -> None:
+        """Stop where the drive took the robot, then report the verdict the test chose."""
+        self.result = {'txn': self.txn, 'verdict': self.approach_verdict,
+                       'revision': self.revision, 'residual': 0.0,
+                       'rows': {'low', 'middle', 'high'}}
+        self._send('approach_result', **self.result)
+        self.remaining = (0.0, 0.0)
+        self._end('concluded', 'none')
+
     def _conclude_dock(self) -> None:
         """Stand at the edge, then report the verdict the test chose."""
         assert self.dock is not None
@@ -363,7 +380,8 @@ class FakeMotorBoard:
                                        'right_motor_online', 'imu_ok'} if self.link_open
                                else {'left_motor_online', 'right_motor_online', 'imu_ok'})
                     if self.state == 'concluded':
-                        self._send('dock_result', **self.result)
+                        self._send('approach_result' if 'rows' in self.result else 'dock_result',
+                                   **self.result)
                     self._send_status()
                 if tick % 25 == 0:
                     self._send_correction()
@@ -414,6 +432,9 @@ class FakeMotorBoard:
                 self.phase = 'translate'
             elif self.kind == 'goto' and self.phase == 'translate':
                 self.phase = 'rotate_final'
+            elif self.approaching is not None and self.approaching['txn'] == self.txn:
+                self._conclude_approach()
+                return
             else:
                 self._end('succeeded', 'none')
             self._update_remaining()

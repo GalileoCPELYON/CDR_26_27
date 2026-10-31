@@ -54,6 +54,7 @@ app_config_t app_default_config(void)
     };
     c.motion = motion_default_config();
     c.dock = dock_default_config();
+    c.approach = approach_default_config();
     c.envelope = envelope_default_config();
     c.drive = drive_default_config(ROBOT_DRIVE_WHEEL_RADIUS_M, ROBOT_DRIVE_WHEEL_SEPARATION_M);
     return c;
@@ -179,6 +180,22 @@ static void check_dock_switches(app_t *app)
     }
 }
 
+/* Without its sensors an approach still stops on a stall: a warning. */
+static void check_tofs(app_t *app)
+{
+    if (app->io.tof_bus == NULL || app->io.tof_enable == NULL) {
+        selftest_set(&app->selftest, ST_TOF, ST_SKIP, "none");
+        return;
+    }
+    const uint8_t up = tof_init(&app->tof, app->io.tof_bus, app->io.tof_enable, app->io.ctx);
+    if (up == (1u << TOF_ROWS) - 1u) {
+        selftest_set(&app->selftest, ST_TOF, ST_PASS, "3 up");
+    } else {
+        selftest_set(&app->selftest, ST_TOF, ST_WARN, "down:%s%s%s", (up & 1u) ? "" : " low",
+                     (up & 2u) ? "" : " middle", (up & 4u) ? "" : " high");
+    }
+}
+
 uint32_t app_selftest(app_t *app, uint32_t now_ms)
 {
     const app_board_checks_t *ck = &app->io.checks;
@@ -212,6 +229,7 @@ uint32_t app_selftest(app_t *app, uint32_t now_ms)
     selftest_set(&app->selftest, ST_MKS_LEFT, ST_NOT_RUN, "waiting");
     selftest_set(&app->selftest, ST_MKS_RIGHT, ST_NOT_RUN, "waiting");
     check_dock_switches(app);
+    check_tofs(app);
     app->now_ms = now_ms;
     app_out(app, "\r\n--- self-test ---\r\n");
     print_report(app);
@@ -295,6 +313,7 @@ void app_end_motion(app_t *app, uint8_t acc)
 {
     motion_cancel(&app->motion);
     app->dock.active = false;
+    app->approach.active = false;
     drive_reset(&app->drive);
     mks_client_stop_all(&app->mks, acc);
 }
@@ -384,6 +403,64 @@ static void watch_dock_switches(app_t *app, uint32_t now_ms)
     }
 }
 
+/* What the sensors see now: the face distance of each row with a fresh reading. */
+static approach_reading_t approach_reading(const app_t *app)
+{
+    approach_reading_t r;
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        float range = 0.0f;
+        r.seen[row] = tof_range(&app->tof, row, app->now_ms, &range);
+        r.face_m[row] = r.seen[row] ? approach_face_distance(&app->cfg.approach, range) : 0.0f;
+    }
+    return r;
+}
+
+/* End the approach at the current pose, and say so: stopped by the sensors,
+ * or else as the translation ended. */
+static void approach_conclude(app_t *app, bool by_sensors, motion_state_t ended)
+{
+    const bool pi = app_link_drives(app);
+    const approach_target_t target = app->approach.target;
+    const approach_reading_t reading = approach_reading(app);
+    const pose2d_t at = app_table_pose(app);
+    app_end_motion(app, 0);
+    lease_revoke(&app->lease);
+    float across = 0.0f, residual = 0.0f;
+    approach_verdict_t verdict = ended == MOTION_BLOCKED ? APPROACH_STALLED : APPROACH_TRAVELLED;
+    if (by_sensors) {
+        const float bound = target.axis == DOCK_AXIS_X ? app->link.envelope.x : app->link.envelope.y;
+        verdict = approach_judge(&app->cfg.approach, &target, at, &reading, bound, &across, &residual);
+    }
+    uint8_t rows = 0;
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        rows |= reading.seen[row] ? (uint8_t)(1u << row) : 0u;
+    }
+    static const char *const verdicts[] = {
+        [APPROACH_MEASURED] = "stack measured",
+        [APPROACH_STOPPED] = "stopped at the stack",
+        [APPROACH_STALLED] = "stalled, nothing seen",
+        [APPROACH_TRAVELLED] = "travelled, nothing seen",
+    };
+    app_out(app, "approach: %s at x=%.3f y=%.3f residual=%.4f\r\n", verdicts[verdict], (double)at.x, (double)at.y,
+            (double)residual);
+    if (pi) {
+        app_link_approach_concluded(app, &target, verdict, at, across, residual, rows);
+    }
+}
+
+/* Every millisecond during an approach: stop as soon as a row sees the face
+ * at the stop distance, without waiting for the control period. */
+static void watch_approach(app_t *app)
+{
+    if (!app->approach.active) {
+        return;
+    }
+    const approach_reading_t r = approach_reading(app);
+    if (approach_reached(&app->cfg.approach, &r)) {
+        approach_conclude(app, true, MOTION_RUNNING);
+    }
+}
+
 /* Motion machine and velocity loop, every APP_CONTROL_PERIOD_MS. */
 static void control(app_t *app, uint32_t now_ms)
 {
@@ -432,6 +509,10 @@ static void control(app_t *app, uint32_t now_ms)
         motion_start_translate(&app->motion, pose, -dock_budget(&app->cfg.dock, &app->dock.contact, pose), now_ms);
         return;
     }
+    if (app->approach.active) {
+        approach_conclude(app, false, s.state);
+        return;
+    }
     if (app->dock.active && app->dock.phase != APP_DOCK_FACE) {
         /* The approach ran out: a stall is the contact, if anything; a pivot
          * that ended never pressed the other switch. */
@@ -473,6 +554,14 @@ void app_start_motion(app_t *app, const motion_config_t *cfg, motion_kind_t kind
     } else {
         motion_start_translate(&app->motion, pose, arg[0], app->now_ms);
     }
+}
+
+void app_start_approach(app_t *app, const motion_config_t *cfg, float distance, const approach_target_t *target)
+{
+    const float arg[3] = {distance, 0.0f, 0.0f};
+    app_start_motion(app, cfg, MOTION_KIND_TRANSLATE, arg);
+    app->approach.active = true;
+    app->approach.target = *target;
 }
 
 void app_start_dock(app_t *app, const motion_config_t *cfg, const dock_contact_t *contact)
@@ -561,6 +650,10 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
         }
     }
     watch_dock_switches(app, now_ms);
+    if (app->io.tof_bus != NULL) {
+        tof_tick(&app->tof, now_ms);
+    }
+    watch_approach(app);
     if (now_ms % APP_CONTROL_PERIOD_MS == 0) {
         control(app, now_ms);
     }

@@ -136,6 +136,20 @@ attend la publication de la révision avant de répondre. L'appelant doit ensuit
 **observer cette révision dans sa propre souscription** avant de consommer la
 pose : des topics DDS différents n'offrent pas un ordre global de livraison.
 
+## Approche d'une pile sur les ToF
+
+`Translate.sensed`, en avant seulement (ADR-066) : la carte s'arrête dès
+qu'une des trois ToF du préhenseur voit la face à `robot.gripper.tof.stop_distance`,
+sans pousser ; rien vu, un blocage l'arrête (`BLOCKED`), comme une approche
+au contact sans capteur. Si une pile de carrière (`landmarks.*`) est droit
+devant, d'aplomb, et l'axe du robot dans sa largeur, le HAL la donne comme
+repère : la carte corrige alors la coordonnée qui traverse sa face, **un seul
+axe, jamais le cap**, quand les trois rangées concordent et que l'écart tient
+dans l'enveloppe plus `landmarks.tolerance` ; l'enveloppe de cet axe devient
+au plus cette tolérance et la révision est publiée avant la réponse. Sinon,
+rien n'est corrigé. Le résultat reste `SUCCEEDED` (arrêt sur les capteurs ou
+distance parcourue) ou `BLOCKED`.
+
 ## Déclaration de pose
 
 `localization/initialize` (`InitializePose`) déclare la pose table d'un robot

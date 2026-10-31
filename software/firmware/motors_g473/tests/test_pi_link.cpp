@@ -25,8 +25,9 @@ int count(const SimRobot &r, uint32_t id, size_t from = 0)
 // where the robot really stands.
 struct Linked {
     SimRobot r;
-    explicit Linked(double x = 0.5, double y = 0.5, double theta = 0.0)
+    explicit Linked(double x = 0.5, double y = 0.5, double theta = 0.0, bool tof_sensors = true)
     {
+        r.tof_sensors = tof_sensors;
         r.x = x;
         r.y = y;
         r.theta = theta;
@@ -752,6 +753,117 @@ TEST(PiLink, APushThatTouchesNothingIsNoContact)
     ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED);
     EXPECT_EQ(pi::dock_results(d.t.r, d.from).back().verdict, CC_DOCK_VERDICT_NO_CONTACT);
     EXPECT_EQ(d.t.r.app.link.revision, d.revision_before);
+}
+
+// --- Approach of a stack (ADR-066) ------------------------------------------------
+
+namespace {
+
+// The south outer quarry against the south edge, its face at y = 0.11; the
+// robot drives south at it from 0.29 m of its face, the ToF sensors 0.115 m
+// ahead of the reference point (the plate face 0.125, the lenses 0.010
+// behind it). The Pi believes the robot 1 cm further north than it stands.
+constexpr float kFace = 0.11f;
+constexpr float kPlate = 0.125f;
+constexpr float kTolerance = 0.007f;
+
+struct Approached {
+    Linked t;
+    uint16_t revision_before = 0;
+    size_t from = 0;
+    cc_motion_state_t end = CC_MOTION_STATE_UNKNOWN;
+
+    explicit Approached(bool landmark = true, double stack_face = kFace, bool stack = true, float bound = 0.02f,
+                        bool sensors = true, float distance = 0.40f)
+        : t(0.75, kFace + kPlate + 0.29, -kPi / 2, sensors)
+    {
+        on_table(t.r);
+        t.r.table.tof_ahead = kPlate - t.r.cfg.approach.recess;
+        if (stack) {
+            t.r.table.stacks.push_back({0.59, stack_face - 0.11, 0.91, stack_face, 0.33});
+        }
+        pi::declare(t.r, 2, 0.75f, static_cast<float>(t.r.y) + 0.01f, static_cast<float>(-kPi / 2), bound, bound,
+                    0.01f);
+        t.r.run_ms(20);
+        revision_before = t.r.app.link.revision;
+        from = t.r.sys_frames.size();
+        pi::caps(t.r, 1, 0.15f);
+        pi::approach(t.r, 1, distance, CC_DOCK_DIRECTION_Y_NEGATIVE, landmark, kFace + kPlate, kTolerance);
+        end = pi::drive(t.r, 1, 8000);
+    }
+
+    cc_approach_result_t result() const
+    {
+        const auto results = pi::approach_results(t.r, from);
+        return results.empty() ? cc_approach_result_t{} : results.back();
+    }
+};
+
+}  // namespace
+
+TEST(PiLink, AnApproachStopsOnTheStackWithoutTouchingIt)
+{
+    Approached a(false);
+    ASSERT_EQ(a.end, CC_MOTION_STATE_CONCLUDED) << a.t.r.uart;
+    const cc_approach_result_t r = a.result();
+    EXPECT_EQ(r.verdict, CC_APPROACH_VERDICT_STOPPED);
+    EXPECT_TRUE(r.rows.low && r.rows.middle && r.rows.high);
+    const double gap = a.t.r.y - kPlate - kFace;
+    EXPECT_GT(gap, 0.0) << "never pushed";
+    EXPECT_LT(gap, a.t.r.cfg.approach.stop_distance + 0.004) << "stopped where the cups seal";
+    EXPECT_EQ(a.t.r.app.link.revision, a.revision_before) << "no landmark, nothing corrected";
+}
+
+TEST(PiLink, AStackWhereTheMapSaysCorrectsOneAxis)
+{
+    Approached a;
+    ASSERT_EQ(a.end, CC_MOTION_STATE_CONCLUDED) << a.t.r.uart;
+    const cc_approach_result_t r = a.result();
+    ASSERT_EQ(r.verdict, CC_APPROACH_VERDICT_MEASURED) << a.t.r.uart;
+    EXPECT_EQ(r.revision, a.revision_before + 1);
+    EXPECT_NEAR(r.residual, 0.01, 0.003) << "the centimetre the Pi was off";
+    const pose2d_t pose = app_table_pose(&a.t.r.app);
+    EXPECT_NEAR(pose.y, a.t.r.y, 0.003) << "y measured";
+    EXPECT_NEAR(pose.x, 0.75, 0.002) << "x kept";
+    EXPECT_LE(a.t.r.app.link.envelope.y, kTolerance + 0.001f);
+    EXPECT_GE(a.t.r.app.link.envelope.x, 0.02f) << "the other axis keeps its bound";
+}
+
+TEST(PiLink, AStackPushedBeyondTheEnvelopeCorrectsNothing)
+{
+    // Pushed 4 cm north of its place, the envelope 1 cm.
+    Approached a(true, kFace + 0.04, true, 0.01f);
+    ASSERT_EQ(a.end, CC_MOTION_STATE_CONCLUDED) << a.t.r.uart;
+    EXPECT_EQ(a.result().verdict, CC_APPROACH_VERDICT_STOPPED);
+    EXPECT_EQ(a.t.r.app.link.revision, a.revision_before);
+}
+
+TEST(PiLink, NothingAheadTravelsTheDistance)
+{
+    // Short of the south edge, which the low row would see under 70 mm.
+    Approached a(true, kFace, false, 0.02f, true, 0.15f);
+    ASSERT_EQ(a.end, CC_MOTION_STATE_CONCLUDED) << a.t.r.uart;
+    EXPECT_EQ(a.result().verdict, CC_APPROACH_VERDICT_TRAVELLED);
+}
+
+TEST(PiLink, TheLowRowSeesTheTableEdgeTheOthersPassOver)
+{
+    Approached a(true, kFace, false);
+    ASSERT_EQ(a.end, CC_MOTION_STATE_CONCLUDED) << a.t.r.uart;
+    const cc_approach_result_t r = a.result();
+    EXPECT_EQ(r.verdict, CC_APPROACH_VERDICT_STOPPED) << "one row: never a correction";
+    EXPECT_TRUE(r.rows.low);
+    EXPECT_FALSE(r.rows.middle || r.rows.high);
+}
+
+TEST(PiLink, WithoutItsSensorsTheStackStallsTheApproach)
+{
+    Approached a(true, kFace, true, 0.02f, false);
+    ASSERT_EQ(a.end, CC_MOTION_STATE_CONCLUDED) << a.t.r.uart;
+    EXPECT_EQ(a.result().verdict, CC_APPROACH_VERDICT_STALLED);
+    EXPECT_NEAR(a.t.r.y, kPlate + kFace, 0.002) << "the stack stopped it";
+    EXPECT_EQ(a.t.r.app.link.revision, a.revision_before);
+    EXPECT_EQ(a.t.r.app.selftest.verdict[ST_TOF], ST_SKIP);
 }
 
 TEST(PiLink, ADockingBeyondTheBudgetIsRefused)

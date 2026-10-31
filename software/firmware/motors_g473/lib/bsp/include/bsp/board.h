@@ -18,9 +18,12 @@
  *  59, 60, 62 | PB6/7, PB9 | TIM4 CH1/CH2 encoder 2 A/B, CH4 index Z (U6, J21)
  *  61         | PB8   | BOOT0 (SW2, R5 pull-down)
  *   7         | NRST  | SW1, J2 pin 10
- *  J11        | PC6/PC7 | rear limit switches left/right (ADR-065), NC to
- *             |         | ground, internal pull-up: high when pressed or cut
- * HYPOTHESIS: PC6/PC7 are J11's free digital pins; to confirm on the wiring.
+ *  J11        | PC10/PC9 | rear limit switches left/right (ADR-065), NC to
+ *             |          | ground, internal pull-up: high when pressed or cut
+ *  J11        | PC6/PC7 | I2C4 SCL/SDA, the gripper's three VL53L4CD (ADR-066)
+ *  J10, J11   | PC15/PB10/PB14 | their XSHUT, low row first (high: running)
+ * HYPOTHESIS: J11's I2C4 on PC6/PC7 (AF8) and the other pins free, read from
+ * hardware.md; to confirm on the schematic and the wiring.
  */
 #ifndef BSP_BOARD_H
 #define BSP_BOARD_H
@@ -59,8 +62,19 @@
 #define IMU_INT_PIN GPIO_PIN_5
 
 #define DOCK_SWITCH_PORT GPIOC
-#define DOCK_SWITCH_LEFT_PIN GPIO_PIN_6
-#define DOCK_SWITCH_RIGHT_PIN GPIO_PIN_7
+#define DOCK_SWITCH_LEFT_PIN GPIO_PIN_10
+#define DOCK_SWITCH_RIGHT_PIN GPIO_PIN_9
+
+#define TOF_I2C_PORT GPIOC
+#define TOF_SCL_PIN GPIO_PIN_6
+#define TOF_SDA_PIN GPIO_PIN_7
+#define TOF_I2C_AF GPIO_AF8_I2C4
+#define TOF_XSHUT_LOW_PORT GPIOC
+#define TOF_XSHUT_LOW_PIN GPIO_PIN_15
+#define TOF_XSHUT_MIDDLE_PORT GPIOB
+#define TOF_XSHUT_MIDDLE_PIN GPIO_PIN_10
+#define TOF_XSHUT_HIGH_PORT GPIOB
+#define TOF_XSHUT_HIGH_PIN GPIO_PIN_14
 
 #define UART_PORT GPIOA
 #define UART_PINS (GPIO_PIN_9 | GPIO_PIN_10)

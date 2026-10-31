@@ -7,7 +7,8 @@
 # droit derrière (le Graal, dont la palette entre dans la baie, ADR-060),
 # bornée par route.back_contact_reach. Elle peut finir plus près des
 # éléments ; un arrêt BLOCKED y est le contact cherché, propagé tel quel
-# (ADR-021).
+# (ADR-021). En avant, elle s'arrête sur les ToF du préhenseur, sans pousser,
+# et peut corriger un axe sur une pile de carrière (Translate.sensed, ADR-066).
 # Goal
 float32 distance            # m, signé (+ avant / - arrière), cap conservé
 float32 timeout             # budget total en secondes monotones ; 0 = défaut

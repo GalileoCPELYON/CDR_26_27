@@ -24,6 +24,7 @@ from typing import Any, Callable, List, Optional, Tuple
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from galileo_config.body import MotionLimits, Pace
 from galileo_config.geometry import is_pose_within_field, normalize_angle, Pose
+from galileo_config.landmarks import stack_face_ahead
 from galileo_config.walls import Wall, wall_contact
 from galileo_hal_core.admission import (
     declaration_error,
@@ -80,6 +81,11 @@ from tf2_ros import TransformBroadcaster
 
 
 Feedback = Callable[[Progress], None]
+
+
+# The sensors look along the plate's axis: the face must span it with this
+# to spare either side to be read whole (ADR-066).
+LANDMARK_MARGIN = 0.02
 
 
 class HalNode(Node):
@@ -389,6 +395,10 @@ class HalNode(Node):
     def _admit_translate(self, request: Translate.Goal) -> GoalResponse:
         motion = self._translate_motion(request)
         estimate, _ = self._estimate_snapshot()
+        if motion.sensed and not motion.distance > 0.0:
+            # The sensors look ahead of the plate only.
+            return self._admit(
+                None, 'a sensed approach drives forward', request.lease_id, request.pace)
         # A straight drive turns nothing: the footprint need only fit where
         # it ends, as a GoToPose's drive (ADR-047); a stack by a border is
         # taken from closer than the turning circle, then backed off from.
@@ -492,9 +502,18 @@ class HalNode(Node):
     def _rotate_motion(request: Rotate.Goal) -> RotateMotion:
         return RotateMotion(float(request.angle))
 
-    @staticmethod
-    def _translate_motion(request: Translate.Goal) -> TranslateMotion:
-        return TranslateMotion(float(request.distance))
+    def _translate_motion(self, request: Translate.Goal) -> TranslateMotion:
+        """Return the straight move, with the stack face it may correct on (ADR-066)."""
+        distance = float(request.distance)
+        if not request.sensed:
+            return TranslateMotion(distance)
+        estimate, _ = self._estimate_snapshot()
+        face = None if estimate is None else stack_face_ahead(
+            estimate.pose, self._config.landmarks, self._config.landmark_heading_window,
+            distance + self._config.front_offset, LANDMARK_MARGIN,
+        )
+        return TranslateMotion(
+            distance, True, face, self._config.front_offset, self._config.landmark_tolerance)
 
     def _recalibrate_motion(self, request: Recalibrate.Goal) -> RecalibrateMotion:
         """Return the docking against the requested edge; ValueError if unknown."""

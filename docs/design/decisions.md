@@ -3794,3 +3794,65 @@ broches sont à relever ; la précision du cap mesuré (≈ 15 mrad pour 2 mm su
 
 **On reviendrait dessus si** les leviers se montraient peu fiables au banc
 (repli permanent), ou si un recalage par l'avant devenait nécessaire.
+
+---
+
+## ADR-066 — Trois ToF sur la pince : s'arrêter devant une pile, et s'y recaler sur un axe
+
+> **Adoptée (31 octobre 2026).** Précise ADR-044/060 (préhenseur), ADR-062
+> (approche au contact), ADR-053 (la carte juge et corrige) ; déplace les
+> fins de course d'ADR-065 de PC6/PC7 vers PC10/PC9.
+
+**Contexte.** `TakeStack` approchait une pile jusqu'au blocage : la plaque
+poussait la pile contre la bordure. Trois VL53L4CD, un par rangée de
+ventouses, voient la pierre en face de chaque rangée ; les arbitres posent
+les piles avec précision : la face d'une pile, droit devant, dit où se tient
+le robot sur l'axe qui la traverse.
+
+**Décision.**
+- **Capteurs** : un VL53L4CD par rangée, sur l'axe de la plaque, à la hauteur
+  de sa rangée, en retrait de `robot.gripper.tof.recess` derrière la face
+  (`HYPOTHESIS` jusqu'à la CAO). Lus par la **carte moteurs G473**, sur
+  l'**I2C4 (PC6/PC7 de J11)** ; un XSHUT par capteur (PC15, PB10, PB14), pour
+  les sortir un à un de leur arrêt et leur donner leur adresse (0x30, 0x31,
+  0x32). Pilote : la ULD de ST portée en C (`vl53l4cd.c`, BSD-3, séquences et
+  configuration de ST inchangées), budget de 10 ms en continu, un capteur lu
+  par créneau d'une milliseconde. Les leviers d'ADR-065 passent sur PC10/PC9.
+- **Approche** (`motion_approach`) : une translation en avant que la carte
+  arrête dès qu'une rangée voit la face à `stop_distance` (4 mm, sous
+  `cup_reach`), sans pousser ; rien vu, un blocage l'arrête comme avant.
+  Côté Pi, `Translate.sensed` ; la navigation le pose sur toute translation
+  au contact vers l'avant : `TakeStack` en profite sans changer d'arbre.
+- **Recalage pendant la prise** : le HAL cherche une pile de carrière
+  (`landmarks.*`, les empreintes initiales de `game_map`) droit devant,
+  d'aplomb à `max_heading_error` près, l'axe du robot dans sa largeur, et
+  envoie à la carte où se tiendrait le robot plaque contre sa face. La carte
+  corrige **cet axe seulement, jamais le cap** (les capteurs sont l'un
+  au-dessus de l'autre) si les trois rangées voient la face et concordent à
+  deux précisions près, si le cap est d'aplomb et si l'écart tient dans
+  l'enveloppe plus la tolérance du repère ; l'enveloppe de cet axe devient
+  le plus petit de la sienne et de `tof.accuracy + placement_tolerance`
+  (`field.yaml`, 2 mm, `HYPOTHESIS`). Sinon, rien n'est corrigé et la prise
+  continue. Verdicts : `measured`, `stopped`, `stalled`, `travelled`.
+- **Diagnostic** : `gripper_ranges` (heartbeat, 10 Hz) donne ce que voit
+  chaque rangée ; item `tof_sensors` de la santé (un capteur absent
+  avertit, l'approche retombe sur le blocage).
+- **Carrière vide** : rien de neuf pour l'instant ; la séquence échoue comme
+  avant, la table crue reste déduite des seules actions (ADR-042).
+- **Simulation** : sur PC, un modèle de registres des trois capteurs et les
+  rayons du robot cinématique contre piles et bordures ; dans Gazebo,
+  `MotorBoard` lance trois rayons depuis la plaque contre les pierres (où
+  que la physique les ait mises) et, sous 70 mm, contre les bordures. Les
+  adversaires et le Graal n'y sont pas vus.
+
+**Limites.** Le BSP (I2C4, broches, horloge) n'a pas été compilé pour l'ARM
+dans cette session. La ToF du bas voit aussi la bordure : une approche le
+long d'un bord s'y arrête, ce qui est voulu, mais une seule rangée ne
+corrige jamais rien. La lecture d'arrêt date au plus d'un créneau (≈ 1,5 mm à
+l'allure d'approche), sous la précision du capteur. Dans Gazebo les pierres
+sont exactement à leur place : le rejet d'une pile déplacée n'y est testé
+que sur PC.
+
+**On reviendrait dessus si** la précision mesurée au banc dépassait le
+centimètre, ou si l'on voulait que la table crue retienne une carrière vue
+vide (rouvrir ADR-042).
