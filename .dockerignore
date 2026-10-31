@@ -1,8 +1,9 @@
 .git
 .DS_Store
-CAO
-ros2_ws/build
-ros2_ws/install
-ros2_ws/log
+mechanical
+electronics
+software/ros2_ws/build
+software/ros2_ws/install
+software/ros2_ws/log
 **/__pycache__
 **/.pytest_cache

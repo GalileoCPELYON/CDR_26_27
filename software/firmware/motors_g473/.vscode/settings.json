@@ -1,0 +1,12 @@
+{
+  "cmake.useCMakePresets": "always",
+  "cmake.configureOnOpen": false,
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/fw/compile_commands.json",
+  "testMate.cpp.test.executables": "build/host/tests/core_tests*",
+  "files.associations": {
+    "*.resc": "plaintext",
+    "*.repl": "yaml"
+  },
+  "motors.renode": "renode",
+  "motors.svd": ""
+}

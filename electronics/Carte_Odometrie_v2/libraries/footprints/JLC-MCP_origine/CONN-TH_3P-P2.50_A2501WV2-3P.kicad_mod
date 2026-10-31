@@ -1,0 +1,345 @@
+(footprint "CONN-TH_3P-P2.50_A2501WV2-3P"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "B3B-XH-A(LF)(SN)")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -4.32 0)
+		(layer "F.SilkS")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "C144394"
+		(at 0 5.28 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "B3B-XH-A(LF)(SN)"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C144394"
+		(at 0 0 0)
+		(layer "F.Fab")
+		hide
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(pad "1" thru_hole circle
+		(at -2.5 0 180)
+		(size 1.55 1.55)
+		(layers "*.Cu" "*.Mask")
+		(drill 0.9)
+	)
+	(pad "2" thru_hole circle
+		(at 0.0001 0 180)
+		(size 1.55 1.55)
+		(layers "*.Cu" "*.Mask")
+		(drill 0.9)
+	)
+	(pad "3" thru_hole circle
+		(at 2.5 0 180)
+		(size 1.55 1.55)
+		(layers "*.Cu" "*.Mask")
+		(drill 0.9)
+	)
+	(fp_line
+		(start 4.5999 0.2)
+		(end 5.0793 0.2)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5.0793 0.2)
+		(end 5.0793 0.1504)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 4.5999 -0.4)
+		(end 5.0793 -0.4)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5.0793 -0.4)
+		(end 5.0793 -0.3957)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.9661 0.2393)
+		(end -4.5001 0.2393)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.5001 0.2393)
+		(end -4.5001 0.2)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.9661 -0.3322)
+		(end -4.5001 -0.3322)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.5001 -0.3322)
+		(end -4.5001 -0.3)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.9661 3.4036)
+		(end 4.9659 3.4036)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -3.3022 -1.9304)
+		(end -3.3022 -2.4384)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -1.7782 -1.9304)
+		(end -1.7782 -2.4384)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 3.3025 -1.9304)
+		(end 3.3025 -2.2099)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 3.3025 -2.2099)
+		(end 3.3025 -2.4384)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 1.7778 -1.9304)
+		(end 1.7778 -2.4384)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 4.9659 -2.4384)
+		(end -4.9661 -2.4384)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 5.0793 3.4036)
+		(end 5.0793 -2.4384)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.9661 -2.4384)
+		(end -4.9661 3.4036)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -4.4449 -1.9304)
+		(end 4.5721 -1.9304)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 4.5721 -1.9304)
+		(end 4.5721 2.8956)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start 4.5721 2.8956)
+		(end -4.4449 2.8956)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_line
+		(start -4.4449 2.8956)
+		(end -4.4449 -1.9304)
+		(stroke
+			(width 0.762)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+	)
+	(fp_poly
+		(pts (xy 1.7999 -2.4) (xy 3.2999 -2.4) (xy 3.2999 -2) (xy 1.7999 -2))
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts (xy -3.3001 -2.4) (xy -1.8001 -2.4) (xy -1.8001 -2) (xy -3.3001 -2))
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts (xy -4.8001 3.4) (xy -4.8001 0.3) (xy -4.4001 0.3) (xy -4.4001 2.9) (xy 4.5999 2.9) (xy 4.5999 0.3) (xy 4.9999 0.3) (xy 4.9999 3.4))
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts (xy 4.953 -2.413) (xy 4.953 -0.381) (xy 4.572 -0.381) (xy 4.572 -2.032) (xy 3.937 -2.032) (xy 3.937 -2.413))
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts (xy -4.8001 -2.413) (xy -4.8001 -0.381) (xy -4.4191 -0.381) (xy -4.4191 -2.032) (xy -3.7841 -2.032) (xy -3.7841 -2.413))
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.08)
+			)
+		)
+	)
+	(fp_line
+		(start -5.35 -2.82)
+		(end 5.46 -2.82)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 5.46 -2.82)
+		(end 5.46 3.79)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start 5.46 3.79)
+		(end -5.35 3.79)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(fp_line
+		(start -5.35 3.79)
+		(end -5.35 -2.82)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/B3B-XH-A_LF__SN_.step"
+		(offset
+			(xyz 0 -0.469 3.2)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

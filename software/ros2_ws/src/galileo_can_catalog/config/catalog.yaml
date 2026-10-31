@@ -1,0 +1,457 @@
+# CAN catalogue: the wire protocol between the Pi and the robot boards (ADR-048).
+#
+# This file is the only definition of the protocol. The Pi decodes it at run
+# time (galileo_can_catalog) and the firmware compiles a C codec generated from
+# it, so the two sides can only disagree if they were built from different
+# versions of this file. They cannot drive then: a fingerprint of the wire
+# content is exchanged when the link opens, and a board refuses a Pi built from
+# another catalogue.
+#
+# Wire rules (enforced when the file is loaded):
+#  - classic CAN, 11-bit identifiers, at most 8 data bytes, little-endian;
+#  - identifier = class << 8 | node << 4 | index: the lower identifier wins
+#    arbitration, so the class sets the priority of every board alike;
+#  - identifiers 0x7F0-0x7FF stay free for bring-up diagnostics;
+#  - a physical value is an integer times its scale, rounded as declared:
+#    a limit rounds down, an error bound rounds up, never the other way;
+#  - zero is reserved in every enumeration and in every nonzero field: a
+#    sender never writes it and a receiver refuses the frame, so a zeroed
+#    payload never reads as a verdict or an identifier (ADR-023).
+
+bus:
+  bitrate: 500000
+
+classes:
+  grant: {code: 0, sender: pi}
+  command: {code: 1, sender: pi}
+  reply: {code: 2, sender: board}
+  state: {code: 3, sender: board}
+  heartbeat: {code: 6, sender: board}
+
+nodes:
+  motors: 1
+
+enums:
+  link_verdict:
+    unknown: 0
+    open: 1
+    catalog_mismatch: 2
+  motion_state:
+    unknown: 0
+    idle: 1
+    running: 2
+    succeeded: 3
+    blocked: 4
+    stopped: 5
+    rejected: 6
+    failed: 7
+    concluded: 8
+  motion_phase:
+    unknown: 0
+    none: 1
+    rotate_initial: 2
+    translate: 3
+    rotate_final: 4
+    face_wall: 5
+    approach: 6
+  motion_cause:
+    unknown: 0
+    none: 1
+    link_closed: 2
+    busy: 3
+    incomplete: 4
+    invalid: 5
+    motors_offline: 6
+    revoked: 7
+    expired: 8
+    out_of_reach: 9
+  declare_verdict:
+    unknown: 0
+    accepted: 1
+    moving: 2
+    incomplete: 3
+    invalid: 4
+    link_closed: 5
+  dock_direction:
+    unknown: 0
+    x_negative: 1
+    x_positive: 2
+    y_negative: 3
+    y_positive: 4
+  dock_verdict:
+    unknown: 0
+    inferred: 1
+    unconfirmed: 2
+    no_contact: 3
+
+messages:
+
+  # Pi -> motor board ---------------------------------------------------------
+
+  drive_grant:
+    node: motors
+    class: grant
+    index: 0
+    period: 0.02
+    description: >-
+      Right to drive the current motion, renewed every HAL supervision period
+      while it runs. The board drives only while a grant for that txn is
+      valid, and stops on its own, without a ramp, once the duration has
+      elapsed since the frame arrived. allowed=false stops at once and forgets
+      the motion, whatever its txn. A grant for another txn renews nothing.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: allowed, type: bool}
+      - name: duration
+        type: u16
+        scale: 0.001
+        unit: s
+        round: down
+        description: Validity counted from reception; the Pi deducts the bus latency.
+
+  link_open:
+    node: motors
+    class: command
+    index: 0
+    description: >-
+      Opens the link from a starting Pi. The board stops and forgets any
+      motion and declaration in progress, checks the fingerprint and answers
+      link_ack. Every motion and declaration is refused until a link is open.
+    fields:
+      - {name: nonce, type: u16, nonzero: true, description: Fresh at every Pi start.}
+      - {name: fingerprint, type: u32, description: Fingerprint of the Pi's catalogue.}
+
+  motion_caps:
+    node: motors
+    class: command
+    index: 1
+    description: >-
+      Pace caps of the motion txn, braking included, sent just before it.
+      The board applies the lower of each cap and of its own profile; a cap
+      never raises its profile.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: linear_speed, type: u16, scale: 0.001, unit: m/s, round: down}
+      - {name: angular_speed, type: u16, scale: 0.001, unit: rad/s, round: down}
+      - {name: linear_acceleration, type: u8, scale: 0.05, unit: m/s^2, round: down}
+      - {name: angular_acceleration, type: u8, scale: 0.1, unit: rad/s^2, round: down}
+
+  motion_goto:
+    node: motors
+    class: command
+    index: 2
+    completes: {message: motion_caps, key: txn}
+    description: >-
+      Three-phase move to a table pose: rotate towards it, drive with the
+      heading corrected towards it, rotate to the final heading. Starts only
+      if the last motion_caps carries the same txn; a repeated txn is answered
+      again, never executed twice.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: x, type: i16, scale: 0.001, unit: m}
+      - {name: y, type: i16, scale: 0.001, unit: m}
+      - {name: theta, type: i16, scale: 0.0001, unit: rad}
+
+  motion_rotate:
+    node: motors
+    class: command
+    index: 3
+    completes: {message: motion_caps, key: txn}
+    description: Relative rotation, already wrapped by the Pi to the shortest way.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: angle, type: i16, scale: 0.0001, unit: rad}
+
+  motion_translate:
+    node: motors
+    class: command
+    index: 4
+    completes: {message: motion_caps, key: txn}
+    description: Signed straight move holding the heading of its start; negative reverses.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: distance, type: i16, scale: 0.001, unit: m}
+
+  pose_bounds:
+    node: motors
+    class: command
+    index: 5
+    description: Error envelope of the declaration req, sent just before it.
+    fields:
+      - {name: req, type: u8, nonzero: true}
+      - {name: x, type: u16, scale: 0.001, unit: m, round: up}
+      - {name: y, type: u16, scale: 0.001, unit: m, round: up}
+      - {name: theta, type: u16, scale: 0.0001, unit: rad, round: up}
+
+  pose_declare:
+    node: motors
+    class: command
+    index: 6
+    completes: {message: pose_bounds, key: req}
+    description: >-
+      Declares the table pose (ADR-012): the whole change lands in the
+      correction, the envelope becomes exactly pose_bounds, the revision is
+      incremented. Refused while a motion runs. A repeated req is answered
+      again, never applied twice.
+    fields:
+      - {name: req, type: u8, nonzero: true}
+      - {name: x, type: i16, scale: 0.001, unit: m}
+      - {name: y, type: i16, scale: 0.001, unit: m}
+      - {name: theta, type: i16, scale: 0.0001, unit: rad}
+
+  motion_dock:
+    node: motors
+    class: command
+    index: 7
+    completes: {message: motion_caps, key: txn}
+    description: >-
+      Recalibration against a table edge (ADR-053): face the direction,
+      approach at the board's docking speed, and read a stall as the contact.
+      The board owns its docking profile (motors_docking, ADR-018) and judges
+      the stall: within the span along the edge, near the coordinate and the
+      heading, it lands the contact in the correction (normal coordinate and
+      heading only, never the tangential one), widens the envelope by the
+      shift and increments the revision; dock_result tells which. Refused
+      beyond the board's approach budget.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - name: direction
+        type: enum
+        enum: dock_direction
+        description: The way the robot pushes, which is its heading at contact.
+      - name: coordinate
+        type: u16
+        scale: 0.0001
+        unit: m
+        description: Where the robot reference point stands across the edge once in contact.
+      - {name: span_min, type: u16, scale: 0.0001, unit: m, round: up, description: Free span along the edge.}
+      - {name: span_max, type: u16, scale: 0.0001, unit: m, round: down}
+
+  # Motor board -> Pi ---------------------------------------------------------
+
+  link_ack:
+    node: motors
+    class: reply
+    index: 0
+    description: Answer to link_open, repeating its nonce.
+    fields:
+      - {name: nonce, type: u16, nonzero: true}
+      - {name: boot_id, type: u16, nonzero: true}
+      - {name: verdict, type: enum, enum: link_verdict}
+
+  motion_status:
+    node: motors
+    class: reply
+    index: 1
+    period: 0.1
+    description: >-
+      State of the last motion, sent on every change and repeated while idle,
+      so a terminal result lost on the bus is read again. Accepting a motion
+      is the first status running for its txn; refusing it is rejected.
+      stopped means the grant was revoked or expired, failed that the motors
+      or the estimate gave out, concluded that a docking ended with its
+      dock_result.
+    fields:
+      - {name: txn, type: u8, description: Zero before the first motion of the link.}
+      - {name: state, type: enum, enum: motion_state}
+      - {name: phase, type: enum, enum: motion_phase, description: none outside a goto or a docking.}
+      - {name: distance_remaining, type: i16, scale: 0.001, unit: m}
+      - {name: angle_remaining, type: i16, scale: 0.0001, unit: rad}
+      - {name: cause, type: enum, enum: motion_cause}
+
+  dock_result:
+    node: motors
+    class: reply
+    index: 3
+    period: 0.1
+    description: >-
+      Verdict of the docking txn, sent when it ends, before its motion_status
+      concluded, then with every periodic status while it is the last motion.
+      inferred: the contact is in the correction of revision. unconfirmed: a
+      stall away from the edge, its span or its heading; nothing corrected.
+      no_contact: the whole budget travelled; nothing corrected. The residuals
+      say where the robot stopped, before any correction.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: verdict, type: enum, enum: dock_verdict}
+      - {name: revision, type: u16, description: Of the correction after the docking.}
+      - name: normal_residual
+        type: i16
+        scale: 0.0001
+        unit: m
+        description: Estimate minus coordinate, across the edge.
+      - {name: heading_residual, type: i16, scale: 0.0001, unit: rad}
+
+  pose_declared:
+    node: motors
+    class: reply
+    index: 2
+    description: Answer to pose_declare, with the revision that proves it once published.
+    fields:
+      - {name: req, type: u8, nonzero: true}
+      - {name: verdict, type: enum, enum: declare_verdict}
+      - {name: revision, type: u16}
+
+  correction:
+    node: motors
+    class: state
+    index: 0
+    period: 0.5
+    description: >-
+      Table correction map -> odom of a revision. Sent before the first
+      estimate that carries a new revision (its lower identifier also wins
+      arbitration), then repeated.
+    fields:
+      - {name: revision, type: u16}
+      - {name: x, type: i16, scale: 0.001, unit: m}
+      - {name: y, type: i16, scale: 0.001, unit: m}
+      - {name: theta, type: i16, scale: 0.0001, unit: rad}
+
+  estimate_pose:
+    node: motors
+    class: state
+    index: 1
+    period: 0.02
+    description: >-
+      Continuous odometry pose odom -> base_footprint (ADR-012). With
+      estimate_twist, estimate_bounds and estimate_sigma of the same stamp_ms
+      it makes one estimate; the Pi uses none of them until all four arrived.
+    fields:
+      - {name: stamp_ms, type: u16, description: 'Board clock at the measurement, wrapping.'}
+      - {name: x, type: i16, scale: 0.001, unit: m}
+      - {name: y, type: i16, scale: 0.001, unit: m}
+      - {name: theta, type: i16, scale: 0.0001, unit: rad}
+
+  estimate_twist:
+    node: motors
+    class: state
+    index: 2
+    period: 0.02
+    description: Body velocities of the estimate, and the correction revision it belongs to.
+    fields:
+      - {name: stamp_ms, type: u16}
+      - {name: linear, type: i16, scale: 0.001, unit: m/s}
+      - {name: angular, type: i16, scale: 0.001, unit: rad/s}
+      - {name: revision, type: u16}
+
+  estimate_bounds:
+    node: motors
+    class: state
+    index: 3
+    period: 0.02
+    description: >-
+      Table-frame error envelope of the estimate: bounds, not a covariance.
+      A bound beyond the field saturates at its largest value.
+    fields:
+      - {name: stamp_ms, type: u16}
+      - {name: x, type: u16, scale: 0.001, unit: m, round: up}
+      - {name: y, type: u16, scale: 0.001, unit: m, round: up}
+      - {name: theta, type: u16, scale: 0.0001, unit: rad, round: up}
+
+  estimate_sigma:
+    node: motors
+    class: state
+    index: 4
+    period: 0.02
+    description: One-sigma uncertainty of the continuous odometry, indicative only.
+    fields:
+      - {name: stamp_ms, type: u16}
+      - {name: x, type: u16, scale: 0.0001, unit: m, round: up}
+      - {name: y, type: u16, scale: 0.0001, unit: m, round: up}
+      - {name: theta, type: u16, scale: 0.00001, unit: rad, round: up}
+
+  motors_heartbeat:
+    node: motors
+    class: heartbeat
+    index: 0
+    period: 0.1
+    description: >-
+      Liveness of the board. A new boot_id means it restarted: its motions,
+      declarations and correction are gone. uptime_ms also unwraps stamp_ms.
+    fields:
+      - {name: boot_id, type: u16, nonzero: true, description: Drawn anew at every boot.}
+      - {name: uptime_ms, type: u32}
+      - name: status
+        type: flags8
+        bits: [link_open, left_motor_online, right_motor_online, imu_ok, driving, diverged]
+
+  motors_identity:
+    node: motors
+    class: heartbeat
+    index: 1
+    period: 1.0
+    description: Catalogue and firmware of the board, also sent right after link_ack.
+    fields:
+      - {name: fingerprint, type: u32}
+      - {name: firmware_build, type: u32, description: 'Build identifier, zero when unknown.'}
+
+  motors_profile:
+    node: motors
+    class: heartbeat
+    index: 2
+    period: 1.0
+    description: >-
+      The board's own pace profile, which the Pi may only lower, and its
+      arrival tolerances. Also sent right after link_ack.
+    fields:
+      - {name: linear_speed, type: u16, scale: 0.001, unit: m/s, round: down}
+      - {name: angular_speed, type: u16, scale: 0.001, unit: rad/s, round: down}
+      - {name: linear_acceleration, type: u8, scale: 0.05, unit: m/s^2, round: down}
+      - {name: angular_acceleration, type: u8, scale: 0.1, unit: rad/s^2, round: down}
+      - {name: distance_tolerance, type: u8, scale: 0.001, unit: m}
+      - {name: angle_tolerance, type: u8, scale: 0.001, unit: rad}
+
+  motors_docking:
+    node: motors
+    class: heartbeat
+    index: 4
+    period: 1.0
+    description: >-
+      The board's docking profile (ADR-018), as far as the Pi needs it to
+      refuse a recalibration before accepting it. Also sent right after
+      link_ack.
+    fields:
+      - name: max_approach
+        type: u16
+        scale: 0.001
+        unit: m
+        round: down
+        description: Longest believed distance to the edge a docking starts from.
+
+  motors_stall:
+    node: motors
+    class: heartbeat
+    index: 5
+    period: 1.0
+    description: >-
+      How long a motion of the board may make no progress before it ends
+      blocked (ADR-015): when a blocked result is due at the latest. Also
+      sent right after link_ack.
+    fields:
+      - {name: window, type: u16, scale: 0.001, unit: s, round: up}
+
+  motors_health:
+    node: motors
+    class: heartbeat
+    index: 3
+    period: 0.5
+    description: Self-test verdicts and supply, for the diagnostics.
+    fields:
+      - name: failures
+        type: flags16
+        bits: &selftest_items
+          - clock
+          - vdda
+          - battery
+          - imu_id
+          - imu_data
+          - imu_gyro_bias
+          - left_encoder
+          - right_encoder
+          - motors_bus
+          - robot_bus
+          - left_motor
+          - right_motor
+      - {name: warnings, type: flags16, bits: *selftest_items}
+      - {name: battery, type: u16, scale: 0.01, unit: V}
+      - {name: imu_temperature, type: i8, scale: 1.0, unit: degC}

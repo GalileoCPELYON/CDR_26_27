@@ -30,36 +30,99 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - Modèle Gazebo provisoire généré depuis la configuration mécanique validée.
 - **HAL en deux couches** (ADR-034) : `galileo_hal_core` sert le contrat une
   seule fois (lease, permissions, admission, e-stop, supervision, pose REP-105,
-  statut, actionneurs) ; `galileo_hal_sim` n'émule que les cartes (odométrie
-  qui dérive, contrôleur trois temps, accostage, mécanismes). Le cœur est
+  statut, actionneurs) ; en dessous, la carte moteurs est son firmware, sous
+  `galileo_hal_can`, et `galileo_hal_sim` n'émule que les cartes sans
+  firmware : mécanismes et tirette (ADR-054, ADR-057). Périodes et délais du
+  contrat dans `galileo_hal_core/config/hal_contract.yaml`. Le cœur est
   testé en processus sur une fausse carte moteurs, sans simulateur.
-- HAL simulation avec logique de contrôle pure, pose REP-105, validation des
-  goals, annulation, e-stop concurrent, timeouts monotoniques, odométrie fraîche
-  et détection de blocage.
-- **Odométrie simulée qui dérive** (erreur d'échelle + biais de gyroscope,
-  déterministe) : la vérité terrain Gazebo n'est jamais republiée, si bien que
-  les couches supérieures sont développées contre un robot qui se trompe sur sa
-  position, comme le vrai. Voir ADR-019. Profil par défaut d'un robot
-  étalonné (0,5 %, 0,03 °/s) ; le profil pessimiste (2 %, 0,11 °/s) sert aux
-  acceptances de dérive via `odometry_stress:=true` (ADR-028).
-- **Enveloppe d'erreur fondée sur des erreurs systématiques** : un aller-retour
-  se compense au lieu de s'additionner ; environ ±11 cm après deux
-  allers-retours de table en profil étalonné, au lieu d'un demi-mètre. Un test
-  vérifie à chaque pas que l'erreur réelle du modèle reste dedans (ADR-028).
+- **Catalogue CAN v0** (ADR-048) : `galileo_can_catalog/config/catalog.yaml`
+  décrit les 23 trames de la carte moteurs (lien et empreinte, droit de rouler,
+  mouvements, recalage, déclaration de pose, estimation cohérente, vie, profils,
+  santé), 7,3 % du bus. Le paquet le vérifie au chargement, l'encode et le décode en
+  Python, et génère le codec C des firmwares ; un test compile ce C sous les
+  options du firmware et le compare octet par octet au Python dans la CI, et
+  il compile sans avertissement pour le STM32. `can_catalog decode` lit une
+  capture `candump`.
+- **Firmware de la carte moteurs sur le catalogue** (ADR-050) : codec généré à
+  la compilation ; lien et empreinte, mouvements suivis par `txn` et démarrés
+  au premier droit de rouler, déclarations par `req`, estimation en quatre
+  trames et correction, heartbeat, identité (`boot_id` tiré par le RNG),
+  profil et santé. Enveloppe d'erreur en repère table calculée sur la carte.
+  Lien ouvert, la console ne pilote plus. Les trames `0x7F0`/`0x7F1` ont
+  disparu. Testé sur PC face à un faux Pi, sous ASan/UBSan, et sous Renode
+  sur le binaire ARM (lien, déclaration, mouvement sous droit de rouler, arrêt
+  à son expiration) ; tout cela en CI, compilation croisée comprise.
+- **Recalage sur le catalogue** (ADR-053) : `motion_dock` envoie la géométrie
+  du contact ; la carte se tourne vers le bord, pousse avec son propre profil
+  d'accostage (`robot.docking` de `robot.yaml`), juge le blocage (`dock.c`) et, s'il est
+  plausible, corrige elle-même coordonnée normale et cap, élargit l'enveloppe
+  et incrémente la révision ; `dock_result` porte le verdict. Le HAL refuse un
+  accostage hors du budget annoncé par la carte (`motors_docking`) et publie le
+  dernier contact avec la révision qui le porte.
+- **Loi de mouvement** (ADR-052) : chaque phase vise sa cible, la tolérance ne
+  juge que l'arrivée, dans le firmware seul ; profil dans `robot.yaml`
+  (`robot.motion`), compilé dans `robot_params.h` et lu par l'éditeur
+  (ADR-057). Un `GoToPose` finit à 1 mm de sa cible au lieu de 15 mm.
+- **Backend CAN** `galileo_hal_can` (ADR-049) : la carte moteurs sous
+  `galileo_hal_core`, sur SocketCAN par la bibliothèque standard. Lien ouvert
+  au démarrage (sinon le HAL refuse de démarrer), pose de départ déclarée à la
+  carte, profil et tolérances lus sur elle, estimation assemblée de cinq trames
+  cohérentes, mouvements suivis par transaction et renvoyés sans double
+  exécution, droit de rouler en durée, redémarrage de la carte et silence
+  latchés en défauts, recalage jugé par la carte (ADR-053). Testé : `HalNode`
+  complet face à une fausse carte qui parle le catalogue (translation,
+  `GoToPose` en trois phases, déclaration, recalage et ses trois verdicts,
+  arrêt d'urgence, redémarrage de la carte, carte absente), et sur une
+  interface `vcan` du noyau.
+- **Firmware dans la simulation** (ADR-051) : `lib/core` de la carte moteurs
+  compilé pour le PC (`motors_host`, Linux), sur le robot cinématique de ses
+  tests de scénario, bus robot sur `vcan` et console sur stdin/stdout.
+  `HalNode` avec `galileo_hal_can` le pilote comme la vraie carte : lien et
+  pose de départ, `GoToPose` en trois phases jusqu'à la cible, droit de rouler
+  expiré quand le HAL se tait, arrêt d'urgence, redémarrage reconnu au
+  `boot_id`. Le contrat partagé passe en entier, recalage compris, sur une
+  table dont les bords arrêtent le robot et des roues folles 2 % trop grandes.
+  Test sauté sans `vcan` ou sans l'exécutable ; pas encore dans la CI.
+- **Firmware de la carte moteurs dans Gazebo** (ADR-054, ADR-057) : seule
+  carte moteurs de la simulation, `galileo_hal_can` inchangé face à
+  `lib/core` hébergé par le système gz
+  `galileo_sim_motors::MotorBoard`. Un `app_tick` par milliseconde simulée,
+  rattrapé après chaque pas de 20 ms ; vitesses des MKS sur les joints des
+  roues, roues folles et gyro lus sur le châssis, erreurs des capteurs dans
+  `galileo_sim_motors/config/sensors.yaml` (profils `calibrated` et `stress`) ;
+  bus robot de datagrammes Unix (`can.channel: sim:<bus>`). Actionneurs et
+  tirette restent ceux de `galileo_hal_sim`. En CI, toute la suite
+  d'acceptance en un job, et `test_firmware_slow` à la moitié du temps réel (mouvements réussis, aucun défaut, arrêt seul de la
+  carte quand le HAL meurt). La carte annonce sa fenêtre de blocage
+  (`motors_stall`), que `galileo_hal_can` expose en lecture seule
+  (`board.stall_window`).
+- **Odométrie simulée qui dérive** (déterministe) : la vérité terrain Gazebo
+  n'est jamais republiée, si bien que les couches supérieures sont développées
+  contre un robot qui se trompe sur sa position, comme le vrai. Voir ADR-019.
+  La carte mesure un robot dont roues folles, entraxe et gyro diffèrent de ce
+  qu'elle croit (`sensors.yaml`), et son EKF en apprend ce qu'il peut : profil
+  par défaut d'un robot étalonné (0,5 %) ; le profil pessimiste (`stress`, 2 %
+  sur les distances, 1,5 % sur les rotations) sert aux acceptances de dérive
+  via `odometry_stress:=true` (ADR-028, ADR-054).
+- **Enveloppe d'erreur fondée sur des erreurs systématiques**, calculée sur la
+  carte (`envelope.c`) : un aller-retour se compense au lieu de s'additionner.
+  Un test du firmware vérifie à chaque pas que l'erreur réelle du modèle reste
+  dedans (ADR-028).
 - **Accostage sensorless borné** : approche lente avec surcourse dans les zones
   configurées, rejet des blocages précoces ou de travers, correction nominale
   `CONTACT_INFERRED`. Un mur n'est pas identifié par le blocage seul ; aucune
   réduction d'incertitude n'est revendiquée, sauf à la fin d'une séquence de
   départ réussie. Voir ADR-022 et ADR-028.
 - **Localisation cohérente** : pose table, correction, session, révision, date
-  source et enveloppes d'erreur dans `localization/state`. Les doublons ne
+  source et enveloppes d'erreur dans `localization/state`, publiée avec `odom`
+  et la TF à 25 Hz (`publication.period`, ADR-058). Les doublons ne
   rafraîchissent pas l'odométrie ; un reset source verrouille le backend.
 - **Navigation** : ligne droite exécutée en un seul `GoToPose` sous une lease,
   sans arrêt artificiel entre segments, tant qu'elle reste à l'écart des
   pierres initiales ; sinon détour autour des carrières, ou `NO_ROUTE` sans
-  bouger (ADR-041). Le HAL simulation borne les variations
-  de vitesse et corrige le cap pendant la translation. Le HAL CAN devra reprendre
-  cette sémantique avec des limites calibrées sur la mécanique. La lease couvre
+  bouger (ADR-041). La carte moteurs borne les variations de vitesse et
+  corrige le cap pendant la translation, avec des limites provisoires à
+  calibrer sur la mécanique (`robot.motion`). La lease couvre
   toute la route. Après contact contre un mur, recul droit calculé et borné
   sous cette même lease si la pose courante manque de dégagement pour tourner ;
   nouvelle pose observée avant les waypoints. Attentes bornées, nettoyage sur
@@ -113,11 +176,31 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   atteint, commandé, état publié, refus, préemption, arrêt d'urgence en route,
   refus armé, puis `TakeStack` qui lève réellement la pile centrale sud, et
   `BuildWall` qui la pose et la lâche dans la zone du mur avant.
+- **Charge portée** (ADR-047) : dès qu'une pompe aspire, ou relâche encore,
+  le HAL publie sur `robot/load` une empreinte élargie à la pile (avant à
+  0,245 m, demi-largeur 0,16 m, rayon de pivotement 0,293 m au lieu de
+  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
+  0,4 m/s², 2 rad/s², hypothèses), appliqués par son admission et par la
+  carte moteurs simulée ; `robot/footprint` les montre dans RViz. La
+  navigation garde le rayon et la bande de l'empreinte publiée, la
+  perception s'arrête plus loin (pile en avant, freinage plafonné), l'écran
+  dessine la pile, l'éditeur trace et chronomètre les trajets chargés, et un
+  lieu `at:` d'un mur ou d'une tour est vérifié au chargement avec le rayon
+  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage refusé en charge.
+  Rotations jugées sur l'arc réellement balayé (HAL et rotation finale de la
+  navigation). `TakeStack` accoste avant d'aspirer ; `wall_north` (walls)
+  passe à x = 0,32 m ; le thème `test` pose son mur à x = 0,24 m en y
+  arrivant presque aligné depuis `wall_south_approach`. Acceptation Gazebo :
+  charge publiée à l'aspiration, relâche refusée en route, vitesses mesurées
+  sous les plafonds pendant tout le trajet chargé, match `walls` complet, et
+  match `test` dont l'empreinte, pile comprise, ne passe jamais un bord
+  (vérité terrain) et dont la pile finit dans la zone du mur sud.
 - **Outils de l'écran opérateur** (ADR-026) : entrée Outils du rail vers la
   Carte, les Séquences (jouer une séquence du thème avec ses lieux, l'arrêter ;
   l'étape Recalage repasse alors « à refaire ») et les Actionneurs (valeur en
   direct, positions nommées, ajustement pas à pas dans les bornes, valeurs à
-  recopier dans `robot.yaml`). Nœud de l'écran vérifié contre le bringup
+  recopier dans `robot.yaml`), et le bouton « Réarmer la navigation »
+  (`navigation/recover`, réponse affichée). Nœud de l'écran vérifié contre le bringup
   Gazebo ; logique d'affichage et boutons testés hors écran.
 - **Commandes de stratégie** (ADR-037) : suivi individuel des résultats et des
   annulations ; conflits de ressources parallèles refusés au chargement et à
@@ -146,7 +229,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   sur une zone de mur (`BuildWall`) : mur diagonal sud, mur avant (carrière
   intérieure sud réessayée si bloquée, sinon centrale sud), mur nord s'il
   reste 40 s. Drapeau `stack_held` pour ne prendre une pile que les mains
-  vides. Retour dans la salle du trône, marge de 20 s. Aucun point n'est
+  vides. Retour dans la salle du trône, marge de 15 s, ascenseur levé
+  d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
+  la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
@@ -167,6 +252,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
   rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
   pose d'avant restaurée, à moins de 5 cm de la vérité.
+  **Recalage à mur choisi** (ADR-055) : `<Recalibrate/>` sans lieu ; la
+  navigation (`navigation/approach_wall`) retient le bord accostable de plus
+  court trajet sur les pierres crues, refuse en charge ou sans bord
+  (`refused`), puis la localisation accoste et juge comme avant. L'éditeur le
+  propose et le chronomètre sur les pierres initiales.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
   match l'empreinte entière dans la salle du trône, jugé sur la vérité
   terrain. Aucune action de jeu, aucun recalage en match, aucun évitement.
@@ -190,16 +280,19 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   Celles écrites à la main restent appelables et ne sont pas réécrites.
   **Décisions** par étape (fenêtre de l'étape) et action **Drapeau** dans les
   séquences (ADR-036), relues à l'identique ; la barre de temps grise les
-  étapes que le temps ou les drapeaux écarteraient. Les
+  étapes que le temps ou les drapeaux écarteraient. **Fin de match** : lieu
+  et marge du retour, et un actionneur mis en place avant de rouler, même
+  quand le temps a coupé une étape (thème `walls` : ascenseur levé) ;
+  vérifié, compté dans la barre de temps et dans la charge portée, relu à
+  l'identique. Les
   séquences du thème démo sont des sorties de l'éditeur, relues à
   l'identique. Testé hors écran, gestes compris.
 - **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du
   thème choisi et étapes numérotées dans l'ordre de l'arbre, du côté joué,
   publiés par le moteur dans `strategy/state`.
-- Watchdog indépendant sous le HAL, qui force zéro dès 150 ms d'absence de
-  commande privée et **maintient** ce zéro tant que le heartbeat manque.
-  Les commandes portent session, séquence et expiration ; un paquet retardé
-  ne peut pas renouveler un mouvement expiré.
+- La carte moteurs ne roule que sous un droit de rouler que le HAL renouvelle
+  (150 ms, `command_timeout` de `hal_contract.yaml`) : un HAL qui se tait la
+  laisse s'arrêter seule, sans rampe (ADR-048, ADR-050).
 - Ponts Gazebo séparés pour horloge, odométrie, commandes, scan et entités :
   aucun flux ne peut bloquer la fraîcheur d'un autre ; avec le LiDAR calculé,
   rien n'est rendu en mode headless.
@@ -225,12 +318,14 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - Serveur Gazebo possédé directement par ROS 2 Launch : deux bringups successifs
   dans le même conteneur redémarrent sans processus ni monde orphelin.
 - Point d’entrée simulation unique :
-  `ros2 launch galileo_sim_bringup robot.launch.py gui:=false`.
-- Sortie de n’importe quel processus critique — Gazebo, state publisher, ponts,
-  watchdog **et HAL** — coupe le bringup entier. Le spawner est vérifié sur son
+  `ros2 launch galileo_sim_bringup robot.launch.py gui:=false`, sur le
+  firmware de la carte moteurs.
+- Sortie de n’importe quel processus critique — Gazebo, state publisher, ponts
+  **et HAL** — coupe le bringup entier. Le spawner est vérifié sur son
   code de sortie et une sonde one-shot borne à 10 s l'atteinte de `HAL READY`.
   Seul le test de contrat, qui tue le HAL
-  volontairement pour prouver l’arrêt watchdog, passe `hal_critical:=false`.
+  volontairement pour prouver que la carte s'arrête seule, passe
+  `hal_critical:=false`.
 - Suite de contrat backend-neutre et acceptation Gazebo headless, **exécutée sur
   les deux couleurs** (jaune et son miroir bleu généré) : mouvements, marche
   arrière, obstacle, concurrence, annulation, e-stop, dérive d'odométrie
@@ -260,7 +355,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   (`hmi:=true`) : état du HAL et pose, choix de la couleur, séquence de départ
   depuis le coin ou relance, étape en cours, échec traduit en consigne, arrêt
   logiciel et réarmement, réinitialisation. En simulation, changer d'équipe ou
-  réinitialiser repose le robot près du bon coin (`sim/place_robot`). Vue de
+  réinitialiser repose le robot près du bon coin et les pierres à leur place
+  initiale (`sim/place_robot`). Vue de
   dessus de la pose **estimée** (empreinte, cap, enveloppe d'erreur), dessinée
   sur l'image de la table que seul le bringup simulation fournit ; elle
   remplace le client Gazebo pour le travail courant sur machine sans GPU. Logique
@@ -268,9 +364,12 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   pour un écran 800 × 480 : rail d'étapes numérotées avec leur état (Couleur,
   Stratégie, Recalage, Match, forcé une fois armé), outil Carte, arrêt toujours
   au même endroit ; thème sombre imposé, indépendant du bureau. Pas encore de cycle de match ni de lancement sur le robot réel.
-- Dev Container Lyrical multiarchitecture et CI séparant qualité, simulation
-  headless sur runners natifs `amd64`/`arm64` et construction de l’image
-  multiarchitecture. La CI archive l’ID de l’image et son inventaire de paquets.
+- Dev Container Lyrical multiarchitecture, testé nativement en `arm64` sur
+  les Mac Apple Silicon. CI sur un runner `amd64` auto-hébergé (ADR-056) :
+  qualité, firmware (tests PC, compilation croisée, Renode), puis acceptance
+  headless ; elle archive
+  l’ID de l’image et son inventaire de paquets. Ni l'`arm64` ni le Pi n'y sont
+  testés.
 - Bringup paramétrable par namespace, frames préfixées et partition Gazebo
   isolée ; test live d’expiration de propriété dans un namespace imbriqué.
 
@@ -280,14 +379,15 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
 | Actionneurs réels | `MoveActuator` servi en simulation seulement ; préhenseur simulé dans Gazebo, ascenseur et ventouses encore à construire et mesurer (`cup_reach`, masse, servo) | Phase 4–5, avec la carte G0B1 |
-| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la navigation ignore la pile portée, 110 mm devant la plaque | Avec la carte G0B1, puis la navigation |
+| Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
+| Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Non créé ; bringup robot en échec explicite | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte, face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) et face au firmware dans Gazebo (ADR-054, en CI) ; ni `Mechanisms`, ni tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |
 | Détection des PAMI adverses | Le LiDAR haut voit les mâts des robots principaux ; aucun moyen complémentaire validé pour les PAMI bas | Avant homologation |
-| Firmware et e-stop matériel | Non implémentés | Phase 4 |
+| Firmware et e-stop matériel | Carte moteurs : bring-up, EKF, mouvement 3 temps et boucle de vitesse testés sur PC et sous Renode, jamais exécutés sur une vraie carte ; réglages provisoires ; recalage, autres cartes et e-stop non implémentés ; catalogue CAN parlé (ADR-050), constantes de l'enveloppe provisoires, échelle du gyro non couverte avant ses premiers tours | Phase 4 |
 
 Les anciens scaffolds générés et vides ont été retirés : ils ne gonflent pas
 artificiellement un build vert avant de contenir une vraie implémentation. Aucun
@@ -295,17 +395,46 @@ stub ne doit annoncer une capacité absente.
 
 ## Mesuré en simulation
 
-Ces chiffres viennent de l'acceptation headless et se recalculeront le jour où
-les valeurs provisoires de `hal_sim.yaml` seront remplacées par des mesures du
-robot réel. Ils ne sont pas une spécification. Ils ont été relevés avec le
-profil d'odométrie pessimiste, que ces acceptances utilisent toujours.
+Ces chiffres viennent de l'acceptation headless, sur le firmware de la carte
+moteurs dans Gazebo (image `galileo-ci`, OrbStack, arm64, 14 cœurs), et se
+recalculeront le jour où les profils provisoires de `robot.yaml` et les
+erreurs simulées de `sensors.yaml` seront remplacés par des mesures du robot
+réel. Ils ne sont pas une spécification. Les routines de waypoints sont
+relevées avec le profil `stress`, la séquence de départ avec le profil
+étalonné.
 
 | Grandeur | Valeur observée |
 |---|---|
-| Écart de cap réel après contact mur | ≈ 0,002 rad |
-| Erreur de cap accumulée avant l'accostage, corrigée par le contact | ≈ 0,05 rad |
-| Erreur de position à l'arrivée, routine **sans** recalage | 0,0741 – 0,0743 m |
-| Erreur de position à l'arrivée, routine **avec** recalage et recul automatique | 0,0125 – 0,0169 m |
+| Routine **sans** recalage, à l'arrivée | 0,093 – 0,094 m, 0,068 – 0,070 rad |
+| Routine **avec** recalage et recul automatique | 0,015 – 0,017 m, 0,041 – 0,049 rad |
+| Séquence de départ depuis le coin, puis relance | 0,006 – 0,007 m, 0,010 – 0,031 rad |
+| Cap après un accostage à 0,08 rad de travers | 0,0015 rad (le robot s'aligne contre le bord) |
+
+Le cap se trompe sur l'échelle des rotations (π × r par demi-tour, l'EKF de
+la carte ne pouvant l'apprendre quand gyro et roues folles se trompent
+d'autant). Deux bornes en sont au bord : la séquence de départ (demi-tour du
+garage à 0,5 % : 0,016 rad, plus le résidu du contact) a fini une fois à
+0,031 rad pour une borne `calibrated` de 0,03, que l'enveloppe publiée, déjà
+élargie, couvrait encore ; la routine recalée (demi-tour du dernier tronçon à
+1,5 % : 0,046 rad) finit entre 0,041 et 0,049 rad pour 0,05. Si l'une devient
+intermittente, on revoit d'abord l'erreur de rotation du profil `stress`
+(ADR-057).
+
+| Acceptance | Durée |
+|---|---|
+| `test_sim_contract` (2 couleurs) | 70 s |
+| `test_namespace_lease` | 29 s |
+| `test_lidar` | 11 s |
+| `test_waypoint_routine` (4 variantes) | 226 s |
+| `test_start_calibration` (2 couleurs) | 116 s |
+| `test_match` | 136 s |
+| `test_strategy` | 178 s |
+| `test_wall_south` | 110 s |
+| `test_recalibration` | 28 s |
+| `test_actuators` | 42 s |
+| `test_perception` | 18 s |
+| `test_firmware_slow` | 27 s |
+| **Suite** | **≈ 17 min** (16,6 min le 21 octobre 2026) |
 
 ## Limite externe observée : LiDAR et rendu logiciel
 
@@ -341,6 +470,26 @@ exécution coupe immédiatement le bringup sans contaminer les autres flux. Ce
 comportement de terminaison de la dépendance doit être revalidé à chaque mise à
 jour de `ros_gz` ; il n'existe pas dans l'image robot, qui n'embarquera pas
 Gazebo.
+
+## Limite externe observée : machine chargée
+
+Les acceptations Gazebo supposent une machine sans autre charge. Sur un Mac
+(OrbStack, 14 cœurs), un conteneur Renode voisin à 200 % de CPU et environ
+500 Mo/s d'écritures disque dans la même VM gelait des processus de 0,1 à
+1,3 s, une boucle Python qui ne fait que dormir comprise. Ce conteneur était le
+visualiseur de la carte moteurs (`renode/viewer.py`), dont l'historique du
+moniteur Renode grossissait et se réécrivait en entier à chaque commande ;
+corrigé, il n'écrit plus sur le disque et garde environ 130 % de CPU, le coût
+de l'émulation en temps réel sous Rosetta. Chaque gel tombe sur
+un test différent, toujours avec un motif de sûreté légitime :
+« perception withheld motion » (permission de la perception expirée côté HAL,
+ou scan vu trop vieux), « safety permit expired », « odometry age 0.27 s
+exceeded 0.25 s », « localization is stale ». Le même conteneur arrêté, la
+routine de waypoints, la séquence de départ et les actionneurs passent, sans
+aucun trou de plus de 100 ms sur l'horloge, l'odométrie ni le scan. Les seuils
+ne sont **pas** relâchés : une perception, un HAL ou une pose figés plus d'un
+tiers de seconde doivent arrêter le robot. Avant de conclure à une régression,
+vérifier que rien d'autre ne tourne (`docker stats`, `vmstat 1` dans la VM).
 
 ## Données provisoires
 

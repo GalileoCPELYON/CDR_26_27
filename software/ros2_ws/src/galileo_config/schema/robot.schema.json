@@ -1,0 +1,616 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://galileo.local/schema/robot-v3.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "robot",
+    "rules"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 3
+    },
+    "robot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "footprint",
+        "drive",
+        "odometry",
+        "motion",
+        "docking",
+        "mass",
+        "caster",
+        "sensors",
+        "mast",
+        "emergency_stop",
+        "gripper"
+      ],
+      "properties": {
+        "footprint": {
+          "$ref": "#/definitions/footprint"
+        },
+        "drive": {
+          "$ref": "#/definitions/drive"
+        },
+        "odometry": {
+          "$ref": "#/definitions/odometry"
+        },
+        "motion": {
+          "$ref": "#/definitions/motion"
+        },
+        "docking": {
+          "$ref": "#/definitions/docking"
+        },
+        "mass": {
+          "$ref": "#/definitions/mass"
+        },
+        "caster": {
+          "$ref": "#/definitions/caster"
+        },
+        "sensors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lidar"
+          ],
+          "properties": {
+            "lidar": {
+              "$ref": "#/definitions/lidar"
+            }
+          }
+        },
+        "gripper": {
+          "$ref": "#/definitions/gripper"
+        },
+        "actuators": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/actuator"
+          }
+        },
+        "mast": {
+          "$ref": "#/definitions/mast"
+        },
+        "emergency_stop": {
+          "$ref": "#/definitions/emergency_stop"
+        }
+      }
+    },
+    "rules": {
+      "$ref": "#/definitions/rules"
+    }
+  },
+  "definitions": {
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "actuator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feedback",
+        "min",
+        "max",
+        "speed",
+        "initial",
+        "positions"
+      ],
+      "properties": {
+        "feedback": {
+          "type": "boolean"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "tolerance": {
+          "$ref": "#/definitions/positive"
+        },
+        "initial": {
+          "$ref": "#/definitions/name"
+        },
+        "positions": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/definitions/name"
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "feedback": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tolerance"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "tolerance"
+          ]
+        }
+      }
+    },
+    "footprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "length_x",
+        "width_y",
+        "height_z",
+        "ground_clearance",
+        "front_contact_offset"
+      ],
+      "properties": {
+        "length_x": {
+          "$ref": "#/definitions/positive"
+        },
+        "width_y": {
+          "$ref": "#/definitions/positive"
+        },
+        "height_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "ground_clearance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "front_contact_offset": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "drive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wheel_separation",
+        "wheel_radius",
+        "wheel_width"
+      ],
+      "properties": {
+        "wheel_separation": {
+          "$ref": "#/definitions/positive"
+        },
+        "wheel_radius": {
+          "$ref": "#/definitions/positive"
+        },
+        "wheel_width": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "odometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wheel_separation",
+        "wheel_diameter",
+        "encoder_ticks_per_rev"
+      ],
+      "properties": {
+        "wheel_separation": {
+          "$ref": "#/definitions/positive"
+        },
+        "wheel_diameter": {
+          "$ref": "#/definitions/positive"
+        },
+        "encoder_ticks_per_rev": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v_max",
+        "w_max",
+        "v_min",
+        "w_min",
+        "k_lin",
+        "k_ang",
+        "linear_accel_max",
+        "angular_accel_max",
+        "translation_heading_w_max",
+        "dist_tolerance",
+        "angle_tolerance",
+        "stall_window",
+        "min_linear_progress",
+        "min_angular_progress"
+      ],
+      "properties": {
+        "v_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "w_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "v_min": {
+          "$ref": "#/definitions/positive"
+        },
+        "w_min": {
+          "$ref": "#/definitions/positive"
+        },
+        "k_lin": {
+          "$ref": "#/definitions/positive"
+        },
+        "k_ang": {
+          "$ref": "#/definitions/positive"
+        },
+        "linear_accel_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "angular_accel_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "translation_heading_w_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "dist_tolerance": {
+          "$ref": "#/definitions/positive"
+        },
+        "angle_tolerance": {
+          "$ref": "#/definitions/positive"
+        },
+        "stall_window": {
+          "$ref": "#/definitions/positive"
+        },
+        "min_linear_progress": {
+          "$ref": "#/definitions/positive"
+        },
+        "min_angular_progress": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "docking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approach_speed",
+        "contact_window",
+        "contact_progress",
+        "contact_margin",
+        "max_approach",
+        "max_contact_error",
+        "max_heading_error"
+      ],
+      "properties": {
+        "approach_speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "contact_window": {
+          "$ref": "#/definitions/positive"
+        },
+        "contact_progress": {
+          "$ref": "#/definitions/positive"
+        },
+        "contact_margin": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_approach": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_contact_error": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_heading_error": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "mass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base",
+        "drive_wheel",
+        "caster",
+        "lidar",
+        "gripper"
+      ],
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/positive"
+        },
+        "drive_wheel": {
+          "$ref": "#/definitions/positive"
+        },
+        "caster": {
+          "$ref": "#/definitions/positive"
+        },
+        "lidar": {
+          "$ref": "#/definitions/positive"
+        },
+        "gripper": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "caster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x_offset",
+        "radius"
+      ],
+      "properties": {
+        "x_offset": {
+          "$ref": "#/definitions/positive"
+        },
+        "radius": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "gripper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "depth_x",
+        "bottom_z",
+        "height_z",
+        "cup_spacing",
+        "cup_diameter",
+        "cup_reach",
+        "lift",
+        "carrying",
+        "rows"
+      ],
+      "properties": {
+        "depth_x": {
+          "$ref": "#/definitions/positive"
+        },
+        "bottom_z": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "cup_spacing": {
+          "$ref": "#/definitions/positive"
+        },
+        "cup_diameter": {
+          "$ref": "#/definitions/positive"
+        },
+        "cup_reach": {
+          "$ref": "#/definitions/positive"
+        },
+        "lift": {
+          "$ref": "#/definitions/name"
+        },
+        "carrying": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "linear_speed",
+            "angular_speed",
+            "linear_acceleration",
+            "angular_acceleration"
+          ],
+          "properties": {
+            "linear_speed": {
+              "$ref": "#/definitions/positive"
+            },
+            "angular_speed": {
+              "$ref": "#/definitions/positive"
+            },
+            "linear_acceleration": {
+              "$ref": "#/definitions/positive"
+            },
+            "angular_acceleration": {
+              "$ref": "#/definitions/positive"
+            }
+          }
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "z",
+              "vacuum"
+            ],
+            "properties": {
+              "z": {
+                "$ref": "#/definitions/positive"
+              },
+              "vacuum": {
+                "$ref": "#/definitions/name"
+              }
+            }
+          }
+        }
+      }
+    },
+    "lidar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z",
+        "roll",
+        "pitch",
+        "yaw",
+        "visual_radius",
+        "visual_length",
+        "range_min",
+        "range_max",
+        "samples",
+        "scan_rate",
+        "range_noise_stddev"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number",
+          "minimum": 0
+        },
+        "roll": {
+          "type": "number"
+        },
+        "pitch": {
+          "type": "number"
+        },
+        "yaw": {
+          "type": "number"
+        },
+        "visual_radius": {
+          "$ref": "#/definitions/positive"
+        },
+        "visual_length": {
+          "$ref": "#/definitions/positive"
+        },
+        "range_min": {
+          "$ref": "#/definitions/positive"
+        },
+        "range_max": {
+          "$ref": "#/definitions/positive"
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "scan_rate": {
+          "$ref": "#/definitions/positive"
+        },
+        "range_noise_stddev": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "mast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "side",
+        "top_z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/definitions/positive"
+        },
+        "top_z": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "emergency_stop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "diameter",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "diameter": {
+          "$ref": "#/definitions/positive"
+        },
+        "height": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_start_perimeter",
+        "max_height",
+        "max_emergency_stop_height",
+        "min_emergency_stop_diameter",
+        "beacon_support_height",
+        "beacon_support_tolerance",
+        "mast_min_width",
+        "mast_max_width",
+        "mast_max_offset",
+        "mast_max_opening"
+      ],
+      "properties": {
+        "max_start_perimeter": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_height": {
+          "$ref": "#/definitions/positive"
+        },
+        "max_emergency_stop_height": {
+          "$ref": "#/definitions/positive"
+        },
+        "min_emergency_stop_diameter": {
+          "$ref": "#/definitions/positive"
+        },
+        "beacon_support_height": {
+          "$ref": "#/definitions/positive"
+        },
+        "beacon_support_tolerance": {
+          "$ref": "#/definitions/positive"
+        },
+        "mast_min_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "mast_max_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "mast_max_offset": {
+          "$ref": "#/definitions/positive"
+        },
+        "mast_max_opening": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    }
+  }
+}

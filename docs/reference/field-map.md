@@ -1,7 +1,7 @@
 # Carte géométrique du jeu
 
 La carte initiale est la section `game_map` de
-[`field.yaml`](../../ros2_ws/src/galileo_config/config/field.yaml), chargée par
+[`field.yaml`](../../software/ros2_ws/src/galileo_config/config/field.yaml), chargée par
 `galileo_config`. Elle décrit des marquages et des positions initiales nominales.
 Elle n'est ni un état observé du match, ni une carte d'accès ou de collisions.
 

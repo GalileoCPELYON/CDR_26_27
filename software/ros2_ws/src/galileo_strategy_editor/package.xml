@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>galileo_strategy_editor</name>
+  <version>0.2.0</version>
+  <description>Éditeur graphique des thèmes de galileo_strategy : lieux sur la table, plan de match, durée estimée.</description>
+  <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>ament_index_python</depend>
+  <depend>galileo_config</depend>
+  <depend>python_qt_binding</depend>
+  <depend>python3-yaml</depend>
+  <exec_depend>galileo_strategy</exec_depend>
+  <exec_depend>galileo_navigation</exec_depend>
+  <exec_depend>galileo_simulation</exec_depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_mypy</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>ament_xmllint</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

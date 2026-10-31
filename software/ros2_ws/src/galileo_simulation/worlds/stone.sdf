@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<!--
+  Une pierre du thème 2027 (règlement bêta 0.4, D.4 : boîte en carton de
+  320 x 110 x 110 mm), couchée à sa place initiale nominale de field.yaml
+  (game_map), à son étage de la pile de sa carrière. Le launch instancie ce
+  modèle une fois par pierre.
+  Dynamique : le robot qui la heurte la pousse ou la renverse, comme sur la
+  vraie table ; elle n'est jamais un obstacle fixe.
+-->
+<sdf xmlns:xacro="http://ros.org/wiki/xacro" version="1.10">
+  <!-- Zero defaults are intentionally invalid: the launch injects field.yaml. -->
+  <xacro:arg name="name" default=""/>
+  <xacro:arg name="x" default="0.0"/>
+  <xacro:arg name="y" default="0.0"/>
+  <xacro:arg name="yaw" default="0.0"/>
+  <xacro:arg name="level" default="0"/>
+  <xacro:arg name="size_x" default="0.0"/>
+  <xacro:arg name="size_y" default="0.0"/>
+  <xacro:arg name="size_z" default="0.0"/>
+  <!-- HYPOTHÈSE, absente du règlement : une boîte vide d'environ 0,17 m² de
+       carton à ~0,6 kg/m². À remplacer par la pesée d'une vraie pierre. -->
+  <xacro:property name="mass" value="0.1"/>
+  <!-- HYPOTHÈSE : carton sur vinyle, non mesuré. -->
+  <xacro:property name="friction" value="0.5"/>
+  <!-- Chaque pierre est posée un demi-millimètre DANS ce qui la porte, la
+       table ou la pierre du dessous : le contact existe dès le premier pas
+       et la physique la remonte en douceur à sa cote (1,5 mm au plus en
+       haut d'une pile, rattrapés en quelques secondes). Posée au contact
+       exact, ou au-dessus, elle tombe librement pendant tout un pas de
+       20 ms (g dt² ≈ 4 mm) avant que le contact ne soit vu : une pile
+       s'enfonçait alors de 18 mm et ne remontait qu'en un quart de
+       minute, sous les ventouses comme sous la mesure des tests. -->
+  <xacro:property name="overlap" value="0.0005"/>
+  <xacro:property name="sx" value="$(arg size_x)"/>
+  <xacro:property name="sy" value="$(arg size_y)"/>
+  <xacro:property name="sz" value="$(arg size_z)"/>
+  <model name="$(arg name)">
+    <pose>$(arg x) $(arg y) ${($(arg level) + 1) * (sz - overlap) - sz / 2.0} 0 0 $(arg yaw)</pose>
+    <link name="link">
+      <inertial>
+        <mass>${mass}</mass>
+        <inertia>
+          <ixx>${mass * (sy * sy + sz * sz) / 12.0}</ixx>
+          <iyy>${mass * (sx * sx + sz * sz) / 12.0}</iyy>
+          <izz>${mass * (sx * sx + sy * sy) / 12.0}</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <collision name="collision">
+        <geometry><box><size>${sx} ${sy} ${sz}</size></box></geometry>
+        <surface><friction><ode><mu>${friction}</mu><mu2>${friction}</mu2></ode></friction></surface>
+      </collision>
+      <visual name="visual">
+        <geometry><box><size>${sx} ${sy} ${sz}</size></box></geometry>
+        <material><ambient>0.78 0.66 0.48 1</ambient><diffuse>0.78 0.66 0.48 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

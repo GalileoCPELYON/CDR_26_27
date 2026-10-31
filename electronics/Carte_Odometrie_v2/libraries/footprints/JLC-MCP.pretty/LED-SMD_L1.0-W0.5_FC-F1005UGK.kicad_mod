@@ -1,0 +1,272 @@
+(footprint "LED-SMD_L1.0-W0.5_FC-F1005UGK"
+	(version 20241209)
+	(generator "ai-eda-jlc-mcp")
+	(layer "F.Cu")
+	(descr "1.6V~2.6V 130° 25mA 30mcd 615nm~635nm 630nm 65mW Discrete Diode Red 0402 LED Indication - Discrete ROHS")
+	(tags "component")
+	(property "Reference" "REF**"
+		(at 0 -2.32 0)
+		(layer "F.SilkS")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Value" "FC-F1005HRK-620H5"
+		(at 0 2.33 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Description" "1.6V~2.6V 130° 25mA 30mcd 615nm~635nm 630nm 65mW Discrete Diode Red 0402 LED Indication - Discrete ROHS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "LCSC" "C130719"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Manufacturer" "国星光电"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Mounting Style" "Top-mount"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Wavelength - Dominant" "615nm~635nm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Operating Temperature" "-30℃~+85℃"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Half wave width" "15nm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Test Current" "25mA"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Viewing Angle" "130°"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Lamp Holder Type" "1mm x 0.5mm square LED"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Luminous Intensity" "30mcd"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Power(Watts)" "65mW"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Diode Configuration" "Discrete Diode"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Illumination Color" "Red"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Peak Wavelength" "630nm"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(property "Voltage - Forward(Vf)" "1.6V~2.6V"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(effects
+			(font (size 1.27 1.27) (thickness 0.15))
+		)
+	)
+	(attr smd)
+	(pad "2" smd rect
+		(at 0.3749 0)
+		(size 0.35 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(pad "1" smd rect
+		(at -0.3749 0)
+		(size 0.35 0.5)
+		(layers "F.Cu" "F.Paste" "F.Mask")
+	)
+	(fp_line
+		(start -0.0912 0.502)
+		(end -0.7277 0.502)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.7277 0.502)
+		(end -0.8801 0.3496)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.8801 0.3496)
+		(end -0.8801 -0.3428)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.8801 -0.3428)
+		(end -0.7277 -0.4952)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start -0.7277 -0.4952)
+		(end -0.0912 -0.4952)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.0878 0.4986)
+		(end 0.8768 0.4986)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.8768 0.4986)
+		(end 0.8768 -0.4986)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_line
+		(start 0.8768 -0.4986)
+		(end 0.0878 -0.4986)
+		(stroke (width 0.1524) (type solid))
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy -0.44 0.03)
+			(xy -0.44 -0.03)
+			(xy -0.2 -0.03)
+			(xy -0.2 0.03)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts
+			(xy 0.44 0.03)
+			(xy 0.44 -0.03)
+			(xy 0.2 -0.03)
+			(xy 0.2 0.03)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts
+			(xy 0.35 0.2)
+			(xy 0.35 -0.2)
+			(xy 0.29 -0.2)
+			(xy 0.29 0.2)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "Cmts.User")
+	)
+	(fp_poly
+		(pts
+			(xy -1.0325 0.3496)
+			(xy -1.0325 -0.3428)
+			(xy -1.1849 -0.3428)
+			(xy -1.1849 0.3496)
+		)
+		(stroke (width 0) (type solid))
+		(fill solid)
+		(layer "F.SilkS")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(effects
+			(font (size 0.5 0.5) (thickness 0.08))
+		)
+	)
+	(fp_rect
+		(start -0.93 -0.47)
+		(end 0.93 0.47)
+		(stroke (width 0.05) (type solid))
+		(fill no)
+		(layer "F.CrtYd")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/libraries/3dmodels/JLC-MCP.3dshapes/FC-F1005HRK-620H5.step"
+		(offset (xyz 0 0 0.015))
+		(scale (xyz 1 1 1))
+		(rotate (xyz 0 0 0))
+	)
+)

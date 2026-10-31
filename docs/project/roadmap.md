@@ -5,7 +5,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ## Phases
 
 ### Phase 0 — Fondations
-- **POC implémenté.** Monorepo, `ros2_ws/`, environnement Lyrical reproductible,
+- **POC implémenté.** Monorepo, `software/ros2_ws/`, environnement Lyrical reproductible,
   CI (`colcon build`/`test`/lint), `CLAUDE.md` + `docs/`.
 - **`galileo_interfaces`** : les actions/services/topics du [contrat HAL](../reference/hal-contract.md).
 - `galileo_config` : `field.yaml` et `robot.yaml` versionnés, validés par schéma,
@@ -15,9 +15,10 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 ### Phase 1 — Le robot bouge en simulation — **POC implémenté**
 - `galileo_description` : URDF minimal (boîte englobante + 2 roues + frame LiDAR), raffiné ensuite.
 - `galileo_simulation` : monde Gazebo = table 3×2.
-- `galileo_hal_sim` : implémente `GoToPose`/`Rotate`/`Translate`, e-stop,
-  frames REP-105 et watchdog en **imitant le 3 temps**. `Recalibrate` reste
-  volontairement non servi jusqu'à une implémentation fidèle.
+- `galileo_hal_sim` : implémentait `GoToPose`/`Rotate`/`Translate`, e-stop,
+  frames REP-105 et watchdog en **imitant le 3 temps**, puis `Recalibrate`.
+  Remplacé depuis par le firmware de la carte moteurs dans Gazebo (ADR-054,
+  ADR-057) ; il n'émule plus que les cartes sans firmware.
 - *Jalon* : un `GoToPose` envoyé → le modèle se déplace en sim.
 
 ### Phase 2 — Navigation de base — **implémentée**
@@ -60,12 +61,28 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
 - *Jalon* : match complet jouable en simulation, départ tirette → routine → freeze.
 
 ### Phase 4 — Bascule au réel
-- `firmware/` : firmware G474 (PID 3 temps + EKF + steppers + encodeurs + IMU) ; `can_catalog/` (source unique).
-- `galileo_hal_can` : backend SocketCAN implémentant `MotionBackend` et
-  `Mechanisms` sous le même `galileo_hal_core` (ADR-034) ; le contrat n'est
-  pas réécrit.
-- *Bascule* : on remplace `galileo_hal_sim` par `galileo_hal_can` au launch → **zéro ligne changée au-dessus**.
-- Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `tools/`).
+- `software/firmware/` : firmware G473 (PID 3 temps + EKF + steppers + encodeurs + IMU).
+- **Catalogue CAN — carte moteurs complète** (ADR-048, ADR-050, ADR-053) :
+  `galileo_can_catalog`, source unique du protocole, codec Python et codec C
+  généré à la compilation du firmware ; recalage compris. Reste : les cartes
+  actionneurs et match I/O.
+- **`galileo_hal_can` — carte moteurs écrite** (ADR-049) : backend SocketCAN
+  implémentant `MotionBackend` sous le même `galileo_hal_core` (ADR-034), testé
+  contre une fausse carte qui parle le catalogue, recalage compris (ADR-053).
+  Reste `Mechanisms` et la tirette, avec les cartes G0B1.
+- **Firmware dans la simulation — fait pour la carte moteurs** (ADR-051,
+  ADR-054) : `lib/core` compilé pour le PC (`motors_host`) face au HAL sur
+  `vcan`, puis hébergé dans Gazebo par `galileo_sim_motors`, au pas de la
+  simulation, sous `galileo_hal_can` inchangé. C'est la seule carte moteurs
+  de la simulation (ADR-057) : mouvement, estimation et accostage n'existent
+  plus que dans le firmware, profils dans `robot.yaml`. Actionneurs et tirette
+  restent émulés par `galileo_hal_sim` tant que les cartes G0B1 n'ont pas de
+  firmware.
+  Renode reste le banc du binaire ARM et du BSP réel, joué en CI avec les
+  tests PC et la compilation croisée ; `motors_host` sur `vcan` n'est
+  toujours pas dans la CI.
+- *Bascule* : le bringup robot lance `galileo_hal_can` sur SocketCAN, le backend que la simulation emploie déjà face au firmware → **zéro ligne changée au-dessus**.
+- Recalage mur validé sur le vrai robot ; calibration odométrie/gyro (outils dans `software/tools/`).
 - Écran opérateur lancé en plein écran par le bringup robot, sur l'écran choisi.
 - *Jalon* : le robot réel exécute la routine de waypoints.
 

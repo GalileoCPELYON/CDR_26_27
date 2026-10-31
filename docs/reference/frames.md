@@ -5,7 +5,10 @@
 - `map`: table frame. Origin is the configured table corner; x follows table
   length, y follows table width, and z points upward.
 - `odom`: continuous local odometry frame. It may drift but never jumps.
-- `base_footprint`: ground-projected planar robot frame.
+- `base_footprint`: ground-projected planar robot frame, origin on the wheel
+  axis, the centre the robot turns about. The HAL publishes in it what the
+  robot occupies, a held stack included: `robot/load` (`LoadState`) and, for
+  RViz, `robot/footprint` (`geometry_msgs/PolygonStamped`) (ADR-047).
 - `base_link`: robot body frame, rigidly attached above `base_footprint`.
 - `laser`: fixed LiDAR frame above `base_link`. `scan`
   (`sensor_msgs/LaserScan`) is expressed in it: angle 0 along its x axis,
@@ -29,13 +32,13 @@ odometry sample. `robot_state_publisher` owns the fixed transforms from
 ## Simulation-private frames and topics
 
 Gazebo's model-pose odometry publisher emits the actual simulated chassis pose
-as `sim_odom` on `/sim/odom_raw`. This is deliberately not the differential-drive
-plugin's wheel-integrated estimate: contacts must stop pose progress so the HAL
-contract can report `BLOCKED`.
+as `sim_odom` on `/sim/odom_raw`, for the tests and the computed scan of the
+simulated opponents only.
 
-**This ground truth is never republished.** The simulation HAL integrates its
-increments through a configured error model (distance scale, gyro bias) and
-publishes the result, so the public estimate exhibits wheel-scale and gyro-bias
+**This ground truth is never republished.** The motor board's firmware, which
+drives the wheels in Gazebo (ADR-054, ADR-057), reads casters and a gyro that
+are wrong as `galileo_sim_motors/config/sensors.yaml` says, and its EKF learns
+what it can of them, so the public estimate exhibits caster-scale and gyro
 drift. This provisional model is not a complete real-sensor error model. The estimate starts at the origin of `odom`, and `map -> odom`
 carries the configured starting pose until a `Recalibrate` corrects it or an
 operator declares where the robot was placed.
@@ -57,7 +60,9 @@ The gripper plate is the `lift` link, on the prismatic `lift_joint` from
 `base_link` (ADR-044). No public `joint_states` is published yet, so
 `robot_state_publisher` does not broadcast it. In simulation, the actuator
 board publishes each mechanism on `/sim/actuators/<name>`, bridged to Gazebo,
-where the lift joint and the suction rows follow it.
+where the lift joint and the suction rows follow it. A value is sent when it
+changes and again when a subscriber appears; Gazebo holds the last one
+(ADR-058).
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, `/sim/cmd_vel` and
 `/sim/actuators/<name>` interfaces are below the HAL boundary. Higher packages consume public HAL

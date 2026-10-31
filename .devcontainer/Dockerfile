@@ -4,6 +4,7 @@ SHELL ["/bin/bash", "-c"]
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
+        iproute2 \
         python3-colcon-common-extensions \
         python3-jsonschema \
         python3-pip \
@@ -14,7 +15,9 @@ RUN apt-get update \
         ros-lyrical-python-qt-binding \
         ros-lyrical-rmw-cyclonedds-cpp \
         ros-lyrical-robot-state-publisher \
-        ros-lyrical-ros-gz \
+        ros-lyrical-ros-gz-bridge \
+        ros-lyrical-ros-gz-interfaces \
+        ros-lyrical-ros-gz-sim \
         ros-lyrical-xacro \
         sudo \
     && rm -rf /var/lib/apt/lists/*
@@ -49,13 +52,13 @@ RUN existing_user="$(getent passwd "${USER_UID}" | cut -d: -f1)"; \
 WORKDIR /workspace
 USER galileo
 
-# Interactive shells (Dev Container terminals, tools/run_docker.sh) start with
+# Interactive shells (Dev Container terminals, software/tools/run_docker.sh) start with
 # ROS and, once built, the workspace overlay already sourced. Ubuntu's .bashrc
 # returns early for non-interactive shells, so CI's `bash -lc` keeps sourcing
 # explicitly and never picks up a stale install/ by accident.
 RUN printf '%s\n' \
         'source /opt/ros/lyrical/setup.bash' \
-        'if [ -f /workspace/ros2_ws/install/setup.bash ]; then source /workspace/ros2_ws/install/setup.bash; fi' \
+        'if [ -f /workspace/software/ros2_ws/install/setup.bash ]; then source /workspace/software/ros2_ws/install/setup.bash; fi' \
         >> /home/galileo/.bashrc
 
 CMD ["bash"]

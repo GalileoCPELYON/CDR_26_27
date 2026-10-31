@@ -17,9 +17,11 @@ refuser de les contourner sans discussion explicite.
   `field.yaml` pour la table/pose canonique et `robot.yaml` pour la mécanique.
   La pose bleue et les entrées Xacro sont générées par la bibliothèque validée,
   jamais recopiées dans un launch ou un test.
-- Les gains et timings du contrôleur simulé restent dans `hal_sim.yaml` : ils ne
-  sont ni la configuration mécanique, ni les gains du PID réel sur STM32.
-- **Protocole CAN** → un seul fichier source (`firmware/can_catalog/`) générant firmware + pont.
+- Les profils de mouvement et d'accostage de la carte moteurs sont dans
+  `robot.yaml` (`robot.motion`, `robot.docking`), compilés dans le firmware et
+  lus par l'éditeur ; les périodes et délais du contrat HAL, dans
+  `galileo_hal_core/config/hal_contract.yaml` (ADR-057).
+- **Protocole CAN** → un seul fichier source (`galileo_can_catalog/config/catalog.yaml`), lu par le pont et compilé dans les firmwares (ADR-048).
 - Les topics `/sim/*` sont privés au backend simulation. Aucun paquet métier ne
   doit les consommer ; le remplacement réel reste limité au HAL.
 

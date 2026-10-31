@@ -1,0 +1,7 @@
+(version 1)
+(rule "Isolation trous 0,25 mm (hors USB-C J3)"
+	(condition "!(A.insideCourtyard('J3') && B.insideCourtyard('J3'))")
+	(constraint hole_clearance (min 0.25mm)))
+(rule "USB-C GCT USB4105 : pastilles GND proches des tetons de centrage (empreinte constructeur)"
+	(condition "A.insideCourtyard('J3') && B.insideCourtyard('J3')")
+	(constraint hole_clearance (min 0.15mm)))

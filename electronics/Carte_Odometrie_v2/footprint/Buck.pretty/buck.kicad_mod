@@ -1,0 +1,160 @@
+(footprint "buck"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0 -0.5 0)
+		(unlocked yes)
+		(layer "F.SilkS")
+		(uuid "7430bb3b-c77d-4807-979a-0fcfc54a3af4")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "Buck"
+		(at 0 1 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(uuid "a84e38e0-dde1-4333-938c-2902dc6308ee")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "64326ad2-8253-4a5f-a9c8-6255d0cc81dc")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b6db8edf-97f1-4e27-b974-865f5b157b51")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_rect
+		(start -21.5 -10.5)
+		(end 21.5 10.5)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "fdfd1111-e4e2-4e6d-94a4-d723a8cdd998")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 2.5 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(uuid "6e9b556a-ec56-4fd0-9adb-f1f6f74bfb62")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "" np_thru_hole circle
+		(at -15.16 -8.12)
+		(size 2.54 2.54)
+		(drill 3.1)
+		(layers "F&B.Cu" "*.Mask")
+		(uuid "520e76a0-6bc7-4ee7-b1d3-53b5e2bdc304")
+	)
+	(pad "" np_thru_hole circle
+		(at 15.16 8.12)
+		(size 2.54 2.54)
+		(drill 3.1)
+		(layers "F&B.Cu" "*.Mask")
+		(uuid "14d2434b-c109-48f3-ac8f-8414c8af9f11")
+	)
+	(pad "1" thru_hole circle
+		(at -24 -9)
+		(size 3 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "80af1057-b6c1-48f1-9f47-a9e0a7ee5c17")
+	)
+	(pad "2" thru_hole circle
+		(at -24 9)
+		(size 3 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "8b898808-de99-4685-a94a-14c57ac534df")
+	)
+	(pad "3" thru_hole circle
+		(at 24 -9)
+		(size 3 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "2f994006-1d2c-4695-a474-50ebe5c8ab86")
+	)
+	(pad "4" thru_hole circle
+		(at 24 9 90)
+		(size 3 3)
+		(drill 1.5)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "df07dc55-df1a-4d5b-8d24-01060dc5c696")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/3D/LM2596 DC to DC Buck Converter 3 A.STEP"
+		(offset
+			(xyz 0 0 5)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz -90 -0 -0)
+		)
+	)
+	(model "${KIPRJMOD}/3D/SupportBuck.STEP"
+		(offset
+			(xyz -15.16 8.12 2.5)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz -0 -90 -0)
+		)
+	)
+	(model "${KIPRJMOD}/3D/SupportBuck.STEP"
+		(offset
+			(xyz 15.16 -8.12 2.5)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz -0 -90 -0)
+		)
+	)
+)

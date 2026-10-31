@@ -1,0 +1,42 @@
+#include "bsp/board.h"
+#include "bsp/bsp.h"
+
+void bsp_gpio_init(void)
+{
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+
+    GPIO_InitTypeDef g = {0};
+
+    /* LED off (active low) before the pin becomes an output. */
+    HAL_GPIO_WritePin(LED_PORT, LED_PIN, GPIO_PIN_SET);
+    g.Pin = LED_PIN;
+    g.Mode = GPIO_MODE_OUTPUT_OD;
+    g.Pull = GPIO_NOPULL;
+    g.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(LED_PORT, &g);
+
+    /* PB4 resets as NJTRST with a pull-up, which would put the MPU6050 at
+     * 0x69: drive AD0 low before talking to it. */
+    HAL_GPIO_WritePin(IMU_AD0_PORT, IMU_AD0_PIN, GPIO_PIN_RESET);
+    g.Pin = IMU_AD0_PIN;
+    g.Mode = GPIO_MODE_OUTPUT_PP;
+    HAL_GPIO_Init(IMU_AD0_PORT, &g);
+
+    /* MPU6050 INT and the unused auxiliary bus: inputs, pulled down. */
+    g.Pin = IMU_INT_PIN;
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_PULLDOWN;
+    HAL_GPIO_Init(IMU_INT_PORT, &g);
+    g.Pin = GPIO_PIN_12;
+    HAL_GPIO_Init(GPIOC, &g);
+    g.Pin = GPIO_PIN_2;
+    HAL_GPIO_Init(GPIOD, &g);
+}
+
+void bsp_led(bool on)
+{
+    HAL_GPIO_WritePin(LED_PORT, LED_PIN, on ? GPIO_PIN_RESET : GPIO_PIN_SET);
+}

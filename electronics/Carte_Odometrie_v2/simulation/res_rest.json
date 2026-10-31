@@ -1,0 +1,1138 @@
+{
+ "inverse": [
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": -12,
+   "Vbatt_min": -0.00816211985,
+   "Vgs_min": -1.93367153,
+   "Iin_max": 0.261680042
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": -18,
+   "Vbatt_min": -0.0371067793,
+   "Vgs_min": -1.98100348,
+   "Iin_max": 0.369094646
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": -24,
+   "Vbatt_min": -0.877227321,
+   "Vgs_min": -2.24519732,
+   "Iin_max": 3.37387066
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": -28,
+   "Vbatt_min": -1.98563068,
+   "Vgs_min": -2.42372366,
+   "Iin_max": 7.35498209
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": -32,
+   "Vbatt_min": -3.32281707,
+   "Vgs_min": -2.58264293,
+   "Iin_max": 12.0835824
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": 12,
+   "t_conduction_ms": 0.350338662,
+   "Vgs_min": -11.9910893
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": 24,
+   "t_conduction_ms": 0.13369473699999998,
+   "Vgs_min": -14.8967888
+  },
+  {
+   "variante": "sans C44 (avant)",
+   "vbat": 32,
+   "t_conduction_ms": 0.097146198,
+   "Vgs_min": -14.9134918
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": -12,
+   "Vbatt_min": -0.0081736959,
+   "Vgs_min": -0.495472723,
+   "Iin_max": 0.265750238
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": -18,
+   "Vbatt_min": -0.0122438944,
+   "Vgs_min": -0.618594752,
+   "Iin_max": 0.372067539
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": -24,
+   "Vbatt_min": -0.0163032341,
+   "Vgs_min": -0.625665904,
+   "Iin_max": 0.470822742
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": -28,
+   "Vbatt_min": -0.019003357,
+   "Vgs_min": -0.628385528,
+   "Iin_max": 0.532247304
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": -32,
+   "Vbatt_min": -0.0216979925,
+   "Vgs_min": -0.629708749,
+   "Iin_max": 0.592771055
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": 12,
+   "t_conduction_ms": 1.4609185399999998,
+   "Vgs_min": -11.7185028
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": 24,
+   "t_conduction_ms": 0.542075087,
+   "Vgs_min": -14.8967887
+  },
+  {
+   "variante": "avec C44 10 nF",
+   "vbat": 32,
+   "t_conduction_ms": 0.386447871,
+   "Vgs_min": -14.9134884
+  }
+ ],
+ "freinage": [
+  {
+   "amont": "buck amont (n'absorbe pas)",
+   "I_frein": 0.5,
+   "duree_ms": 20.0,
+   "Vmax_batt": 33.6031298,
+   "Vmax_buckvin": 33.1658418,
+   "Ipk_TVS": 0.16783988,
+   "E_TVS_mJ": 34.331080938715516,
+   "P_TVS_moy_W": 1.7165540469357756
+  },
+  {
+   "amont": "buck amont (n'absorbe pas)",
+   "I_frein": 1,
+   "duree_ms": 20.0,
+   "Vmax_batt": 34.556682,
+   "Vmax_buckvin": 34.1174911,
+   "Ipk_TVS": 0.658314543,
+   "E_TVS_mJ": 355.78871338716186,
+   "P_TVS_moy_W": 17.78943566935809
+  },
+  {
+   "amont": "buck amont (n'absorbe pas)",
+   "I_frein": 2,
+   "duree_ms": 20.0,
+   "Vmax_batt": 36.3712442,
+   "Vmax_buckvin": 35.9285032,
+   "Ipk_TVS": 1.6401698,
+   "E_TVS_mJ": 1078.4609416320034,
+   "P_TVS_moy_W": 53.923047081600174
+  },
+  {
+   "amont": "buck amont (n'absorbe pas)",
+   "I_frein": 4,
+   "duree_ms": 20.0,
+   "Vmax_batt": 39.9475984,
+   "Vmax_buckvin": 39.4981029,
+   "Ipk_TVS": 3.60440557,
+   "E_TVS_mJ": 2738.494505736909,
+   "P_TVS_moy_W": 136.92472528684544
+  },
+  {
+   "amont": "buck amont (n'absorbe pas)",
+   "I_frein": 2,
+   "duree_ms": 100.0,
+   "Vmax_batt": 36.3712442,
+   "Vmax_buckvin": 35.9285032,
+   "Ipk_TVS": 1.6401698,
+   "E_TVS_mJ": 5850.862228152663,
+   "P_TVS_moy_W": 58.50862228152663
+  },
+  {
+   "amont": "batterie directe (absorbe)",
+   "I_frein": 0.5,
+   "duree_ms": 20.0,
+   "Vmax_batt": 24.0239986,
+   "Vmax_buckvin": 23.6071539,
+   "Ipk_TVS": 0.000226466424,
+   "E_TVS_mJ": 4.155026027252504e-06,
+   "P_TVS_moy_W": 2.0775130136262515e-07
+  },
+  {
+   "amont": "batterie directe (absorbe)",
+   "I_frein": 1,
+   "duree_ms": 20.0,
+   "Vmax_batt": 24.0648443,
+   "Vmax_buckvin": 23.6474601,
+   "Ipk_TVS": 0.000226466424,
+   "E_TVS_mJ": 5.131134293594956e-06,
+   "P_TVS_moy_W": 2.5655671467974776e-07
+  },
+  {
+   "amont": "batterie directe (absorbe)",
+   "I_frein": 2,
+   "duree_ms": 20.0,
+   "Vmax_batt": 24.1465929,
+   "Vmax_buckvin": 23.7280041,
+   "Ipk_TVS": 0.000226466424,
+   "E_TVS_mJ": 6.4871046267631764e-06,
+   "P_TVS_moy_W": 3.2435523133815883e-07
+  },
+  {
+   "amont": "batterie directe (absorbe)",
+   "I_frein": 4,
+   "duree_ms": 20.0,
+   "Vmax_batt": 24.3103034,
+   "Vmax_buckvin": 23.8896659,
+   "Ipk_TVS": 0.000226466424,
+   "E_TVS_mJ": 9.01347866087032e-06,
+   "P_TVS_moy_W": 4.50673933043516e-07
+  },
+  {
+   "amont": "batterie directe (absorbe)",
+   "I_frein": 2,
+   "duree_ms": 100.0,
+   "Vmax_batt": 24.1465929,
+   "Vmax_buckvin": 23.7280041,
+   "Ipk_TVS": 0.000226466424,
+   "E_TVS_mJ": 6.33719753964016e-06,
+   "P_TVS_moy_W": 6.33719753964016e-08
+  }
+ ],
+ "buck": [
+  {
+   "cas": "Vin=6 V, charge 1 A",
+   "Vin": 6,
+   "Vout": 4.99986064122003,
+   "ondulation_mVpp": 0.49779999999977065,
+   "creux_mV": 0.2522012200296686,
+   "pic_mV": 0.2682987799698111,
+   "IL_pp": 0.06251727699999987,
+   "ID6_moy": 0.913828173097416,
+   "Vout_post": 4.999860479446912
+  },
+  {
+   "cas": "Vin=7 V, charge 1 A",
+   "Vin": 7,
+   "Vout": 4.999886977338175,
+   "ondulation_mVpp": 0.9854400000000041,
+   "creux_mV": 0.5605373381749601,
+   "pic_mV": 0.5576326618248473,
+   "IL_pp": 0.1595059470000001,
+   "ID6_moy": 0.75300997694533,
+   "Vout_post": 4.999891241265093
+  },
+  {
+   "cas": "Vin=8 V, charge 1 A",
+   "Vin": 8,
+   "Vout": 4.999864168248055,
+   "ondulation_mVpp": 1.4916199999994717,
+   "creux_mV": 0.7674682480551809,
+   "pic_mV": 0.808871751944551,
+   "IL_pp": 0.23182117400000002,
+   "ID6_moy": 0.6424845573294337,
+   "Vout_post": 4.999859227937809
+  },
+  {
+   "cas": "Vin=12 V, charge 1 A",
+   "Vin": 12,
+   "Vout": 4.999720204221142,
+   "ondulation_mVpp": 2.5812600000003627,
+   "creux_mV": 1.1748542211424962,
+   "pic_mV": 1.317115778857847,
+   "IL_pp": 0.40128815900000003,
+   "ID6_moy": 0.4129226117990959,
+   "Vout_post": 4.999698889468728
+  },
+  {
+   "cas": "Vin=18 V, charge 1 A",
+   "Vin": 18,
+   "Vout": 4.999606728262598,
+   "ondulation_mVpp": 3.333490000000161,
+   "creux_mV": 1.7161182625979876,
+   "pic_mV": 1.797521737402441,
+   "IL_pp": 0.5089505270000001,
+   "ID6_moy": 0.2720072736264285,
+   "Vout_post": 4.99948291211698
+  },
+  {
+   "cas": "Vin=24 V, charge 1 A",
+   "Vin": 24,
+   "Vout": 4.999524158770446,
+   "ondulation_mVpp": 4.0424400000000915,
+   "creux_mV": 1.9756587704460316,
+   "pic_mV": 2.2085812295538076,
+   "IL_pp": 0.5646307249999999,
+   "ID6_moy": 0.20329923056739208,
+   "Vout_post": 4.999384907600104
+  },
+  {
+   "cas": "Vin=28 V, charge 1 A",
+   "Vin": 28,
+   "Vout": 4.99941815202492,
+   "ondulation_mVpp": 4.697940000000678,
+   "creux_mV": 2.111282024920058,
+   "pic_mV": 2.210557975080185,
+   "IL_pp": 0.6051000639999999,
+   "ID6_moy": 0.17434178555981045,
+   "Vout_post": 4.99938766526186
+  },
+  {
+   "cas": "Vin=32 V, charge 1 A",
+   "Vin": 32,
+   "Vout": 4.9994497696939275,
+   "ondulation_mVpp": 5.724690000000088,
+   "creux_mV": 2.504079693927075,
+   "pic_mV": 2.5240503060723896,
+   "IL_pp": 0.6305277810000001,
+   "ID6_moy": 0.15270630285963493,
+   "Vout_post": 4.999345671328444
+  },
+  {
+   "cas": "echelon 0.1->1.1 A, Cout carte",
+   "Vin": 24,
+   "Vout": 4.99959274823396,
+   "ondulation_mVpp": 4.107910000000103,
+   "creux_mV": 71.52033823395954,
+   "pic_mV": 73.0372117660405,
+   "IL_pp": 0.565261923,
+   "ID6_moy": 0.020972848512413603,
+   "Vout_post": 4.999434402325265
+  },
+  {
+   "cas": "echelon 0.1->1.1 A, Cout carte_pire",
+   "Vin": 24,
+   "Vout": 4.999453978216318,
+   "ondulation_mVpp": 5.6500699999997295,
+   "creux_mV": 76.88816821631761,
+   "pic_mV": 80.65382178368274,
+   "IL_pp": 0.57767072,
+   "ID6_moy": 0.020962869702157595,
+   "Vout_post": 4.9993007016724
+  },
+  {
+   "cas": "echelon 0.1->1.1 A, Cout eval_Diodes",
+   "Vin": 24,
+   "Vout": 4.9996074515888145,
+   "ondulation_mVpp": 3.0745199999993034,
+   "creux_mV": 66.20051158881424,
+   "pic_mV": 66.91607841118596,
+   "IL_pp": 0.566106065,
+   "ID6_moy": 0.02097137294008169,
+   "Vout_post": 4.99946502705951
+  },
+  {
+   "cas": "echelon 0.3->1.3 A, Cout carte",
+   "Vin": 24,
+   "Vout": 4.999578392154239,
+   "ondulation_mVpp": 4.354619999999976,
+   "creux_mV": 70.86393215423925,
+   "pic_mV": 73.19179784576058,
+   "IL_pp": 0.5695053086,
+   "ID6_moy": 0.062098898211712904,
+   "Vout_post": 4.999387462897008
+  },
+  {
+   "cas": "echelon 0.3->1.3 A, Cout carte_pire",
+   "Vin": 24,
+   "Vout": 4.9994684353967305,
+   "ondulation_mVpp": 5.458369999999491,
+   "creux_mV": 78.33599539673042,
+   "pic_mV": 81.71540460326909,
+   "IL_pp": 0.57514816,
+   "ID6_moy": 0.06210535256279094,
+   "Vout_post": 4.999259896777858
+  },
+  {
+   "cas": "echelon 0.3->1.3 A, Cout eval_Diodes",
+   "Vin": 24,
+   "Vout": 4.999617424193718,
+   "ondulation_mVpp": 3.401959999999704,
+   "creux_mV": 66.41445419371817,
+   "pic_mV": 67.39686580628224,
+   "IL_pp": 0.5672275299,
+   "ID6_moy": 0.062100961417912735,
+   "Vout_post": 4.99947101898436
+  },
+  {
+   "cas": "echelon 1.0->2.0 A, Cout carte",
+   "Vin": 24,
+   "Vout": 4.999524158770446,
+   "ondulation_mVpp": 4.0424400000000915,
+   "creux_mV": 71.36035877044566,
+   "pic_mV": 73.13802122955425,
+   "IL_pp": 0.5646307249999999,
+   "ID6_moy": 0.20329923056739208,
+   "Vout_post": 4.999331549175806
+  },
+  {
+   "cas": "echelon 1.0->2.0 A, Cout carte_pire",
+   "Vin": 24,
+   "Vout": 4.999386375404703,
+   "ondulation_mVpp": 5.384280000000352,
+   "creux_mV": 77.1552254047032,
+   "pic_mV": 81.72477459529671,
+   "IL_pp": 0.568402453,
+   "ID6_moy": 0.20329955901776062,
+   "Vout_post": 4.99919302977935
+  },
+  {
+   "cas": "echelon 1.0->2.0 A, Cout eval_Diodes",
+   "Vin": 24,
+   "Vout": 4.999560577958231,
+   "ondulation_mVpp": 3.7625100000004963,
+   "creux_mV": 66.4411879582314,
+   "pic_mV": 67.49912204176844,
+   "IL_pp": 0.5707633150000001,
+   "ID6_moy": 0.20330924217139346,
+   "Vout_post": 4.999363234168993
+  },
+  {
+   "cas": "ligne 24->12 V a 1 A",
+   "Vin": 24,
+   "Vout": 4.999524158770446,
+   "ondulation_mVpp": 4.0424400000000915,
+   "creux_mV": 2.1718687704455064,
+   "pic_mV": 1.4981112295542331,
+   "IL_pp": 0.5646307249999999,
+   "ID6_moy": 0.20329923056739208,
+   "Vout_post": 4.999707421452267
+  },
+  {
+   "cas": "ligne 24->32 V a 1 A",
+   "Vin": 24,
+   "Vout": 4.999524158770446,
+   "ondulation_mVpp": 4.0424400000000915,
+   "creux_mV": 2.4630687704458865,
+   "pic_mV": 2.4058812295546517,
+   "IL_pp": 0.5646307249999999,
+   "ID6_moy": 0.20329923056739208,
+   "Vout_post": 4.999342276272957
+  }
+ ],
+ "usb": [
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 4.75,
+   "mks": "MKS absents",
+   "bus": "bus 24 V isole",
+   "V5": 4.445082,
+   "Vbatt": 3.946502,
+   "Vbus24": 3.946502,
+   "I_usb_mA": 85.23321
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 4.75,
+   "mks": "MKS absents",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.396063,
+   "Vbatt": 3.735492,
+   "Vbus24": 3.733711,
+   "I_usb_mA": 178.56349999999998
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.396045,
+   "Vbatt": 3.735521,
+   "Vbus24": 3.735522,
+   "I_usb_mA": 178.6088
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.356992,
+   "Vbatt": 3.672165,
+   "Vbus24": 3.670384,
+   "I_usb_mA": 268.78069999999997
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.319461,
+   "Vbatt": 3.616698,
+   "Vbus24": 3.616699,
+   "I_usb_mA": 363.42130000000003
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.287139,
+   "Vbatt": 3.570895,
+   "Vbus24": 3.569112,
+   "I_usb_mA": 449.1231
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.0,
+   "mks": "MKS absents",
+   "bus": "bus 24 V isole",
+   "V5": 4.695073,
+   "Vbatt": 4.19479,
+   "Vbus24": 4.19479,
+   "I_usb_mA": 85.24789000000001
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.0,
+   "mks": "MKS absents",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.643236,
+   "Vbatt": 3.980513,
+   "Vbus24": 3.978721,
+   "I_usb_mA": 184.70329999999998
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.643223,
+   "Vbatt": 3.980589,
+   "Vbus24": 3.98059,
+   "I_usb_mA": 184.75
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.60203,
+   "Vbatt": 3.914624,
+   "Vbus24": 3.912836,
+   "I_usb_mA": 280.9178
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.562391,
+   "Vbatt": 3.856564,
+   "Vbus24": 3.856565,
+   "I_usb_mA": 381.8867
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.528195,
+   "Vbatt": 3.808419,
+   "Vbus24": 3.806636,
+   "I_usb_mA": 473.3462
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.25,
+   "mks": "MKS absents",
+   "bus": "bus 24 V isole",
+   "V5": 4.945064,
+   "Vbatt": 4.443619,
+   "Vbus24": 4.443619,
+   "I_usb_mA": 85.26259
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.25,
+   "mks": "MKS absents",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.890433,
+   "Vbatt": 4.225646,
+   "Vbus24": 4.223833,
+   "I_usb_mA": 190.84550000000002
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.89043,
+   "Vbatt": 4.225783,
+   "Vbus24": 4.225784,
+   "I_usb_mA": 190.8943
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.847116,
+   "Vbatt": 4.157228,
+   "Vbus24": 4.155422,
+   "I_usb_mA": 293.0619
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.805379,
+   "Vbatt": 4.096587,
+   "Vbus24": 4.096588,
+   "I_usb_mA": 400.3641
+  },
+  {
+   "topologie": "avant (sans D6)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.769311,
+   "Vbatt": 4.046093,
+   "Vbus24": 4.044297,
+   "I_usb_mA": 497.5845
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 4.75,
+   "mks": "MKS absents",
+   "bus": "bus 24 V isole",
+   "V5": 4.445104,
+   "Vbatt": 0.2199757,
+   "Vbus24": 0.002212775,
+   "I_usb_mA": 85.19954
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 4.75,
+   "mks": "MKS absents",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.445104,
+   "Vbatt": 0.2199757,
+   "Vbus24": 8.860584e-11,
+   "I_usb_mA": 85.19954
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.445104,
+   "Vbatt": 7.997101e-05,
+   "Vbus24": 5.324627e-06,
+   "I_usb_mA": 85.19954
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.445104,
+   "Vbatt": 7.997101e-05,
+   "Vbus24": 2.28127e-13,
+   "I_usb_mA": 85.19954
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.445104,
+   "Vbatt": 2.599696e-05,
+   "Vbus24": 1.738287e-06,
+   "I_usb_mA": 85.19954
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 4.75,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.445104,
+   "Vbatt": 2.599696e-05,
+   "Vbus24": 7.448297e-14,
+   "I_usb_mA": 85.19954
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.0,
+   "mks": "MKS absents",
+   "bus": "bus 24 V isole",
+   "V5": 4.695096,
+   "Vbatt": 0.2199758,
+   "Vbus24": 0.002212775,
+   "I_usb_mA": 85.21196
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.0,
+   "mks": "MKS absents",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.695096,
+   "Vbatt": 0.2199758,
+   "Vbus24": 8.860582e-11,
+   "I_usb_mA": 85.21196
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.695096,
+   "Vbatt": 7.997103e-05,
+   "Vbus24": 5.324628e-06,
+   "I_usb_mA": 85.21196
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.695096,
+   "Vbatt": 7.997103e-05,
+   "Vbus24": 2.281271e-13,
+   "I_usb_mA": 85.21196
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.695096,
+   "Vbatt": 2.599696e-05,
+   "Vbus24": 1.738288e-06,
+   "I_usb_mA": 85.21196
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.0,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.695096,
+   "Vbatt": 2.599696e-05,
+   "Vbus24": 7.448299e-14,
+   "I_usb_mA": 85.21196
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.25,
+   "mks": "MKS absents",
+   "bus": "bus 24 V isole",
+   "V5": 4.945088,
+   "Vbatt": 0.2199759,
+   "Vbus24": 0.002212775,
+   "I_usb_mA": 85.22439
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.25,
+   "mks": "MKS absents",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.945088,
+   "Vbatt": 0.2199758,
+   "Vbus24": 8.860582e-11,
+   "I_usb_mA": 85.22439
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.945088,
+   "Vbatt": 7.997105e-05,
+   "Vbus24": 5.324629e-06,
+   "I_usb_mA": 85.22439
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x50 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.945088,
+   "Vbatt": 7.997105e-05,
+   "Vbus24": 2.281271e-13,
+   "I_usb_mA": 85.22439
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V isole",
+   "V5": 4.945088,
+   "Vbatt": 2.599697e-05,
+   "Vbus24": 1.738288e-06,
+   "I_usb_mA": 85.22439
+  },
+  {
+   "topologie": "apres (D6 B5819WS)",
+   "VBUS": 5.25,
+   "mks": "MKS 2x150 mA",
+   "bus": "bus 24 V charge 100 mA",
+   "V5": 4.945088,
+   "Vbatt": 2.599697e-05,
+   "Vbus24": 7.448301e-14,
+   "I_usb_mA": 85.22439
+  }
+ ],
+ "vbat_sense": {
+  "points": [
+   {
+    "Vbat": 18,
+    "V_ADC_nom": 1.6363636363636365,
+    "erreur_moy_V": 0.0012497802197791355,
+    "erreur_3sigma_V": 0.6190989718398889,
+    "erreur_max_V": 0.6065201465201433,
+    "vrefint_3sigma_V": 0.41335405377907697,
+    "vrefint_max_V": 0.39078668995423627
+   },
+   {
+    "Vbat": 22,
+    "V_ADC_nom": 2.0,
+    "erreur_moy_V": 0.0015306117216100064,
+    "erreur_3sigma_V": 0.7558717577016625,
+    "erreur_max_V": 0.7373626373626365,
+    "vrefint_3sigma_V": 0.5052004644155086,
+    "vrefint_max_V": 0.45843197740965635
+   },
+   {
+    "Vbat": 24,
+    "V_ADC_nom": 2.1818181818181817,
+    "erreur_moy_V": 0.0016570659340641384,
+    "erreur_3sigma_V": 0.8243411236418327,
+    "erreur_max_V": 0.7939194139194115,
+    "vrefint_3sigma_V": 0.5492876271068297,
+    "vrefint_max_V": 0.5051039290986168
+   },
+   {
+    "Vbat": 26,
+    "V_ADC_nom": 2.3636363636363638,
+    "erreur_moy_V": 0.0018074542124526395,
+    "erreur_3sigma_V": 0.8928624233852811,
+    "erreur_max_V": 0.8593406593406598,
+    "vrefint_3sigma_V": 0.5954715173996985,
+    "vrefint_max_V": 0.5385536651591281
+   },
+   {
+    "Vbat": 28,
+    "V_ADC_nom": 2.5454545454545454,
+    "erreur_moy_V": 0.001933021978020821,
+    "erreur_3sigma_V": 0.9613305653743944,
+    "erreur_max_V": 0.9247619047619011,
+    "vrefint_3sigma_V": 0.6419430962218725,
+    "vrefint_max_V": 0.5913207762771968
+   },
+   {
+    "Vbat": 32,
+    "V_ADC_nom": 2.909090909090909,
+    "erreur_moy_V": 0.002176622710621147,
+    "erreur_3sigma_V": 1.098341324271247,
+    "erreur_max_V": 1.0556043956043908,
+    "vrefint_3sigma_V": 0.7338576449614327,
+    "vrefint_max_V": 0.678313831769529
+   },
+   {
+    "Vbat": 36,
+    "V_ADC_nom": 3.272727272727273,
+    "erreur_moy_V": -0.05645314652014848,
+    "erreur_3sigma_V": 0.9915889828011512,
+    "erreur_max_V": 1.136043956043956,
+    "vrefint_3sigma_V": 0.7241461614403052,
+    "vrefint_max_V": 0.7639076328872321
+   }
+  ],
+  "tau_ms": 0.909090909090909,
+  "note": "source equivalente 9.1 kohm : C3 100 nF fournit la charge pour l echantillonnage ADC (OK)"
+ },
+ "ldo": [
+  {
+   "source": "buck 5.0 V",
+   "Vin": 5.0,
+   "I_A": 0.05,
+   "marge_V": 0.694,
+   "P_W": 0.085,
+   "dT_C": 7.7
+  },
+  {
+   "source": "buck 5.0 V",
+   "Vin": 5.0,
+   "I_A": 0.1,
+   "marge_V": 0.688,
+   "P_W": 0.17,
+   "dT_C": 15.3
+  },
+  {
+   "source": "buck 5.0 V",
+   "Vin": 5.0,
+   "I_A": 0.15,
+   "marge_V": 0.681,
+   "P_W": 0.255,
+   "dT_C": 22.9
+  },
+  {
+   "source": "buck 5.0 V",
+   "Vin": 5.0,
+   "I_A": 0.2,
+   "marge_V": 0.675,
+   "P_W": 0.34,
+   "dT_C": 30.6
+  },
+  {
+   "source": "buck 5.0 V",
+   "Vin": 5.0,
+   "I_A": 0.3,
+   "marge_V": 0.663,
+   "P_W": 0.51,
+   "dT_C": 45.9
+  },
+  {
+   "source": "USB seul ~4.6 V",
+   "Vin": 4.6,
+   "I_A": 0.05,
+   "marge_V": 0.294,
+   "P_W": 0.065,
+   "dT_C": 5.8
+  },
+  {
+   "source": "USB seul ~4.6 V",
+   "Vin": 4.6,
+   "I_A": 0.1,
+   "marge_V": 0.287,
+   "P_W": 0.13,
+   "dT_C": 11.7
+  },
+  {
+   "source": "USB seul ~4.6 V",
+   "Vin": 4.6,
+   "I_A": 0.15,
+   "marge_V": 0.281,
+   "P_W": 0.195,
+   "dT_C": 17.5
+  },
+  {
+   "source": "USB seul ~4.6 V",
+   "Vin": 4.6,
+   "I_A": 0.2,
+   "marge_V": 0.275,
+   "P_W": 0.26,
+   "dT_C": 23.4
+  },
+  {
+   "source": "USB seul ~4.6 V",
+   "Vin": 4.6,
+   "I_A": 0.3,
+   "marge_V": 0.262,
+   "P_W": 0.39,
+   "dT_C": 35.1
+  },
+  {
+   "source": "USB 4.75 V - D3",
+   "Vin": 4.35,
+   "I_A": 0.05,
+   "marge_V": 0.044,
+   "P_W": 0.052,
+   "dT_C": 4.7
+  },
+  {
+   "source": "USB 4.75 V - D3",
+   "Vin": 4.35,
+   "I_A": 0.1,
+   "marge_V": 0.037,
+   "P_W": 0.105,
+   "dT_C": 9.4
+  },
+  {
+   "source": "USB 4.75 V - D3",
+   "Vin": 4.35,
+   "I_A": 0.15,
+   "marge_V": 0.031,
+   "P_W": 0.157,
+   "dT_C": 14.2
+  },
+  {
+   "source": "USB 4.75 V - D3",
+   "Vin": 4.35,
+   "I_A": 0.2,
+   "marge_V": 0.025,
+   "P_W": 0.21,
+   "dT_C": 18.9
+  },
+  {
+   "source": "USB 4.75 V - D3",
+   "Vin": 4.35,
+   "I_A": 0.3,
+   "marge_V": 0.012,
+   "P_W": 0.315,
+   "dT_C": 28.3
+  }
+ ],
+ "d6": [
+  {
+   "Vin": 12,
+   "I5V_A": 0.3,
+   "Iin_A": 0.142,
+   "Vf": 0.39,
+   "P_mW": 55.3,
+   "dT_C": 22.1
+  },
+  {
+   "Vin": 12,
+   "I5V_A": 0.6,
+   "Iin_A": 0.284,
+   "Vf": 0.427,
+   "P_mW": 121.3,
+   "dT_C": 48.5
+  },
+  {
+   "Vin": 12,
+   "I5V_A": 1.0,
+   "Iin_A": 0.473,
+   "Vf": 0.463,
+   "P_mW": 219.3,
+   "dT_C": 87.7
+  },
+  {
+   "Vin": 12,
+   "I5V_A": 1.5,
+   "Iin_A": 0.71,
+   "Vf": 0.501,
+   "P_mW": 355.5,
+   "dT_C": 142.2
+  },
+  {
+   "Vin": 12,
+   "I5V_A": 2.0,
+   "Iin_A": 0.947,
+   "Vf": 0.534,
+   "P_mW": 505.5,
+   "dT_C": 202.2
+  },
+  {
+   "Vin": 18,
+   "I5V_A": 0.3,
+   "Iin_A": 0.095,
+   "Vf": 0.371,
+   "P_mW": 35.2,
+   "dT_C": 14.1
+  },
+  {
+   "Vin": 18,
+   "I5V_A": 0.6,
+   "Iin_A": 0.189,
+   "Vf": 0.404,
+   "P_mW": 76.5,
+   "dT_C": 30.6
+  },
+  {
+   "Vin": 18,
+   "I5V_A": 1.0,
+   "Iin_A": 0.316,
+   "Vf": 0.434,
+   "P_mW": 136.9,
+   "dT_C": 54.8
+  },
+  {
+   "Vin": 18,
+   "I5V_A": 1.5,
+   "Iin_A": 0.473,
+   "Vf": 0.463,
+   "P_mW": 219.3,
+   "dT_C": 87.7
+  },
+  {
+   "Vin": 18,
+   "I5V_A": 2.0,
+   "Iin_A": 0.631,
+   "Vf": 0.489,
+   "P_mW": 308.5,
+   "dT_C": 123.4
+  },
+  {
+   "Vin": 24,
+   "I5V_A": 0.3,
+   "Iin_A": 0.071,
+   "Vf": 0.359,
+   "P_mW": 25.5,
+   "dT_C": 10.2
+  },
+  {
+   "Vin": 24,
+   "I5V_A": 0.6,
+   "Iin_A": 0.142,
+   "Vf": 0.39,
+   "P_mW": 55.3,
+   "dT_C": 22.1
+  },
+  {
+   "Vin": 24,
+   "I5V_A": 1.0,
+   "Iin_A": 0.237,
+   "Vf": 0.416,
+   "P_mW": 98.5,
+   "dT_C": 39.4
+  },
+  {
+   "Vin": 24,
+   "I5V_A": 1.5,
+   "Iin_A": 0.355,
+   "Vf": 0.442,
+   "P_mW": 156.9,
+   "dT_C": 62.7
+  },
+  {
+   "Vin": 24,
+   "I5V_A": 2.0,
+   "Iin_A": 0.473,
+   "Vf": 0.463,
+   "P_mW": 219.3,
+   "dT_C": 87.7
+  },
+  {
+   "Vin": 32,
+   "I5V_A": 0.3,
+   "Iin_A": 0.053,
+   "Vf": 0.348,
+   "P_mW": 18.5,
+   "dT_C": 7.4
+  },
+  {
+   "Vin": 32,
+   "I5V_A": 0.6,
+   "Iin_A": 0.107,
+   "Vf": 0.376,
+   "P_mW": 40.1,
+   "dT_C": 16.0
+  },
+  {
+   "Vin": 32,
+   "I5V_A": 1.0,
+   "Iin_A": 0.178,
+   "Vf": 0.401,
+   "P_mW": 71.1,
+   "dT_C": 28.5
+  },
+  {
+   "Vin": 32,
+   "I5V_A": 1.5,
+   "Iin_A": 0.266,
+   "Vf": 0.423,
+   "P_mW": 112.7,
+   "dT_C": 45.1
+  },
+  {
+   "Vin": 32,
+   "I5V_A": 2.0,
+   "Iin_A": 0.355,
+   "Vf": 0.442,
+   "P_mW": 156.9,
+   "dT_C": 62.7
+  }
+ ]
+}

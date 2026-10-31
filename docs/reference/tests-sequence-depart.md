@@ -6,7 +6,7 @@ manuels en simulation. La procédure opérateur est dans le
 [README](../../README.md#séquence-de-départ).
 
 Toutes les commandes se lancent **dans le conteneur** Lyrical, depuis
-`/workspace/ros2_ws`, après :
+`/workspace/software/ros2_ws`, après :
 
 ```bash
 source /opt/ros/lyrical/setup.bash
@@ -29,14 +29,14 @@ source install/setup.bash
 
 ```bash
 # Logique pure, linters et types des paquets touchés.
-colcon test --packages-select galileo_config galileo_hal_core galileo_hal_sim \
+colcon test --packages-select galileo_config galileo_hal_core galileo_hal_can \
   galileo_hal_contract_tests galileo_localization
 colcon test-result --verbose
 
 # Un fichier précis, avec la sortie pytest.
 python3 -m pytest src/galileo_localization/test/test_sequence.py -q
 python3 -m pytest src/galileo_hal_core/test/test_admission.py -q
-python3 -m pytest src/galileo_hal_sim/test/test_estimator.py -q
+python3 -m pytest src/galileo_hal_can/test/test_backend_ros.py -q
 python3 -m pytest src/galileo_config/test/test_configuration.py -q
 
 # Acceptation Gazebo de la séquence seule, les deux couleurs : pose tirée au

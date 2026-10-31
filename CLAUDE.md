@@ -15,14 +15,20 @@
 ## 2. État actuel du projet
 
 - **Fondation logicielle Phases 0–2 : POC exécutable en simulation.** Le contrat
-  public, le HAL simulation (recalage mur inclus), le watchdog, le monde Gazebo,
-  la navigation par waypoints et le bringup sont en place. Voir
+  public, le firmware de la carte moteurs dans Gazebo (recalage mur inclus), le
+  monde Gazebo, la navigation par waypoints et le bringup sont en place. Voir
   **`docs/project/status.md`**, source unique de l'état réellement disponible.
 - `galileo_match` sert le cycle de match (ADR-029) ; `galileo_strategy` joue un
   arbre BehaviorTree.CPP par thème pendant le match (ADR-030) ;
   `galileo_perception` arrête le robot devant un adversaire (ADR-038) ;
-  `galileo_game` tient la table crue par le robot (ADR-042). Le
-  paquet CAN n'est pas encore créé.
+  `galileo_game` tient la table crue par le robot (ADR-042).
+  `galileo_can_catalog` définit le protocole CAN de la carte moteurs (ADR-048),
+  `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la carte le parle
+  (ADR-050), recalage compris (ADR-053) ; les deux tournent ensemble sur
+  `vcan`, le firmware compilé pour le PC (ADR-051), et dans Gazebo, où
+  `galileo_sim_motors` fait tourner `lib/core` au pas de la simulation sous
+  `galileo_hal_can` (ADR-054), seule carte moteurs de la simulation (ADR-057) ;
+  jamais encore sur un vrai bus.
   `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
   inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
 - ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
@@ -30,8 +36,8 @@
 ## 3. Comment aider sur ce dépôt (instructions Claude Code)
 
 1. **Contrats d'abord.** Rien ne se code avant que les types concernés existent dans `galileo_interfaces`. Toutes les couches communiquent par actions/topics/services, **jamais** par import direct d'un autre paquet métier.
-2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel se fait en remplaçant `galileo_hal_sim` par `galileo_hal_can`, point.
-3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Ce que le contrat promet se code dans `galileo_hal_core`, jamais dans un backend ; si tu ajoutes une primitive HAL, son exécution va des **deux** côtés (sim + can).
+2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel ne change rien au-dessus du HAL : sur le robot comme en simulation, `galileo_hal_can` ; dans Gazebo, il parle au firmware de toute carte qui en a un (ADR-054, ADR-057), et `galileo_hal_sim` n'émule que les cartes sans firmware.
+3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Ce que le contrat promet se code dans `galileo_hal_core`, jamais dans un backend ; si tu ajoutes une primitive HAL, son exécution va dans le firmware de la carte, qui la porte en simulation comme sur le robot (ADR-057).
 4. **Ne réintroduis JAMAIS les anti-patterns de l'ancien repo** (cf. `docs/project/conventions.md`) : pas de code mort/commenté dans `main`, une seule source de vérité pour les constantes, pas de dérive commentaire↔valeur, une seule autorité par topic, manifestes complets, tests + CI.
 5. **Complexité justifiée seulement.** On accepte une complexité si elle simplifie le futur ; sinon on s'en passe. En cas de doute, propose l'option la plus simple d'abord.
 6. **Pas de Nav2, pas de `ros2_control` complet, pas de micro-ROS** (décisions verrouillées, cf. `docs/design/decisions.md`). Si tu penses qu'il faut y revenir, ouvre la discussion explicitement, ne le fais pas en douce.
@@ -41,18 +47,18 @@
 | # | Décision |
 |---|---|
 | ADR-001 | Communication Pi↔cartes via **pont SocketCAN** sur le Pi. **Pas de micro-ROS.** Cartes = esclaves CAN « bruts ». |
-| ADR-002 | MCU : **STM32G474** (carte moteurs), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
+| ADR-002 | MCU : **STM32G473** (carte moteurs ; G474 en rupture, oct. 2026), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
 | ADR-003 | **Pas de Nav2, pas de `ros2_control` complet.** Navigation/contrôle maison, légers. |
 | ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`, `Recalibrate`). **Pas** de flux `cmd_vel` public. |
 | ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
 | ADR-006 | Stratégie = **Behavior Tree** (BehaviorTree.CPP). Primitives agnostiques + arbres XML par thème. |
 | ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les bordures de 70 mm). |
-| ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL. |
+| ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL (révisé par ADR-054 et ADR-057 : le firmware de la carte moteurs tourne dans Gazebo). |
 | ADR-009 | **Monorepo**, contracts-first, préfixe `galileo_`, dépendances qui pointent vers le bas, **pas de paquet-dieu**. |
 | ADR-012 | Pose conforme **REP-105** : `map→odom→base_footprint→base_link`; le HAL adapte, le STM32 conserve état continu + correction. |
 | ADR-013/014 | Capacités honnêtes et **bringups sim/robot séparés** pour ne jamais installer Gazebo sur le robot. |
-| ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G474** ; aucune boucle moteur fermée par le Pi. |
-| ADR-019 | La simulation publie une **odométrie qui dérive** ; la vérité terrain Gazebo n'est jamais republiée. |
+| ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G473** ; aucune boucle moteur fermée par le Pi. |
+| ADR-019 | La simulation publie une **odométrie qui dérive** (depuis ADR-057 : capteurs simulés de `sensors.yaml` sous l'EKF de la carte) ; la vérité terrain Gazebo n'est jamais republiée. |
 | ADR-020 | Accostage borné ; v0.2/ADR-022 : correction nominale inférée, incertitude conservée, jamais la tangentielle. |
 | ADR-021 | `galileo_navigation` planifie des waypoints et **propage tel quel** le résultat du HAL ; il ne décide pas quand recaler. |
 | ADR-022 | Lease HAL pour toute manœuvre, permissions indépendantes, attentes bornées, pose atomique avec révision ; accostage sensorless inféré. |
@@ -77,6 +83,16 @@
 | ADR-042 | `galileo_game` : **table crue** (`game/state`), déduite uniquement des actions réussies déclarées par la stratégie (`game/move_stones`, feuilles `TakeStones`/`PutStones` sur des lieux `at:`), remise à zéro à l'armement ; la navigation contourne ce qu'elle porte (carrières non vides, tours et murs construits). Jamais la vérité Gazebo. |
 | ADR-043 | Robot conforme au règlement général (`robot.yaml` v3, section `rules` vérifiée au chargement) : châssis 350 mm, BAU à 375 mm, **mât de balise** 80 mm à 430 mm ; **LiDAR dans une fente du mât, plan à 380 mm** (au-dessus des piles de 330 mm) ; il ne voit que les mâts adverses, la perception garde `opponent_reach` pour leur corps. |
 | ADR-044 | **Préhenseur** : plaque avant sur ascenseur (`lift`, 20 mm), **6 ventouses en 3 rangées de 2**, une par pierre d'une pile ; un circuit pompe + vanne par rangée (kit robot-maker 605, boucle ouverte) ; la plaque est la face de contact (empreinte 250 × 300 mm) ; prend une carrière entière = un **mur** ; approche bornée `NavigateTranslate.contact` ; thème `walls` (remplace `towers`) ; prise physique Gazebo par le système `galileo_simulation::Suction`. |
+| ADR-047 | **Charge portée** : le HAL déduit des pompes (une rangée allumée ou qui relâche = porte) l'**empreinte** et les **plafonds d'allure**, publiés ensemble sur `robot/load` (`LoadState`, + `robot/footprint` pour RViz) ; source unique `galileo_config.body` ; admission au rayon courant, `begin(motion, limits)`, recalage refusé en charge ; pompes basculées **à l'arrêt** seulement ; navigation, perception, écran et éditeur suivent ; lieux `at:` d'un mur/tour vérifiés chargés. |
+| ADR-048 | **Catalogue CAN** : source unique `galileo_can_catalog/config/catalog.yaml` ; le Pi le lit à l'exécution, les firmwares compilent un codec C **généré** au build (jamais commité) ; ID = classe<<8 \| nœud<<4 \| index ; limites arrondies vers le bas, bornes d'erreur vers le haut ; **zéro réservé** (énumérations, `txn`, `req`…) ; **empreinte CRC-32** échangée à `link_open` (catalogues différents → pas de mouvement) ; mouvement = `motion_caps` + cible joints par `txn`, `drive_grant` = droit de rouler à **durée** relative ; estimation = 4 trames de même `stamp_ms` + `correction`. v0 : carte moteurs ; recalage ajouté par ADR-053. |
+| ADR-049 | **Backend CAN** `galileo_hal_can` : SocketCAN par la **bibliothèque standard** (pas de python-can) ; couches transport / board (protocole, sans ROS) / backend ; **le HAL refuse de démarrer** si la carte ne répond pas, tourne un autre catalogue ou refuse la pose de départ ; profil et tolérances **lus sur la carte** ; nouveau `boot_id` → défaut à redémarrage ; `Recalibrate` jugé par la carte (ADR-053). |
+| ADR-050 | **Firmware carte moteurs sur le catalogue** : codec généré au build (bornes `_MIN`/`_MAX` comprises) ; `app_link.c` dans `lib/core`, même `motion.c`, plafonds qui n'abaissent que le profil ; mouvement démarré au **premier `drive_grant`** (sinon `stopped`/`expired` à 500 ms) ; **lien ouvert = la console ne pilote plus** (garde `stop`) ; **enveloppe table sur la carte** (modèle ADR-028 + échelle gyro) ; seules les bornes saturent, toute autre valeur hors champ n'est **pas envoyée** ; file d'émission 32 trames ; `boot_id` par le RNG ; `0x7F0`/`0x7F1` supprimées. |
+| ADR-051 | **Firmware dans la simulation** : `lib/core` inchangé compilé pour le PC (`host/motors_host`, Linux), `app_tick` à 1 kHz temps réel (`--rate`) ; BSP simulé = **modèle cinématique** des tests de scénario (`host/model`, partagé) ; bus robot sur **SocketCAN/`vcan`**, console stdin/stdout ; Gazebo plus tard ; `galileo_hal_sim` inchangé ; test `test_firmware_vcan.py` sauté sans `vcan` ; contrat partagé complet (ADR-053). |
+| ADR-052 | **La loi de mouvement vise la cible** (`sqrt(2a d)`) ; la **tolérance ne juge que l'arrivée** : rien à faire si l'on y commence, arrêt quand continuer laisserait plus d'erreur (moitié d'une période à la vitesse courante), dépassement ou blocage dans la tolérance = arrivée, dernier tronçon d'un `goto` droit ; même loi sim et firmware. |
+| ADR-053 | **Recalage sur le catalogue : la carte juge le contact.** `motion_dock` (direction de poussée, coordonnée, zone libre) complété par `motion_caps` ; profil d'accostage **sur la carte** (seul le budget passe, `motors_docking`) ; `dock.c` = portage de `recalibration.py` ; `inferred` corrige normale + cap, jamais la tangentielle, **enveloppe élargie** ; correction → `dock_result` (verdict, révision, résidus) → statut `concluded` ; le contrat partagé tolère la résolution du fil (2 mm, 2e-4 rad). |
+| ADR-054 | **Firmware de la carte moteurs dans Gazebo** (révise ADR-008/013) : `galileo_hal_can`, inchangé, face à `lib/core` hébergé par le système gz `galileo_sim_motors::MotorBoard` (MKS → joints des roues, roues folles et gyro lus sur le châssis, `host/model` réutilisé, compilé par `cmake/motors_core.cmake`) ; `galileo_hal_sim` ne garde qu'actionneurs et tirette ; **un `app_tick` par milliseconde simulée**, rattrapé après chaque pas de 20 ms, actionnement au pas suivant ; droit de rouler et horodatage en temps simulé, fraîcheurs du Pi en monotone, facteur temps réel ≤ 1 (testé à 0,5) ; bus robot = **datagrammes Unix abstraits** (`can.channel: sim:<bus>`, `DatagramTransport`), pas `vcan` ; la dérive vient des capteurs simulés (`sensors.yaml`) et de l'EKF. |
+| ADR-057 | **Le firmware, seule carte moteurs de la simulation** : plus de `hal:=`, ni DiffDrive, ni watchdog `cmd_vel` ; `galileo_hal_sim` n'émule que les cartes sans firmware (actionneurs, tirette) ; timings du contrat dans `galileo_hal_core/config/hal_contract.yaml` ; profils de mouvement et d'accostage dans `robot.yaml` (`robot.motion`, `robot.docking`), compilés dans `robot_params.h` et lus par l'éditeur ; une suite d'acceptance, un job CI. |
+| ADR-058 | **Chaque message coûte à chacun de ses abonnés** : pose publique (`odom`, TF, `localization/state`) à `publication.period` (25 Hz, une estimation de la carte sur deux), distincte de `control.period` (50 Hz, mouvements) et plus courte que `odom_stale_timeout` ; en sim, `sim_actuators` ne publie une sortie qu'au changement ou à un nouvel abonné. Le CPU d'un nœud Python vient du nombre de messages, pas de ses callbacks. |
 
 ## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
 
@@ -84,39 +100,43 @@
 - **Base** : différentiel 2 roues, **moteurs pas-à-pas**, 2 roues folles d'odométrie.
 - **Capteurs** : encodeurs (8000 t/tr), **IMU/gyro**, **LiDAR** en hauteur.
 - **Bus** : **CAN classique** aujourd'hui, **FDCAN-ready** (G4/G0 le permettent). NB : classique et FD ne se mélangent pas sur un même bus → si un jour FD, tous les nœuds doivent être FDCAN, Pi compris.
-- **Cartes CAN** : moteurs (G474 ; 2 steppers+drivers, 2 encodeurs, IMU, PID 3 temps + EKF local), actionneurs (G0B1 ; servos, pompes), match I/O (G0B1 ; tirette, LEDs).
+- **Cartes CAN** : moteurs (G473 ; 2 steppers+drivers, 2 encodeurs, IMU, PID 3 temps + EKF local), actionneurs (G0B1 ; servos, pompes), match I/O (G0B1 ; tirette, LEDs).
 
 ## 6. Structure cible du dépôt (détail : `docs/design/architecture.md`)
 
 ```
 .
 ├── CLAUDE.md
-├── docs/                       # CE bundle de contexte
-├── ros2_ws/src/
-│   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
-│   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
-│   ├── galileo_description/    # URDF/xacro + meshes
-│   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
-│   ├── galileo_hal_can/        # futur backend SocketCAN (réel)┐ cartes seulement
-│   ├── galileo_hal_sim/        # backend Gazebo (sim)          ┘ un seul actif
-│   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
-│   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
-│   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
-│   ├── galileo_navigation/     # pose cible → waypoints
-│   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
-│   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
-│   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
-│   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
-│   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
-│   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
-│   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
-│   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
-│   ├── galileo_sim_bringup/    # entrypoint Gazebo + HAL simulé
-│   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
-├── firmware/                   # projets STM32 (hors colcon)
-│   ├── motors_g474/  actuators_g0b1/  match_io_g0b1/
-│   └── can_catalog/            # source unique → génère structs firmware + mapping pont
-└── tools/                      # route_editor, calibration odo/gyro
+├── docs/                           # CE bundle de contexte
+├── mechanical/                     # CAO SolidWorks (châssis, groupe moteur, encodeurs, actionneurs…)
+├── electronics/                    # projets KiCad, un dossier par carte (schéma, PCB, fabrication)
+└── software/
+    ├── ros2_ws/src/
+    │   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
+    │   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
+    │   ├── galileo_description/    # URDF/xacro + meshes
+    │   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
+    │   ├── galileo_hal_can/        # backend SocketCAN : robot, et firmware dans Gazebo
+    │   ├── galileo_hal_sim/        # sim : cartes sans firmware (actionneurs, tirette)
+    │   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
+    │   ├── galileo_can_catalog/    # catalogue CAN : source unique du protocole Pi↔cartes
+    │   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
+    │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
+    │   ├── galileo_navigation/     # pose cible → waypoints
+    │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
+    │   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
+    │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
+    │   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
+    │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
+    │   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
+    │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
+    │   ├── galileo_sim_motors/     # sim : firmware de la carte moteurs dans Gazebo (ADR-054)
+    │   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
+    │   ├── galileo_sim_bringup/    # entrypoint Gazebo : firmware sous hal_can + cartes émulées
+    │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
+    ├── firmware/                   # projets STM32 (hors colcon)
+    │   └── motors_g473/  actuators_g0b1/  match_io_g0b1/   # codec CAN à générer au build (ADR-048)
+    └── tools/                      # docker, sim, runner de CI (ci_runner/), futurs route_editor + calibration odo/gyro
 ```
 
 ## 7. Index des documents
