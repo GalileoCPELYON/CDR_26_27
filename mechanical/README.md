@@ -9,11 +9,11 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 
 | Chemin | Contenu |
 |---|---|
-| `ROBOT.SLDASM` | assemblage général : châssis (fixe), groupe moteur, ascenseur ; plan `Avant` et repère `base_footprint` |
+| `ROBOT.SLDASM` | assemblage général : châssis (fixe), groupe moteur, ascenseur, 2 modules d'odométrie ; plan `Avant` et repère `base_footprint` |
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
 | `chassis/` | base roulante, profilés 20×20, patins à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, support |
-| `encodeurs/` | roues folles d'odométrie : encodeur Omron, support, guidage linéaire (rail, chariot) |
+| `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (Omron, support, roue Ø60, chariot MGN12C sur rail 80 mm, adaptateur et équerre imprimés) |
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 |
 | `capteurs/` | capteur fin de course, microswitch |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : AX-12, pompes, ventouse verte), repris de l'ancien `CAO/` |
@@ -54,8 +54,8 @@ Dans `ROBOT.SLDASM` : **Z SolidWorks = haut**, **+Y SolidWorks = avant** (x ROS)
 
 - Plan `Avant` : face avant des deux profilés avant (`profile_2020_330-6` et `-7`).
 - Système de coordonnées `base_footprint` (X ROS vers l'avant, Z vers le haut) :
-  au sol, sous le milieu de l'axe des roues, en (0,7 ; −9,1 ; −23,9) mm. Le sol est
-  pris au point bas de la roue Banebots ; un seul groupe moteur est inséré, le
+  au sol, sous le milieu de l'axe des roues, en (0,7 ; −9,1 ; −9,6) mm. Le sol est
+  pris au point bas de la roue (Ø 73 mm) ; un seul groupe moteur est inséré, le
   milieu de l'axe est supposé au milieu du châssis.
 
 L'ascenseur (`ascenseur/ascenseur_module_ventouse`) est contraint sur les faces
@@ -95,12 +95,44 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
   - *Documents référencés* : ajouter `<dépôt>\mechanical`.
   - *Modèles de document* : mettre `<dépôt>\mechanical\_templates` en premier.
 
+## Odométrie
+
+Deux modules `encodeurs/encodeur.SLDASM` identiques, sur l'axe des roues
+motrices (Y = −10,4 mm), roue vers l'extérieur : le droit (X > 0) a son rail à
+l'arrière, le gauche est le même module tourné de 180° (rail à l'avant). Rien
+ne dépasse de la plaque, le périmètre est inchangé.
+
+- Roue `roue_odometrie` Ø60 × 6 mm, moyeu Ø14 vers l'extérieur, vis
+  pointeau M3 ; axe Omron à 30 mm du sol. Bande de roulement : à prévoir
+  (TPU ou joint torique), le modèle est un disque plein Ø60.
+- Le support et l'Omron traversent la plaque : découpe `Passage encodeurs`
+  dans `chassis_base` (57 × 56 mm, fusionnée avec la fente motrice ; 8 mm de
+  plaque gardés au bord), plus 2 trous Ø4,5 par module pour les M4.
+- `support_rail_encodeur` (imprimé) : équerre posée sur la plaque, 2 × M4 +
+  écrous sous la plaque ; rail MGN12 de 80 mm fixé par 3 × M3 + écrous
+  (trous à 15, 40 et 65 mm du bas ; la config `80 mm` de `mgn12_rail`
+  n'en montre que 2).
+- `adaptateur_chariot_encodeur` (imprimé, 7 mm) : chariot MGN12C (20 × 15)
+  ↔ face latérale du support (22 × 25) ; vis lamées des deux côtés
+  (M3 × 6 vers le chariot, M3 × 12 vers le support).
+- Course : 30 mm vers le haut, 15 mm vers le bas (le chariot vient alors
+  en butée sur la plaque). Appui au sol par gravité seule (module ≈ 100 g) :
+  ajouter un ressort de rappel si la roue patine.
+- Composants du module et modules dans `ROBOT` placés puis **fixés**
+  (pas de contraintes) ; pour simuler la course, libérer le chariot.
+
 ## À faire
 
+- Rotation de la plaque ventouses (AX-12, axe au centre de la rangée du milieu) :
+  ventouses à ±100 mm de l'axe ; plaque, ventouses et pierre restent dans un
+  rayon de 169 mm (la pierre). Ne retourner qu'**une** pierre, tenue par la
+  rangée du milieu, avec l'axe entre 169 et 181 mm du sol (350 mm et sol).
+  À la position actuelle de l'ascenseur, l'axe est à 162 mm : monter de
+  7 à 18 mm avant de retourner (12 mm visés).
 - Squelette : le réaligner sur le repère de `ROBOT.SLDASM` (Z haut, avant +Y)
   et l'insérer, ou le retirer.
 - Ascenseur : hauteur des rails provisoire (bas des rails au bas des profilés,
-  ventouses de 47 à 313 mm au-dessus du sol) ; `moteur_poulie` et
+  ventouses de 33 à 299 mm au-dessus du sol) ; `moteur_poulie` et
   `accroche_courroie` pas encore insérés. Ouvert seul, `ascenseur_module_ventouse`
   reste incliné de 17° (rails fixes) ; il n'est vertical que dans `ROBOT.SLDASM`.
 - `actionneurs/pompe_12v` est une pièce symétrique figée : son parent,
@@ -114,11 +146,13 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
   et `actionneurs/piab_b35_*`. À modifier, repartir d'une pièce neuve.
 - `moteur/moteur_support` : remplacé dans `moteur.SLDASM` par
   `moteur_support_v2` et plus utilisé ; garder une seule version.
-- `ROBOT.SLDASM` n'atteint pas encore `actionneurs/`, `encodeurs/` ni
+- `ROBOT.SLDASM` n'atteint pas encore `actionneurs/` ni
   `capteurs/fin_de_course*` : les insérer.
+- `mgn12_rail` : la config `200 mm` de la table de famille donne en fait un
+  rail de 50 mm (les autres sont justes).
 - `ascenseur/ventouse_ascenseur` référence `TOF.SLDPRT` (dossier PAMI d'Ewen),
   absent du dépôt : le rapatrier ou retirer le composant.
 - Deux modules ventouses coexistent : `actionneurs/ventouse_module` (PIAB B35)
   et `ascenseur/ventouse_ascenseur` (ventouse verte, AX-12) : trancher.
-- `encodeurs/` : `encodeur_guidage` (MGN15, figé) et `mgn12_guidage` coexistent :
-  trancher.
+- `encodeurs/` : `encodeur_guidage` (MGN15, figé), `mgn12_guidage` et
+  `mgn12h_chariot` ne servent plus (le module utilise `mgn12c_chariot`) : supprimer.
