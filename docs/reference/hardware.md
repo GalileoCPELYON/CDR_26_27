@@ -18,7 +18,8 @@
 ## Base roulante
 
 - **Différentiel 2 roues**, **NEMA 17** pilotés par des **MKS SERVO42D** (boucle fermée intégrée) sur un **bus CAN privé** de la carte moteurs.
-- **Odométrie découplée** : **2 roues folles** (non motrices) portant les encodeurs → l'odométrie ne subit pas le glissement moteur.
+- **Odométrie découplée** : **2 roues folles** (non motrices) portant les encodeurs → l'odométrie ne subit pas le glissement moteur. Chacune coulisse sur un rail vertical à ressort, sur l'axe des roues motrices : la hauteur ne se lit pas sur l'encodeur. Détail et raisons : [`mechanical/README.md`](../../mechanical/README.md).
+- **Appuis** : 2 roues motrices toujours chargées et 4 patins d'angle réglables, à 0,5 mm du sol ; plaque à 2,5 mm de la table.
 
 ## Capteurs
 
