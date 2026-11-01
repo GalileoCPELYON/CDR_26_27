@@ -13,11 +13,16 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
 | `chassis/` | base roulante, profilés 20×20, patins à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, support |
-| `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (Omron, support, roue Ø60, chariot MGN12C sur rail 80 mm, adaptateur et équerre imprimés) |
+| `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (Omron, roue Ø80, support et cadre imprimés, rail MGN12 de 80 mm, ressort) |
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 |
 | `capteurs/` | capteur fin de course, microswitch |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : AX-12, pompes, ventouse verte), repris de l'ancien `CAO/` |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
+
+## Couleurs
+
+Pièces imprimées en blanc, au niveau de la pièce (pas de surcharge
+d'apparence dans les assemblages).
 
 ## Conventions
 
@@ -98,28 +103,46 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
 ## Odométrie
 
 Deux modules `encodeurs/encodeur.SLDASM` identiques, sur l'axe des roues
-motrices (Y = −10,4 mm), roue vers l'extérieur : le droit (X > 0) a son rail à
-l'arrière, le gauche est le même module tourné de 180° (rail à l'avant). Rien
-ne dépasse de la plaque, le périmètre est inchangé.
+motrices (Y = −10,4 mm), roue vers l'extérieur ; le gauche est le même module
+tourné de 180° (rail vers l'avant). Seule la roue traverse la plaque ; rien ne
+dépasse du périmètre.
 
-- Roue `roue_odometrie` Ø60 × 6 mm, moyeu Ø14 vers l'extérieur, vis
-  pointeau M3 ; axe Omron à 30 mm du sol. Bande de roulement : à prévoir
-  (TPU ou joint torique), le modèle est un disque plein Ø60.
-- Le support et l'Omron traversent la plaque : découpe `Passage encodeurs`
-  dans `chassis_base` (57 × 56 mm, fusionnée avec la fente motrice ; 8 mm de
-  plaque gardés au bord), plus 2 trous Ø4,5 par module pour les M4.
-- `support_rail_encodeur` (imprimé) : équerre posée sur la plaque, 2 × M4 +
-  écrous sous la plaque ; rail MGN12 de 80 mm fixé par 3 × M3 + écrous
-  (trous à 15, 40 et 65 mm du bas ; la config `80 mm` de `mgn12_rail`
-  n'en montre que 2).
-- `adaptateur_chariot_encodeur` (imprimé, 7 mm) : chariot MGN12C (20 × 15)
-  ↔ face latérale du support (22 × 25) ; vis lamées des deux côtés
-  (M3 × 6 vers le chariot, M3 × 12 vers le support).
-- Course : 30 mm vers le haut, 15 mm vers le bas (le chariot vient alors
-  en butée sur la plaque). Appui au sol par gravité seule (module ≈ 100 g) :
-  ajouter un ressort de rappel si la roue patine.
-- Composants du module et modules dans `ROBOT` placés puis **fixés**
-  (pas de contraintes) ; pour simuler la course, libérer le chariot.
+- `roue_odometrie` **Ø80** × 6 mm, moyeu Ø14 vers l'**intérieur**, vis pointeau
+  M3 ; face extérieure de la roue et bout d'arbre au ras du bord de la
+  plaque (0,5 mm en retrait) : voie des roues d'odométrie ≈ 325 mm. Le diamètre est imposé : l'Omron (Ø40) est coaxial à la roue, et pour
+  qu'il reste au-dessus de la plaque l'axe doit être à ~30 mm du dessous de
+  la plaque. Bande de roulement à prévoir (TPU ou joint torique).
+- `encodeur_support_mgn12` (imprimé) : palier qui reçoit l'Omron (alésage
+  Ø41, 3 × M3 par l'avant) et se visse **directement** sur un chariot
+  MGN12C (4 × M3 × 6 tête basse DIN 7984, mises par l'intérieur de
+  l'alésage, lamages Ø6). Les perçages existent des deux côtés : le chariot
+  peut se monter à gauche ou à droite. Téton 4 × 4 sur le dessus pour le
+  ressort.
+- `encodeur_cadre` (imprimé) : flanc portant un rail MGN12 de 80 mm
+  (3 inserts M3 à chaud Ø4, trous à 15, 40 et 65 mm du bas), bras supérieur
+  avec téton 4 × 4 pour le ressort, 2 × M4 + écrous dans la plaque.
+- Ressort de compression entre le support et le bras (`ressort_odometrie`
+  n'est qu'une représentation), à acheter : **fil 0,6 × Ø ext. 9 × 40 mm**
+  (à défaut Ø ext. 8), inox 304 ou acier 65Mn, lot de 10 sur AliExpress
+  (« compression spring 0.6 × 9 × 40 »). Monté à 28 mm : ≈ 0,15 N/mm,
+  ≈ 1,8 N de précharge plus le poids du module (≈ 1,7 N) ; longueur à
+  bloc ≈ 8,5 mm, jamais atteinte (butée des tétons à 11 mm).
+- `chassis_base`, découpe `Passage encodeurs` : une encoche 62 mm ouverte sur
+  le bord par roue (X ±157,5 → bord dans le repère de la pièce) + 2 trous Ø4,5.
+- Course : +17 mm (les tétons se touchent avant que le ressort soit à bloc),
+  −3,4 mm (le support se pose sur la plaque).
+
+Liste d'achat (ressort, rail, visserie) : [`achats.md`](achats.md).
+
+Montage, dans l'ordre :
+
+1. Inserts M3 dans le flanc du cadre ; rail vissé (M3 × 8), chariot dessus.
+2. Support vissé sur le chariot depuis l'alésage (clé coudée de 2,5).
+3. Omron dans l'alésage (3 × M3), puis la roue.
+4. Ressort entre les deux tétons, module posé sur la plaque, 2 × M4 + écrous.
+
+Composants du module et modules dans `ROBOT` placés puis **fixés** (pas de
+contraintes) ; pour simuler la course, libérer le chariot.
 
 ## À faire
 
@@ -155,4 +178,5 @@ ne dépasse de la plaque, le périmètre est inchangé.
 - Deux modules ventouses coexistent : `actionneurs/ventouse_module` (PIAB B35)
   et `ascenseur/ventouse_ascenseur` (ventouse verte, AX-12) : trancher.
 - `encodeurs/` : `encodeur_guidage` (MGN15, figé), `mgn12_guidage` et
-  `mgn12h_chariot` ne servent plus (le module utilise `mgn12c_chariot`) : supprimer.
+  `mgn12h_chariot` et `encodeur_support` (support de Maxime, remplacé par
+  `encodeur_support_mgn12`) ne servent plus : supprimer.
