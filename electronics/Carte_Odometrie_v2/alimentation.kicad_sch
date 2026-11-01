@@ -3031,6 +3031,324 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "JLC-MCP-Misc:LM66100DCKR"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "U"
+				(at 0 10.16 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "LM66100DCKR"
+				(at 0 7.62 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" "JLC-MCP:SC-70-6_L2.0-W1.3-P0.65-LS2.1-BL"
+				(at -1.778 0 90)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2205311630_Texas-Instruments-LM66100DCKR_C2869734.pdf"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" "1 1.5A 1.5V~5.5V 150nA 95mΩ Integrated FET Reverse current blocking、Reverse polarity protection、With enable SC-70-6 ORing Controllers ROHS"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "LCSC" "C2869734"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Manufacturer" "TI(德州仪器)"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "ki_keywords" "C2869734"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Process" "SMT"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Attrition Qty" "0"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Class" "Extended Part"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Part" "LM66100DCKR"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Operating Temperature" "-40℃~+125℃"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Number of Channels" "1"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "FET Type" "Integrated FET"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Quiescent Current" "150nA"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Input Voltage (Vin)" "1.5V~5.5V"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Features" "Reverse current blocking、Reverse polarity protection、With enable"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Continuous Current (Imax)" "1.5A"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "RDS(on)" "95mΩ"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "LM66100DCKR_0_1"
+				(rectangle
+					(start -7.62 5.08)
+					(end 7.62 -5.08)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center -6.35 3.81)
+					(radius 0.381)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+			)
+			(symbol "LM66100DCKR_1_1"
+				(pin passive line
+					(at -10.16 2.54 0)
+					(length 2.54)
+					(name "VIN"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at -10.16 0 0)
+					(length 2.54)
+					(name "GND"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -10.16 -2.54 0)
+					(length 2.54)
+					(name "CE#"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -2.54 180)
+					(length 2.54)
+					(name "NC"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 10.16 0 180)
+					(length 2.54)
+					(name "ST"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 10.16 2.54 180)
+					(length 2.54)
+					(name "VOUT"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(text "BUCK 5 V / 2 A"
 		(exclude_from_sim no)
@@ -3090,7 +3408,7 @@
 		)
 		(uuid "6094fa9f-df29-5280-a619-128a99f40843")
 	)
-	(text "USB seul : le 5 V tombe a ~4,6 V (encodeurs hors tolerance, suffisant pour flasher/deboguer)."
+	(text "USB seul : diode ideale U9 (LM66100, ~40 mV de chute) : 5 V a ~VBUS, codeurs + CAN + MCU alimentes ; aucun retour vers le PC (CE# = VOUT)."
 		(exclude_from_sim no)
 		(at 20 262 0)
 		(effects
@@ -3101,7 +3419,7 @@
 		)
 		(uuid "a59a0f8e-a155-5a89-9507-befa26daf5c7")
 	)
-	(text "5 V USB (banc, sans batterie)"
+	(text "5 V USB (banc, sans batterie, sans moteurs)"
 		(exclude_from_sim no)
 		(at 20 225 0)
 		(effects
@@ -3159,6 +3477,10 @@
 		)
 		(uuid "fd389b57-ac22-559f-bf15-6d3ef5aad633")
 	)
+	(no_connect
+		(at 110.49 251.46)
+		(uuid "19c495c4-4d98-498f-b948-60a8a0634db7")
+	)
 	(wire
 		(pts
 			(xy 205.74 59.69) (xy 205.74 62.23)
@@ -3211,16 +3533,6 @@
 	)
 	(wire
 		(pts
-			(xy 57.15 248.92) (xy 54.61 248.92)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "13d5f6b0-a48b-5484-aaeb-e3c03492f235")
-	)
-	(wire
-		(pts
 			(xy 111.76 74.93) (xy 111.76 77.47)
 		)
 		(stroke
@@ -3268,16 +3580,6 @@
 			(type default)
 		)
 		(uuid "2c997d0e-87fc-57c5-9a8e-cb6b61337acc")
-	)
-	(wire
-		(pts
-			(xy 64.77 248.92) (xy 67.31 248.92)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2d9e59d1-6430-5fb1-a814-da0fdd04243f")
 	)
 	(wire
 		(pts
@@ -4092,7 +4394,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2041457"
+		(property "LCSC" "C57254"
 			(at 124.46 175.26 0)
 			(hide yes)
 			(show_name no)
@@ -4359,7 +4661,7 @@
 				)
 			)
 		)
-		(property "Value" "22u 10V"
+		(property "Value" "22u 25V"
 			(at 168.61 173.99 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4692,7 +4994,7 @@
 				)
 			)
 		)
-		(property "Value" "22u 10V"
+		(property "Value" "22u 25V"
 			(at 155.91 173.99 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5801,83 +6103,6 @@
 			(project "Carte_Odometrie"
 				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
 					(reference "H2")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:VBUS")
-		(at 67.31 248.92 270)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "2bba2f59-14ab-57f6-a5e8-4a7867d29fad")
-		(property "Reference" "#PWR2031"
-			(at 67.31 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "VBUS"
-			(at 72.91 248.92 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 67.31 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 67.31 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 67.31 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "86e95593-7721-5e26-bd16-929c4a1e3287")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2031")
 					(unit 1)
 				)
 			)
@@ -9708,239 +9933,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:D_Schottky")
-		(at 60.96 248.92 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "7f381f8f-893f-52b4-b2fc-35b716f52549")
-		(property "Reference" "D3"
-			(at 60.96 245.62 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "B5819W"
-			(at 60.96 252.22 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "JLC-MCP:SOD-123_L2.7-W1.6-LS3.7-RD-1"
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC" "C8598"
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Availability" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Check_prices" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description_1" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MANUFACTURER" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MF" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "MP" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "PARTREV" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Package" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Price" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SNAPEDA_PN" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "STANDARD" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Sim.Pins" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "SnapEDA_Link" ""
-			(at 60.96 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "65199e71-0281-5f01-ac69-5e236dcf22f9")
-		)
-		(pin "2"
-			(uuid "803b4e00-7790-5274-aad8-02c5fb404fe2")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "D3")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "power:GND")
 		(at 190.5 62.23 0)
 		(unit 1)
@@ -13490,83 +13482,6 @@
 		)
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 54.61 248.92 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(in_pos_files no)
-		(dnp no)
-		(uuid "fd8c7810-a792-53e4-99dd-92cb37c98ec5")
-		(property "Reference" "#PWR2030"
-			(at 54.61 248.92 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "+5V"
-			(at 49.61 248.92 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 54.61 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 54.61 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 54.61 248.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "f57d5dd0-db42-5c2e-8f7f-9a68d1fc5431")
-		)
-		(instances
-			(project "Carte_Odometrie"
-				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2030")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:D_Schottky")
 		(at 55.88 147.32 0)
 		(unit 1)
@@ -13587,7 +13502,7 @@
 				)
 			)
 		)
-		(property "Value" "B5819WS"
+		(property "Value" "1N5819WS"
 			(at 55.88 150.62 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13630,7 +13545,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C305446"
+		(property "LCSC" "C191023"
 			(at 55.88 147.32 0)
 			(hide yes)
 			(show_name no)
@@ -13799,7 +13714,6 @@
 			)
 		)
 	)
-
 	(symbol
 		(lib_id "power:+BATT")
 		(at 59.69 147.32 0)
@@ -13877,7 +13791,6 @@
 			)
 		)
 	)
-
 	(label "BUCK_VIN"
 		(at 52.07 147.32 180)
 		(effects
@@ -13888,7 +13801,6 @@
 		)
 		(uuid "a054a3da-8249-4bde-aef0-bf78bce5b1f7")
 	)
-
 	(text "D6 (Schottky serie) : empeche +5V (USB seul) de remonter vers +BATT\npar la diode de corps du MOS haut d'U1 (cf. simulation/README.md)."
 		(exclude_from_sim no)
 		(at 30.48 139.7 0)
@@ -13900,7 +13812,6 @@
 		)
 		(uuid "abbe79cf-abb5-44f4-8b15-5e9445a7eed1")
 	)
-
 	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 52.07 147.32 0)
@@ -13978,7 +13889,6 @@
 			)
 		)
 	)
-
 	(symbol
 		(lib_id "Device:C")
 		(at 143.51 78.74 0)
@@ -14212,7 +14122,6 @@
 			)
 		)
 	)
-
 	(symbol
 		(lib_id "power:+BATT")
 		(at 143.51 74.93 0)
@@ -14290,7 +14199,6 @@
 			)
 		)
 	)
-
 	(label "Q1_G"
 		(at 143.51 82.55 270)
 		(effects
@@ -14301,5 +14209,476 @@
 		)
 		(uuid "a4de6312-08be-49e4-9ca1-8adce02f0a7b")
 	)
-
+	(symbol
+		(lib_id "JLC-MCP-Misc:LM66100DCKR")
+		(at 100.33 248.92 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e757c8d0-38d7-4fcd-b37d-f4226a7fe312")
+		(property "Reference" "U9"
+			(at 100.33 259.08 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "LM66100DCKR"
+			(at 100.33 256.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "JLC-MCP:SC-70-6_L2.0-W1.3-P0.65-LS2.1-BL"
+			(at 98.552 248.92 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2205311630_Texas-Instruments-LM66100DCKR_C2869734.pdf"
+			(at 100.33 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1 1.5A 1.5V~5.5V 150nA 95mΩ Integrated FET Reverse current blocking、Reverse polarity protection、With enable SC-70-6 ORing Controllers ROHS"
+			(at 100.33 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+    (property "LCSC" "C2869734" (at 100.33 248.92 0)
+      (effects (font (size 1.27 1.27)) (hide yes))
+    )
+		(pin "1"
+			(uuid "a51c8365-50b3-46fc-bb1c-ec12897be6bd")
+		)
+		(pin "2"
+			(uuid "456efbb9-137a-4f25-bee4-edd971929a40")
+		)
+		(pin "3"
+			(uuid "85b9e7b3-3743-49a2-9f8e-4d5c090fca29")
+		)
+		(pin "4"
+			(uuid "9c725ad9-d3de-45e5-ba8d-23829c74f8cf")
+		)
+		(pin "5"
+			(uuid "f0916c13-5334-4246-ba94-c7f19c4535de")
+		)
+		(pin "6"
+			(uuid "0c528f42-d2fc-4549-a9e4-b51d7f107b6f")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "U9")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:VBUS")
+		(at 82.55 246.38 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "659965ef-4439-4682-b613-3aaa5c8b3955")
+		(property "Reference" "#PWR2030"
+			(at 82.55 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "VBUS"
+			(at 82.55 249.936 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 82.55 246.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 82.55 246.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"VBUS\""
+			(at 82.55 246.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7164ee62-5a7f-4579-b2d0-8da1ded62fab")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#PWR2030")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 85.09 248.92 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "08afc3cd-1e84-4a2a-ab0b-e5e12f741416")
+		(property "Reference" "#PWR2031"
+			(at 85.09 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 85.09 245.11 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 85.09 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 85.09 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 85.09 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "48b9381d-643b-4620-b5b9-66ee53f49f51")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#PWR2031")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 115.57 248.92 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e3b77bf1-d7e0-47e6-8688-524d30cd830e")
+		(property "Reference" "#PWR2046"
+			(at 115.57 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 115.57 245.11 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 115.57 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 115.57 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 115.57 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "919cd9fd-9b1b-4fe6-8d7f-31f568f70f55")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#PWR2046")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 120.65 246.38 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "63221110-d1b5-4d44-9e3f-145787f1963c")
+		(property "Reference" "#PWR2047"
+			(at 120.65 242.57 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 120.65 249.936 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 120.65 246.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 120.65 246.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+5V\""
+			(at 120.65 246.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "748ab041-ccdd-495c-ad78-c2c651444ecb")
+		)
+		(instances
+			(project "Carte_Odometrie"
+				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
+					(reference "#PWR2047")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 90.17 246.38) (xy 82.55 246.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8493424e-1545-44e6-bd3f-c15f3e426df2")
+	)
+	(wire
+		(pts
+			(xy 90.17 248.92) (xy 85.09 248.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5a25486b-5b0e-4195-9aa4-899c8f9a64a0")
+	)
+	(wire
+		(pts
+			(xy 110.49 248.92) (xy 115.57 248.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b714da99-b860-4d61-abf3-69cb8c3afd43")
+	)
+	(wire
+		(pts
+			(xy 110.49 246.38) (xy 120.65 246.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7de02319-600d-405b-b251-54375ba63919")
+	)
+	(wire
+		(pts
+			(xy 90.17 251.46) (xy 90.17 256.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "17375f9c-78b4-4d78-b307-32d863aebb7f")
+	)
+	(wire
+		(pts
+			(xy 90.17 256.54) (xy 120.65 256.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c4ebc02d-1d2e-4f84-ad6f-289297958b38")
+	)
+	(wire
+		(pts
+			(xy 120.65 256.54) (xy 120.65 246.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a38015c9-57b2-46d6-ac39-d7de7089c91f")
+	)
 )

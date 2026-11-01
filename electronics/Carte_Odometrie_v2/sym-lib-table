@@ -12,4 +12,5 @@
   (lib (name "JLC-MCP-Power")(type "KiCad")(uri "${KIPRJMOD}/libraries/symbols/JLC-MCP-Power.kicad_sym")(options "")(descr "JLC-MCP Component Library (LCSC/EasyEDA)"))
   (lib (name "JLC-MCP-Interface")(type "KiCad")(uri "${KIPRJMOD}/libraries/symbols/JLC-MCP-Interface.kicad_sym")(options "")(descr "JLC-MCP Component Library (LCSC/EasyEDA)"))
   (lib (name "JLC-MCP-Crystals")(type "KiCad")(uri "${KIPRJMOD}/libraries/symbols/JLC-MCP-Crystals.kicad_sym")(options "")(descr "JLC-MCP Component Library (LCSC/EasyEDA)"))
+  (lib (name "JLC-MCP-Misc")(type "KiCad")(uri "${KIPRJMOD}\libraries\symbols\JLC-MCP-Misc.kicad_sym")(options "")(descr "JLC-MCP Component Library (LCSC/EasyEDA)"))
 )

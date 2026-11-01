@@ -16,7 +16,7 @@ Topologie simulée = schéma v2 **corrigé** (`entree.inc`) : D6 en série vers 
 
 | Défaut trouvé par la simulation | Correction | Résultat simulé |
 |---|---|---|
-| **USB seul : +BATT réalimenté** par la diode de corps du MOS haut d'U1 (3,8–4,2 V sur +BATT, sur les MKS et sur le bus 24 V du robot via Q1 ; 185–475 mA tirés sur l'USB) | **D6 B5819WS** (SOD-323, LCSC C3031484) en série entre +BATT et l'entrée du buck ; nouveau net BUCK_VIN = U1 IN/EN + C5 + C6 | +BATT ≈ 0 V, USB 85 mA (logique seule), quels que soient VBUS (4,75–5,25 V) et les charges |
+| **USB seul : +BATT réalimenté** par la diode de corps du MOS haut d'U1 (3,8–4,2 V sur +BATT, sur les MKS et sur le bus 24 V du robot via Q1 ; 185–475 mA tirés sur l'USB) | **D6 1N5819WS** (SOD-323, LCSC C191023, basic) en série entre +BATT et l'entrée du buck ; nouveau net BUCK_VIN = U1 IN/EN + C5 + C6 | +BATT ≈ 0 V, USB 85 mA (logique seule), quels que soient VBUS (4,75–5,25 V) et les charges |
 | **Batterie inversée : Q1 se rallume** par couplage Miller (dV/dt du branchement), +BATT tiré à −0,9 V (−24 V) et −3,3 V (−32 V), 3 à 12 A en inverse | **C44 10 nF 50 V** (0402, LCSC C15195) entre grille et source de Q1 | +BATT ≥ −0,02 V de −12 à −32 V ; délai de mise en conduction normal 0,14 → 0,54 ms à 24 V (sans conséquence, la diode de corps conduit pendant ce temps) |
 
 DRC (y compris contrôles d'habitude ignorés) : 0 erreur, 0 non connecté. ERC : 0. Schéma ↔ PCB : identiques.
@@ -50,7 +50,7 @@ est inconnu : à mesurer (sonde de courant sur J7/J8 pendant un freinage).
 
 ### D6 : dissipation (fig6)
 
-À 24 V : 25 mW (0,3 A sur +5V), 99 mW (1 A), **219 mW (2 A, proche des 250 mW du B5819WS)**.
+À 24 V : 25 mW (0,3 A sur +5V), 99 mW (1 A), **219 mW (2 A, proche des ~250 mW admissibles en SOD-323)**.
 Consommation réelle estimée de la carte ~0,6 A → 55 mW, OK. Si un jour le 5 V doit débiter > 1,5 A en continu,
 passer à une Schottky 2–3 A (SOD-123F ; il faudra libérer de la place).
 
