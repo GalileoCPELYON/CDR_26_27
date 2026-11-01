@@ -5,23 +5,26 @@ CAO du robot principal, au format **SolidWorks 2026** : un fichier enregistré e
 en **SolidWorks 2026** (décidé en équipe, octobre 2026) ; changer de version se
 décide en équipe et se fait d'un coup sur tout le dossier.
 
-`ROBOT.SLDASM` est la racine : tout fichier du dossier en est atteint.
+`ROBOT.SLDASM` est la racine : tout fichier du dossier doit en être atteint (voir « À faire »).
 
 | Chemin | Contenu |
 |---|---|
 | `ROBOT.SLDASM` | assemblage général : squelette fixe à l'origine, châssis, module ventouses |
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
-| `chassis/` | base roulante, profilés 20×20 |
+| `chassis/` | base roulante, profilés 20×20, patins à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, support |
 | `encodeurs/` | roues folles d'odométrie : encodeur Omron, support, guidage linéaire (rail, chariot) |
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 |
-| `capteurs/` | capteur fin de course |
+| `capteurs/` | capteur fin de course, microswitch |
+| `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : AX-12, pompes, ventouse verte), repris de l'ancien `CAO/` |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
 
 ## Conventions
 
-- **Noms** : minuscules, sans espace ni accent, `_` entre les mots ; préfixe
-  `achat_` pour une pièce du commerce (`achat_<fabricant>_<référence>`).
+- **Noms** : minuscules, sans espace ni accent, `_` entre les mots, sans
+  préfixe d'année ni de projet (`cdr2026_…`). Une pièce du commerce porte son
+  nom de base : `<fabricant>_<référence>` (`piab_b35`, `omron_e6b2_cwz1x`).
+  Seule exception : `ROBOT.SLDASM`, la racine.
 - **Renommer, déplacer** : jamais depuis l'explorateur. Les assemblages
   retrouvent leurs pièces par chemin relatif ; utiliser *Pack and Go* ou
   *Renommer* dans SolidWorks, qui mettent à jour les parents.
@@ -30,8 +33,11 @@ décide en équipe et se fait d'un coup sur tout le dossier.
   Interconnect, en pièces SolidWorks enregistrées ici.
 - **Nouveau fichier** : à partir des modèles de `_templates/` ; renseigner les
   propriétés Auteur, Matériau, Procédé, Référence fournisseur.
-- **Avant de pousser** : *Outils → Rechercher / Lister les références externes*
-  ne doit montrer que des chemins de `mechanical/`.
+- **Avant de pousser** : `python3 tools/solidworks/audit_references.py mechanical`
+  ne doit signaler aucun problème (références hors de `mechanical/`, fichiers
+  manquants, noms non conformes).
+- **Renommage en masse** : macro `tools/solidworks/renommer_references.bas`
+  pilotée par `tools/solidworks/renommage_mechanical.tsv`.
 
 ## Git
 
@@ -72,14 +78,22 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
 
 - Contraindre le châssis et le module ventouses sur le squelette dans
   `ROBOT.SLDASM` (insérés flottants).
-- `actionneurs/achat_pompe_12v` est une pièce symétrique figée : son parent,
+- `actionneurs/pompe_12v` est une pièce symétrique figée : son parent,
   une pompe générique 2026, a disparu ; lien cassé. `robot.yaml` prévoit des
   pompes 5 V du kit robot-maker 605 : remplacer par le modèle réel.
-- Ventouses : `achat_piab_b35` (Ø 35 mm) alors que `robot.yaml` prévoit des
+- Ventouses : `piab_b35` (Ø 35 mm) alors que `robot.yaml` prévoit des
   ventouses de 20 mm (`robot.gripper.cup_diameter`) : trancher.
 - Pièces figées sans historique, liens cassés : `encodeurs/encodeur_rail` et
   `encodeur_chariot` (découpés dans `encodeur_guidage_source`, un guidage de
-  type MGN15), les imports `moteur/achat_*` et les pièces `achat_fin_de_course_*`
-  et `achat_piab_b35_*`. À modifier, repartir d'une pièce neuve.
-- `moteur/moteur_support` : aucune référence externe, l'ancien contexte
-  `Motopropulseur.SLDASM` n'existe plus ; vérifier qu'il colle encore au moteur.
+  type MGN15), les imports `moteur/banebots_*` et les pièces `capteurs/fin_de_course_*`
+  et `actionneurs/piab_b35_*`. À modifier, repartir d'une pièce neuve.
+- `moteur/moteur_support` : remplacé dans `moteur.SLDASM` par
+  `moteur_support_v2` et plus utilisé ; garder une seule version.
+- `ROBOT.SLDASM` n'atteint pas encore `actionneurs/`, `ascenseur/`, `encodeurs/` ni
+  `capteurs/fin_de_course*` : les insérer.
+- `ascenseur/ventouse_ascenseur` référence `TOF.SLDPRT` (dossier PAMI d'Ewen),
+  absent du dépôt : le rapatrier ou retirer le composant.
+- Deux modules ventouses coexistent : `actionneurs/ventouse_module` (PIAB B35)
+  et `ascenseur/ventouse_ascenseur` (ventouse verte, AX-12) : trancher.
+- `encodeurs/` : `encodeur_guidage` (MGN15, figé) et `mgn12_guidage` coexistent :
+  trancher.
