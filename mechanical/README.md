@@ -12,7 +12,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `ROBOT.SLDASM` | assemblage général : châssis, 2 groupes moteur, ascenseur, 2 modules d'odométrie ; plan `Avant` et repère `base_footprint` |
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
 | `chassis/` | base roulante, profilés 20×20, patins d'appui réglables à microswitch (`patins/`) |
-| `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, équerre |
+| `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, berceau imprimé |
 | `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (cadre imprimé, rail MGN12 de 80 mm, ressort, et `encodeur_mobile` : support, chariot, Omron, roue Ø80 à joint torique) |
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 |
 | `capteurs/` | capteur fin de course, microswitch |
@@ -125,32 +125,72 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
   - *Documents référencés* : ajouter `<dépôt>\mechanical`.
   - *Modèles de document* : mettre `<dépôt>\mechanical\_templates` en premier.
 
+## Fabrication
+
+Le robot sort de l'imprimante 3D, sauf les pièces du commerce et la plaque. Pièces
+imprimées en PETG, blanc, 100 % de remplissage ou 6 périmètres pour celles qui portent.
+
+| Pièce | Qté | Procédé | Note |
+|---|---|---|---|
+| `moteur/moteur_berceau` | 2 | PETG | **posé sur un flanc** : les couches suivent les efforts |
+| `encodeurs/encodeur_cadre`, `encodeur_support_mgn12` | 2 + 2 | PETG | |
+| `encodeurs/roue_odometrie` | 2 | PETG | + joint torique |
+| `chassis/patins/support_patin_reglable` | 4 | PETG | |
+| `chassis/patins/patins` | 4 | POM ou PETG + ruban PTFE | la seule pièce qui frotte |
+| `ascenseur/ventouse_ascenseur_structure` | 1 | PETG | 250 × 240 mm : il faut un plateau de 250 mm |
+| `ascenseur/support_dynamixel`, `soutien_profile_horizontal` | 1 + 2 | PETG | |
+| `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable |
+
+La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
+raideur (5 mm × ∛33), et le robot est à 2,5 mm du sol. Elle se fait découper
+(laser ou jet d'eau), puis les M5 se taraudent à la main.
+
+Calculs SolidWorks Simulation sur la pièce seule, réactions contrôlées à chaque fois.
+Matière supposée pleine : ne pas descendre sous le remplissage indiqué. Repères pour le
+PETG (limite ≈ 50 MPa, moins entre les couches) : viser moins de 15 MPa en choc et
+moins de 5 MPa sous charge permanente, à cause du fluage.
+
+| Pièce | Cas | Contrainte max | Flèche max |
+|---|---|---|---|
+| `moteur_berceau` | 90 N sur la roue (choc) | 3 à 12 MPa | 0,05 à 0,23 mm |
+| `moteur_berceau` | 30 N (usage normal) | 1 à 4 MPa | 0,02 à 0,08 mm |
+| `support_patin_reglable` | 60 N sur le patin (choc) | 3,2 MPa | 0,03 mm |
+| `encodeur_support_mgn12` | 30 N sur l'Omron (choc) | 5,3 MPa | 0,08 mm |
+| `encodeur_cadre` | 30 N sur le bras (tétons en butée) | 14 MPa | 3,9 mm |
+| `encodeur_cadre` | 2,9 N (ressort, permanent) | 1,4 MPa | 0,4 mm |
+
+Fourchette du berceau : pied tenu par ses seules vis, ou pied entièrement encastré. La
+réalité est entre les deux. L'ascenseur n'est pas calculé : il n'est pas figé.
+
 ## Groupe moteur
 
-`moteur/moteur_equerre` : équerre en aluminium de 3 mm, découpée laser et pliée,
-ou sciée dans une cornière 60 × 60 × 3. Une par moteur, identique à gauche et à
-droite.
+`moteur/moteur_berceau` : berceau en PETG imprimé, 97 g, un par moteur, identique à
+gauche et à droite. Le moteur est logé dans un U (flasque, deux flancs de 7 mm, fond)
+qui travaille en caisson, parce qu'une équerre mince ne convient pas à un plastique :
+la même pièce en 3 mm de PETG aurait fléchi de 1,5 à 3 mm sous le poids du robot, et
+monté à 54 MPa en choc.
 
-- Le moteur est tenu par sa **face avant** (4 × M3 fraisées, carré de 31 mm,
-  centrage Ø22,5) et l'équerre sur la plaque par **2 M5** dans les taraudages
-  déjà faits (X ±69,8, Z ±47). La plaque ne change pas pour ça.
+- Le moteur est tenu par sa **face avant** (4 × M3 fraisées, carré de 31 mm, centrage
+  Ø22,5) et le berceau sur la plaque par **4 M5** dans les taraudages déjà faits
+  (X ±69,8 et ±25,8, Z ±47). La plaque ne change pas pour ça.
 - La charge de la roue suit un trajet droit : sol, roue, arbre, face du moteur,
-  flasque, plaque. Le flasque travaille dans son plan.
-- L'axe du moteur est à 29 mm au-dessus de la plaque. Le pied passe d'un seul tenant
-  sous le moteur, 5 mm plus bas que lui.
-- Le pli s'arrête à 40 mm de l'axe : la tête de M5, plus loin, ne touche pas le
-  flasque, à 5,2 mm seulement du trou en X.
-- La face du moteur est à X = ±75, le flasque va jusqu'à X = ±78, le bord de la
-  fente. Les 3 mm logent le centrage de 2 mm du moteur, têtes de vis affleurantes :
-  la roue, centrée dans sa fente, passe à 1,3 mm. Elle est tenue par sa position
-  dans `moteur.SLDASM`, sans contrainte sur la face du moteur.
+  flasque, flancs, pied, plaque.
+- Le flasque fait 5 mm, pour laisser de la matière sous les têtes fraisées : la face du
+  moteur est à X = ±73, la face roue du flasque à X = ±78, le bord de la fente. La roue,
+  centrée dans sa fente, passe à 1,3 mm.
+- L'axe du moteur est à 29 mm au-dessus de la plaque. Le fond passe sous le moteur à
+  0,5 mm : seul le flasque le tient. Rien ne touche le MKS, qui dépasse à l'arrière, et
+  le pied est ouvert dessous pour ses fils.
 - Arbre, moteur, MKS et roue sont coaxiaux, sur la ligne d'axe.
-- Roue en prise directe : effort radial nominal ≈ 20 N à 15 mm de la face, sous
-  les 28 N à 20 mm annoncés par les vendeurs de NEMA 17 de 40 mm (fiche du moteur
-  retenu à vérifier).
+- Roue en prise directe, à 17 mm de la face. Le point faible n'est pas le berceau mais
+  l'arbre et le roulement du moteur : effort nominal 15 à 25 N, contre 28 N à 20 mm
+  annoncés par les vendeurs de NEMA 17 de 40 mm ; à 90 N, environ 160 à 205 MPa dans
+  l'arbre Ø5 (calcul à la main), acceptable en choc seulement. Fiche du moteur à vérifier.
+- Après quelques heures, resserrer les M3 et les M5 : le PETG se tasse un peu sous les
+  têtes.
 
-Pour démonter : les 2 M5 par le dessus, et le groupe (moteur, MKS, équerre,
-roue) sort d'un bloc par le haut, la roue passant dans sa fente.
+Pour démonter : les 4 M5 par le dessus, et le groupe (moteur, MKS, berceau, roue) sort
+d'un bloc par le haut, la roue passant dans sa fente.
 
 ## Contact au sol
 
@@ -271,7 +311,7 @@ avant d'enregistrer : `ROBOT` garde la position enregistrée.
   `encodeur_chariot` (découpés dans `encodeur_guidage_source`, un guidage de
   type MGN15), les imports `moteur/banebots_*` et les pièces `capteurs/fin_de_course_*`
   et `actionneurs/piab_b35_*`. À modifier, repartir d'une pièce neuve.
-- `moteur/moteur_support` et `moteur_support_v2` : remplacés par `moteur_equerre`,
+- `moteur/moteur_support` et `moteur_support_v2` : remplacés par `moteur_berceau`,
   plus utilisés ; à supprimer.
 - `chassis_base` : matériau déclaré 1060, un aluminium pur très mou, mal adapté
   aux taraudages et aux chocs. Commander en 5754 ou 6082 ; ce choix ne change
@@ -280,8 +320,6 @@ avant d'enregistrer : `ROBOT` garde la position enregistrée.
   35 mm (36,5), odométrie Ø60 et voie 200 mm (Ø80 et 323), garde au sol 35 mm
   (2,5), empreinte 250 × 300 mm (220 × 330), bille à 55 mm (4 patins aux coins).
   Ces valeurs entrent dans le firmware (`robot_params.h`) et la simulation.
-- Taraudages M5 à X ±25,8 de la plaque : libres, et ceux à X ±69,8 portent
-  maintenant les équerres.
 - `ROBOT.SLDASM` n'atteint pas encore `actionneurs/` ni
   `capteurs/fin_de_course*` : les insérer.
 - `ascenseur/ventouse_ascenseur` référence `TOF.SLDPRT` (dossier PAMI d'Ewen),
@@ -293,5 +331,5 @@ avant d'enregistrer : `ROBOT` garde la position enregistrée.
 - `encodeurs/` : `encodeur_guidage` (MGN15, figé), `mgn12_guidage` et
   `mgn12h_chariot` et `encodeur_support` (support de Maxime, remplacé par
   `encodeur_support_mgn12`) ne servent plus : supprimer.
-- Les esquisses de `moteur_equerre` sont placées, pas cotées : les coter avant de
-  les faire évoluer.
+- Les esquisses de `moteur_berceau` sont placées, pas entièrement cotées : les coter
+  avant de les faire évoluer.

@@ -27,12 +27,20 @@ indiqué par les vendeurs) : si la roue patine, prendre du fil 0,7 mm
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
-| Équerre `moteur/moteur_equerre` | aluminium 5754 de 3 mm, découpe laser et pliage (rayon intérieur 1,5) ; ou cornière 60 × 60 × 3 | 2 | sous-traitant de tôlerie, ou fait main |
-| Vis M3 × 6 tête fraisée | moteur → équerre, DIN 7991 ; pas plus long : taraudages du moteur ≈ 4,5 mm | 8 | — |
-| Vis M5 × 10 + rondelle | équerre → plaque, taraudages existants | 4 | — |
+| Vis M3 × 8 tête fraisée | moteur → berceau, DIN 7991 ; pas plus long : taraudages du moteur ≈ 4,5 mm | 8 | — |
+| Vis M5 × 12 + rondelle | berceau → plaque, taraudages existants | 8 | — |
+
+Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
 ## Patins (4, `chassis/patins`)
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
 | Patin | 19 × 19 × 3 mm, matériau glissant : POM, ou ruban PTFE sur le patin | 4 (+ rechange) | à faire ou à découper |
+
+## Plaque
+
+| Pièce | Spécification | Qté | Où chercher |
+|---|---|---|---|
+| Plaque `chassis/chassis_base` | aluminium 5754 ou 6082 de 5 mm, découpe laser ou jet d'eau, 330 × 220 mm | 1 | sous-traitant de découpe |
+| Taraud M5 | pour les 8 trous de la plaque | 1 | — |
