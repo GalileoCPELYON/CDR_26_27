@@ -9,7 +9,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 
 | Chemin | Contenu |
 |---|---|
-| `ROBOT.SLDASM` | assemblage général : squelette fixe à l'origine, châssis, module ventouses |
+| `ROBOT.SLDASM` | assemblage général : châssis (fixe), groupe moteur, ascenseur ; plan `Avant` et repère `base_footprint` |
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
 | `chassis/` | base roulante, profilés 20×20, patins à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, support |
@@ -47,7 +47,28 @@ Les fichiers SolidWorks sont binaires : git ne les fusionne jamais
 En cas de conflit, garder une des deux versions (`git checkout --ours` ou
 `--theirs`) et refaire l'autre modification à la main.
 
+## Repère du robot
+
+Dans `ROBOT.SLDASM` : **Z SolidWorks = haut**, **+Y SolidWorks = avant** (x ROS),
+**−X SolidWorks = gauche** (y ROS).
+
+- Plan `Avant` : face avant des deux profilés avant (`profile_2020_330-6` et `-7`).
+- Système de coordonnées `base_footprint` (X ROS vers l'avant, Z vers le haut) :
+  au sol, sous le milieu de l'axe des roues, en (0,7 ; −9,1 ; −23,9) mm. Le sol est
+  pris au point bas de la roue Banebots ; un seul groupe moteur est inséré, le
+  milieu de l'axe est supposé au milieu du châssis.
+
+L'ascenseur (`ascenseur/ascenseur_module_ventouse`) est contraint sur les faces
+intérieures des profilés avant : rail MGN9 en appui sur la face intérieure de
+`profile_2020_330-7`, bas du rail au bas du profilé, rail centré sur le profilé.
+Les faces d'appui des deux rails sont à 220 mm, l'écart entre les faces
+intérieures des profilés.
+
 ## Squelette
+
+*Non inséré dans `ROBOT.SLDASM`, et ses axes (Y haut) ne correspondent pas au
+repère du robot ci-dessus : à réaligner ou à retirer.*
+
 
 Origine = `base_footprint` : au sol, à l'aplomb du milieu de l'axe des roues.
 Axes : X SolidWorks = x ROS (avant), Y SolidWorks = z ROS (haut),
@@ -76,8 +97,12 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
 
 ## À faire
 
-- Contraindre le châssis et le module ventouses sur le squelette dans
-  `ROBOT.SLDASM` (insérés flottants).
+- Squelette : le réaligner sur le repère de `ROBOT.SLDASM` (Z haut, avant +Y)
+  et l'insérer, ou le retirer.
+- Ascenseur : hauteur des rails provisoire (bas des rails au bas des profilés,
+  ventouses de 47 à 313 mm au-dessus du sol) ; `moteur_poulie` et
+  `accroche_courroie` pas encore insérés. Ouvert seul, `ascenseur_module_ventouse`
+  reste incliné de 17° (rails fixes) ; il n'est vertical que dans `ROBOT.SLDASM`.
 - `actionneurs/pompe_12v` est une pièce symétrique figée : son parent,
   une pompe générique 2026, a disparu ; lien cassé. `robot.yaml` prévoit des
   pompes 5 V du kit robot-maker 605 : remplacer par le modèle réel.
@@ -89,7 +114,7 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
   et `actionneurs/piab_b35_*`. À modifier, repartir d'une pièce neuve.
 - `moteur/moteur_support` : remplacé dans `moteur.SLDASM` par
   `moteur_support_v2` et plus utilisé ; garder une seule version.
-- `ROBOT.SLDASM` n'atteint pas encore `actionneurs/`, `ascenseur/`, `encodeurs/` ni
+- `ROBOT.SLDASM` n'atteint pas encore `actionneurs/`, `encodeurs/` ni
   `capteurs/fin_de_course*` : les insérer.
 - `ascenseur/ventouse_ascenseur` référence `TOF.SLDPRT` (dossier PAMI d'Ewen),
   absent du dépôt : le rapatrier ou retirer le composant.
