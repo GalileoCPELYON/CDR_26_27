@@ -12,11 +12,11 @@ Quantités pour le robot complet. Les prix ne sont pas notés : ils changent tro
 | Encodeur Omron E6B2-CWZ1X | arbre Ø6 | 2 | — |
 | Joint torique | NBR 70, **72 × 3 mm** | 2 (+ 2 de rechange) | lot ou assortiment |
 | Insert M3 à chaud | Ø ext. 4, longueur ≤ 5,7 | 6 | lot d'inserts M3 |
-| Vis M3 × 8 | fixation des rails dans le cadre | 6 | — |
-| Vis M3 × 6 tête basse | DIN 7984, support → chariot | 8 | — |
-| Vis M3 × 6 | Omron → support | 6 | — |
+| Vis M3 × 8 | fixation des rails dans le portique | 6 | — |
+| Vis M3 × 8 tête basse | DIN 7984, support → chariot | 8 | — |
+| Vis M3 × 8 | Omron → support | 6 | — |
 | Vis sans tête M3 × 4 | pointeau de la roue | 2 | — |
-| Vis M4 × 16 + écrou M4 | cadre → plaque | 4 + 4 | — |
+| Vis M4 × 10 | portique → plaque, taraudée, **sans écrou** (2,5 mm sous la plaque) | 8 | — |
 
 Ressort : ≈ 0,15 N/mm, monté à 21 mm (≈ 2,9 N de précharge + poids de la partie
 mobile ≈ 2,1 N). Estimation (raideur réelle selon le nombre de spires, rarement
@@ -43,4 +43,4 @@ Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
 | Plaque `chassis/chassis_base` | aluminium 5754 ou 6082 de 5 mm, découpe laser ou jet d'eau, 330 × 220 mm | 1 | sous-traitant de découpe |
-| Taraud M5 | pour les 8 trous de la plaque | 1 | — |
+| Tarauds M4 et M5 | 8 trous M4 (percés Ø3,3) et 8 trous M5 dans la plaque | 1 + 1 | — |
