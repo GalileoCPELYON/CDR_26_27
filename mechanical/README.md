@@ -295,7 +295,36 @@ n'est qu'un cylindre fixé au portique : il rentre dans le support quand la roue
 sans se comprimer. Remettre la roue au repos (annuler, ou Y = 40 mm dans `ROBOT`)
 avant d'enregistrer : `ROBOT` garde la position enregistrée.
 
+## Support de l'AX-12 (pince ventouses)
+
+`ascenseur/support_dynamixel` : équerre imprimée posée **sur le dessus** du profilé
+horizontal de l'ascenseur, et non plus vissée devant lui. La plaque ventouses
+recule de **25 mm** (face des ventouses à Z = 146,4 dans `ROBOT`, contre 171,4) ;
+le périmètre au départ passe d'environ 1169 à 1135 mm (≤ 1200).
+
+- Semelle 80 × 25 × 5 mm, avant affleurant la face avant du profilé, 2 × M5 dans la
+  rainure du dessus (X ±30) ; tenon de 5,8 × 1,5 mm dans la rainure pour l'alignement.
+- Dos de 5 mm derrière l'AX-12, affleurant la face arrière du profilé + 5 mm ; 10 trous
+  Ø2,4 au motif du dos de l'AX-12 (vis M2). Deux joues de 4,5 mm de part et d'autre.
+- AX-12 **palonnier en bas** : son axe est à 16,84 mm au-dessus du profilé. Le chariot
+  de l'ascenseur a été descendu d'autant (`DistanceLimite1` : 154,27 mm, limites 0 et
+  210 inchangées) pour que plaque et ventouses gardent leur hauteur dans `ROBOT`.
+- Reculer davantage ne sert à rien : le dos de la plaque est à 15 mm de la face avant
+  du profilé, ses tétons arrière à 6 mm, et les raccords des ventouses passent là.
+- L'AX-12 étant retourné, la plaque l'est aussi dans la CAO (pompes 9 et 10 en bas,
+  8 en haut) : c'est un décalage du zéro du servo, pas un changement de pièce.
+- 32 g de PETG ; imprimé posé sur le dos, sans support.
+
 ## À faire
+
+- **Pompes sur la plaque ventouses** : à 18 mm derrière la plaque, elles touchent
+  maintenant le profilé de l'ascenseur (pompes 9 et 10) et, en rotation, balaient
+  l'AX-12, son support et le profilé. Il en va de même des tétons arrière de la plaque
+  près de l'axe (rayons 22 et 60 mm). C'était déjà vrai avec l'ancien support (pompes
+  contre l'AX-12). À déplacer hors de la plaque, par exemple sur le dessus du profilé,
+  de part et d'autre du support (X ±25 à ±70), tuyaux souples jusqu'aux ventouses.
+- Hauteur : chariot en haut de course, la plaque monte à 389 mm (372 avant), au-delà
+  des 350 mm du règlement. Butée logicielle ou mécanique à prévoir.
 
 - Rotation de la plaque ventouses (AX-12, axe au centre de la rangée du milieu) :
   ventouses à ±100 mm de l'axe ; plaque, ventouses et pierre restent dans un
@@ -323,10 +352,9 @@ avant d'enregistrer : `ROBOT` garde la position enregistrée.
 - `chassis_base` : matériau déclaré 1060, un aluminium pur très mou, mal adapté
   aux taraudages et aux chocs. Commander en 5754 ou 6082 ; ce choix ne change
   ni la raideur ni la masse.
-- `robot.yaml` ne suit plus la CAO : voie motrice 220 mm (CAO 180), rayon de roue
-  35 mm (36,5), odométrie Ø60 et voie 200 mm (Ø80 et 323), garde au sol 35 mm
-  (2,5), empreinte 250 × 300 mm (220 × 330), bille à 55 mm (4 patins aux coins).
-  Ces valeurs entrent dans le firmware (`robot_params.h`) et la simulation.
+- `robot.yaml` suit la CAO depuis ADR-059 : une cote qui change ici (roues, roues
+  folles, patins, empreinte, plaque à ventouses) s'y reporte, puis on régénère les
+  meshes de l'URDF (`software/tools/cad_meshes`).
 - `ROBOT.SLDASM` n'atteint pas encore `actionneurs/` ni
   `capteurs/fin_de_course*` : les insérer.
 - `ascenseur/ventouse_ascenseur` référence `TOF.SLDPRT` (dossier PAMI d'Ewen),
