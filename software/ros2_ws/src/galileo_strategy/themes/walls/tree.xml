@@ -77,11 +77,6 @@
         <MoveActuator actuator="lift" position="carry"/>
       </ForceSuccess>
       <Fallback name="home">
-        <Sequence>
-          <TimeRemainingAbove seconds="19"/>
-          <FlagIs flag="stack_held" value="false"/>
-          <SubTree ID="GrailToRoof"/>
-        </Sequence>
         <RetryUntilSuccessful num_attempts="3">
           <NavigateTo target="start"/>
         </RetryUntilSuccessful>

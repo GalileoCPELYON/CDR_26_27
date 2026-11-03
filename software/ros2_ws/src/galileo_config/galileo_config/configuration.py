@@ -206,10 +206,12 @@ class GripperConfig:
     The front plate on its lift, with rows of suction cups (theme E.1).
 
     The plate is the front slab of the footprint: its face is the contact
-    face, with the cup lips flush on it. Its width is the footprint's.
+    face, with the cup lips flush on it.
     """
 
     depth_x: float
+    # Plate width across the robot, centred.
+    width_y: float
     # Plate bottom above the table with the lift down, and plate height.
     bottom_z: float
     height_z: float
@@ -287,7 +289,8 @@ class RobotConfig:
     drive: Mapping[str, float]
     odometry: Mapping[str, float]
     mass: Mapping[str, float]
-    caster: Mapping[str, float]
+    # Corner skids, just above the table: the robot tips onto them.
+    skids: Mapping[str, float]
     lidar: Mapping[str, float]
     # The motor board's motion and docking profiles, compiled into its
     # firmware (ADR-057).
@@ -836,11 +839,15 @@ class ProjectConfig:
             'wheel_width': robot.drive['wheel_width'],
             'wheel_separation': robot.drive['wheel_separation'],
             'wheel_mass': robot.mass['drive_wheel'],
-            'caster_radius': robot.caster['radius'],
-            'caster_front_x': robot.caster['front_x'],
-            'caster_rear_x': robot.caster['rear_x'],
-            'caster_rear_y': robot.caster['rear_y'],
-            'caster_mass': robot.mass['caster'],
+            'odometry_wheel_separation': robot.odometry['wheel_separation'],
+            'odometry_wheel_diameter': robot.odometry['wheel_diameter'],
+            'skid_front_x': robot.skids['front_x'],
+            'skid_rear_x': robot.skids['rear_x'],
+            'skid_y': robot.skids['y'],
+            'skid_length_x': robot.skids['length_x'],
+            'skid_width_y': robot.skids['width_y'],
+            'skid_height_z': robot.skids['height_z'],
+            'skid_clearance': robot.skids['clearance'],
             'lidar_mass': robot.mass['lidar'],
             'lidar_x': robot.lidar['x'],
             'lidar_y': robot.lidar['y'],
@@ -873,6 +880,7 @@ class ProjectConfig:
             values.update({
                 'gripper_mass': robot.mass['gripper'],
                 'gripper_depth_x': gripper.depth_x,
+                'gripper_width_y': gripper.width_y,
                 'gripper_bottom_z': gripper.bottom_z,
                 'gripper_floor_clearance': gripper.floor_clearance,
                 'gripper_height_z': gripper.height_z,
@@ -1026,7 +1034,7 @@ def load_project_config(field_path: str, robot_path: str) -> ProjectConfig:
         drive=_immutable_float_mapping(robot_values['drive']),
         odometry=_immutable_float_mapping(robot_values['odometry']),
         mass=_immutable_float_mapping(robot_values['mass']),
-        caster=_immutable_float_mapping(robot_values['caster']),
+        skids=_immutable_float_mapping(robot_values['skids']),
         lidar=_immutable_float_mapping(robot_values['sensors']['lidar']),
         motion=_immutable_float_mapping(robot_values['motion']),
         docking=_immutable_float_mapping(robot_values['docking']),
@@ -1116,7 +1124,7 @@ def _validate_paces(robot: RobotConfig) -> None:
 def _gripper(values: Mapping[str, Any]) -> GripperConfig:
     return GripperConfig(
         **{key: _finite_float(values[key], f'gripper.{key}') for key in (
-            'depth_x', 'bottom_z', 'height_z', 'floor_clearance', 'cup_spacing',
+            'depth_x', 'width_y', 'bottom_z', 'height_z', 'floor_clearance', 'cup_spacing',
             'cup_diameter', 'cup_reach')},
         lift=str(values['lift']),
         carrying=MotionLimits(*(
@@ -1146,9 +1154,12 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
         return
     radius = gripper.cup_diameter / 2.0
     width = robot.footprint['width_y']
-    if gripper.depth_x >= robot.bumper_offset - robot.caster['front_x'] - robot.caster['radius']:
-        raise ValueError('gripper: the plate slab reaches into the front caster')
-    if gripper.cup_spacing / 2.0 + radius > width / 2.0:
+    skids = robot.skids
+    if gripper.depth_x >= robot.bumper_offset - skids['front_x'] - skids['length_x'] / 2.0:
+        raise ValueError('gripper: the plate slab reaches into the front skids')
+    if gripper.width_y > width:
+        raise ValueError('gripper: the plate is wider than the footprint')
+    if gripper.cup_spacing / 2.0 + radius > gripper.width_y / 2.0:
         raise ValueError('gripper: the cups of a row must fit across the plate')
     if not 0.0 < gripper.floor_clearance <= gripper.bottom_z:
         raise ValueError('gripper: the lift stop must hold the plate off the table, '
@@ -1188,8 +1199,10 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
         where = f'gripper.rows[{level}]'
         if not level * height + radius <= row.z <= (level + 1) * height - radius:
             raise ValueError(f'{where}: its cups must face stone {level + 1} of a stack')
-        if not gripper.bottom_z + radius <= row.z <= gripper.bottom_z + gripper.height_z - radius:
-            raise ValueError(f'{where}: its cups must lie on the plate')
+        # The cups' fittings go through the plate; their lips may overhang
+        # its edge, as the bottom and top rows of the CAD do by 2.5 mm.
+        if not gripper.bottom_z < row.z < gripper.bottom_z + gripper.height_z:
+            raise ValueError(f'{where}: its cups must stand on the plate')
         vacuum = robot.actuators.get(row.vacuum)
         if vacuum is None:
             raise ValueError(f'{where}: vacuum {row.vacuum!r} is not an actuator')
@@ -1260,11 +1273,10 @@ Extent = Tuple[float, float]
 
 def _plan_parts(robot: RobotConfig) -> Iterator[Tuple[str, Extent, Extent]]:
     """Yield each modelled part standing in the footprint, as its x and y extents."""
-    caster, radius = robot.caster, robot.caster['radius']
-    yield 'the front caster', (caster['front_x'] - radius, caster['front_x'] + radius), (
-        -radius, radius)
-    yield 'a rear caster', (caster['rear_x'] - radius, caster['rear_x'] + radius), (
-        caster['rear_y'] - radius, caster['rear_y'] + radius)
+    skids = robot.skids
+    for name, x in (('a front skid', skids['front_x']), ('a rear skid', -skids['rear_x'])):
+        yield name, (x - skids['length_x'] / 2.0, x + skids['length_x'] / 2.0), (
+            skids['y'] - skids['width_y'] / 2.0, skids['y'] + skids['width_y'] / 2.0)
     wheel, half = robot.drive['wheel_radius'], robot.drive['wheel_separation'] / 2.0
     yield 'a drive wheel', (-wheel, wheel), (
         half - robot.drive['wheel_width'] / 2.0, half + robot.drive['wheel_width'] / 2.0)
@@ -1357,19 +1369,20 @@ def _validate_grail(robot: RobotConfig, grail: GrailConfig) -> None:
         raise ValueError('grail: its pallet leaves no channel or no Graal')
 
 
-def _validate_casters(robot: RobotConfig) -> None:
-    """Refuse a caster outside the footprint or on a drive wheel."""
-    caster, radius = robot.caster, robot.caster['radius']
-    if caster['front_x'] + radius > robot.bumper_offset:
-        raise ValueError('the front caster extends beyond the front face')
-    if radius - caster['rear_x'] > robot.rear_reach:
-        raise ValueError('a rear caster extends beyond the rear face')
-    if caster['rear_y'] + radius > robot.footprint['width_y'] / 2.0:
-        raise ValueError('a rear caster extends beyond the side face')
+def _validate_skids(robot: RobotConfig) -> None:
+    """Refuse a skid outside the footprint or on a drive wheel."""
+    skids = robot.skids
+    if skids['front_x'] + skids['length_x'] / 2.0 > robot.bumper_offset:
+        raise ValueError('the front skids extend beyond the front face')
+    if skids['rear_x'] + skids['length_x'] / 2.0 > robot.rear_reach:
+        raise ValueError('the rear skids extend beyond the rear face')
+    if skids['y'] + skids['width_y'] / 2.0 > robot.footprint['width_y'] / 2.0:
+        raise ValueError('the skids extend beyond the side faces')
     wheel, half = robot.drive['wheel_radius'], robot.drive['wheel_separation'] / 2.0
-    beside = abs(caster['rear_y'] - half) >= radius + robot.drive['wheel_width'] / 2.0
-    if not beside and abs(caster['rear_x']) < radius + wheel:
-        raise ValueError('a rear caster lies on a drive wheel')
+    beside = abs(skids['y'] - half) >= (skids['width_y'] + robot.drive['wheel_width']) / 2.0
+    ahead = min(skids['front_x'], skids['rear_x']) >= skids['length_x'] / 2.0 + wheel
+    if not (beside or ahead):
+        raise ValueError('a skid lies on a drive wheel')
 
 
 def _validate_dock_switches(field: FieldConfig, robot: RobotConfig) -> None:
@@ -1403,7 +1416,7 @@ def _validate_cross_constraints(field: FieldConfig, robot: RobotConfig) -> None:
     rear_reach = robot.footprint['length_x'] - robot.bumper_offset
     if rear_reach <= 0.0:
         raise ValueError('front contact face must lie within the robot footprint')
-    _validate_casters(robot)
+    _validate_skids(robot)
     # The footprint is the chassis box: whatever turns with it must lie inside.
     wheels = Footprint(rectangle(
         robot.drive['wheel_radius'], robot.drive['wheel_radius'],

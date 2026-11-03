@@ -293,15 +293,19 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     if stones_value not in ('true', 'false'):
         raise RuntimeError("stones must be exactly 'true' or 'false'")
     grail_value = LaunchConfiguration('grail').perform(context).lower()
-    # With the screen, the Graal stands on the table from the start: the
-    # start sequence runs from the north corner and never crosses it.
-    if grail_value == 'auto':
-        grail_value = 'true' if hmi_value == 'true' else 'false'
-    if grail_value not in ('true', 'false', 'match'):
+    if grail_value not in ('auto', 'true', 'false', 'match'):
         raise RuntimeError("grail must be exactly 'auto', 'true', 'false' or 'match'")
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
+    # With the screen, the Graal stands on the table from the start: the
+    # start sequence runs from the north corner and never crosses it. A
+    # robot without a Graal lift has no Graal on the table (ADR-067).
+    if grail_value == 'auto':
+        grail_value = ('true' if hmi_value == 'true' and config.robot.grail is not None
+                       else 'false')
+    if grail_value != 'false' and config.robot.grail is None:
+        raise RuntimeError(f'grail:={grail_value} needs a robot.yaml with a Graal lift (ADR-067)')
     start = config.field.start_pose(start_side)
     # The HAL always boots believing the configured start pose. A robot spawned
     # near the corner is only known there once the start sequence declares it,
@@ -355,6 +359,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings={
             **config.robot_xacro_mappings(),
+            # Gazebo resolves no package:// URI: the meshes by their path.
+            'mesh_root': 'file://' + os.path.join(description_share, 'meshes'),
             'sim_topic_prefix': topic_prefix,
             'frame_prefix': frame_prefix,
             'lidar_sensor': str(lidar).lower(),
@@ -933,7 +939,8 @@ def generate_launch_description() -> LaunchDescription:
                 default_value='auto',
                 description="stand the team's Graal on its pallet in the throne room, "
                 'where field.yaml puts it (ADR-060): true from the start, match once '
-                'the match is armed, auto: true with the operator screen, false otherwise',
+                'the match is armed, auto: true with the operator screen and a robot '
+                'that carries a Graal lift, false otherwise (ADR-067)',
             ),
             DeclareLaunchArgument(
                 'stones',

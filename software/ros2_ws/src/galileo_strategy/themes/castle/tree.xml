@@ -17,7 +17,6 @@
             <ForceSuccess><SubTree ID="BuildWall" place="wall_north_diagonal"/></ForceSuccess>
             <ForceSuccess><SubTree ID="TakeStack" place="quarry_south_outer"/></ForceSuccess>
             <ForceSuccess><SubTree ID="BuildWall" place="wall_south_diagonal"/></ForceSuccess>
-            <ForceSuccess><SubTree ID="GrailToRoof"/></ForceSuccess>
           </Sequence>
         </ReactiveSequence>
         <AlwaysSuccess name="give_up_the_tour"/>

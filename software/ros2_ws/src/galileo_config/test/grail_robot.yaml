@@ -1,0 +1,44 @@
+# The Graal lift of ADR-060, which the robot of the CAD does not carry
+# (ADR-067). Its validations stay in galileo_config: the tests add these
+# sections to robot.yaml to keep them covered, on the 250 x 300 mm robot of
+# ADR-060 it was drawn for. The 330 mm robot of the CAD turns too wide at its
+# start to leave the Graal a place in the throne room.
+footprint:
+  length_x: 0.25
+  width_y: 0.30
+  front_contact_offset: 0.125
+skids:
+  front_x: 0.08
+  y: 0.125
+docking:
+  switch_y: 0.13
+grail_lift:
+  actuator: grail_lift
+  bay_depth: 0.11
+  bay_half_width: 0.052
+  pawl_z: 0.305
+  pawl_thickness: 0.003
+  pawl_reach: 0.01
+  tine_y: 0.015
+  tine_width: 0.012
+  tine_thickness: 0.006
+  pawl_clearance: 0.012
+  carriage_height: 0.0225
+grail:
+  side: 0.1
+  feet: 0.012
+  foot_width: 0.015
+  deck: 0.006
+  height: 0.12
+  mass: 0.2
+actuators:
+  grail_lift:
+    feedback: true
+    min: 0.009
+    max: 0.329
+    speed: 0.15
+    tolerance: 0.002
+    initial: down
+    positions:
+      down: 0.009
+      up: 0.329

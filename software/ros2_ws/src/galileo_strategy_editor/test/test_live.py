@@ -49,8 +49,8 @@ def test_the_engine_plays_the_saved_source_themes(tmp_path: Path) -> None:
     # Gazebo leaves the engine to the editor.
     assert 'strategy:=false' in gazebo_command('beta')
     assert 'strategy_theme:=beta' in gazebo_command('beta')
-    # A theme may set the Graal on the roof: it stands on the table.
-    assert 'grail:=true' in gazebo_command('beta')
+    # The robot of the CAD carries no Graal (ADR-067): none on the table.
+    assert not any(argument.startswith('grail:=') for argument in gazebo_command('beta'))
 
 
 def test_a_child_deaf_to_ctrl_c_is_stopped_anyway() -> None:

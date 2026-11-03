@@ -1,12 +1,19 @@
 <?xml version="1.0"?>
 <!--
-  Modèle URDF minimal du robot Galileo (Phase 1, sim-first).
-  Volontairement grossier : châssis haut + 2 roues motrices + 2 roulettes
-  + LiDAR simulé + préhenseur avant (plaque à ventouses sur ascenseur).
-  À raffiner quand la mécanique sera figée.
-  Les dimensions géométriques sont injectées depuis robot.yaml par le launch.
-  Repères : base_footprint (sol), base_link (axe des roues), laser (LiDAR
-  haut), lift (plaque du préhenseur, mobile en z).
+  Modèle URDF du robot Galileo (ADR-067).
+  Repères, articulations et collisions viennent de robot.yaml, injecté par le
+  launch, lui-même aligné sur la CAO (mechanical/ROBOT.SLDASM). Les visuels
+  sont les pièces de la CAO, un STL par lien et par matière, exprimés dans le
+  repère de leur lien par software/tools/cad_meshes : ils suivent leur lien.
+  Les collisions restent des primitives, le contrat de la simulation : bloc
+  du châssis, roues, patins, leviers de recalage, plaque du préhenseur dont
+  la face est la face de contact.
+  Repères : base_footprint (sol), base_link (axe des roues), roues motrices
+  et roues folles d'odométrie, patins, leviers arrière, laser (LiDAR haut),
+  lift (chariot de l'ascenseur, mobile en z, origine au centre de la
+  plaque), gripper_plate (plaque à ventouses, sur l'axe de l'AX-12, fixe).
+  Le mât de balise, le LiDAR, l'arrêt d'urgence et les ToF ne sont pas encore
+  dans la CAO : ce sont des primitives de robot.yaml.
 -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="galileo">
 
@@ -33,11 +40,15 @@
   <xacro:arg name="wheel_width" default="0.0"/>
   <xacro:arg name="wheel_separation" default="0.0"/>
   <xacro:arg name="wheel_mass" default="0.0"/>
-  <xacro:arg name="caster_radius" default="0.0"/>
-  <xacro:arg name="caster_front_x" default="0.0"/>
-  <xacro:arg name="caster_rear_x" default="0.0"/>
-  <xacro:arg name="caster_rear_y" default="0.0"/>
-  <xacro:arg name="caster_mass" default="0.0"/>
+  <xacro:arg name="odometry_wheel_separation" default="0.0"/>
+  <xacro:arg name="odometry_wheel_diameter" default="0.0"/>
+  <xacro:arg name="skid_front_x" default="0.0"/>
+  <xacro:arg name="skid_rear_x" default="0.0"/>
+  <xacro:arg name="skid_y" default="0.0"/>
+  <xacro:arg name="skid_length_x" default="0.0"/>
+  <xacro:arg name="skid_width_y" default="0.0"/>
+  <xacro:arg name="skid_height_z" default="0.0"/>
+  <xacro:arg name="skid_clearance" default="0.0"/>
   <xacro:arg name="lidar_mass" default="0.0"/>
   <xacro:arg name="lidar_x" default="0.0"/>
   <xacro:arg name="lidar_y" default="0.0"/>
@@ -62,6 +73,7 @@
   <xacro:arg name="estop_height" default="0.0"/>
   <xacro:arg name="gripper_mass" default="0.0"/>
   <xacro:arg name="gripper_depth_x" default="0.0"/>
+  <xacro:arg name="gripper_width_y" default="0.0"/>
   <xacro:arg name="gripper_bottom_z" default="0.0"/>
   <xacro:arg name="gripper_floor_clearance" default="0.0"/>
   <xacro:arg name="gripper_height_z" default="0.0"/>
@@ -77,22 +89,12 @@
   <xacro:arg name="gripper_tof_recess" default="0.0"/>
   <xacro:arg name="tof_stone_size" default="0 0 0"/>
   <xacro:arg name="tof_table" default="0 0 0"/>
-  <xacro:arg name="grail_lift" default=""/>
-  <xacro:arg name="grail_lift_min" default="0.0"/>
-  <xacro:arg name="grail_lift_max" default="0.0"/>
-  <xacro:arg name="grail_lift_speed" default="0.0"/>
-  <xacro:arg name="grail_bay_depth" default="0.0"/>
-  <xacro:arg name="grail_bay_half_width" default="0.0"/>
-  <xacro:arg name="grail_pawl_z" default="0.0"/>
-  <xacro:arg name="grail_pawl_reach" default="0.0"/>
-  <xacro:arg name="grail_pawl_thickness" default="0.0"/>
-  <xacro:arg name="grail_tine_y" default="0.0"/>
-  <xacro:arg name="grail_tine_width" default="0.0"/>
-  <xacro:arg name="grail_tine_thickness" default="0.0"/>
-  <xacro:arg name="grail_carriage_height" default="0.0"/>
   <xacro:arg name="dock_switch_y" default="0.0"/>
   <xacro:arg name="dock_switch_z" default="0.0"/>
   <xacro:arg name="dock_trigger_reach" default="0.0"/>
+  <!-- Où trouver les STL : package:// pour RViz, file:// pour Gazebo, que le
+       launch de la simulation lui donne. -->
+  <xacro:arg name="mesh_root" default="package://galileo_description/meshes"/>
 
   <xacro:property name="base_x" value="$(arg base_x)"/>
   <xacro:property name="base_y" value="$(arg base_y)"/>
@@ -110,8 +112,10 @@
   <xacro:property name="wheel_mass" value="$(arg wheel_mass)"/>
   <xacro:property name="wheel_separation" value="$(arg wheel_separation)"/>
 
-  <xacro:property name="caster_radius" value="$(arg caster_radius)"/>
-  <xacro:property name="caster_mass" value="$(arg caster_mass)"/>
+  <xacro:property name="mesh_root" value="$(arg mesh_root)"/>
+  <!-- Masse des liens qui ne portent que des visuels ou des collisions : elle
+       est comptée dans base_mass, seuls les liens fixes en ont besoin. -->
+  <xacro:property name="frame_mass" value="0.001"/>
 
   <xacro:property name="lidar_mass" value="$(arg lidar_mass)"/>
   <xacro:property name="lidar_visual_radius" value="$(arg lidar_visual_radius)"/>
@@ -130,13 +134,32 @@
     </inertial>
   </xacro:macro>
 
+  <!-- Visuel CAO : <lien>_<matière>.stl, déjà dans le repère du lien. -->
+  <xacro:macro name="cad" params="link material">
+    <visual>
+      <geometry><mesh filename="${mesh_root}/${link}_${material}.stl"/></geometry>
+      <material name="${material}"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="frame_inertia">
+    <inertial>
+      <mass value="${frame_mass}"/>
+      <inertia ixx="1e-7" ixy="0" ixz="0" iyy="1e-7" iyz="0" izz="1e-7"/>
+    </inertial>
+  </xacro:macro>
+
+  <material name="aluminium"><color rgba="0.78 0.79 0.8 1"/></material>
+  <material name="printed"><color rgba="0.95 0.95 0.93 1"/></material>
+  <material name="metal"><color rgba="0.55 0.56 0.58 1"/></material>
+  <material name="dark"><color rgba="0.12 0.12 0.13 1"/></material>
+  <material name="tyre"><color rgba="0.1 0.35 0.15 1"/></material>
+  <material name="cup"><color rgba="0.25 0.75 0.25 1"/></material>
+
   <xacro:macro name="wheel" params="prefix reflect">
     <link name="${prefix}_wheel">
-      <visual>
-        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
-        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
-        <material name="wheel_mat"><color rgba="0.1 0.1 0.1 1"/></material>
-      </visual>
+      <xacro:cad link="${prefix}_wheel" material="tyre"/>
+      <xacro:cad link="${prefix}_wheel" material="metal"/>
       <collision>
         <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
         <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
@@ -157,26 +180,38 @@
     </joint>
   </xacro:macro>
 
-  <xacro:macro name="caster" params="prefix x y">
-    <link name="${prefix}_caster">
-      <visual>
-        <geometry><sphere radius="${caster_radius}"/></geometry>
-        <material name="caster_mat"><color rgba="0.3 0.3 0.3 1"/></material>
-      </visual>
+  <!-- Patin d'angle : la collision seule, le visuel est dans le châssis. Sans
+       frottement : il ne touche la table que quand le robot bascule dessus. -->
+  <xacro:macro name="skid" params="prefix x y">
+    <link name="${prefix}_skid">
       <collision>
-        <geometry><sphere radius="${caster_radius}"/></geometry>
+        <geometry>
+          <box size="$(arg skid_length_x) $(arg skid_width_y) $(arg skid_height_z)"/>
+        </geometry>
       </collision>
-      <inertial>
-        <mass value="${caster_mass}"/>
-        <inertia ixx="${2*caster_mass*caster_radius*caster_radius/5.0}" ixy="0" ixz="0"
-                 iyy="${2*caster_mass*caster_radius*caster_radius/5.0}" iyz="0"
-                 izz="${2*caster_mass*caster_radius*caster_radius/5.0}"/>
-      </inertial>
+      <xacro:frame_inertia/>
     </link>
-    <joint name="${prefix}_caster_joint" type="fixed">
+    <joint name="${prefix}_skid_joint" type="fixed">
       <parent link="base_link"/>
-      <child link="${prefix}_caster"/>
-      <origin xyz="${x} ${y} ${caster_radius-wheel_radius}" rpy="0 0 0"/>
+      <child link="${prefix}_skid"/>
+      <origin xyz="${x} ${y} ${$(arg skid_clearance)+$(arg skid_height_z)/2.0-wheel_radius}" rpy="0 0 0"/>
+    </joint>
+    <gazebo reference="${prefix}_skid"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
+  </xacro:macro>
+
+  <!-- Roue folle d'odométrie, sur son axe : repère des encodeurs et visuel. Le
+       firmware lit son déplacement sur le châssis (ADR-054) : pas de collision. -->
+  <xacro:macro name="odometry_wheel" params="prefix reflect">
+    <link name="${prefix}_odometry_wheel">
+      <xacro:cad link="${prefix}_odometry_wheel" material="printed"/>
+      <xacro:cad link="${prefix}_odometry_wheel" material="dark"/>
+      <xacro:cad link="${prefix}_odometry_wheel" material="metal"/>
+      <xacro:frame_inertia/>
+    </link>
+    <joint name="${prefix}_odometry_wheel_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${prefix}_odometry_wheel"/>
+      <origin xyz="0 ${reflect*$(arg odometry_wheel_separation)/2.0} ${$(arg odometry_wheel_diameter)/2.0-wheel_radius}" rpy="0 0 0"/>
     </joint>
   </xacro:macro>
 
@@ -236,42 +271,8 @@
   <!-- Root sans inertie pour KDL ; origine au sol sous l'axe des roues. -->
   <link name="base_footprint"/>
 
-  <!-- Le châssis est creusé à l'arrière d'une baie ouverte, sur toute sa
-       hauteur, où entre la palette du Graal (ADR-060) : trois blocs, l'avant
-       sur toute la largeur et un de chaque côté de la baie. -->
   <xacro:property name="rear_x" value="${front_contact_offset-base_x}"/>
-  <xacro:property name="bay_depth" value="$(arg grail_bay_depth)"/>
-  <xacro:property name="bay_half" value="$(arg grail_bay_half_width)"/>
   <xacro:property name="chassis_z" value="${body_z-wheel_radius+base_z/2.0}"/>
-  <xacro:macro name="chassis_block" params="x0 x1 y0 y1">
-    <visual>
-      <origin xyz="${(x0+x1)/2.0} ${(y0+y1)/2.0} ${chassis_z}" rpy="0 0 0"/>
-      <geometry><box size="${x1-x0} ${y1-y0} ${base_z}"/></geometry>
-      <material name="base_mat"><color rgba="0.2 0.4 0.8 1"/></material>
-    </visual>
-    <collision>
-      <origin xyz="${(x0+x1)/2.0} ${(y0+y1)/2.0} ${chassis_z}" rpy="0 0 0"/>
-      <geometry><box size="${x1-x0} ${y1-y0} ${base_z}"/></geometry>
-    </collision>
-  </xacro:macro>
-
-  <!-- Les cliquets : un volet de chaque côté de la baie, articulé dans une
-       poche de la paroi (son épaisseur au-delà de la face), que la palette
-       relève en montant et qui retombe à plat sous elle pour la porter. Ici,
-       seulement leur image, à plat, le dessus à pawl_z : au pas de 20 ms, le
-       contact d'un volet de 10 g avec la palette tombait différemment à chaque
-       essai. Le système galileo_simulation::Pawls en garde l'issue (voir plus
-       bas). -->
-  <xacro:property name="pawl_reach" value="$(arg grail_pawl_reach)"/>
-  <xacro:property name="pawl_thickness" value="$(arg grail_pawl_thickness)"/>
-  <xacro:macro name="pawl" params="side">
-    <visual>
-      <origin rpy="0 0 0"
-              xyz="${rear_x+bay_depth/2.0} ${side*(bay_half+pawl_thickness-pawl_reach/2.0)} ${$(arg grail_pawl_z)-wheel_radius-pawl_thickness/2.0}"/>
-      <geometry><box size="${bay_depth-0.01} ${pawl_reach} ${pawl_thickness}"/></geometry>
-      <material name="pawl_mat"><color rgba="0.6 0.6 0.6 1"/></material>
-    </visual>
-  </xacro:macro>
 
   <!-- Fins de course arrière (ADR-065) : le levier de chaque côté, à
        ±dock_switch_y, dépasse la face arrière de dock_trigger_reach, là où il
@@ -301,14 +302,14 @@
 
   <!-- base_link : origine à la hauteur de l'axe des roues. -->
   <link name="base_link">
-    <xacro:chassis_block x0="${rear_x+bay_depth}" x1="${rear_x+chassis_x}"
-                         y0="${-base_y/2.0}" y1="${base_y/2.0}"/>
-    <xacro:chassis_block x0="${rear_x}" x1="${rear_x+bay_depth}"
-                         y0="${bay_half}" y1="${base_y/2.0}"/>
-    <xacro:chassis_block x0="${rear_x}" x1="${rear_x+bay_depth}"
-                         y0="${-base_y/2.0}" y1="${-bay_half}"/>
-    <xacro:pawl side="1"/>
-    <xacro:pawl side="-1"/>
+    <xacro:cad link="base_link" material="aluminium"/>
+    <xacro:cad link="base_link" material="printed"/>
+    <xacro:cad link="base_link" material="metal"/>
+    <xacro:cad link="base_link" material="dark"/>
+    <collision>
+      <origin xyz="${body_x} 0 ${chassis_z}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_x} ${base_y} ${base_z}"/></geometry>
+    </collision>
     <xacro:box_inertia m="${base_mass}" x="${chassis_x}" y="${base_y}" z="${base_z}"/>
     <xacro:arrow/>
     <xacro:beacon_mast/>
@@ -324,60 +325,59 @@
   <xacro:wheel prefix="right" reflect="-1"/>
   <xacro:dock_switch side="left" reflect="1"/>
   <xacro:dock_switch side="right" reflect="-1"/>
-  <!-- One caster in front on the axis, a pair behind off it: the Graal arm
-       sweeps the middle of the rear (ADR-060). -->
-  <xacro:caster prefix="front" x="$(arg caster_front_x)" y="0"/>
-  <xacro:caster prefix="rear_left" x="$(arg caster_rear_x)" y="$(arg caster_rear_y)"/>
-  <xacro:caster prefix="rear_right" x="$(arg caster_rear_x)" y="${-$(arg caster_rear_y)}"/>
+  <xacro:skid prefix="front_left" x="$(arg skid_front_x)" y="$(arg skid_y)"/>
+  <xacro:skid prefix="front_right" x="$(arg skid_front_x)" y="${-$(arg skid_y)}"/>
+  <xacro:skid prefix="rear_left" x="${-$(arg skid_rear_x)}" y="$(arg skid_y)"/>
+  <xacro:skid prefix="rear_right" x="${-$(arg skid_rear_x)}" y="${-$(arg skid_y)}"/>
+  <xacro:odometry_wheel prefix="left" reflect="1"/>
+  <xacro:odometry_wheel prefix="right" reflect="-1"/>
 
   <!-- ============ Préhenseur : plaque à ventouses sur ascenseur ============ -->
-  <!-- Plaque avant, face de contact de l'empreinte (front_contact_offset) :
-       sa collision affleure ce plan, si bien que l'accostage d'un mur ou
-       d'une pile de carrière touche là où la configuration l'attend. Le
-       visuel montre la plaque en retrait et les six ventouses dont les
-       lèvres affleurent la face. Trois rangées de deux, une par pierre d'une
-       pile ; lift_joint la monte de 0 à la course de l'actionneur lift. -->
+  <!-- lift : le chariot de l'ascenseur, origine au centre de la plaque ;
+       lift_joint le monte de 0 à la course de l'actionneur lift. Il porte le
+       profilé, les chariots MGN9, le support et le corps de l'AX-12. Sa
+       collision est la plaque : face avant sur front_contact_offset, si bien
+       que l'accostage d'un mur ou d'une pile touche là où la configuration
+       l'attend (ADR-044). -->
   <xacro:property name="plate_z" value="$(arg gripper_height_z)"/>
+  <xacro:property name="plate_y" value="$(arg gripper_width_y)"/>
   <xacro:property name="plate_centre_z" value="${$(arg gripper_bottom_z)+plate_z/2.0}"/>
   <xacro:property name="cup_radius" value="${$(arg gripper_cup_diameter)/2.0}"/>
-  <xacro:property name="cup_length" value="0.01"/>
   <xacro:property name="cup_offset_y" value="${$(arg gripper_cup_spacing)/2.0}"/>
   <xacro:property name="gripper_mass" value="$(arg gripper_mass)"/>
 
-  <xacro:macro name="cup" params="y z">
-    <visual>
-      <origin xyz="${gripper_depth/2.0-cup_length/2.0} ${y} ${z-plate_centre_z}" rpy="0 ${pi/2} 0"/>
-      <geometry><cylinder radius="${cup_radius}" length="${cup_length}"/></geometry>
-      <material name="cup_mat"><color rgba="0.95 0.95 0.9 1"/></material>
-    </visual>
-  </xacro:macro>
-  <xacro:macro name="cup_rows" params="rows">
-    <xacro:if value="${len(rows) > 0}">
-      <xacro:cup y="${cup_offset_y}" z="${rows[0]}"/>
-      <xacro:cup y="${-cup_offset_y}" z="${rows[0]}"/>
-      <xacro:cup_rows rows="${rows[1:]}"/>
-    </xacro:if>
-  </xacro:macro>
-
   <xacro:property name="lift_stop_margin" value="0.01"/>
   <link name="lift">
-    <visual>
-      <origin xyz="${-cup_length/2.0} 0 0" rpy="0 0 0"/>
-      <geometry><box size="${gripper_depth-cup_length} ${base_y} ${plate_z}"/></geometry>
-      <material name="plate_mat"><color rgba="0.25 0.25 0.28 1"/></material>
-    </visual>
-    <xacro:cup_rows rows="${$(arg gripper_rows_z)}"/>
+    <xacro:cad link="lift" material="printed"/>
+    <xacro:cad link="lift" material="metal"/>
+    <xacro:cad link="lift" material="dark"/>
     <collision>
-      <geometry><box size="${gripper_depth} ${base_y} ${plate_z}"/></geometry>
+      <geometry><box size="${gripper_depth} ${plate_y} ${plate_z}"/></geometry>
     </collision>
     <inertial>
       <mass value="${gripper_mass}"/>
       <inertia
-        ixx="${gripper_mass*(base_y*base_y+plate_z*plate_z)/12.0}" ixy="0.0" ixz="0.0"
+        ixx="${gripper_mass*(plate_y*plate_y+plate_z*plate_z)/12.0}" ixy="0.0" ixz="0.0"
         iyy="${gripper_mass*(gripper_depth*gripper_depth+plate_z*plate_z)/12.0}" iyz="0.0"
-        izz="${gripper_mass*(gripper_depth*gripper_depth+base_y*base_y)/12.0}"/>
+        izz="${gripper_mass*(gripper_depth*gripper_depth+plate_y*plate_y)/12.0}"/>
     </inertial>
   </link>
+
+  <!-- La plaque, ses ventouses, ses pompes et le palonnier de l'AX-12, sur
+       l'axe du servo et sa face arrière. Fixe tant que robot.yaml et le HAL
+       n'ont pas l'actionneur de rotation (ADR-033) ; l'axe sera x. -->
+  <link name="gripper_plate">
+    <xacro:cad link="gripper_plate" material="printed"/>
+    <xacro:cad link="gripper_plate" material="cup"/>
+    <xacro:cad link="gripper_plate" material="metal"/>
+    <xacro:cad link="gripper_plate" material="dark"/>
+    <xacro:frame_inertia/>
+  </link>
+  <joint name="gripper_plate_joint" type="fixed">
+    <parent link="lift"/>
+    <child link="gripper_plate"/>
+    <origin xyz="${-gripper_depth/2.0} 0 0" rpy="0 0 0"/>
+  </joint>
   <!-- Les butées de Gazebo sont posées hors de la course commandable
        (min..max de robot.yaml). DART ignore la consigne de vitesse d'une
        liaison posée sur sa butée : avec la butée basse en down, la plaque y
@@ -399,58 +399,6 @@
          tombe pas sur sa butée avant la première consigne (ADR-063). -->
     <dynamics friction="10.0"/>
   </joint>
-
-  <!-- ============ Ascenseur du Graal (ADR-060) ============ -->
-  <!-- Deux dents sous la palette, au fond de la baie : la valeur de
-       grail_lift_joint est la hauteur du dessus des dents au-dessus de la
-       table, comme l'actionneur grail_lift. Le chariot les porte au-dessus,
-       contre la face avant de la baie. -->
-  <xacro:property name="tine_thickness" value="$(arg grail_tine_thickness)"/>
-  <xacro:property name="tine_length" value="${bay_depth-0.01}"/>
-  <xacro:property name="carriage_height" value="$(arg grail_carriage_height)"/>
-  <xacro:macro name="tine" params="y">
-    <visual>
-      <origin xyz="${-tine_length/2.0} ${y} ${-tine_thickness/2.0}" rpy="0 0 0"/>
-      <geometry><box size="${tine_length} $(arg grail_tine_width) ${tine_thickness}"/></geometry>
-      <material name="tine_mat"><color rgba="0.85 0.45 0.1 1"/></material>
-    </visual>
-    <collision>
-      <origin xyz="${-tine_length/2.0} ${y} ${-tine_thickness/2.0}" rpy="0 0 0"/>
-      <geometry><box size="${tine_length} $(arg grail_tine_width) ${tine_thickness}"/></geometry>
-    </collision>
-  </xacro:macro>
-  <link name="grail_tines">
-    <xacro:tine y="$(arg grail_tine_y)"/>
-    <xacro:tine y="${-$(arg grail_tine_y)}"/>
-    <visual>
-      <origin xyz="0.005 0 ${carriage_height/2.0-tine_thickness}" rpy="0 0 0"/>
-      <geometry><box size="0.01 ${2.0*bay_half-0.01} ${carriage_height}"/></geometry>
-      <material name="tine_mat"><color rgba="0.85 0.45 0.1 1"/></material>
-    </visual>
-    <!-- Le chariot est la butée du fond de la baie : la base s'arrête à
-         15 mm près, plus que les 10 mm de jeu de la palette dans la baie ;
-         sans lui, une palette poussée trop loin passait sous le châssis. -->
-    <collision>
-      <origin xyz="0.005 0 ${carriage_height/2.0-tine_thickness}" rpy="0 0 0"/>
-      <geometry><box size="0.01 ${2.0*bay_half-0.01} ${carriage_height}"/></geometry>
-    </collision>
-    <!-- HYPOTHÈSE de masse : chariot MGN7C et dents, sans autre source. -->
-    <inertial>
-      <origin xyz="${-tine_length/2.0} 0 ${-tine_thickness/2.0}" rpy="0 0 0"/>
-      <mass value="0.05"/>
-      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
-    </inertial>
-  </link>
-  <joint name="grail_lift_joint" type="prismatic">
-    <parent link="base_link"/>
-    <child link="grail_tines"/>
-    <origin xyz="${rear_x+bay_depth} 0 ${-wheel_radius}" rpy="0 0 0"/>
-    <axis xyz="0 0 1"/>
-    <limit lower="${$(arg grail_lift_min)-lift_stop_margin}"
-           upper="${$(arg grail_lift_max)+lift_stop_margin}"
-           effort="50.0" velocity="$(arg grail_lift_speed)"/>
-  </joint>
-
 
   <!-- Repère LiDAR, dans la fente du mât de balise (ADR-007) -->
   <link name="laser">
@@ -533,25 +481,13 @@
            bornée à celle de l'actionneur, la limite de lift_joint. -->
       <use_velocity_commands>true</use_velocity_commands>
       <!-- Mesurée par la carte simulée (ADR-061), la liaison doit suivre la
-           rampe : même gain que l'ascenseur du Graal. -->
+           rampe : le gain par défaut (1) la laisse une seconde derrière ; à
+           25, l'écart diminue de moitié à chaque pas de 20 ms, sans
+           dépasser. -->
       <p_gain>25.0</p_gain>
       <initial_position>$(arg gripper_lift_min)</initial_position>
       <cmd_max>$(arg gripper_lift_speed)</cmd_max>
       <cmd_min>${-$(arg gripper_lift_speed)}</cmd_min>
-    </plugin>
-    <plugin filename="gz-sim-joint-position-controller-system"
-            name="gz::sim::systems::JointPositionController">
-      <joint_name>grail_lift_joint</joint_name>
-      <topic>$(arg sim_topic_prefix)/actuators/$(arg grail_lift)</topic>
-      <use_velocity_commands>true</use_velocity_commands>
-      <!-- Le gain par défaut (1) laisse les dents une seconde derrière la
-           carte simulée, qui les dit arrivées : la palette redescendait avant
-           d'avoir dépassé les cliquets. À 25, l'écart diminue de moitié à
-           chaque pas de 20 ms, sans dépasser. -->
-      <p_gain>25.0</p_gain>
-      <initial_position>$(arg grail_lift_min)</initial_position>
-      <cmd_max>$(arg grail_lift_speed)</cmd_max>
-      <cmd_min>${-$(arg grail_lift_speed)}</cmd_min>
     </plugin>
     <!-- Où sont vraiment les liaisons des actionneurs mesurés : la carte
          simulée les lit pour juger qu'un mouvement est arrivé, comme la
@@ -561,19 +497,6 @@
             name="gz::sim::systems::JointStatePublisher">
       <topic>$(arg sim_topic_prefix)/joint_states</topic>
       <joint_name>lift_joint</joint_name>
-      <joint_name>grail_lift_joint</joint_name>
-    </plugin>
-    <!-- La palette qui a dépassé les cliquets dans la baie repose dessus quand
-         l'ascenseur redescend : jointe au châssis à leur hauteur, à un pas de
-         course près (ADR-060). Elle doit les dépasser de ce qu'il faut à un
-         volet relevé pour retomber, sqrt(longueur² - épaisseur²). -->
-    <plugin filename="galileo_pawls_system" name="galileo_simulation::Pawls">
-      <!-- Gazebo fond base_link, fixé, dans base_footprint : mêmes x et y. -->
-      <link>base_footprint</link>
-      <grail>grail</grail>
-      <bay>${rear_x} ${rear_x+bay_depth} ${bay_half}</bay>
-      <pawl_z>$(arg grail_pawl_z)</pawl_z>
-      <clearance>${sqrt(pawl_reach*pawl_reach-pawl_thickness*pawl_thickness)}</clearance>
     </plugin>
     <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
       <link>lift</link>
@@ -584,9 +507,6 @@
   </gazebo>
 
   <!-- ============ Gazebo : entraînement différentiel ============ -->
-  <gazebo reference="front_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
-  <gazebo reference="rear_left_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
-  <gazebo reference="rear_right_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
   <gazebo reference="left_wheel"><mu1>1.0</mu1><mu2>1.0</mu2></gazebo>
   <gazebo reference="right_wheel"><mu1>1.0</mu1><mu2>1.0</mu2></gazebo>
 

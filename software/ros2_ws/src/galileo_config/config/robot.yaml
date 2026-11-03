@@ -1,28 +1,36 @@
-# Authoritative mechanical configuration. Provisional values must be replaced by
-# measurements of the real chassis. SI units only.
-schema_version: 4
+# Authoritative mechanical configuration. SI units only. The geometry follows
+# the CAD (mechanical/ROBOT.SLDASM, ADR-067): x forward, y left, z up from
+# base_footprint, on the table under the middle of the drive wheel axis. Masses,
+# motion profiles, sensors and actuators remain hypotheses until measured.
+# The robot of the CAD carries no Graal: no grail_lift, no grail (ADR-067).
+schema_version: 5
 
 robot:
   footprint:
-    length_x: 0.25
-    # As wide as a stone is long (320 mm): the gripper spans the face of a
-    # quarry stack, which barely overhangs the chassis once carried.
-    width_y: 0.30
-    # Up to the rules' 350 mm above the table (ground_clearance + height_z).
-    # The beacon mast, the LiDAR in it and the emergency stop stand above.
-    height_z: 0.315
-    ground_clearance: 0.035
-    front_contact_offset: 0.125
+    # From the rear microswitch levers (x = -0.113) to the suction cup lips.
+    length_x: 0.2594
+    # The 330 mm chassis plate, wider than a stone is long (320 mm).
+    width_y: 0.33
+    # Top of the 20x20 uprights, 337.5 mm above the table (ground_clearance +
+    # height_z), under the rules' 350 mm. The beacon mast, the LiDAR in it and
+    # the emergency stop stand above.
+    height_z: 0.335
+    # Underside of the 5 mm aluminium plate.
+    ground_clearance: 0.0025
+    # Lips of the Piab B35 cups, the gripper face.
+    front_contact_offset: 0.1464
   drive:
-    wheel_separation: 0.22
-    wheel_radius: 0.035
-    wheel_width: 0.02
+    # Banebots wheels, 73 mm, centred in their slots of the plate.
+    wheel_separation: 0.18
+    wheel_radius: 0.0365
+    wheel_width: 0.0214
   # Roues folles d'odométrie. Compilé dans le firmware motors_g473
   # (robot_params.h) ; consommé aussi par galileo_hal_can et l'outil de
   # calibration en Phase 4.
   odometry:
-    wheel_separation: 0.200
-    wheel_diameter: 0.060
+    # Between the middles of the O-rings, the only parts touching the table.
+    wheel_separation: 0.323
+    wheel_diameter: 0.080
     encoder_ticks_per_rev: 8000
   # Profil de mouvement de la carte moteurs (ADR-052, ADR-057) : compilé dans
   # le firmware (robot_params.h), qui l'annonce au HAL (motors_profile,
@@ -67,16 +75,18 @@ robot:
     max_contact_error: 0.18
     max_heading_error: 0.15
     # Deux fins de course à levier en bas des deux bords de la face arrière,
-    # câblés NC sur la carte moteurs (ADR-065) : à ±switch_y de l'axe, hors de
-    # la baie du Graal et des roulettes, à switch_z au-dessus de la table,
+    # câblés NC sur la carte moteurs (ADR-065) : à ±switch_y de l'axe, hors des
+    # patins, à switch_z au-dessus de la table,
     # sous le haut des bordures. Le levier commute quand la face arrière est à
     # trigger_reach du bord : un contact confirmé se tient d'autant plus loin
     # qu'un contact inféré, face plaquée. switch_tolerance borne l'erreur de
     # la position mesurée aux deux leviers (répétabilité, bordure) ; le cap
     # en découle sur leur écartement.
-    # HYPOTHESIS : à relever dans la CAO et à mesurer au banc.
-    switch_y: 0.13
-    switch_z: 0.05
+    # Dans la CAO, les microswitchs des deux patins arrière (chassis/patins) :
+    # leviers à y = ±145 mm, de 12 à 32 mm au-dessus de la table.
+    # HYPOTHESIS : trigger_reach et switch_tolerance, à mesurer au banc.
+    switch_y: 0.145
+    switch_z: 0.022
     trigger_reach: 0.002
     switch_tolerance: 0.002
   # Allures nommées qu'un mouvement de la stratégie peut demander (ADR-062,
@@ -85,9 +95,9 @@ robot:
   # le profil entier : le déplacement rapide de base. Un plafond omis garde
   # la valeur du profil.
   paces:
-    # Approche au contact d'une pile de carrière ou de la palette du Graal :
-    # la face touche à 0,15 m/s au lieu de 0,4, sans choc qui pousse la pile
-    # ou renverse le Graal, et le blocage cherché vient de l'appui seul.
+    # Approche au contact d'une pile de carrière : la face touche à 0,15 m/s
+    # au lieu de 0,4, sans choc qui pousse la pile, et le blocage cherché
+    # vient de l'appui seul.
     # HYPOTHESIS : à mesurer sur la mécanique (pile qui glisse, ventouses
     # qui portent sans être écrasées).
     approach:
@@ -96,24 +106,22 @@ robot:
   mass:
     base: 5.0
     drive_wheel: 0.2
-    caster: 0.05
     lidar: 0.1
     # The lifted part: the plate, its six cups and their fittings; the pumps
     # and valves stay on the chassis, in the base (ADR-060).
     # HYPOTHESIS: to weigh once the plate is drawn in the CAD.
     gripper: 0.4
-  # Ball casters around the drive wheels (ADR-060): one in front on the axis,
-  # behind the gripper slab, which comes down to 13 mm above the table; a pair
-  # behind, mirrored in y, either side of the Graal bay (|y| <= 0.053 m).
-  # The pair stands midway in what is left: 0.08 m back clears the drive
-  # wheels (0.035 + 0.035 m) and the rear face, 0.1015 m across clears the
-  # bay (0.087 m) and the side face (0.115 m).
-  # HYPOTHESIS: to check in the CAD against the odometry wheels.
-  caster:
-    radius: 0.035
-    front_x: 0.055
-    rear_x: -0.08
-    rear_y: 0.101
+  # Four corner skids (chassis/patins), 0.5 mm above the table: the robot
+  # bears on its drive wheels and tips onto two skids, never more than 0.3 deg.
+  # Their centres sit at front_x and -rear_x, +/-y.
+  skids:
+    front_x: 0.0977
+    rear_x: 0.0963
+    y: 0.1395
+    length_x: 0.019
+    width_y: 0.019
+    height_z: 0.003
+    clearance: 0.0005
   sensors:
     lidar:
       # In the mast, on its axis.
@@ -123,7 +131,7 @@ robot:
       # plane at 380 mm above the table, inside the beacon mast. Above the
       # 330 mm quarry stacks, walls and towers; below the top of the
       # opponents' masts (430 mm), which the rules keep solid from 350 mm up.
-      z: 0.345
+      z: 0.3435
       roll: 0.0
       pitch: 0.0
       yaw: 0.0
@@ -141,18 +149,16 @@ robot:
       range_noise_stddev: 0.015
   # Beacon support mast (general rules F.6): square section, top plate at
   # 430 mm for the opponent's beacon, within 100 mm of the robot centre. It
-  # stands 60 mm ahead of it, its rear face 35 mm ahead of the Graal on the
-  # roof (ADR-060). The LiDAR turns in a slot of it; x and y are from
-  # base_link.
+  # stands 60 mm ahead of the wheel axis (ADR-060). The LiDAR turns in a slot
+  # of it; x and y are from base_link. Not in the CAD yet.
   mast:
     x: 0.06
     y: 0.0
     side: 0.08
     top_z: 0.43
   # Red emergency stop button on top of the chassis (general rules F.4.c):
-  # hit from above, its top may reach 375 mm. Beside the mast, off the rear
-  # roof the Graal lands on (ADR-060): its centre midway in the 60-130 mm it
-  # may take between the mast and the side face.
+  # hit from above, its top may reach 375 mm. Beside the mast (ADR-060). Not
+  # in the CAD yet.
   emergency_stop:
     x: 0.06
     y: -0.095
@@ -170,22 +176,25 @@ robot:
   # stone leaks its whole row, never the other two; no circuit has a pressure
   # sensor yet.
   gripper:
-    # Front slab of the footprint the plate, its rail and its cups take.
-    # HYPOTHESIS: to read on the CAD once the B35 cups and the rail are drawn.
-    depth_x: 0.03
-    # Plate bottom above the table with the lift down, and plate height.
-    # 10 mm over the stop below: what the lift may sink under its command,
-    # by its play or a stack's weight, never brings the plate down to it.
-    bottom_z: 0.013
+    # Front slab of the footprint the plate takes: its back face (x = 0.123)
+    # to the cup lips. Lift and AX-12 stand behind, over the chassis.
+    depth_x: 0.0234
+    # Plate width across the robot.
+    width_y: 0.24
+    # Plate bottom above the table with the lift down, and plate height: the
+    # middle row of cups is on the AX-12 axis, the plate centre. 10 mm over
+    # the stop below: what the lift may sink under its command, by its play
+    # or a stack's weight, never brings the plate down to it.
+    bottom_z: 0.040
     # Never closer to the floor: the lift's mechanical stop, under its lowest
     # command, holds the plate there whatever pushes it down, so that it
     # never rubs the table (ADR-063). Gazebo puts the joint's stop there.
-    floor_clearance: 0.003
-    height_z: 0.3
-    # Across the plate, between the two cups of a row: each cup lies on its
-    # stone while the robot stands up to 160 - 90 - 17.5 = 52.5 mm off the
-    # stack's middle, twice the approach error assumed (ADR-060).
-    cup_spacing: 0.18
+    floor_clearance: 0.030
+    height_z: 0.25
+    # Across the plate, between the two cups of a row, as in the CAD: each
+    # cup lies on its stone while the robot stands up to
+    # 160 - 100 - 17.5 = 42.5 mm off the stack's middle.
+    cup_spacing: 0.2
     # Piab B35, already in the CAD: against a stone hanging 55 mm ahead of
     # the face, two of them hold about 17 times the peeling moment on a
     # perfect surface, two 20 mm cups only 3 times.
@@ -222,54 +231,6 @@ robot:
       - {z: 0.055, vacuum: vacuum_low}
       - {z: 0.165, vacuum: vacuum_middle}
       - {z: 0.275, vacuum: vacuum_high}
-  # Graal lift at the rear (ADR-060). The Graal stands on a pallet the team
-  # builds; the robot backs until the pallet sits in a bay open at the rear,
-  # the tines of a lift under it. The lift raises it straight up past spring
-  # pawls, then lowers: the pallet stays on the pawls, free of any actuator
-  # (theme E.2, level 4). Heights are above the table.
-  # HYPOTHESIS: the pawls count as a support, not a fixing; ask the FAQ.
-  grail_lift:
-    actuator: grail_lift
-    # The bay, from the rear face forward and across: the pallet with 2 mm of
-    # play either side, less than the pawls reach under its feet. Its mouth
-    # flares to take the base's approach error.
-    # HYPOTHESIS: a flared mouth that centres the pallet; not simulated.
-    bay_depth: 0.11
-    bay_half_width: 0.052
-    # Top of the pawls: the roof the Graal stands on, 5 mm above the rules'
-    # 300 mm. They stick out of the bay sides under the pallet's feet, and
-    # fall back flat under their own weight once the pallet has passed.
-    pawl_z: 0.305
-    # Each pawl hinges in a pocket of the bay side, its thickness deep, and
-    # folds into it when the pallet lifts it. Its length from the hinge puts
-    # its tip 5 mm under the pallet's feet: still 3 mm with the pallet
-    # against the far side (2 x play + thickness + 3 mm).
-    pawl_thickness: 0.003
-    pawl_reach: 0.010
-    # Two tines, centred either side of the middle, in the channel between
-    # the pallet's feet.
-    tine_y: 0.015
-    tine_width: 0.012
-    tine_thickness: 0.006
-    # How far the pallet's feet clear the pawls at the top of the lift: a
-    # pawl raised by the pallet leans its tip on the pallet's side, and only
-    # falls back flat once the feet are higher than that tip can reach, with
-    # the pallet against its side: sqrt(0.010^2 - 0.003^2) = 9.5 mm; 2.5 mm
-    # more.
-    pawl_clearance: 0.012
-    # HYPOTHESIS: an MGN7C carriage, the tines under its bottom face.
-    carriage_height: 0.0225
-  # The Graal the team builds (theme E.2), on its pallet: a square deck on two
-  # feet that run along x at its sides, the tines' channel between them. It
-  # follows the PAMI's construction rules but their minimum size (rules F.7).
-  # HYPOTHESIS: its size and mass, to fix with whoever builds it.
-  grail:
-    side: 0.1
-    feet: 0.012
-    foot_width: 0.015
-    deck: 0.006
-    height: 0.12
-    mass: 0.2
   # Actuators (ADR-033), each in its own unit: m for the lift, 0/1 for a pump.
   actuators:
     lift:
@@ -318,21 +279,6 @@ robot:
       positions:
         release: 0.0
         suction: 1.0
-    # The Graal lift (ADR-060), in metres: the top of its tines above the
-    # table. down slips them under the pallet's deck, midway in the room its
-    # feet leave; up lifts its feet 12 mm over the pawls (grail_lift).
-    # HYPOTHESIS: a servo with position readback winding a cable; the
-    # carriage comes down under its own weight.
-    grail_lift:
-      feedback: true
-      min: 0.009
-      max: 0.329
-      speed: 0.15
-      tolerance: 0.002
-      initial: down
-      positions:
-        down: 0.009
-        up: 0.329
 
 # Construction limits of the general rules 1.3, checked on load. Heights are
 # above the table; the mast, the sensors under its top and the emergency stop

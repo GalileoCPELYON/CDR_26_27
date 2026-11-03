@@ -47,9 +47,6 @@ def generate_test_description(start_side: str) -> LaunchDescription:
             # Fixed per colour so a CI failure can be replayed; the draw is
             # still an arbitrary point of the envelope, not the nominal pose.
             'placement_seed': f'start-calibration-{start_side}',
-            # The Graal stands in the throne room the whole time: from the
-            # north corner, the sequence never crosses it.
-            'grail': 'true',
         }.items(),
     )
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])

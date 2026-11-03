@@ -135,7 +135,7 @@ def run_strategy() -> None:
             'the offered strategies',
         )
         assert [(info.name, list(info.parameters)) for info in strategy[0].sequences] == [
-            ('BuildWall', ['place']), ('GoAndBack', ['place']), ('GrailToRoof', []),
+            ('BuildWall', ['place']), ('GoAndBack', ['place']),
             ('RecalibrateAt', ['place']), ('Recalibration', []),
             ('TakeStack', ['place']), ('WallRecalibration', ['place']),
         ]

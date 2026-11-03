@@ -115,12 +115,10 @@ def gazebo_command(theme: str) -> List[str]:
     """
     Return how the simulation is launched with the engine left to the editor.
 
-    The Graal stands in the throne room from the start (ADR-060): without
-    the operator screen the bringup would leave it out, and a theme that
-    sets it on the roof would back into nothing.
+    No Graal: the robot of the CAD carries no Graal lift (ADR-067).
     """
     return ['ros2', 'launch', 'galileo_sim_bringup', 'robot.launch.py', 'strategy:=false',
-            'grail:=true', f'strategy_theme:={theme}']
+            f'strategy_theme:={theme}']
 
 
 class _Process:

@@ -3856,3 +3856,78 @@ que sur PC.
 **On reviendrait dessus si** la précision mesurée au banc dépassait le
 centimètre, ou si l'on voulait que la table crue retienne une carrière vue
 vide (rouvrir ADR-042).
+
+## ADR-067 — Le robot de la CAO : `robot.yaml` v5 la suit, l'URDF en porte les pièces, sans Graal
+
+**Contexte.** `robot.yaml` (v4) décrivait le robot d'ADR-060 : 250 × 300 mm,
+garde au sol 35 mm, roues Ø70 à 220 mm, trois roulettes à bille, roues folles
+Ø60 à 200 mm, une baie du Graal à l'arrière. La CAO
+(`mechanical/ROBOT.SLDASM`) est autre : plaque de 330 mm à 2,5 mm du sol,
+roues Banebots Ø73 à 180 mm, quatre patins d'angle à 0,5 mm de la table, roues
+folles Ø80 à 323 mm, plaque à ventouses de 240 × 250 mm, ventouses à ±100 mm,
+microswitchs sur les patins arrière à ±145 mm, et les berceaux des moteurs là
+où passait la baie du Graal. L'URDF n'en montrait que des boîtes.
+
+**Décision.**
+- `robot.yaml` passe en **v5** et sa géométrie suit la CAO : empreinte de
+  −113 à +146,4 mm sur 330 mm, faîte à 337,5 mm, roues, roues folles,
+  plaque (`gripper.width_y` nouveau, `cup_spacing` 0,2 m, `bottom_z` 40 mm et
+  butée `floor_clearance` 30 mm pour garder les rangées des piles), leviers de
+  recalage (`switch_y` 0,145 m, `switch_z` 22 mm), LiDAR à 380 mm du sol. La
+  section `caster` devient `skids`, les quatre patins.
+- **Pas de Graal** : la CAO n'a ni baie, ni ascenseur, ni cliquets. Les
+  sections `grail_lift` et `grail` deviennent facultatives dans le schéma et
+  disparaissent de `robot.yaml`, avec l'actionneur `grail_lift` ; le Graal
+  n'est alors plus un élément de la table crue (ADR-060 le prévoyait déjà
+  sans `robot.grail`). La séquence `GrailToRoof` et les lieux `grail` quittent
+  les thèmes `walls` et `castle` ; `walls` rentre à `start`, ou à
+  `home_loaded` chargé. Le bringup refuse `grail:=true|match` sans ascenseur
+  du Graal, et `auto` vaut alors `false` ; les acceptations `test_grail` et
+  `test_walls_grail` sont retirées. Le code de l'ascenseur du Graal reste dans
+  `galileo_config`, ses validations testées sur le robot d'ADR-060
+  (`test/grail_robot.yaml`) : le robot de 330 mm pivote trop large au départ
+  pour laisser une place au Graal dans la salle du trône.
+- L'URDF garde des **collisions primitives** (bloc du châssis, roues, patins,
+  leviers, plaque dont la face est la face de contact) et prend pour
+  **visuels** les pièces de la CAO : un STL par lien et matière, dans le
+  repère du lien, produit par `software/tools/cad_meshes` depuis un export
+  STEP et `robot.yaml`. Nouveaux repères : quatre patins, deux roues folles
+  (fixes, sans collision : le firmware lit leur déplacement sur le châssis,
+  ADR-054) et `gripper_plate` sur l'axe de l'AX-12, fixe tant que l'actionneur
+  de rotation n'existe pas (ADR-033). Gazebo reçoit les meshes en `file://`.
+- Les lieux des thèmes sont recalculés : le robot pivote plus large (221 mm
+  au lieu de 195, 311 en charge au lieu de 293). Les lieux de carrière et de
+  mur reculent de 21 mm ; `quarry_south_inner` et `quarry_north_inner` se
+  décalent de 26 mm vers l'ouest, la carrière centrale étant trop proche pour
+  pivoter au milieu de la leur ; `wall_north_diagonal` recule de 15 mm en x et
+  11 mm en y pour pivoter chargé.
+
+**Conséquences.**
+- Le mât, le bouton d'arrêt, les ToF et les pompes ne sont pas dans la CAO :
+  ils restent des hypothèses de `robot.yaml`, comme les masses, la course de
+  l'ascenseur (18 mm, quand la CAO a des rails de 250 mm) et les profils.
+- Les durées des étapes de `walls` (`TimeRemainingAbove`) ont été mesurées
+  sur l'ancien robot, avec le retour par le Graal : à remesurer.
+- Avec les leviers à ±145 mm, `PiLink.OneSwitchFirstPivotsUntilTheOtherPresses`
+  (firmware) échoue : pendant le pivot, le premier levier s'écarte de 2,3 à
+  2,5 mm du bord et retombe au-delà des 2 mm de `trigger_reach`, si bien que
+  les deux ne sont jamais pressés ensemble. Course réelle du levier,
+  hystérésis ou pivot à reprendre (ADR-065) ; non masqué ici.
+- Toute modification de la CAO qui touche un repère se reporte dans
+  `robot.yaml`, puis on régénère les meshes.
+
+**Alternatives écartées.**
+- *Garder la géométrie d'ADR-060 et n'ajouter que des meshes* : l'image juste,
+  les calculs faux, et des meshes décalées des collisions.
+- *Garder la baie du Graal dans le modèle* : la CAO n'a pas la place, les
+  berceaux moteurs l'occupent.
+- *Collisions en meshes* : coûteuses pour Gazebo, et la face de contact
+  dépendrait des ventouses plutôt que de la configuration.
+
+**Vérification.** Dans un conteneur sans ROS : tests Python de
+`galileo_config` (dont les validations du Graal sur `grail_robot.yaml`), des
+thèmes, de l'éditeur, de la navigation, du catalogue CAN, du HAL, de la
+perception, du match et de l'écran qui s'importent sans ROS ; géométrie de
+`test_sim_assets` ; firmware `motors_g473` sur PC (le test du pivot ci-dessus
+et deux tests déjà rouges sur la branche de départ). Non rejoués : la suite
+colcon, les acceptances Gazebo et la CI.
