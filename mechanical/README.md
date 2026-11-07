@@ -13,7 +13,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
 | `chassis/` | base roulante, profilés 20×20, patins d'appui réglables à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, berceau imprimé |
-| `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (portique imprimé, rail MGN12 de 80 mm, ressort, et `encodeur_mobile` : support, chariot, Omron, roue Ø80 à joint torique) |
+| `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (portique imprimé, rail MGN12 de 70 mm, ressort, et `encodeur_mobile` : support, chariot, Omron, roue Ø80 à joint torique) |
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 |
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
@@ -133,7 +133,7 @@ imprimées en PETG, blanc, 100 % de remplissage ou 6 périmètres pour celles qu
 | Pièce | Qté | Procédé | Note |
 |---|---|---|---|
 | `moteur/moteur_berceau` | 2 | PETG | **posé sur un flanc** : les couches suivent les efforts |
-| `encodeurs/encodeur_portique` | 2 | PETG | **posé sur une face latérale** : l'anneau reste d'un seul tenant dans les couches |
+| `encodeurs/encodeur_portique` | 2 | PETG | **posé sur la face latérale intérieure** (z = 4, sans poches) : l'arche reste d'un seul tenant dans les couches, poches et bossage vers le haut, sans support |
 | `encodeurs/encodeur_support_mgn12` | 2 | PETG | |
 | `encodeurs/roue_odometrie` | 2 | PETG | + joint torique |
 | `chassis/patins/support_patin_reglable` | 4 | PETG | |
@@ -164,9 +164,14 @@ moins de 5 MPa sous charge permanente, à cause du fluage.
 | `moteur_berceau` | 30 N (usage normal) | 1 à 4 MPa | 0,02 à 0,08 mm |
 | `support_patin_reglable` | 60 N sur le patin (choc) | 3,2 MPa | 0,03 mm |
 | `encodeur_support_mgn12` | 30 N sur l'Omron (choc) | 3,3 MPa | 0,05 mm |
-| `encodeur_portique` | 30 N sur la traverse (tétons en butée) | 2,5 MPa | 0,08 mm |
-| `encodeur_portique` | 20 N latéral sur le rail | 3,7 MPa | 0,14 mm |
-| `encodeur_portique` | 20 N avant/arrière sur le rail | 2,8 MPa | 0,14 mm |
+| `encodeur_portique` (ancien, tétons) | 30 N sur la traverse (tétons en butée) | 2,5 MPa | 0,08 mm |
+| `encodeur_portique` (ancien) | 20 N latéral sur le rail | 3,7 MPa | 0,14 mm |
+| `encodeur_portique` (ancien) | 20 N avant/arrière sur le rail | 2,8 MPa | 0,14 mm |
+
+Le portique en arche n'a **pas** été recalculé (étude Simulation lancée par l'API sans
+résultat exploitable) ; à refaire dans l'interface avec les trois cas ci-dessus. Calcul à
+la main de la traverse seule, poutre encastrée de 66 mm, 30 N au milieu, section 23 × 8 mm
+affaiblie au droit du lamage : ≈ 1,4 MPa et ≈ 0,02 mm.
 
 Fourchette du berceau : pied tenu par ses seules vis, ou pied entièrement encastré. La
 réalité est entre les deux. L'ascenseur n'est pas calculé : il n'est pas figé.
@@ -246,41 +251,63 @@ rail vertical, à comparer aux ≈ 5 N d'appui.
   3 × M3 × 8 par l'avant, paroi de 4 mm) et se visse **directement** sur un chariot
   MGN12C (4 × M3 × 8 tête basse DIN 7984, mises par l'intérieur de l'alésage, sur
   4,5 mm de matière, c'est-à-dire la limite permise par l'Omron juste derrière).
-  Téton 4 × 4 sur le dessus pour le ressort. Quatre chanfreins à 45° sur les coins pour
-  l'alléger, imprimables sans support. Le dessous garde un plat, qui sert de butée basse.
-- `encodeur_portique` (imprimé, 94 g, 101 mm de haut) : anneau fermé par la plaque,
-  autour de la partie mobile. Montant arrière pour le rail MGN12 de 80 mm (3 inserts M3
-  à chaud Ø4, trous à 15, 40 et 65 mm du bas), traverse de 8 mm qui porte le téton du
-  ressort, montant avant de 7,5 mm, 4 × M4 dans la plaque. La traverse est tenue aux deux
-  bouts, là où un bras en porte-à-faux pliait de plus de 2 mm à 30 N, même épaissi. Elle
-  s'arrête à z = 27 du côté du câble de l'Omron, qui remonte le long d'elle.
+  Lamage Ø10 × 5 sur le dessus pour le ressort (plus de téton) ; le dessus plat est la
+  face de butée haute. Quatre chanfreins à 45° sur les coins pour l'alléger, imprimables
+  sans support. Le dessous garde un plat, qui sert de butée basse.
+- `encodeur_portique` (imprimé, ≈ 90 g, 85 mm de haut au bossage) : **arche d'un seul
+  tenant** fermée par la plaque, autour de la partie mobile ; esquisses entièrement
+  définies (contour polygonal coté sommet par sommet). Repère = repère de
+  `encodeur.SLDASM` (plaque à Y −25,44).
+  - Montants effilés (avant : X −40 → −34, arrière : X 55 → 47, du pied au sommet), raccordés
+    aux pieds par des congés R8 ; angles extérieurs du haut en R10 ; angles intérieurs R6
+    (avant) et R4 (arrière : R6 mordait de 0,2 mm sur le bout du rail).
+  - Traverse de 8 mm, **dessous à Y 48,96 = butée haute** : le support s'y pose après
+    +9,9 mm. Lamage Ø10 × 6,04 pour le ressort sous un bossage Ø14 × 3 (bossage en retrait
+    de 1 mm de la face, pour ne pas lui être tangent). Elle est tenue aux deux bouts, là où
+    un bras en porte-à-faux pliait de plus de 2 mm à 30 N.
+  - Passage du câble de l'Omron : la traverse s'arrête à z = 27 sur X −20,5 à 33,5, fond de
+    lumière en R3.
+  - Montant arrière : face d'appui du rail MGN12 de **70 mm** à X 39,5, 3 inserts M3 à chaud
+    Ø4 à 10, 35 et 60 mm du bas.
+  - Pieds : 4 × M4 dans la plaque (mêmes trous qu'avant), bouts arrondis R6 vus de dessus,
+    nez R3 ; **lamages Ø8** au droit de chaque vis, du pied jusqu'en haut : appui plat de la
+    tête et accès de la clé à travers les raccords.
+  - Poches de 2 mm sur la face extérieure (z = 34) des deux montants, bord de 2 mm qui suit
+    l'effilement, coins R1,5 ; chanfreins de 0,8 mm sur toutes les arêtes des deux faces
+    latérales.
 - Ressort de compression entre le support et la traverse (`ressort_odometrie`
   n'est qu'une représentation), à acheter : **fil 0,6 × Ø ext. 9 × 40 mm**
   (à défaut Ø ext. 8), inox 304 ou acier 65Mn, lot de 10 sur AliExpress
   (« compression spring 0.6 × 9 × 40 »). Monté à 21 mm : ≈ 0,15 N/mm,
   ≈ 2,9 N de précharge plus le poids de la partie mobile (≈ 2,1 N, avec un Omron de
   100 g et un chariot de 25 g, à peser), soit ≈ 5 N au sol ; longueur à bloc
-  ≈ 8,5 mm, jamais atteinte (butée des tétons à 11 mm).
+  ≈ 8,5 mm, jamais atteinte : logé dans les deux lamages (5 + 6,04 mm), il est encore à
+  11,04 mm quand le support touche la traverse.
 - `chassis_base` : `Passage encodeurs` + `Debattement odometrie`, une encoche de
   72 mm ouverte sur le bord par roue. À 62 mm, la roue Ø80 touchait les extrémités de
   l'encoche dès 0,2 mm de descente. `Fixation portique` : 4 trous de plus ; les 8 trous
   M4 sont percés Ø3,3 et **taraudés** : avec 2,5 mm sous la plaque, un écrou (3,2 mm)
   frotterait sur la table.
 - Course : au repos, le chariot est déjà 7 mm plus haut sur le rail, parce que la
-  plaque est descendue et pas la roue. Il reste **+9,9 mm** (les tétons se touchent
-  avant que le ressort soit à bloc) et **−10 mm** (le support se pose sur la plaque).
-  Vérifié dans `ROBOT` : aucune interférence à ces deux valeurs, contact à +11 et
-  −11 mm. Seul le cylindre du ressort rentre dans le support.
+  plaque est descendue et pas la roue. Il reste **+9,9 mm** (le dessus du support se
+  pose sous la traverse) et **−10,5 mm** (le support se pose sur la plaque). Le chariot
+  reste sur le rail aux deux butées (4 mm sous le haut du rail en butée haute).
+  Vérifié dans `encodeur.SLDASM` à +9,9 / +5 / −5 / −10,5 mm et dans `ROBOT` au repos :
+  aucune interférence entre pièces rigides. Le ressort est un cylindre figé : il rentre
+  dans le support (et touche l'Omron au-delà de +5 mm), ce que le vrai ressort, comprimé,
+  ne fait pas.
 
 Le rail reste à 34 mm de l'axe de la roue, 2 mm plus loin qu'à l'origine pour épaissir
 le support, et le ressort à sa place. Les rapprocher de la roue réduirait le jeu de la
 roue d'environ 0,015 mm et le couple sur le chariot d'un quart, sans effet notable sur
 le frottement.
 
-Rail de 80 mm : pas une longueur standard chez les revendeurs consultés (100, 150,
-200 mm…), mais trouvé sur Amazon d'après l'équipe. Avant de commander, vérifier sur
-l'annonce : MGN12 (12 mm de large), chariot MGN12**C**, perçages à 15, 40, 65 mm.
-Sinon, mesurer les perçages à réception et adapter le flanc.
+Rail de **70 mm** : pas une longueur standard (100, 150, 200 mm…) ; le commander coupé à
+70 mm avec des bouts égaux (règle des fabricants, E = (70 − 2 × 25) / 2 = 10 mm), soit
+des perçages à 10, 35 et 60 mm, MGN12 (12 mm de large), chariot MGN12**C**. Un rail de
+100 mm recoupé d'un seul côté aurait ses trous à 12,5 / 37,5 / 62,5 : dans ce cas,
+déplacer les inserts du portique (`Inserts M3 rail`). `mgn12_rail` : configuration
+`70 mm` ajoutée à la main ; le modèle, comme en 80 mm, ne porte que les trous d'extrémité.
 
 Liste d'achat (ressort, rail, visserie) : [`achats.md`](achats.md).
 
@@ -290,7 +317,8 @@ Montage, dans l'ordre :
 2. Support vissé sur le chariot depuis l'alésage (clé coudée de 2,5) : il entre dans
    l'anneau par le côté.
 3. Omron dans l'alésage (3 × M3 × 8), puis la roue et son joint.
-4. Ressort entre les deux tétons, module posé sur la plaque, 4 × M4 × 10 sans écrou.
+4. Ressort dans les deux lamages, module posé sur la plaque, 4 × M4 × 10 sans écrou,
+   clé passée par les lamages Ø8.
 
 Pour voir la suspension travailler : la partie mobile (`encodeur_mobile` : support,
 chariot, Omron, roue, joint) coulisse sur le rail dans `encodeur.SLDASM`, et les deux
@@ -601,24 +629,13 @@ retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de
   `capteurs/fin_de_course*` : les insérer.
 - Deux modules ventouses coexistent : `actionneurs/ventouse_module` (PIAB B35)
   et `ascenseur/ventouse_ascenseur` (ventouse verte, AX-12) : trancher.
-- Piste à étudier, portique plus bas : la hauteur de la traverse vient surtout du
-  ressort (21 mm montés) et de la course vers le haut (+9,9 mm), le haut du rail de
-  80 mm n'étant que 5,4 mm sous elle. Avec un rail de 70 mm, un ressort plus court
-  (fil 0,6 × Ø9 × 25 mm environ, monté à 13 mm, à confirmer) et +6 mm de course, on
-  descendrait la traverse d'environ 8 mm, soit un module à 93 mm. Coût : une autre
-  longueur de rail, un autre ressort, moins de course. À trancher avant de commander le
-  rail. Le cylindre vu dans la CAO sous la traverse est le ressort, pas une tige.
-  Avec ce rail plus court, reprendre `encodeur_portique` pour que la butée haute soit le
-  **dessous de la traverse** (le support vient s'y poser) et non plus les deux tétons
-  4 × 4 du ressort, fins et fragiles en choc. Condition : le ressort ne doit jamais aller à
-  bloc avant la butée ; le loger dans deux lamages (support et traverse) dont la
-  profondeur cumulée dépasse sa longueur à bloc, avec de la marge. À revérifier dans
-  `ROBOT` : course haute et basse, aucune interférence, roue toujours au sol.
+- Portique en arche : recalcul Simulation (30 N en butée, 20 N latéral et 20 N
+  avant/arrière sur le rail), à comparer aux valeurs de l'ancien portique.
 - `mgn12_rail` : la config `200 mm` de la table de famille donne en fait un
   rail de 50 mm (les autres sont justes).
 - `encodeurs/` : `encodeur_guidage` (MGN15, figé), `mgn12_guidage` et
   `mgn12h_chariot` et `encodeur_support` (support de Maxime, remplacé par
   `encodeur_support_mgn12`) et `encodeur_cadre` (remplacé par `encodeur_portique`) ne
   servent plus : supprimer.
-- Les esquisses de `moteur_berceau` et `encodeur_portique` sont placées, pas entièrement
-  cotées : les coter avant de les faire évoluer.
+- Les esquisses de `moteur_berceau` sont placées, pas entièrement cotées : les coter avant
+  de les faire évoluer.

@@ -7,7 +7,7 @@ Quantités pour le robot complet. Les prix ne sont pas notés : ils changent tro
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
 | Ressort de compression | fil **0,6 mm**, Ø ext. **9 mm** (à défaut 8), longueur libre **40 mm**, inox 304 ou 65Mn | 2 (lot de 5 ou 10) | AliExpress : « compression spring 0.6x9x40 » |
-| Rail MGN12 | 80 mm, trous à 15, 40, 65 mm | 2 | annonce Amazon trouvée par l'équipe, à vérifier ; sinon « MGN12 rail 100mm » recoupé |
+| Rail MGN12 | **70 mm**, coupé à bouts égaux : trous à 10, 35, 60 mm | 2 | vendeur qui coupe à la longueur ; un 100 mm recoupé d'un seul côté décale les trous (12,5 / 37,5 / 62,5) : voir README |
 | Chariot MGN12C | patin court, 4 × M3 en 20 × 15 | 2 | souvent vendu avec le rail |
 | Encodeur Omron E6B2-CWZ1X | arbre Ø6 | 2 | — |
 | Joint torique | NBR 70, **72 × 3 mm** | 2 (+ 2 de rechange) | lot ou assortiment |
