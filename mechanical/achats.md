@@ -85,3 +85,6 @@ CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.
 | Vis M4 × 10 | support moteur → plaque, taraudée (2 trous à ajouter) | 2 | — |
 | Vis M3 × 8 | moteur → support | 4 | — |
 | Vis M3 × 10 + insert M3 à chaud | mâchoire → bloc d'accroche | 2 + 2 | — |
+| Microswitch à galet | même modèle que les patins (`capteurs/microswitch`, corps 20 × 6,2, trous Ø2,5 au pas de 10) : fin de course bas | 1 (+ 1) | — |
+| Vis M2 × 12 + écrou M2 | microswitch → support (lumières) | 2 + 2 | — |
+| Vis M5 × 10 tête basse + écrou marteau 2020 | support de fin de course → montant | 1 + 1 | — |

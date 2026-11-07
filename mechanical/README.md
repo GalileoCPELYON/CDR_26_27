@@ -145,7 +145,8 @@ imprimées en PETG, blanc, 100 % de remplissage ou 6 périmètres pour celles qu
 | `ascenseur/support_moteur_ascenseur` | 1 | PETG | 18,7 cm³ ; **posé sur la semelle** : flasque et gousset debout, sans support |
 | `ascenseur/entretoise_traverse` | 2 | PETG | 6,8 cm³ ; posée sur une face d'appui, fenêtre vers le haut |
 | `ascenseur/poulie_haute_support` | 1 | PETG | 5,0 cm³ ; posé sur la semelle |
-| `ascenseur/accroche_courroie_bloc`, `accroche_courroie_machoire` | 1 + 1 | PETG | 13,5 + 2,1 cm³ ; bloc posé sur la face arrière (tenon en haut) ; + 2 inserts M3 |
+| `ascenseur/accroche_courroie_bloc`, `accroche_courroie_machoire` | 1 + 1 | PETG | 13,5 + 1,9 cm³ ; bloc posé sur la face arrière (tenon en haut) ; mâchoire posée sur le dos, rainures GT2 vers le haut ; + 2 inserts M3 |
+| `ascenseur/fin_course_ascenseur_support` | 1 | PETG | 7,0 cm³ ; posé sur la face arrière |
 | `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
@@ -518,16 +519,30 @@ Pièces :
   marteaux), oreille de 8 mm côté extérieur, **lumière de ±3 mm** pour tendre la courroie ;
   goussets aux deux bords, hors des têtes de vis.
 - `vis_m5x25_din7984` : axe de la poulie haute en porte-à-faux, tête côté intérieur (3,6 mm
-  du capot arrière), rondelle de 1 mm de chaque côté, écrou derrière l'oreille.
+  du capot arrière) ; empilage `rondelle_m5_iso7089` (Ø10 × 1), poulie, rondelle, oreille,
+  `ecrou_m5_iso4032` (8 sur plats × 4,7) ; la vis dépasse de l'écrou de 1,3 mm.
 - `accroche_courroie_bloc` : 2 × M5 dans la rainure arrière du profilé (lamés, 6 mm de
   paroi), tenon de 5,8 × 1,5 dans la rainure ; `accroche_courroie_machoire` serre le brin
-  contre le bloc par 2 × M3 dans des inserts.
+  contre le bloc par 2 × M3 dans des inserts. Sa face de serrage porte **10 rainures GT2**
+  (pas 2 mm, 1,2 × 0,8 mm, en travers de la courroie) où viennent les dents ; la courroie
+  CAO reste une bande lisse de 1,5 mm, d'où le jeu de 1,5 mm entre mâchoire et bloc, que les
+  vis referment au montage.
+- **Fin de course bas** (homing du pas-à-pas, qui tourne en boucle ouverte) :
+  `capteurs/microswitch` (même modèle que les patins) sur `fin_course_ascenseur_support`,
+  platine de 5 mm vissée dans la rainure arrière du montant gauche (1 × M5 + écrou marteau,
+  tenon dans la rainure, cale de 1 mm contre le montant). Le **galet** est actionné par le
+  dessous du bloc d'accroche : au repos, son sommet affleure le bloc à l'axe 165 mm
+  (Y 128,22). Microswitch tenu par 2 × M2 dans deux **lumières de ±3 mm** : le remonter
+  au montage pour que le contact bascule juste avant 165 mm, sans écraser le levier. Jeux
+  à 165 mm : platine à 1,0 mm derrière le chariot MGN9, 2,2 mm sous le soutien du profilé,
+  7,2 mm sous le bloc ; microswitch entièrement à X ≤ −63,6, hors du passage des tubes de
+  la plaque (X ≥ −63).
 
 Contrôlé dans `ROBOT` (détection d'interférences, moteur compris) : aucune interférence de
 l'ascenseur à l'axe 166,7 / 175 / 190 / 215 mm (plaque à 0°), 175 mm (45°, 89°) et 169 /
-181 mm (89°). La limite de 90° de `Rotation plaque` arrête le solveur à 89° ; le bas exact
-(165 mm) n'a pas été repris après l'ajout de la transmission, mais rien de ce qui change
-entre 165 et 166,7 mm ne s'approche d'elle (accroche à plus de 70 mm du moteur).
+181 mm (89°). La limite de 90° de `Rotation plaque` arrête le solveur à 89°. Avec le fin de
+course : aucune interférence à 165 (bas exact), 175 et 215 mm. Le modèle du microswitch a
+ses propres interférences internes (axe, languette, corps), déjà présentes sur les patins.
 Jeux mesurés (outil *Mesurer*, invariants sur la course) : tête de la vis-axe à 3,6 mm du
 capot arrière, support de poulie haute à 16,2 mm du bloc pompes, poulie motrice à 5,8 mm
 du flasque.
@@ -556,11 +571,15 @@ retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de
   et l'insérer, ou le retirer.
 - Ascenseur : ouvert seul, `ascenseur_module_ventouse` reste incliné de 17° (rails
   fixes) ; il n'est vertical que dans `ROBOT.SLDASM`.
-- Transmission : fin de course bas (homing du pas-à-pas en boucle ouverte) à dessiner ;
-  profil de dents GT2 dans la mâchoire de l'accroche ; rondelles et écrou de l'axe de la
-  poulie haute non dessinés ; poulie haute à remplacer par le modèle de la poulie folle
-  achetée. Tracé des tubes côté gauche (couloirs X −88 à −100 du README) à recaler : il
+- Transmission : poulie haute à remplacer par le modèle de la poulie folle achetée (à
+  choisir). Tracé des tubes côté gauche (couloirs X −88 à −100 du README) à recaler : il
   croise le plan de la courroie (X −52 à −46, Z 57 à 69) s'il passe derrière le bloc.
+  Point de bascule du fin de course à régler sur le robot (lumières) ; le logiciel doit
+  s'arrêter sur le contact : rien n'arrête mécaniquement le chariot sous 165 mm.
+- Ascenseur et contrat : `robot.yaml` décrit encore un servo sur crémaillère avec retour de
+  position et 20 mm de course ; la CAO a un pas-à-pas en boucle ouverte, un fin de course
+  bas et 50 mm de course. Choisir la carte et le driver du pas-à-pas, puis reprendre
+  `robot.actuators.lift` (`feedback`, course) et l'ADR-044.
 - `actionneurs/pompe_12v` est une pièce symétrique figée : son parent,
   une pompe générique 2026, a disparu ; lien cassé. `robot.yaml` prévoit des
   pompes 5 V du kit robot-maker 605 : remplacer par le modèle réel.
@@ -589,6 +608,12 @@ retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de
   descendrait la traverse d'environ 8 mm, soit un module à 93 mm. Coût : une autre
   longueur de rail, un autre ressort, moins de course. À trancher avant de commander le
   rail. Le cylindre vu dans la CAO sous la traverse est le ressort, pas une tige.
+  Avec ce rail plus court, reprendre `encodeur_portique` pour que la butée haute soit le
+  **dessous de la traverse** (le support vient s'y poser) et non plus les deux tétons
+  4 × 4 du ressort, fins et fragiles en choc. Condition : le ressort ne doit jamais aller à
+  bloc avant la butée ; le loger dans deux lamages (support et traverse) dont la
+  profondeur cumulée dépasse sa longueur à bloc, avec de la marge. À revérifier dans
+  `ROBOT` : course haute et basse, aucune interférence, roue toujours au sol.
 - `mgn12_rail` : la config `200 mm` de la table de famille donne en fait un
   rail de 50 mm (les autres sont justes).
 - `encodeurs/` : `encodeur_guidage` (MGN15, figé), `mgn12_guidage` et
