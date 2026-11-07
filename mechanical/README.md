@@ -142,6 +142,10 @@ imprimées en PETG, blanc, 100 % de remplissage ou 6 périmètres pour celles qu
 | `ascenseur/bloc_pompes` | 1 | PETG | face avant (Z = 8,6) à plat ; ponts sur le dos, supports sous les semelles ; 4 périmètres, 30 % gyroïde ; + 6 inserts M3 |
 | `ascenseur/capot_avant_pompes`, `capot_arriere_pompes` | 1 + 1 | PETG | à plat ; + 4 inserts M3 (carte) |
 | `ascenseur/support_dynamixel`, `soutien_profile_horizontal` | 1 + 2 | PETG | |
+| `ascenseur/support_moteur_ascenseur` | 1 | PETG | 18,7 cm³ ; **posé sur la semelle** : flasque et gousset debout, sans support |
+| `ascenseur/entretoise_traverse` | 2 | PETG | 6,8 cm³ ; posée sur une face d'appui, fenêtre vers le haut |
+| `ascenseur/poulie_haute_support` | 1 | PETG | 5,0 cm³ ; posé sur la semelle |
+| `ascenseur/accroche_courroie_bloc`, `accroche_courroie_machoire` | 1 + 1 | PETG | 13,5 + 2,1 cm³ ; bloc posé sur la face arrière (tenon en haut) ; + 2 inserts M3 |
 | `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
@@ -438,6 +442,12 @@ Pour vérifier les mouvements dans `ROBOT.SLDASM` (glisser à la souris) :
 - La rotation n'est sûre qu'avec l'axe entre 169 et 181 mm du sol (ventouses à 167,1 mm
   de l'axe, pierre à 169 mm, 350 mm en haut) : aucune contrainte ne lie les deux
   mouvements, c'est à la stratégie de le garantir.
+- **Transmission** (`ascenseur_transmission`, voir plus bas) : rigide, elle ne bouge pas ;
+  l'accroche, liée au profilé mobile, glisse le long du brin avant de la courroie, qui
+  reste une pièce figée (représentation : dans le vrai robot, c'est la courroie qui défile).
+- Une contrainte limite laisse la pièce n'importe où dans sa plage : changer la cote
+  nominale de `Course ascenseur` ne fait **monter** le chariot que si la nouvelle cote est
+  au-dessus de la position courante. Pour redescendre, glisser à la souris.
 
 Contrôlé par `pince_verification.bas` : aucune interférence de la pince dans `ROBOT` à
 l'axe 165 mm (0°) et 175 mm (0°, 45°, 90°) ; 215 mm contrôlé avant l'allègement (on n'a
@@ -471,6 +481,61 @@ Limites :
   la ventouse ne tient que par 2 mm de caoutchouc : la coller ou passer à un raccord
   plus long.
 
+## Transmission de l'ascenseur
+
+`ascenseur/ascenseur_transmission.SLDASM` (dans `ascenseur_module_ventouse`) : pas-à-pas
+en bas, courroie GT2 de 6 mm **ouverte**, poulie folle en haut ; les deux bouts de la
+courroie sont pincés sur le profilé mobile par l'accroche
+(`accroche_courroie_bloc` + `accroche_courroie_machoire`, dans le module).
+
+Repère de l'assemblage = repère `ROBOT` (X gauche, Y haut, Z avant, origine au sol) ;
+il est posé sur le rail gauche par trois distances (`mgn9_rail-2` : 97,7 / 132,5 /
+105,3 mm), ce qui met les entretoises exactement contre les montants (Z 87,67). Ses
+30 contraintes le définissent entièrement, sans pièce fixée.
+
+| Élément | Cote (`ROBOT`) | Raison |
+|---|---|---|
+| Plan de la courroie | X −49 | hors du bloc pompes : poulie haute (flasques X −53,5 à −44,5) à 6,5 mm du capot arrière (X ±38) |
+| Axe des poulies | Z 63 | brin avant Z 67,8 à 69,3, brin arrière Z 56,7 à 58,2 ; courroie à 9,4 mm du bloc pompes, 8,0 mm du capot arrière, 14 mm de la carte |
+| Poulie motrice | Y 36, sur l'arbre (moyeu côté extérieur) | moteur à 15,6 mm et support à 27,8 mm des berceaux des moteurs de roue |
+| Poulie haute | Y 292,5, sur la traverse | entraxe 256,5 mm (`courroie_moteur`) |
+| Traverse 2020 | 260 mm, X ±130, Y 282,5 à 302,5, Z 32,9 à 52,9 | derrière le bloc pompes (carte à Z 56,6) sur toute la course ; reliée aux deux montants |
+| Accroche | bloc Z 69,3 à 87,7 sous la hauteur du profilé mobile, mâchoire Z 62,8 à 67,8 | rien au-dessus du profilé : `support_dynamixel` et le bloc pompes restent libres |
+
+Pièces :
+
+- `support_moteur_ascenseur` (PETG) : flasque de 5 mm à la face du moteur (centrage Ø23,
+  4 × M3 au pas de 31), semelle sur la plaque **reculée à Z ≥ 56,5** pour passer devant
+  les berceaux des moteurs de roue, gousset à Z 86,8–91,8 hors du moteur ; 2 × M4 dans la
+  plaque (`chassis_base` : `Fixation support moteur ascenseur`, 2 trous Ø3,3 à tarauder).
+- `stepper_st4118m1206a` : import STEP du moteur (surfaces, masquées) + **enveloppe
+  volumique** aux cotes du STEP (corps 43,6 × 38,05, centrage Ø21,6, arbre Ø5), sans quoi
+  la détection d'interférences ignore le moteur.
+- `entretoise_traverse` (×2) : 20 × 20 × 34,8 mm entre la face arrière d'un montant et la
+  face avant de la traverse ; 2 × M5 × 10 + écrous marteaux, têtes dans la fenêtre
+  latérale (accès clé par le côté extérieur).
+- `poulie_haute_support` : semelle sur la face avant de la traverse (2 × M5 × 10 + écrous
+  marteaux), oreille de 8 mm côté extérieur, **lumière de ±3 mm** pour tendre la courroie ;
+  goussets aux deux bords, hors des têtes de vis.
+- `vis_m5x25_din7984` : axe de la poulie haute en porte-à-faux, tête côté intérieur (3,6 mm
+  du capot arrière), rondelle de 1 mm de chaque côté, écrou derrière l'oreille.
+- `accroche_courroie_bloc` : 2 × M5 dans la rainure arrière du profilé (lamés, 6 mm de
+  paroi), tenon de 5,8 × 1,5 dans la rainure ; `accroche_courroie_machoire` serre le brin
+  contre le bloc par 2 × M3 dans des inserts.
+
+Contrôlé dans `ROBOT` (détection d'interférences, moteur compris) : aucune interférence de
+l'ascenseur à l'axe 166,7 / 175 / 190 / 215 mm (plaque à 0°), 175 mm (45°, 89°) et 169 /
+181 mm (89°). La limite de 90° de `Rotation plaque` arrête le solveur à 89° ; le bas exact
+(165 mm) n'a pas été repris après l'ajout de la transmission, mais rien de ce qui change
+entre 165 et 166,7 mm ne s'approche d'elle (accroche à plus de 70 mm du moteur).
+Jeux mesurés (outil *Mesurer*, invariants sur la course) : tête de la vis-axe à 3,6 mm du
+capot arrière, support de poulie haute à 16,2 mm du bloc pompes, poulie motrice à 5,8 mm
+du flasque.
+`ascenseur_transmission` seul : aucune interférence.
+
+Pas de calcul de résistance ni de tension de courroie. Un pas-à-pas non alimenté ne
+retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de course.
+
 ## À faire
 
 - Pince v2 : mettre à jour `robot.yaml` (`robot.gripper` : 6 circuits de vide au lieu
@@ -489,10 +554,13 @@ Limites :
   monter de 4 à 16 mm depuis la position de prise (axe à 165 mm).
 - Squelette : le réaligner sur le repère de `ROBOT.SLDASM` (Z haut, avant +Y)
   et l'insérer, ou le retirer.
-- Ascenseur : hauteur des rails provisoire (bas des rails 7 mm au-dessus du bas des
-  profilés, libres en hauteur, ventouses de 33 à 299 mm au-dessus du sol) ; `moteur_poulie` et
-  `accroche_courroie` pas encore insérés. Ouvert seul, `ascenseur_module_ventouse`
-  reste incliné de 17° (rails fixes) ; il n'est vertical que dans `ROBOT.SLDASM`.
+- Ascenseur : ouvert seul, `ascenseur_module_ventouse` reste incliné de 17° (rails
+  fixes) ; il n'est vertical que dans `ROBOT.SLDASM`.
+- Transmission : fin de course bas (homing du pas-à-pas en boucle ouverte) à dessiner ;
+  profil de dents GT2 dans la mâchoire de l'accroche ; rondelles et écrou de l'axe de la
+  poulie haute non dessinés ; poulie haute à remplacer par le modèle de la poulie folle
+  achetée. Tracé des tubes côté gauche (couloirs X −88 à −100 du README) à recaler : il
+  croise le plan de la courroie (X −52 à −46, Z 57 à 69) s'il passe derrière le bloc.
 - `actionneurs/pompe_12v` est une pièce symétrique figée : son parent,
   une pompe générique 2026, a disparu ; lien cassé. `robot.yaml` prévoit des
   pompes 5 V du kit robot-maker 605 : remplacer par le modèle réel.

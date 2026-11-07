@@ -70,3 +70,18 @@ ventouse et raccord et corriger `ascenseur/pompe_12v_generique`, `actionneurs/el
 `actionneurs/jxd_b20_2`, `actionneurs/raccord_coude_m5_cannele` et `capteurs/pololu_3692`.
 CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.yaml`
 (`gripper`, 3 circuits et ventouses Ø 20 aujourd'hui) reste à reprendre.
+
+## Transmission de l'ascenseur (`ascenseur/ascenseur_transmission`)
+
+| Pièce | Spécification | Qté | Où chercher |
+|---|---|---|---|
+| Moteur pas-à-pas | ST4118M1206-A (NEMA 17, arbre Ø5 × 24) | 1 | — |
+| Poulie GT2 16 dents | alésage 5, moyeu à vis pointeau, courroie 6 mm (Ø ext. 9,7 dans la CAO) | 1 | — |
+| Poulie folle GT2 16 dents | **à roulement**, alésage 5, courroie 6 mm | 1 | — |
+| Courroie GT2 ouverte | 6 mm ; ≈ 0,6 m (entraxe 256,5 mm, bouts pincés), couper au montage | 1 m | — |
+| Profilé 2020 | 260 mm (traverse haute) | 1 | — |
+| Vis M5 × 25 tête basse | DIN 7984, axe de la poulie folle + écrou M5 + 2 rondelles M5 | 1 | — |
+| Vis M5 × 10 + écrou marteau 2020 | entretoises (4), support de poulie haute (2), accroche (2) | 8 + 8 | — |
+| Vis M4 × 10 | support moteur → plaque, taraudée (2 trous à ajouter) | 2 | — |
+| Vis M3 × 8 | moteur → support | 4 | — |
+| Vis M3 × 10 + insert M3 à chaud | mâchoire → bloc d'accroche | 2 + 2 | — |
