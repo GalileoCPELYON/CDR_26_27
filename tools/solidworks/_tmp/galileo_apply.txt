@@ -1,0 +1,11 @@
+remove leftover Axe rotation RefAxis
+poly 0 : 26 pts
+poly 1 : 20 pts
+poly 2 : 37 pts
+poly 3 : 17 pts
+poly 4 : 4 pts
+poly 5 : 15 pts
+poly 6 : 19 pts
+poly 7 : 47 pts
+sketch Esquisse73
+vol cm3 = 162,51

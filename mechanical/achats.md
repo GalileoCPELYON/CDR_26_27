@@ -49,15 +49,24 @@ Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
-| Kit préhenseur pneumatique | robot-maker 605 : pompe 5 V + électrovanne de mise à l'air ; une pompe et une vanne **par ventouse** | 6 | robot-maker |
-| Ventouse | celle de `ventouse_verte` (PIAB B35 + raccord coudé tube Ø4), col Ø20 sur paroi de 3,15 mm | 6 | — |
-| Tube silicone | Ø4 ext., T de mise à l'air entre ventouse et pompe ; prévoir le mou d'un quart de tour de la plaque | ≈ 3 m + 6 T | — |
-| ToF Pololu 3692 | VL53L4CD, 1,2 m, laser de classe 1 | 3 | Pololu, distributeurs |
-| Vis M2 × 6 autotaraudeuse | ToF → plaque | 6 | — |
+| Pompe à vide 370 | **12 V** (< 250 mA), ≥ 2,4 L/min, vide ≥ −58 kPa ; Ø 27 × 58 mm, embouts Ø 4,2 ; une par ventouse, 6 circuits indépendants | 7 (6 + 1) | [AliExpress 1005005944689306](https://fr.aliexpress.com/item/1005005944689306.html), variante 12V |
+| Électrovanne de mise à l'air | normalement fermée, **12 V** ; 20 × 15 × 13 mm, embout Ø 3,0 | 7 (6 + 1) | [AliExpress 4000360706443](https://fr.aliexpress.com/item/4000360706443.html), variante 12V |
+| Ventouse à soufflet | **B20-2** (taille sous l'actuelle, qui a les cotes d'une B30-2) : lèvre Ø 24, col Ø 14,5, alésage Ø 5, h 19 mm ; silicone | 8 (6 + 2) | [AliExpress 1005006655894044](https://fr.aliexpress.com/item/1005006655894044.html), couleur B20-2 ; vérifier si le lot est à l'unité ou par 10 |
+| Raccord coudé cannelé M5 | « PL pagoda » M5, nickelé : vissé par l'arrière de la plaque dans l'alésage Ø 5 de la ventouse ; corps compact (≈ 8 mm) pour garder 2,7 mm devant le bloc pompes quand la plaque tourne | 8 (6 + 2) | [AliExpress 1005007747386942](https://fr.aliexpress.com/item/1005007747386942.html), variante PL pagoda, M5, tube 4 mm |
+| Té PE-4 | à enfoncer, tube Ø 4 : pompe / ventouse / vanne | 8 (6 + 2) | [AliExpress 1005002915473516](https://fr.aliexpress.com/item/1005002915473516.html), variante PE-4 |
+| Tube PU 4 × 2,5 | entre té, ventouse et manchons ; ≈ 0,6 à 0,85 m par ventouse (plaque, tube libre de 190 à 210 mm, retour fixe ≈ 0,3 m : voir README « Support de tuyaux et tracé »), soit ≈ 4,5 m, plus la chute | 10 m | [AliExpress 1005007992615899](https://fr.aliexpress.com/item/1005007992615899.html), variante 4×2.5mm |
+| Tube silicone ID 3 | manchons sur les embouts de pompe (Ø 4,2), de vanne (Ø 3,0, ajouter un collier) et sur la cannelure des raccords de ventouse ; le PU Ø 4 entre en force | 1 m | [AliExpress 1005001482213878](https://fr.aliexpress.com/item/1005001482213878.html), variante ID 3 mm |
+| Collier nylon 2,5 mm | serrage des manchons sur les embouts de vanne | 1 lot | — |
+| ToF Pololu 3692 | VL53L4CD, 1,2 m, laser de classe 1 | 4 | Pololu, distributeurs |
+| Vis M2 × 6 autotaraudeuse | ToF → plaque | 8 | — |
 | Vis M2 × 6 | plaque → palonnier de l'AX-12, par l'avant | 4 | — |
 | Vis M5 × 10 + écrou marteau 2020 | bloc pompes → profilé | 2 + 2 | — |
+| Vis M5 × 12 + écrou marteau 2020 | support de tuyaux → dessous du profilé | 1 + 1 | — |
 | Insert M3 à chaud | Ø ext. 4, L ≤ 5,7 : capot avant (4), capot arrière (2), carte (4) | 10 | — |
 | Vis M3 × 8 | capots → bloc, carte → capot arrière | 10 | — |
 
-Électrovanne et ToF : relever les cotes à réception et corriger
-`actionneurs/electrovanne_5v_generique` et `capteurs/pololu_3692` si besoin.
+Cotes et fiches des vendeurs : `fiches_achats/`. À réception, relever pompe, vanne,
+ventouse et raccord et corriger `ascenseur/pompe_12v_generique`, `actionneurs/electrovanne_5v_generique`,
+`actionneurs/jxd_b20_2`, `actionneurs/raccord_coude_m5_cannele` et `capteurs/pololu_3692`.
+CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.yaml`
+(`gripper`, 3 circuits et ventouses Ø 20 aujourd'hui) reste à reprendre.

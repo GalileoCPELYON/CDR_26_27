@@ -1,0 +1,17 @@
+cup open 0 Faux
+fit open 0 Faux
+asm C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\plaque_ventouses.SLDASM
+  jxd_b20_2-1 box -133,24,-103,20,1007,15 -> -109,24,-79,20,1026,15
+  raccord_coude_m5_cannele-1 box -125,24,-95,20,997,00 -> -117,24,-79,20,1010,00
+  jxd_b20_2-2 box -133,24,96,80,1007,15 -> -109,24,120,80,1026,15
+  raccord_coude_m5_cannele-2 box -125,24,96,80,997,00 -> -117,24,112,80,1010,00
+  jxd_b20_2-3 box -23,24,-103,20,1007,15 -> 0,76,-79,20,1026,15
+  raccord_coude_m5_cannele-3 box -15,24,-95,20,997,00 -> -7,24,-79,20,1010,00
+  jxd_b20_2-4 box -23,24,96,80,1007,15 -> 0,76,120,80,1026,15
+  raccord_coude_m5_cannele-4 box -15,24,96,80,997,00 -> -7,24,112,80,1010,00
+  jxd_b20_2-5 box 86,76,-103,20,1007,15 -> 110,76,-79,20,1026,15
+  raccord_coude_m5_cannele-5 box 94,76,-95,20,997,00 -> 102,76,-79,20,1010,00
+  jxd_b20_2-6 box 86,76,96,80,1007,15 -> 110,76,120,80,1026,15
+  raccord_coude_m5_cannele-6 box 94,76,96,80,997,00 -> 102,76,112,80,1010,00
+interferences plaque: 0
+saved 0

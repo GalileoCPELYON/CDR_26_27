@@ -1,0 +1,4 @@
+cut dV=-1704,0
+save Vrai
+interf ventouse_ascenseur 0deg: 0
+glb 0

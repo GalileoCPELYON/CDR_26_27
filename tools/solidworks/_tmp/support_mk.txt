@@ -1,0 +1,9 @@
+save plate Vrai e=0
+tpl C:\ProgramData\SolidWorks\SOLIDWORKS 2026\templates\Pièce.prtdot
+Peigne dV=17981,2 z -73,67..-67,67
+Bras dV=10756,8 z -73,67..1,03
+Tenon dV=174,0 z -73,67..1,03
+M5 dV=-206,7 face0 -2,8,-11,7 2,8,-6,2
+bodies 1 box -12,00,-99,06,-73,67 -> 44,00,-35,36,1,03 V=28705,3
+saveas 0
+add FAILED

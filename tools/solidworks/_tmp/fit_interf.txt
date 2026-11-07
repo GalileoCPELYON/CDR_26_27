@@ -1,0 +1,4 @@
+doc C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\pompes_pince.SLDASM
+carte z -41,50
+interferences: 0
+saved 0

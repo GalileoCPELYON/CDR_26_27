@@ -14,7 +14,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `chassis/` | base roulante, profilés 20×20, patins d'appui réglables à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, berceau imprimé |
 | `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (portique imprimé, rail MGN12 de 80 mm, ressort, et `encodeur_mobile` : support, chariot, Omron, roue Ø80 à joint torique) |
-| `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne 5 V générique de la pince |
+| `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 |
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
@@ -321,7 +321,7 @@ le périmètre au départ passe d'environ 1169 à 1135 mm (≤ 1200).
 Deux ensembles, dans `ascenseur/ventouse_ascenseur` :
 
 - **La plaque** `ascenseur/ventouse_ascenseur_structure`, qui tourne avec l'AX-12 : six
-  ventouses et trois ToF, rien d'autre. 244 × 254 mm, 159 cm³ (≈ 200 g de PETG). Plaque,
+  ventouses et quatre ToF, rien d'autre. 244 × 254 mm, 162,5 cm³ (≈ 205 g de PETG). Plaque,
   ventouses et ToF forment le sous-assemblage rigide `ascenseur/plaque_ventouses.SLDASM`.
 - **Le bloc pompes** `ascenseur/pompes_pince.SLDASM`, qui ne tourne pas : un bloc
   imprimé `bloc_pompes` posé au-dessus de l'AX-12 sur deux pieds vissés dans la rainure
@@ -345,10 +345,14 @@ l'avant ; z = 0 ↔ Z `ROBOT` 123. Dans la pièce : X pièce = −y, Y pièce = 
 | Élément | Cote |
 |---|---|
 | Voile | z 5 à 8,15 (3,15 mm), coins R35 ; dos (z = 5) contre le palonnier, face avant plate |
-| Ventouses | x ±100, y −110 / 0 / +110 ; col Ø20 serré entre l'épaulement et le raccord coudé (trou Ø20,5), raccord vers le centre ; lèvres à z 23,6 (Z `ROBOT` 146,6) |
-| Course des ventouses | libre : rien devant la face (z 8,15) ; la PIAB B35 s'écrase de 9,5 mm au plus, la pierre s'arrête donc à z 14,1, sur les ventouses elles-mêmes |
-| ToF | colonne x = −55, y 110 / 0 / −110 ; Pololu au fond d'un logement de la face (fond à z = 6), capteur affleurant (z 8,2) ; 2 vis M2 autotaraudeuses, fils par une lumière |
-| Arrière | rebord, nervures (y ±58, x ±68) et anneau r 46 à 50 autour de l'AX-12, z −1 à 5 ; passages de tuyaux dans les nervures horizontales |
+| Ventouses | JXD B20-2 (`actionneurs/jxd_b20_2`) en x ±100, y −110 / 0 / +110 ; col Ø14,5 au fond d'un lamage Ø14,8 × 1 de la face (z 7,15), tenu par un raccord coudé cannelé M5 (`actionneurs/raccord_coude_m5_cannele`) vissé par l'arrière à travers un trou Ø5,3 dans l'alésage Ø5 de la ventouse (≈ 2,8 mm de filet dans le caoutchouc) ; corps du raccord contre le dos du voile (z 5 à −3, comme l'ancien raccord), cannelure vers le centre ; lèvres à z 26,15 (Z `ROBOT` 149,2) |
+| Course des ventouses | libre : rien devant la face (z 8,15) ; écrasement de la B20-2 non publié : à mesurer (la pierre s'arrête au plus tard à z 14,15, sur le col) |
+| ToF | colonne x = −55, y 110 / 0 / −110, plus un 4e en x = +55, y −110 (rangée du bas) : la paire du bas, 110 mm d'entraxe, donne le cap de la pile, θ = atan((d₊ − d₋) / 110) ; le 4e est le symétrique du ToF du bas par x = 0, tourné de 180° pour garder la lumière des fils côté extérieur ; Pololu au fond d'un logement de la face (fond à z = 6), capteur affleurant (z 8,2) ; 2 vis M2 autotaraudeuses, fils par une lumière |
+| Ajour de la case du bas, colonne centrale | ramené à x ±43 (au lieu de −43 à +64) pour laisser la semelle du 4e ToF |
+| Passages tuyaux | fentes des nervures horizontales x ±77 à 89 (deux tubes), et des nervures verticales : x = −68 pour y −61 à −78 (tubes de gauche), x = +68 pour y −79,5 à −96,7 (tubes de droite) ; nervure conservée sur 1,5 mm côté voile (z 3,5 à 5) ; features `Passages tuyaux` et `Passages tuyaux sortie cut` |
+| Sortie des tuyaux | pont imprimé derrière la case centrale du bas : x −63 à −53, y −58 à −99,5, z −14 à −8, sur deux pieds (sur la nervure y = −58 et en y −97,5 à −99,5, jusqu'au voile) ; 6 trous Ø4,4 suivant z en x = −58, y −62,5 / −68,9 / −75,3 (tubes de gauche, haut → bas) puis −81,7 / −88,1 / −94,5 (tubes de droite) ; chaque tube court dans la plaque, se courbe (r 10) entre la nervure et le pont et sort vers l'arrière ; features `Pont sortie tuyaux`, `Pieds pont sortie`, `Trous pont sortie cut`, `Amincissement pont sortie` |
+| Gravure | mot GALILEO (lettrage du club seul), 92 × 15 mm, 0,6 mm en creux sur la face avant ; centré en x = 0, y = +30 (entre l'axe de l'AX-12 et la rangée du haut), lisible robot vu de face ; contours dans l'esquisse `Esquisse gravure GALILEO` |
+| Arrière | rebord, nervures (y ±58, x ±68) et anneau r 46 à 50 autour de l'AX-12, z −1 à 5 ; passages de tuyaux dans les nervures ; seul le pont de sortie dépasse derrière z = −1 |
 | Ajours | 13 grandes fenêtres arrondies, une par case, voiles de 4 mm le long des nervures |
 | Palonnier | 4 × M2 × 6 par l'avant (carré de 8 mm à 45°), dégagement Ø9 du moyeu ; axe de référence `Axe rotation` |
 
@@ -361,17 +365,57 @@ X latéral, Y haut, Z avant.
 
 | Élément | Cote |
 |---|---|
-| Encombrement | X ±82, Y −16,8 à 130,8 (au-dessus de l'axe), Z −35 à 10,6 : rien sous le profilé, 16 mm seulement derrière lui ; angles arrondis |
+| Encombrement | X ±82, Y −16,8 à 130,8 (au-dessus de l'axe), Z −36,5 à 10,6 (carte jusqu'à −50,1) : rien sous le profilé, 16 mm seulement derrière lui ; angles arrondis |
 | Allègements | pieds en U, ajours dans le dos (au-dessus et au-dessous de la ligne d'appui des pompes) et dans les étagères (de part et d'autre de la ligne d'appui) ; parois et étagères de 2 mm |
-| Pompes | couchées (axe X), 2 par étage, embout vers l'arrière ; logements de 27,6 × 73,1 mm (5 mm pour les fils côté cloison centrale) ; tenues entre le dos et le capot avant |
-| Électrovannes | derrière le dos, une par pompe, entre deux nervures, butée côté centre ; tenues par le capot arrière ; embout vers celui de la pompe (le T se loge entre les deux) |
+| Pompes | couchées (axe X), 2 par étage, embout vers l'arrière ; fils par six passages 5 × 8 mm dans le dos (X ±4,3 à 9,3), à côté des cosses ; logements de 27,6 × 73,1 mm (5 mm pour les fils côté cloison centrale) ; tenues entre le dos et le capot avant |
+| Électrovannes | derrière le dos, une par pompe, entre deux nervures, butée côté centre ; logement de 13,5 mm (Z −34,5 à −21) pour la vanne NF de 20 × 15 × 13, corps à X ±10 à 30 (embout à 5 mm de l'embout IN de la pompe) ; calées côté centre par deux plots aux coins du corps (X ±5,5 à 9,6), le milieu restant libre pour la mise à l'air et les fils ; tenues par le capot arrière ; embout Ø3 × 7 vers celui de la pompe (le T se loge entre les deux) |
 | Pieds | X ±44 à 56, posés au-dessus du profilé de part et d'autre du support de l'AX-12 ; 2 × M5 dans la rainure du dessus (écrous marteaux), à X ±63 |
 | Capot avant | 2 mm, 4 × M3 dans des inserts (oreilles du bloc) ; une barre par étage appuie sur l'axe des pompes |
-| Capot arrière | 2 mm, 2 × M3 dans le montant central ; 4 bossages à inserts pour la carte (26 × 64 mm, composants jusqu'à Z `ROBOT` 58) |
+| Capot arrière | 2 mm (Z −36,5 à −34,5, reculé de 1,5 mm pour la vanne de 13 mm), 2 × M3 dans le montant central ; six fentes 5,3 × 12 mm (X ±4,3 à 9,6) en face du bout des vannes pour les fils des vannes et des pompes vers la carte ; 4 bossages à inserts pour la carte (26 × 64 mm, composants jusqu'à Z `ROBOT` 56,5) |
 | Échappement | une lumière dans chaque paroi d'extrémité |
 
 Montage : visser le bloc sur le profilé, glisser les pompes par l'avant, poser le capot
 avant ; glisser les vannes par l'arrière, raccorder, poser le capot arrière et la carte.
+
+### Support de tuyaux et tracé
+
+`ascenseur/support_tuyaux_pince` (dans `pompes_pince`, fixe, à l'origine de l'assemblage) :
+bras de 20 × 7,2 mm sous le profilé 2020, d'avant en arrière (Z `ROBOT` 33 à 107,7),
+vissé dans la rainure du dessous (1 × M5 × 12 + écrou marteau, X 0, Z `ROBOT` 97,7 ;
+tenon de 5,8 × 1,5 mm dans la rainure contre la rotation), et peigne de 56 × 55 × 6 mm
+(X −12 à 44, Y `ROBOT` 66 à 121, Z 33 à 39) percé de 6 trous Ø4,2 en diagonale. 29 cm³.
+
+| Tube (ventouse) | Sortie plaque (x, y) | Trou du peigne (X, Y `ROBOT`) |
+|---|---|---|
+| gauche haut | −58, −62,5 | −6,3 ; 117,1 |
+| gauche milieu | −58, −68,9 | 1,9 ; 109,0 |
+| gauche bas | −58, −75,3 | 10,0 ; 100,8 |
+| droite haut | −58, −81,7 | 18,2 ; 92,7 |
+| droite milieu | −58, −88,1 | 26,3 ; 84,6 |
+| droite bas | −58, −94,5 | 34,5 ; 76,4 |
+
+Chaque trou du peigne est la position de sa sortie à 45° de rotation, écartée de 1,8 × autour
+de (15 ; 67) puis remontée de 27 mm : à mi-course les tubes libres sont presque droits, et la
+plaque ne fait que les cisailler de ±45° autour de cette position. Sorties et peigne restent
+sous le profilé (Y `ROBOT` ≤ 113) sur toute la course 0 → 90°, c'est ce qui rend les 90°
+possibles : un tracé qui sort au-dessus de y = −44 passe devant le profilé (15 mm entre la
+plaque et sa face avant) et se coince ; dans les deux sens (±90°) aucun tracé ne tient.
+
+- Tube libre (pont → peigne) : longueur droite + 90 mm de mou, soit 191 / 189 / 190 /
+  196 / 202 / 209 mm (gauche haut → droite bas). Couper à la longueur, repérer les tubes.
+- Côté fixe (peigne → té) : chaque tube repart du peigne vers l'arrière (Z `ROBOT` 23),
+  rejoint son couloir vertical (X ±88 / ±94 / ±100 pour haut / milieu / bas), monte jusqu'à
+  sa rangée et rentre dans le bloc vers le té (≈ 290 à 325 mm). Colliers sur le bras.
+- Le volume derrière la pince, sous le profilé (Z `ROBOT` 20 à 110, Y 40 à 120), doit rester
+  libre : à vérifier quand le Pi, la batterie et les cartes seront dessinés.
+
+Simulation (page « Pince Galileo — tubes en rotation ») : forme d'équilibre de chaque tube
+(courbe lisse de longueur imposée, encastrée au pont et au peigne, qui minimise la flexion et
+évite pièces et autres tubes), recalculée tous les 3° de 0 à 96°. Avec 90 mm de mou : jeu
+≥ 0,3 mm avec les pièces, ≥ 0,1 mm entre tubes, rayon de courbure ≥ 9,6 mm jusqu'à 96°
+(PU 4 × 2,5 : 10 mm annoncé, donc à la limite). De 50 à 90 mm de mou : aucun contact avec une pièce jusqu'à 90°, les tubes se
+touchent entre eux. En sens inverse : tubes tendus et 5,6 mm d'interférence. Obstacles sur
+une grille de 2 mm (±1 mm), pas de gravité, pas de frottement.
 
 ### Mouvements et contrôles
 
@@ -383,6 +427,12 @@ Pour vérifier les mouvements dans `ROBOT.SLDASM` (glisser à la souris) :
   sous les 350 mm). Position enregistrée : 120,77 mm, axe à 175 mm (hauteur de rotation).
 - **Rotation de la plaque** : contrainte limite `Rotation plaque` de 0 à 90°, dans
   `ventouse_ascenseur` : glisser `plaque_ventouses` (ou une ventouse).
+- **Sens imposé** par les tuyaux : de 0 à +90° dans le sens trigonométrique vu de face
+  (le pont de sortie, en bas à x < 0 au repos, part vers +X). Plage sûre −10° à +93° ;
+  au-delà de −15° le pont touche le soutien du profilé (`soutien_profile_horizontal`),
+  au-delà de +96° le soutien ou le chariot MGN9. À borner dans l'AX-12 (limites d'angle
+  CW/CCW en EEPROM) et pas seulement dans le code. Le sens de la contrainte limite
+  SolidWorks n'a pas été vérifié par macro : en glissant la plaque, le pont doit partir vers +X.
 - `ascenseur_module_ventouse` (dans `ROBOT`) et `ventouse_ascenseur` (dans le module) sont
   **flexibles** : glisser la plaque la fait monter ou tourner.
 - La rotation n'est sûre qu'avec l'axe entre 169 et 181 mm du sol (ventouses à 167,1 mm
@@ -391,9 +441,13 @@ Pour vérifier les mouvements dans `ROBOT.SLDASM` (glisser à la souris) :
 
 Contrôlé par `pince_verification.bas` : aucune interférence de la pince dans `ROBOT` à
 l'axe 165 mm (0°) et 175 mm (0°, 45°, 90°) ; 215 mm contrôlé avant l'allègement (on n'a
-fait qu'enlever de la matière depuis). Rien de la plaque derrière z = −1
+fait qu'enlever de la matière depuis). Rien de la plaque derrière z = −1, sauf le pont de
+sortie des tuyaux (z −14, sous le profilé de 0 à +90° : voir le sens imposé ci-dessus)
 (le profilé et ses soutiens commencent à −10,3) ni à moins de 46 mm de l'axe derrière le
 voile (corps de l'AX-12). Le capot avant du bloc est à 2,7 mm des raccords des ventouses.
+Recontrôlé après le passage aux ventouses B20-2 et à la vanne de 13 mm (détection
+d'interférences de `ventouse_ascenseur`, plaque à 0°, ±45° et ±90°) : aucune interférence ;
+`pompes_pince` seul : aucune.
 Périmètre : 1179 mm au départ ; 1399 mm avec une pile au contact des lèvres, 1380 mm
 ventouses écrasées (≤ 1400 mm déployé).
 
@@ -405,20 +459,25 @@ Limites :
 - Le bloc occupe le volume au-dessus de l'AX-12 (axe + 40 à axe + 131 mm) et la carte
   descend jusqu'à Z `ROBOT` 58 : le vérifier quand le Pi, la batterie et les cartes
   seront dessinés.
-- Les tuyaux ne sont pas dessinés : un tuyau qui suit la plaque quand on la fait tourner
-  demande le module Routing (tube flexible) ou des balayages dans le contexte, qui ne se
-  mettent à jour qu'à la reconstruction. Prévoir le mou d'un quart de tour.
-- Électrovanne, ToF et carte : enveloppes à vérifier à réception (cotes Pololu
-  approchées, électrovanne du kit non relevée).
-- Montage de la ventouse à confirmer à réception : la fiche PIAB donne un raccord G1/8"
-  mâle (clé de 16) ; la CAO `ventouse_verte` serre la paroi entre l'épaulement et le
-  raccord.
+- Les tuyaux ne sont pas dessinés dans SolidWorks ; leur tracé est fixé par le pont de
+  sortie (plaque) et le peigne de `support_tuyaux_pince` (fixe), et vérifié en simulation
+  (voir « Tuyaux et rotation »).
+- Pompe, vanne et ventouse aux cotes des vendeurs (`fiches_achats/`), à relever à
+  réception ; la pompe CAO (`pompe_12v_generique`) a déjà les cotes de la pompe 370
+  achetée (Ø27, 58 mm hors embouts). Cotes Pololu approchées.
+- **Hypothèses à vérifier à réception** : hauteur du col de la B20-2 (5 mm) et forme du
+  soufflet, que le vendeur ne cote pas ; raccord cannelé M5 modélisé en cube de 8 avec
+  5 mm de filet et une cannelure Ø4 × 8 (pas de plan vendeur). Si le filet est plus court,
+  la ventouse ne tient que par 2 mm de caoutchouc : la coller ou passer à un raccord
+  plus long.
 
 ## À faire
 
 - Pince v2 : mettre à jour `robot.yaml` (`robot.gripper` : 6 circuits de vide au lieu
   de 3, `cup_reach` = 9,5 mm de course, rotation, ToF ; `robot.mass`) et l'ADR-044, qui
   décrit encore 3 pompes, pas de rotation, et pompes sur la plaque.
+- Pince : rotation dans un seul sens (0 → +90°, trigonométrique vu de face) ; borner
+  l'AX-12 en EEPROM à −10° / +93° autour du zéro, et le noter dans le contrat (ADR-044).
 - Hauteur : la CAO borne la course (`Course ascenseur`, haut du bloc à 345,9 mm), mais
   le vrai ascenseur monte plus haut : butée logicielle ou mécanique à prévoir au même
   endroit (axe de l'AX-12 ≤ 215 mm du sol).

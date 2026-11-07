@@ -1,0 +1,2 @@
+open e=0 w=32
+count 0

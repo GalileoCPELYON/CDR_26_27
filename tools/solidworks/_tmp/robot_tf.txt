@@ -1,0 +1,269 @@
+doc C:\Users\lucky\Documents\CDR_26_27\mechanical\ROBOT.SLDASM
+C encodeur-9 | encodeur.SLDASM | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -146,500 32,944 0,000
+C encodeur-9/mgn12_rail-2 | mgn12_rail.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 | -127,500 47,500 -34,000
+C encodeur-9/encodeur_mobile-1 | encodeur_mobile.SLDASM | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -146,500 40,000 0,000
+C encodeur-9/encodeur_mobile-1/encodeur_support_mgn12-1 | encodeur_support_mgn12.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -146,500 40,000 0,000
+C encodeur-9/encodeur_mobile-1/omron_e6b2_cwz1x-1 | omron_e6b2_cwz1x.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 -1,00000 0,00000 -1,00000 0,00000 0,00000 | -144,500 25,000 0,000
+C encodeur-9/encodeur_mobile-1/roue_odometrie-1 | roue_odometrie.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -164,500 40,000 0,000
+C encodeur-9/encodeur_mobile-1/joint_odometrie-1 | joint_odometrie.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -164,500 40,000 0,000
+C encodeur-9/encodeur_mobile-1/mgn12c_chariot-2 | mgn12c_chariot.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 | -127,500 45,000 -34,000
+C encodeur-9/ressort_odometrie-1 | ressort_odometrie.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | -134,500 72,000 0,000
+C encodeur-9/encodeur_portique-1 | encodeur_portique.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -146,500 32,944 0,000
+C chassis-2 | chassis.SLDASM | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 | 0,682 1007,675 10,391
+C chassis-2/profile_2020_330-8 | profile_2020_330.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 120,000 7,500 -96,330
+C chassis-2/patins_switch_oppose-2 | patins_switch_oppose.SLDASM | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 | 149,000 26,000 97,670
+C chassis-2/patins_switch_oppose-2/support_patin_reglable-1 | support_patin_reglable.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 | 149,000 26,000 97,670
+C chassis-2/patins_switch_oppose-2/microswitch-1 | microswitch.SLDASM | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 | 165,000 18,478 95,026
+C chassis-2/patins_switch_oppose-2/microswitch-1/microswitch_languette-1 | microswitch_languette.SLDPRT | vis=1
+  T 0,00000 -0,98776 -0,15596 0,00000 -0,15596 0,98776 -1,00000 0,00000 0,00000 | 145,000 31,994 104,248
+C chassis-2/patins_switch_oppose-2/microswitch-1/microswitch_corps-1 | microswitch_corps.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 | 145,000 34,000 94,670
+C chassis-2/patins_switch_oppose-2/microswitch-1/microswitch_petit_axe-1 | microswitch_petit_axe.SLDPRT | vis=1
+  T 0,00000 -0,99894 0,04613 0,00000 0,04613 0,99894 -1,00000 0,00000 0,00000 | 144,950 14,197 108,974
+C chassis-2/patins_switch_oppose-2/microswitch-1/microswitch_axe-1 | microswitch_axe.SLDPRT | vis=1
+  T 0,00000 0,75845 -0,65174 0,00000 -0,65174 -0,75845 -1,00000 0,00000 0,00000 | 145,100 14,197 108,974
+C chassis-2/patins_switch_oppose-2/patins-1 | patins.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | 139,500 3,500 97,670
+C chassis-2/patins_switch-2 | patins_switch.SLDASM | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 | 149,000 26,000 -96,330
+C chassis-2/patins_switch-2/support_patin_reglable-1 | support_patin_reglable.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 | 149,000 26,000 -96,330
+C chassis-2/patins_switch-2/microswitch-1 | microswitch.SLDASM | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 | 125,100 18,478 -94,686
+C chassis-2/patins_switch-2/microswitch-1/microswitch_languette-1 | microswitch_languette.SLDPRT | vis=1
+  T 0,00000 -0,98776 0,15596 0,00000 -0,15596 -0,98776 1,00000 0,00000 0,00000 | 145,100 31,994 -103,908
+C chassis-2/patins_switch-2/microswitch-1/microswitch_corps-1 | microswitch_corps.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 | 145,100 34,000 -94,330
+C chassis-2/patins_switch-2/microswitch-1/microswitch_petit_axe-1 | microswitch_petit_axe.SLDPRT | vis=1
+  T 0,00000 -0,99894 -0,04613 0,00000 0,04613 -0,99894 1,00000 0,00000 0,00000 | 145,150 14,197 -108,634
+C chassis-2/patins_switch-2/microswitch-1/microswitch_axe-1 | microswitch_axe.SLDPRT | vis=1
+  T 0,00000 0,75845 0,65174 0,00000 -0,65174 0,75845 1,00000 0,00000 0,00000 | 145,000 14,197 -108,634
+C chassis-2/patins_switch-2/patins-1 | patins.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | 139,500 3,500 -96,330
+C chassis-2/profile_2020_330-5 | profile_2020_330.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | -120,000 7,500 -96,330
+C chassis-2/chassis_base-1 | chassis_base.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 | 0,000 7,500 0,670
+C chassis-2/profile_2020_330-7 | profile_2020_330.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 120,000 7,500 97,670
+C chassis-2/profile_2020_330-6 | profile_2020_330.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | -120,000 7,500 97,670
+C chassis-2/patins_switch_oppose-1 | patins_switch_oppose.SLDASM | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 | -149,000 26,000 -96,330
+C chassis-2/patins_switch_oppose-1/support_patin_reglable-1 | support_patin_reglable.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 | -149,000 26,000 -96,330
+C chassis-2/patins_switch_oppose-1/microswitch-1 | microswitch.SLDASM | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 | -165,000 18,478 -93,686
+C chassis-2/patins_switch_oppose-1/microswitch-1/microswitch_languette-1 | microswitch_languette.SLDPRT | vis=1
+  T 0,00000 -0,98776 0,15596 0,00000 -0,15596 -0,98776 1,00000 0,00000 0,00000 | -145,000 31,994 -102,908
+C chassis-2/patins_switch_oppose-1/microswitch-1/microswitch_corps-1 | microswitch_corps.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 | -145,000 34,000 -93,330
+C chassis-2/patins_switch_oppose-1/microswitch-1/microswitch_petit_axe-1 | microswitch_petit_axe.SLDPRT | vis=1
+  T 0,00000 -0,99894 -0,04613 0,00000 0,04613 -0,99894 1,00000 0,00000 0,00000 | -144,950 14,197 -107,634
+C chassis-2/patins_switch_oppose-1/microswitch-1/microswitch_axe-1 | microswitch_axe.SLDPRT | vis=1
+  T 0,00000 0,75845 0,65174 0,00000 -0,65174 0,75845 1,00000 0,00000 0,00000 | -145,100 14,197 -107,634
+C chassis-2/patins_switch_oppose-1/patins-1 | patins.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | -139,500 3,500 -96,330
+C chassis-2/patins_switch-1 | patins_switch.SLDASM | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 | -149,000 26,000 97,670
+C chassis-2/patins_switch-1/support_patin_reglable-1 | support_patin_reglable.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 | -149,000 26,000 97,670
+C chassis-2/patins_switch-1/microswitch-1 | microswitch.SLDASM | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 | -125,100 18,478 96,026
+C chassis-2/patins_switch-1/microswitch-1/microswitch_languette-1 | microswitch_languette.SLDPRT | vis=1
+  T 0,00000 -0,98776 -0,15596 0,00000 -0,15596 0,98776 -1,00000 0,00000 0,00000 | -145,100 31,994 105,248
+C chassis-2/patins_switch-1/microswitch-1/microswitch_corps-1 | microswitch_corps.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 | -145,100 34,000 95,670
+C chassis-2/patins_switch-1/microswitch-1/microswitch_petit_axe-1 | microswitch_petit_axe.SLDPRT | vis=1
+  T 0,00000 -0,99894 0,04613 0,00000 0,04613 0,99894 -1,00000 0,00000 0,00000 | -145,150 14,197 109,974
+C chassis-2/patins_switch-1/microswitch-1/microswitch_axe-1 | microswitch_axe.SLDPRT | vis=1
+  T 0,00000 0,75845 -0,65174 0,00000 -0,65174 -0,75845 -1,00000 0,00000 0,00000 | -145,000 14,197 109,974
+C chassis-2/patins_switch-1/patins-1 | patins.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | -139,500 3,500 97,670
+C encodeur-8 | encodeur.SLDASM | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 146,500 32,944 0,000
+C encodeur-8/encodeur_portique-1 | encodeur_portique.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 146,500 32,944 0,000
+C encodeur-8/mgn12_rail-2 | mgn12_rail.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 | 127,500 47,500 34,000
+C encodeur-8/encodeur_mobile-1 | encodeur_mobile.SLDASM | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 146,500 40,000 0,000
+C encodeur-8/encodeur_mobile-1/encodeur_support_mgn12-1 | encodeur_support_mgn12.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 146,500 40,000 0,000
+C encodeur-8/encodeur_mobile-1/omron_e6b2_cwz1x-1 | omron_e6b2_cwz1x.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 | 144,500 25,000 0,000
+C encodeur-8/encodeur_mobile-1/roue_odometrie-1 | roue_odometrie.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 164,500 40,000 0,000
+C encodeur-8/encodeur_mobile-1/joint_odometrie-1 | joint_odometrie.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 164,500 40,000 0,000
+C encodeur-8/encodeur_mobile-1/mgn12c_chariot-2 | mgn12c_chariot.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 | 127,500 45,000 34,000
+C encodeur-8/ressort_odometrie-1 | ressort_odometrie.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | 134,500 72,000 0,000
+C moteur-1 | moteur.SLDASM | vis=1
+  T 0,00000 0,00000 -1,00000 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 | -976,264 36,500 0,000
+C moteur-1/banebots_roue-2 | banebots_roue.SLDPRT | vis=1
+  T 0,00000 -0,81805 0,57515 0,00000 -0,57515 -0,81805 1,00000 0,00000 0,00000 | 79,840 36,500 0,000
+C moteur-1/moteur_berceau-1 | moteur_berceau.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 73,000 36,500 0,000
+C moteur-1/stepper_42-1 | stepper_42.SLDASM | vis=1
+  T 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | 73,000 36,500 0,000
+C moteur-1/stepper_42-1/entretoise_7x3x3-1 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | 33,500 21,000 15,500
+C moteur-1/stepper_42-1/stepper_42_corps-1 | stepper_42_corps.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | 73,000 36,500 0,000
+C moteur-1/stepper_42-1/stepper_42_arbre-1 | stepper_42_arbre.SLDPRT | vis=1
+  T 0,00000 -0,06004 0,99820 1,00000 0,00000 0,00000 0,00000 0,99820 0,06004 | 78,000 36,500 0,000
+C moteur-1/stepper_42-1/servo42d-1 | servo42d.SLDASM | vis=1
+  T 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | 30,500 36,500 0,000
+C moteur-1/stepper_42-1/servo42d-1/servo42d_corps-1 | servo42d_corps.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | 33,500 36,500 0,000
+C moteur-1/stepper_42-1/servo42d-1/servo42d_pcb-1 | servo42d_pcb.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | 30,500 36,500 0,000
+C moteur-1/stepper_42-1/entretoise_7x3x3-2 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,18845 0,98208 -1,00000 0,00000 0,00000 0,00000 -0,98208 0,18845 | 33,500 21,000 -15,500
+C moteur-1/stepper_42-1/entretoise_7x3x3-4 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,60000 0,80000 -1,00000 0,00000 0,00000 0,00000 -0,80000 0,60000 | 33,500 52,000 15,500
+C moteur-1/stepper_42-1/entretoise_7x3x3-3 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,39573 0,91837 -1,00000 0,00000 0,00000 0,00000 -0,91837 0,39573 | 33,500 52,000 -15,500
+C moteur-1/banebots_moyeu-3 | banebots_moyeu.SLDPRT | vis=1
+  T 0,00000 -0,81805 0,57515 0,00000 -0,57515 -0,81805 1,00000 0,00000 0,00000 | 79,840 36,500 0,000
+C moteur-2 | moteur.SLDASM | vis=1
+  T 0,00000 0,00000 1,00000 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 | 976,264 36,500 0,000
+C moteur-2/banebots_roue-2 | banebots_roue.SLDPRT | vis=1
+  T 0,00000 -0,81805 -0,57515 0,00000 -0,57515 0,81805 -1,00000 0,00000 0,00000 | -79,840 36,500 0,000
+C moteur-2/moteur_berceau-1 | moteur_berceau.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | -73,000 36,500 0,000
+C moteur-2/stepper_42-1 | stepper_42.SLDASM | vis=1
+  T 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | -73,000 36,500 0,000
+C moteur-2/stepper_42-1/entretoise_7x3x3-1 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | -33,500 21,000 -15,500
+C moteur-2/stepper_42-1/stepper_42_corps-1 | stepper_42_corps.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | -73,000 36,500 0,000
+C moteur-2/stepper_42-1/stepper_42_arbre-1 | stepper_42_arbre.SLDPRT | vis=1
+  T 0,00000 -0,06004 -0,99820 -1,00000 0,00000 0,00000 0,00000 0,99820 -0,06004 | -78,000 36,500 0,000
+C moteur-2/stepper_42-1/servo42d-1 | servo42d.SLDASM | vis=1
+  T 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | -30,500 36,500 0,000
+C moteur-2/stepper_42-1/servo42d-1/servo42d_corps-1 | servo42d_corps.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | -33,500 36,500 0,000
+C moteur-2/stepper_42-1/servo42d-1/servo42d_pcb-1 | servo42d_pcb.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 | -30,500 36,500 0,000
+C moteur-2/stepper_42-1/entretoise_7x3x3-2 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,18845 -0,98208 1,00000 0,00000 0,00000 0,00000 -0,98208 -0,18845 | -33,500 21,000 15,500
+C moteur-2/stepper_42-1/entretoise_7x3x3-4 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,60000 -0,80000 1,00000 0,00000 0,00000 0,00000 -0,80000 -0,60000 | -33,500 52,000 -15,500
+C moteur-2/stepper_42-1/entretoise_7x3x3-3 | entretoise_7x3x3.SLDPRT | vis=1
+  T 0,00000 0,39573 -0,91837 1,00000 0,00000 0,00000 0,00000 -0,91837 -0,39573 | -33,500 52,000 15,500
+C moteur-2/banebots_moyeu-3 | banebots_moyeu.SLDPRT | vis=1
+  T 0,00000 -0,81805 -0,57515 0,00000 -0,57515 0,81805 -1,00000 0,00000 0,00000 | -79,840 36,500 0,000
+C ascenseur_module_ventouse-1 | ascenseur_module_ventouse.SLDASM | vis=1
+  T 0,00000 -0,29162 -0,95653 -1,00000 0,00000 0,00000 0,00000 0,95653 -0,29162 | 106,402 -1050,006 462,513
+C ascenseur_module_ventouse-1/mgn9h_chariot-1 | mgn9h_chariot.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | 105,300 138,220 97,670
+C ascenseur_module_ventouse-1/soutien_profile_horizontal-1 | soutien_profile_horizontal.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | 90,000 138,220 97,670
+C ascenseur_module_ventouse-1/profile_2020-1 | profile_2020.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 1,00000 0,00000 0,00000 | -90,000 138,220 97,670
+C ascenseur_module_ventouse-1/soutien_profile_horizontal-2 | soutien_profile_horizontal.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | -90,000 138,220 97,670
+C ascenseur_module_ventouse-1/mgn9_rail-2 | mgn9_rail.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | -105,300 132,500 97,670
+C ascenseur_module_ventouse-1/mgn9h_chariot-2 | mgn9h_chariot.SLDPRT | vis=1
+  T 0,00000 0,00000 1,00000 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | -105,300 138,220 97,670
+C ascenseur_module_ventouse-1/support_dynamixel-1 | support_dynamixel.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 148,220 97,670
+C ascenseur_module_ventouse-1/mgn9_rail-1 | mgn9_rail.SLDPRT | vis=1
+  T 0,00000 0,00000 -1,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 | 105,300 132,500 97,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3 | ventouse_ascenseur.SLDASM | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -8,801 153,824 -877,030
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1 | pompes_pince.SLDASM | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 106,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/pompe_12v_generique-8 | pompe_12v_generique.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 | -40,100 220,860 101,470
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/capot_avant_pompes-1 | capot_avant_pompes.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 106,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/capot_arriere_pompes-1 | capot_arriere_pompes.SLDPRT | vis=0
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 106,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/pompe_12v_generique-7 | pompe_12v_generique.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | 40,100 220,860 101,470
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/bloc_pompes-1 | bloc_pompes.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 106,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/pompe_12v_generique-12 | pompe_12v_generique.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 | -40,100 280,060 101,470
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/electrovanne_5v_generique-12 | electrovanne_5v_generique.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | -21,000 280,060 78,920
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/carte_pince-2 | carte_pince.SLDPRT | vis=1
+  T 0,00000 1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 -1,00000 | 0,000 250,460 65,170
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/electrovanne_5v_generique-8 | electrovanne_5v_generique.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | -21,000 220,860 78,920
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/pompe_12v_generique-9 | pompe_12v_generique.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | 40,100 250,460 101,470
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/electrovanne_5v_generique-9 | electrovanne_5v_generique.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 21,000 250,460 78,920
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/electrovanne_5v_generique-7 | electrovanne_5v_generique.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 21,000 220,860 78,920
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/electrovanne_5v_generique-10 | electrovanne_5v_generique.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | -21,000 250,460 78,920
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/pompe_12v_generique-10 | pompe_12v_generique.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 -1,00000 | -40,100 250,460 101,470
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/pompe_12v_generique-11 | pompe_12v_generique.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 -1,00000 | 40,100 280,060 101,470
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/pompes_pince-1/electrovanne_5v_generique-11 | electrovanne_5v_generique.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | 21,000 280,060 78,920
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/ax12-1 | ax12.SLDASM | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 106,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/ax12-1/ax12_corps-1 | ax12_corps.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 106,670
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/ax12-1/ax12_roue-1 | ax12_roue.SLDPRT | vis=1
+  T -0,69964 0,71449 0,00000 0,00000 0,00000 -1,00000 -0,71449 -0,69964 0,00000 | 0,000 165,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1 | plaque_ventouses.SLDASM | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -8,801 153,824 -877,030
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/raccord_coude_m5_cannele-1 | raccord_coude_m5_cannele.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | -100,000 275,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/raccord_coude_m5_cannele-2 | raccord_coude_m5_cannele.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 | 100,000 275,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/raccord_coude_m5_cannele-3 | raccord_coude_m5_cannele.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | -100,000 165,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/jxd_b20_2-2 | jxd_b20_2.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | 100,000 275,060 130,120
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/jxd_b20_2-3 | jxd_b20_2.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -100,000 165,060 130,120
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/jxd_b20_2-1 | jxd_b20_2.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -100,000 275,060 130,120
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/raccord_coude_m5_cannele-4 | raccord_coude_m5_cannele.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 | 100,000 165,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/jxd_b20_2-4 | jxd_b20_2.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | 100,000 165,060 130,120
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/raccord_coude_m5_cannele-5 | raccord_coude_m5_cannele.SLDPRT | vis=1
+  T 1,00000 0,00000 0,00000 0,00000 1,00000 0,00000 0,00000 0,00000 1,00000 | -100,000 55,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/jxd_b20_2-6 | jxd_b20_2.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | 100,000 55,060 130,120
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/jxd_b20_2-5 | jxd_b20_2.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -100,000 55,060 130,120
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/raccord_coude_m5_cannele-6 | raccord_coude_m5_cannele.SLDPRT | vis=1
+  T -1,00000 0,00000 0,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 1,00000 | 100,000 55,060 123,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/ventouse_ascenseur_structure-1 | ventouse_ascenseur_structure.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | 0,000 165,060 122,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/pololu_3692-2 | pololu_3692.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -55,001 165,064 128,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/pololu_3692-4 | pololu_3692.SLDPRT | vis=1
+  T 0,00000 1,00000 0,00000 -1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | 54,999 55,064 128,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/pololu_3692-3 | pololu_3692.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -55,001 55,064 128,970
+C ascenseur_module_ventouse-1/ventouse_ascenseur-3/plaque_ventouses-1/pololu_3692-1 | pololu_3692.SLDPRT | vis=1
+  T 0,00000 -1,00000 0,00000 1,00000 0,00000 0,00000 0,00000 0,00000 1,00000 | -55,001 275,064 128,970

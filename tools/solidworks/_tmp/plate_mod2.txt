@@ -1,0 +1,9 @@
+Pont sortie tuyaux faces z -14,00 .. 5,00
+Pieds pont sortie faces z -14,00 .. 5,00
+Passages tuyaux sortie cut combo 0 dV=-831,6
+Passages tuyaux sortie cut faces z -8,00 .. 5,00
+cut1 Vrai
+Trous pont sortie cut combo 0 dV=-548,2
+Trous pont sortie cut faces z -14,00 .. -7,50
+cut2 Vrai
+final V 170663,5

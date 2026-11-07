@@ -1,0 +1,14 @@
+bloc avant 107138,2 mm3
+bloc plots 106697,6 mm3
+bloc apres 106217,6 mm3
+capot avant 12022,8 mm3
+capot apres 11291,6 mm3
+vanne 7 x 20,0
+vanne 8 x -20,0
+vanne 9 x 20,0
+vanne 10 x -20,0
+vanne 11 x 20,0
+vanne 12 x -20,0
+interferences pompes_pince: 0
+plaque D1@Passages tuyaux@ventouse_ascenseur_structure.Part = 3,50
+plaque D19@Passages tuyaux@ventouse_ascenseur_structure.Part = 1,00

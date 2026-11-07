@@ -1,0 +1,14 @@
+doc C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_ascenseur.SLDASM
+ top comp plaque_ventouses-1
+ top comp pompes_pince-1
+ top comp ax12-1
+0 deg interferences: 0
+plaque box -138,2,-113,2,997,0 -> 115,8,130,8,1026,2
+90 deg plaque box -133,2,-118,2,997,0 -> 110,8,135,8,1026,2
+90 deg interferences: 0
+-90 deg plaque box -133,2,-118,2,997,0 -> 110,8,135,8,1026,2
+-90 deg interferences: 0
+45 deg plaque box -187,3,-167,3,997,0 -> 164,8,184,9,1026,2
+45 deg interferences: 0
+-45 deg plaque box -187,3,-167,3,997,0 -> 164,8,184,9,1026,2
+-45 deg interferences: 0

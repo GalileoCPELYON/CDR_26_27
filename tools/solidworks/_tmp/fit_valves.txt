@@ -1,0 +1,28 @@
+== vanne
+  D1@Corps : 12,00 -> 13,00
+  D19@Corps : 6,00 -> 6,50
+  D1@Embout tuyau : 4,00 -> 3,00
+  D19@Embout tuyau : 2,00 -> 1,50
+  box -13,00,-7,50,-6,50 -> 17,00,7,50,6,50
+== bloc
+  D1@Berceaux vannes : 12,00 -> 13,50
+  D19@Berceaux vannes : 33,00 -> 34,50
+  D1@Butees vannes : 12,00 -> 13,50
+  D19@Butees vannes : 33,00 -> 34,50
+  D1@Montant arriere : 12,00 -> 13,50
+  D19@Montant arriere : 33,00 -> 34,50
+  D19@Inserts M3 capot arriere : 33,00 -> 34,50
+  box -82,00,-16,78,-34,50 -> 82,00,130,80,8,60
+== capot arriere
+  D19@Capot : 35,00 -> 36,50
+  D19@Bossages carte : 40,00 -> 41,50
+  D19@Inserts M3 carte : 40,00 -> 41,50
+  box -38,00,40,00,-41,50 -> 38,00,130,80,-34,50
+== pompes_pince
+  electrovanne_5v_generique-7 z -27,00 -> -27,75
+  electrovanne_5v_generique-8 z -27,00 -> -27,75
+  electrovanne_5v_generique-9 z -27,00 -> -27,75
+  electrovanne_5v_generique-10 z -27,00 -> -27,75
+  electrovanne_5v_generique-11 z -27,00 -> -27,75
+  electrovanne_5v_generique-12 z -27,00 -> -27,75
+  carte_pince-2 z -40,00 -> -41,50

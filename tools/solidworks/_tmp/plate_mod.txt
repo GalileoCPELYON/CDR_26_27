@@ -1,0 +1,6 @@
+V0 167333,2 box -127,00,-122,00,-1,00 -> 127,00,122,00,8,15
+Passages tuyaux sortie: type=ProfileFeature err=0 dV=0,0 box -127,00,-122,00,-1,00 -> 127,00,122,00,8,15
+Pont sortie tuyaux: type=ICE err=0 dV=3984,0 box -127,00,-122,00,-1,00 -> 127,00,122,00,8,15
+Pieds pont sortie: type=ICE err=0 dV=726,0 box -127,00,-122,00,-14,00 -> 127,00,122,00,8,15
+Trous pont sortie: type=ProfileFeature err=0 dV=0,0 box -127,00,-122,00,-14,00 -> 127,00,122,00,8,15
+final V 172043,2 box -127,00,-122,00,-14,00 -> 127,00,122,00,8,15

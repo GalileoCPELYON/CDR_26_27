@@ -1,0 +1,7 @@
+D1 avant 3,50
+vol 167333,2
+capot visible=1
+interferences ventouse_ascenseur 0 deg: 0
+glb pince Vrai 0
+glb robot Vrai 0
+T ascenseur_module_ventouse-1/ventouse_ascenseur-3 0,000000 -1,000000 0,000000 1,000000 0,000000 0,000000 0,000000 0,000000 1,000000 -0,008801 0,153824 -0,877030 

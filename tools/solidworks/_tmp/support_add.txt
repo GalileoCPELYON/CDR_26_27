@@ -1,0 +1,9 @@
+part open e=0 nothing=Faux
+asm e=0 w=128 title=pompes_pince.SLDASM
+activate e=0
+active=pompes_pince.SLDASM type=2
+added support_tuyaux_pince-1
+T 1,1,1 | -16,67,21,36,32
+fixed=Vrai
+interferences pompes_pince: 0
+save asm Vrai e=0

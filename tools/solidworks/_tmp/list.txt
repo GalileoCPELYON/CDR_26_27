@@ -1,0 +1,7 @@
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\pompe_12v_generique.SLDPRT
+C:\Users\lucky\Documents\CDR_26_27\mechanical\actionneurs\electrovanne_5v_generique.SLDPRT
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\bloc_pompes.SLDPRT
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\pompes_pince.SLDASM
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\capot_avant_pompes.SLDPRT
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\capot_arriere_pompes.SLDPRT

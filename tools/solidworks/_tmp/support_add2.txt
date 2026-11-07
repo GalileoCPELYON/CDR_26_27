@@ -1,0 +1,5 @@
+solve Vrai
+T 1,1,1 | 0,0,0 fixed=Vrai
+box -12,00,-99,06,-73,67 -> 44,00,-35,36,1,03
+interferences pompes_pince: 0
+save asm Vrai e=0

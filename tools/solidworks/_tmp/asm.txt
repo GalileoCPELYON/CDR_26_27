@@ -1,0 +1,31 @@
+C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\plaque_ventouses.SLDASM
+pololu_3692-2 | C:\Users\lucky\Documents\CDR_26_27\mechanical\capteurs\pololu_3692.SLDPRT | fixed=Vrai
+   T 1,0000 0,0000 0,0000 0,0000 1,0000 0,0000 0,0000 0,0000 1,0000 -11,2400 -46,2000 1006,0000 1,0000 
+   box -20,14,-52,55,1005,93 -> -2,34,-39,85,1008,20
+pololu_3692-1 | C:\Users\lucky\Documents\CDR_26_27\mechanical\capteurs\pololu_3692.SLDPRT | fixed=Vrai
+   T 1,0000 0,0000 0,0000 0,0000 1,0000 0,0000 0,0000 0,0000 1,0000 -121,2400 -46,2000 1006,0000 1,0000 
+   box -130,14,-52,55,1005,93 -> -112,34,-39,85,1008,20
+ventouse_verte-2 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM | fixed=Vrai
+   T 0,0000 -1,0000 0,0000 -1,0000 0,0000 0,0000 0,0000 0,0000 -1,0000 -11,2400 108,8000 1005,0000 1,0000 
+   box -29,77,90,27,997,00 -> 7,29,127,33,1023,60
+pololu_3692-3 | C:\Users\lucky\Documents\CDR_26_27\mechanical\capteurs\pololu_3692.SLDPRT | fixed=Vrai
+   T 1,0000 0,0000 0,0000 0,0000 1,0000 0,0000 0,0000 0,0000 1,0000 98,7600 -46,2000 1006,0000 1,0000 
+   box 89,86,-52,55,1005,93 -> 107,66,-39,85,1008,20
+ventouse_verte-1 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM | fixed=Vrai
+   T 0,0000 -1,0000 0,0000 -1,0000 0,0000 0,0000 0,0000 0,0000 -1,0000 -121,2400 108,8000 1005,0000 1,0000 
+   box -139,77,90,27,997,00 -> -102,71,127,33,1023,60
+ventouse_verte-5 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM | fixed=Vrai
+   T 0,0000 1,0000 0,0000 1,0000 0,0000 0,0000 0,0000 0,0000 -1,0000 -11,2400 -91,2000 1005,0000 1,0000 
+   box -29,77,-109,73,997,00 -> 7,29,-72,67,1023,60
+ventouse_ascenseur_structure-1 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_ascenseur_structure.SLDPRT | fixed=Vrai
+   T 1,0000 0,0000 0,0000 0,0000 1,0000 0,0000 0,0000 0,0000 1,0000 -11,2358 8,8014 1000,0000 1,0000 
+   box -138,24,-113,20,999,00 -> 115,76,130,80,1008,15
+ventouse_verte-3 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM | fixed=Vrai
+   T 0,0000 1,0000 0,0000 1,0000 0,0000 0,0000 0,0000 0,0000 -1,0000 -121,2400 -91,2000 1005,0000 1,0000 
+   box -139,77,-109,73,997,00 -> -102,71,-72,67,1023,60
+ventouse_verte-4 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM | fixed=Vrai
+   T 0,0000 -1,0000 0,0000 -1,0000 0,0000 0,0000 0,0000 0,0000 -1,0000 98,7600 108,8000 1005,0000 1,0000 
+   box 80,23,90,27,997,00 -> 117,29,127,33,1023,60
+ventouse_verte-6 | C:\Users\lucky\Documents\CDR_26_27\mechanical\ascenseur\ventouse_verte.SLDASM | fixed=Vrai
+   T 0,0000 1,0000 0,0000 1,0000 0,0000 0,0000 0,0000 0,0000 -1,0000 98,7600 -91,2000 1005,0000 1,0000 
+   box 80,23,-109,73,997,00 -> 117,29,-72,67,1023,60
