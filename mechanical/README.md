@@ -436,9 +436,20 @@ plaque et sa face avant) et se coince ; dans les deux sens (±90°) aucun tracé
 
 - Tube libre (pont → peigne) : longueur droite + 90 mm de mou, soit 191 / 189 / 190 /
   196 / 202 / 209 mm (gauche haut → droite bas). Couper à la longueur, repérer les tubes.
-- Côté fixe (peigne → té) : chaque tube repart du peigne vers l'arrière (Z `ROBOT` 23),
-  rejoint son couloir vertical (X ±88 / ±94 / ±100 pour haut / milieu / bas), monte jusqu'à
-  sa rangée et rentre dans le bloc vers le té (≈ 290 à 325 mm). Colliers sur le bras.
+- Côté fixe (peigne → té), **tubes de gauche** : du té, le tube part vers l'arrière dans
+  l'axe de l'embout de la pompe (X −45,1), rejoint son couloir derrière le bloc (X −40,5 /
+  −45,5 / −50,5 pour haut / milieu / bas, Z `ROBOT` 56 à 60), descend sous le profilé,
+  repart vers l'arrière jusqu'à Z 23, passe derrière le peigne et y entre par l'arrière.
+  Le tube qui descend le plus bas est le plus à l'extérieur : aucun ne croise un autre.
+  Rayon de courbure ≥ 10 mm (PU 4 × 2,5). Ce passage est réservé dans la CAO par
+  `zone_tuyaux_gauche_pince` (voir « Zone réservée aux tubes »). Colliers sur le bras.
+- Côté fixe, **tubes de droite** : symétriques de la gauche (couloir X +40,5 / +45,5 / +50,5
+  derrière le bloc, Z 56 à 60), sauf en bas : le peigne s'étend jusqu'à X +44, donc les
+  tubes repartent vers l'arrière **au-dessus du peigne** (Y `ROBOT` 1,6 mm au-dessus de son
+  bord haut, 1,7 mm sous le profilé), puis redescendent derrière lui jusqu'à leurs trous.
+  L'ancien tracé (couloirs X +88 à +100 à Z 23, puis retour vers l'avant jusqu'aux tés)
+  traversait la traverse haute de l'ascenseur (Z 33 à 53) en haut de course : abandonné.
+  Réservé par `zone_tuyaux_droite_pince`.
 - Le volume derrière la pince, sous le profilé (Z `ROBOT` 20 à 110, Y 40 à 120), doit rester
   libre : à vérifier quand le Pi, la batterie et les cartes seront dessinés.
 
@@ -524,9 +535,9 @@ il est posé sur le rail gauche par trois distances (`mgn9_rail-2` : 97,7 / 132,
 
 | Élément | Cote (`ROBOT`) | Raison |
 |---|---|---|
-| Plan de la courroie | X −49 | hors du bloc pompes : poulie haute (flasques X −53,5 à −44,5) à 6,5 mm du capot arrière (X ±38) |
-| Axe des poulies | Z 63 | brin avant Z 67,8 à 69,3, brin arrière Z 56,7 à 58,2 ; courroie à 9,4 mm du bloc pompes, 8,0 mm du capot arrière, 14 mm de la carte |
-| Poulie motrice | Y 36, sur l'arbre (moyeu côté extérieur) | moteur à 15,6 mm et support à 27,8 mm des berceaux des moteurs de roue |
+| Plan de la courroie | **X −60** | laisse entre le bloc pompes (capot à X −38) et la courroie le couloir des tubes de gauche (X −52,5 à −38,5) ; courroie à 4,5 mm de la zone réservée |
+| Axe des poulies | Z 63 | brin avant Z 67,8 à 69,3, brin arrière Z 56,7 à 58,2 ; courroie à 16,4 mm du bloc pompes, 19,0 mm du capot arrière |
+| Poulie motrice | Y 36, sur l'arbre (moyeu côté extérieur) | moteur à 1,7 mm et support à 1,0 mm du berceau du moteur de roue gauche (pièces fixes) |
 | Poulie haute | Y 292,5, sur la traverse | entraxe 256,5 mm (`courroie_moteur`) |
 | Traverse 2020 | 260 mm, X ±130, Y 282,5 à 302,5, Z 32,9 à 52,9 | derrière le bloc pompes (carte à Z 56,6) sur toute la course ; reliée aux deux montants |
 | Accroche | bloc Z 69,3 à 87,7 sous la hauteur du profilé mobile, mâchoire Z 62,8 à 67,8 | rien au-dessus du profilé : `support_dynamixel` et le bloc pompes restent libres |
@@ -536,7 +547,8 @@ Pièces :
 - `support_moteur_ascenseur` (PETG) : flasque de 5 mm à la face du moteur (centrage Ø23,
   4 × M3 au pas de 31), semelle sur la plaque **reculée à Z ≥ 56,5** pour passer devant
   les berceaux des moteurs de roue, gousset à Z 86,8–91,8 hors du moteur ; 2 × M4 dans la
-  plaque (`chassis_base` : `Fixation support moteur ascenseur`, 2 trous Ø3,3 à tarauder).
+  plaque (`chassis_base` : `Fixation support moteur ascenseur`, 2 trous Ø3,3 à tarauder,
+  X −42,6 et −25,6, Z 95,97).
 - `stepper_st4118m1206a` : import STEP du moteur (surfaces, masquées) + **enveloppe
   volumique** aux cotes du STEP (corps 43,6 × 38,05, centrage Ø21,6, arbre Ø5), sans quoi
   la détection d'interférences ignore le moteur.
@@ -546,12 +558,15 @@ Pièces :
 - `poulie_haute_support` : semelle sur la face avant de la traverse (2 × M5 × 10 + écrous
   marteaux), oreille de 8 mm côté extérieur, **lumière de ±3 mm** pour tendre la courroie ;
   goussets aux deux bords, hors des têtes de vis.
-- `vis_m5x25_din7984` : axe de la poulie haute en porte-à-faux, tête côté intérieur (3,6 mm
-  du capot arrière) ; empilage `rondelle_m5_iso7089` (Ø10 × 1), poulie, rondelle, oreille,
+- `vis_m5x25_din7984` : axe de la poulie haute en porte-à-faux, tête côté intérieur (3,9 mm
+  de la zone réservée aux tubes, 13,3 mm du capot arrière) ; empilage `rondelle_m5_iso7089` (Ø10 × 1), poulie, rondelle, oreille,
   `ecrou_m5_iso4032` (8 sur plats × 4,7) ; la vis dépasse de l'écrou de 1,3 mm.
-- `accroche_courroie_bloc` : 2 × M5 dans la rainure arrière du profilé (lamés, 6 mm de
-  paroi), tenon de 5,8 × 1,5 dans la rainure ; `accroche_courroie_machoire` serre le brin
-  contre le bloc par 2 × M3 dans des inserts. Sa face de serrage porte **10 rainures GT2**
+- `accroche_courroie_bloc` : X −73 à −30 (2 mm du soutien du profilé), 2 × M5 côté
+  intérieur (X −45 et −35) dans la rainure arrière du profilé (lamés, 6 mm de paroi), tenon
+  de 5,8 × 1,5 dans la rainure ; `accroche_courroie_machoire` (X −71 à −49) serre le brin
+  contre le bloc par 2 × M3 **à tête fraisée** (DIN 7991, fraisures Ø6,3 à 90°) dans des
+  inserts à X −67 et −53 : rien ne dépasse derrière elle, dans le couloir des tubes (2,8 mm).
+  Sa face de serrage porte **10 rainures GT2**
   (pas 2 mm, 1,2 × 0,8 mm, en travers de la courroie) où viennent les dents ; la courroie
   CAO reste une bande lisse de 1,5 mm, d'où le jeu de 1,5 mm entre mâchoire et bloc, que les
   vis referment au montage.
@@ -566,15 +581,29 @@ Pièces :
   7,2 mm sous le bloc ; microswitch entièrement à X ≤ −63,6, hors du passage des tubes de
   la plaque (X ≥ −63).
 
-Contrôlé dans `ROBOT` (détection d'interférences, moteur compris) : aucune interférence de
-l'ascenseur à l'axe 166,7 / 175 / 190 / 215 mm (plaque à 0°), 175 mm (45°, 89°) et 169 /
-181 mm (89°). La limite de 90° de `Rotation plaque` arrête le solveur à 89°. Avec le fin de
-course : aucune interférence à 165 (bas exact), 175 et 215 mm. Le modèle du microswitch a
-ses propres interférences internes (axe, languette, corps), déjà présentes sur les patins.
-Jeux mesurés (outil *Mesurer*, invariants sur la course) : tête de la vis-axe à 3,6 mm du
-capot arrière, support de poulie haute à 16,2 mm du bloc pompes, poulie motrice à 5,8 mm
-du flasque.
-`ascenseur_transmission` seul : aucune interférence.
+### Zone réservée aux tubes
+
+`ascenseur/zone_tuyaux_gauche_pince` (dans `pompes_pince`, monte avec le bloc, ne tourne
+pas ; orange translucide, **exclue de la nomenclature**) : le volume où passent les trois
+tubes de gauche, côté fixe, et où **aucune pièce ne doit entrer**. Ce n'est pas un tube
+dessiné : un tube souple prend sa forme au montage ; la CAO garantit seulement sa place.
+Boîtes nommées : sorties des tés (de l'embout à Z 60, chacune vers son couloir), couloir en
+escalier derrière le bloc (3 tubes de large sous le té du bas, 2 puis 1 au-dessus, pour ne
+réserver que ce qui est occupé), retour vers l'arrière sous le profilé, passage derrière
+le peigne. `support_tuyaux_pince` est désormais inséré dans `pompes_pince` (il y manquait).
+`ascenseur/zone_tuyaux_droite_pince` : même principe à droite, passage au-dessus du peigne
+puis descente derrière lui ; le haut du couloir passe à 3,1 mm devant la traverse haute.
+Jeux contrôlés sur les cotes : l'outil *Mesurer* ne lit qu'un corps d'une pièce
+multicorps ; la détection d'interférences, elle, prend tous les corps.
+
+Contrôlé dans `ROBOT` (détection d'interférences, moteur et zones réservées compris) : aucune
+interférence de l'ascenseur à l'axe 165 / 175 / 190 / 215 mm (plaque à 0°), 175 mm (45°,
+89°) et 169 / 181 mm (89°). La limite de 90° de `Rotation plaque` arrête le solveur à 89°.
+Le modèle du microswitch a ses propres interférences internes (axe, languette, corps), déjà
+présentes sur les patins. Jeux mesurés à 175 mm : zone réservée à 4,5 mm de la courroie,
+2,8 mm de la mâchoire, 3,9 mm de la vis-axe, 8,4 mm de la poulie haute ; support de poulie
+haute à 16,2 mm du bloc pompes ; peigne à 18,3 mm du moteur (8,3 mm à 165 mm).
+`ascenseur_transmission` et `pompes_pince` seuls : aucune interférence.
 
 Pas de calcul de résistance ni de tension de courroie. Un pas-à-pas non alimenté ne
 retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de course.
@@ -600,8 +629,7 @@ retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de
 - Ascenseur : ouvert seul, `ascenseur_module_ventouse` reste incliné de 17° (rails
   fixes) ; il n'est vertical que dans `ROBOT.SLDASM`.
 - Transmission : poulie haute à remplacer par le modèle de la poulie folle achetée (à
-  choisir). Tracé des tubes côté gauche (couloirs X −88 à −100 du README) à recaler : il
-  croise le plan de la courroie (X −52 à −46, Z 57 à 69) s'il passe derrière le bloc.
+  choisir). Tracé des tubes à valider au montage avec les zones réservées (gauche et droite).
   Point de bascule du fin de course à régler sur le robot (lumières) ; le logiciel doit
   s'arrêter sur le contact : rien n'arrête mécaniquement le chariot sous 165 mm.
 - Ascenseur et contrat : `robot.yaml` décrit encore un servo sur crémaillère avec retour de
