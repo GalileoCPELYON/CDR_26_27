@@ -88,3 +88,45 @@ CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.
 | Microswitch à galet | même modèle que les patins (`capteurs/microswitch`, corps 20 × 6,2, trous Ø2,5 au pas de 10) : fin de course bas | 1 (+ 1) | — |
 | Vis M2 × 12 + écrou M2 | microswitch → support (lumières) | 2 + 2 | — |
 | Vis M5 × 10 tête basse + écrou marteau 2020 | support de fin de course → montant | 1 + 1 | — |
+
+## Enveloppe (`enveloppe/enveloppe.SLDASM`)
+
+Prix relevés le 8 novembre 2026 (les moins chers trouvés avec assez de ventes et d'avis),
+seule section du fichier qui en donne : ils servent au budget de l'enveloppe. Sur AliExpress, le
+prix affiché est souvent celui de la variante la moins chère : **choisir la bonne variante**
+(indiquée dans la colonne) et revérifier. Grouper la commande AliExpress : la livraison est en
+général gratuite au-delà de ≈ 10 € d'articles « Choice ».
+
+| Pièce | Spécification | Qté | Où acheter | Prix relevé |
+|---|---|---|---|---|
+| Plexi (PMMA coulé) fumé gris transparent | 3 mm, 800 × 600 : flancs, dos, toit, 2 joues ; **PMMA, pas de PVC** (le PVC dégage du chlore au laser) | 1 plaque | [Plastique sur mesure, Altuglas fumé gris 3 mm](https://plastiquesurmesure.com/plaque-plexiglass-sur-mesure-plexiglass-coule/5481-plaque-plexiglass-transparent-fume-gris-brillant-coule-3mm.html) (54,64 €/m² en promotion ; découpe possible directement sur DXF) ; à comparer : [Plexi Cindar](https://www.plexi-cindar.com/plexiglas-teinte/403-plaque-plexi-transparent-coule-fume-gris-ep-3mm.html) (≈ 73 €/m² TTC) | ≈ 26 € + port |
+| Écran 5" HDMI tactile | 121 × 77 mm ; cotes à relever à réception (`ECR_*` du script) | 1 | [AliExpress 1005012319537517](https://fr.aliexpress.com/item/1005012319537517.html) (celui choisi) ; un peu moins cher : [AliExpress 1005007286275529](https://fr.aliexpress.com/item/1005007286275529.html) (capacitif, 800 × 480) | 25,99 € / 24,39 € |
+| Bouton d'arrêt d'urgence | LA38-11ZS, champignon rouge Ø40, perçage 22 mm, 1 NO + 1 NC (câbler le NC), à accrochage | 1 (+ 1) | [AliExpress 1005009155884804](https://fr.aliexpress.com/item/1005009155884804.html), 553 ventes | 1,03 € |
+| Interrupteur à bascule | KCD4 2 positions 4 broches ON-OFF, 16 A, découpe ≈ 30 × 22 | 1 (+ 1) | [AliExpress 1005001536963875](https://fr.aliexpress.com/item/1005001536963875.html), 614 ventes | 0,45 € |
+| Ruban LED WS2812B | 2020 SMD, 5 mm de large, 5 V, **variante 160 LED/m, 1 m** (≈ 33 cm utilisés) | 1 | [AliExpress 1005006989400367](https://fr.aliexpress.com/item/1005006989400367.html), 774 ventes | dès 3,49 € |
+| Jack 3,5 mm femelle de panneau | PJ-392A avec écrou, perçage Ø6 (tirette) | 1 lot de 2 | [AliExpress 1005007486711391](https://fr.aliexpress.com/item/1005007486711391.html), 669 ventes | ≈ 1 € |
+| PETG blanc | toutes les pièces imprimées, ≈ 350 g avec les chutes | 1 bobine 1 kg | [AliExpress 1005013183320149](https://fr.aliexpress.com/item/1005013183320149.html) (SUNLU) ; alternative [AliExpress 1005012448681704](https://fr.aliexpress.com/item/1005012448681704.html) (ERYONE PETG-Lite, 859 ventes, 11,69 €) | 9,79 € |
+| PETG transparent | anneau LED, ≈ 15 g | **variante 200 g** | [AliExpress 1005010443396250](https://fr.aliexpress.com/item/1005010443396250.html), 466 ventes | < 12,99 € |
+| Velcro crochets adhésif | dessus du mât (pastilles rondes) | 1 lot | [AliExpress 4000291569835](https://fr.aliexpress.com/item/4000291569835.html) | ≈ 1–2 € |
+| Ruban VHB double face | 4 coins | 1 | [AliExpress 1005009864267137](https://fr.aliexpress.com/item/1005009864267137.html) (3M VHB, 765 ventes) | ≈ 1–2 € |
+| Écrou marteau M5 profilé 2020 (norme EU, fente 6) | entretoises (8), dos (4), joues (4) | 16 (lot de 50) | [AliExpress 1005012079762359](https://fr.aliexpress.com/item/1005012079762359.html) (50 pièces M5 × 10 × 6) | 3,89 € |
+| Insert M3 à chaud | Ø ext. 4 : L ≤ 5,7 pour entretoises (8), mât (3), puits BAU (3) ; L 4 pour créneaux (8) | 22 (lot de 50) | [AliExpress 1005008760434485](https://fr.aliexpress.com/item/1005008760434485.html), 199 ventes, variante M3 | ≈ 2–4 € |
+| Kit de vis inox M2 à M5 (tête cylindrique DIN 912) + écrous | couvre M5 × 10, M3 × 8 à 16, M2,5 × 10 et écrous M3 ; têtes fraisées du toit et du puits BAU : cylindriques acceptées (ou fraiser moins) | 1 boîte | [AliExpress 1005002046005688](https://fr.aliexpress.com/item/1005002046005688.html), 170 ventes | 7,19 € |
+| Vis M5 × 30 DIN 912 | entretoises → profilés (souvent absentes des kits) | 8 | AliExpress « M5x30 DIN912 inox 10 pcs » | ≈ 1–2 € |
+
+Le détail des vis par usage :
+
+| Vis | Usage | Qté |
+|---|---|---|
+| M5 × 30 | entretoises → profilés, tête noyée | 8 |
+| M5 × 10 | dos → profilés (4), joues avant → profilés avant (4), toit → bouts de profilés taraudés (4) | 12 |
+| M3 × 8 | flancs → entretoises (8), créneaux par-dessous le toit (8) | 16 |
+| M3 × 10 | mât sous le toit (3), puits BAU (3) | 6 |
+| M3 × 12 + écrou M3 | cadre écran | 4 + 4 |
+| M3 × 16 | chapeau → piliers (trous Ø2,5, autotaraudé) | 3 |
+| M2,5 × 10 | lidar → plots (≤ 4 mm dans le lidar) | 4 |
+
+**Budget** : ≈ 90 € écran compris (≈ 65 € sans), plus le port du plexi ; lidar déjà acheté. Le plexi
+et l'écran font les deux tiers du total. Moins cher : plexi **extrudé** au lieu de coulé
+(≈ −30 %, chants laser moins nets), ou contreplaqué de peuplier 3 mm (≈ 5 € la plaque, opaque).
+Découpe laser au fablab : 30 à 45 min pour les 6 panneaux, gravure comprise, si elle est facturée.

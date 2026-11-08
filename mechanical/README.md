@@ -17,6 +17,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 |
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
+| `enveloppe/` | capot plexi, mât lidar/balise, écran, BAU, interrupteur (voir « Enveloppe extérieure ») ; `dxf/` découpe laser, `stl/` impression, `source/` script CadQuery qui génère tout |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
 
 ## Couleurs
@@ -521,6 +522,19 @@ Limites :
   la ventouse ne tient que par 2 mm de caoutchouc : la coller ou passer à un raccord
   plus long.
 
+### Contraintes de l'ascenseur (corrigées en novembre 2026)
+
+- `ascenseur_module_ventouse` était sur-contraint : les deux chariots étaient guidés chacun sur
+  leur rail (Coïncidente10, Coïncidente11, Largeur2 sur `mgn9h_chariot-2`, en plus de
+  `mgn9h_chariot-1`) alors qu'ils sont liés rigidement par le profilé, et `Distance1` cotait
+  l'écart entre les deux rails, tous deux fixes. Ces quatre contraintes sont **supprimées**
+  (désactivées, pas effacées) : seul `mgn9h_chariot-1` guide le profilé, borné par `Course ascenseur`.
+- `ascenseur_graal` dans `ROBOT` : `Coïncidente12` (arête du moteur sur l'arête du berceau du
+  moteur de roue) contredisait `Coïncidente8` (support posé sur la plaque) de 1,71 mm. Elle est
+  supprimée et remplacée par `Position graal avant-arriere` (plan de face du sous-assemblage à
+  961,51 mm du `Front Plane`, position inchangée). Plus aucune erreur de contrainte à l'ouverture.
+- La pince graal n'a pas de contrainte de course : rien ne l'arrête quand on la glisse.
+
 ## Transmission de l'ascenseur
 
 `ascenseur/ascenseur_transmission.SLDASM` (dans `ascenseur_module_ventouse`) : pas-à-pas
@@ -607,6 +621,84 @@ haute à 16,2 mm du bloc pompes ; peigne à 18,3 mm du moteur (8,3 mm à 165 mm)
 
 Pas de calcul de résistance ni de tension de courroie. Un pas-à-pas non alimenté ne
 retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de course.
+
+## Enveloppe extérieure
+
+`enveloppe/enveloppe.SLDASM` (dans `ROBOT`, fixe, origine sur `base_footprint`) : capot
+plexi **fumé** (gris transparent) 3 mm, pièces imprimées PETG blanc, mât lidar + support de balise, écran, BAU,
+interrupteur. Thème Kamelot : frise crénelée blanche sur le bord du toit (merlons de 6 mm,
+haut à 346,5), arêtes verticales blanches arrondies aux 4 coins, anneau LED translucide au pied
+du mât, meurtrières découpées dans les joues avant, écu et « GALILEO » gravés sur les flancs,
+écu sur le dos.
+
+Les pièces sont des **imports STEP sans historique**. La source paramétrique est
+`enveloppe/source/enveloppe.py` (CadQuery, mêmes cotes, repère `ROBOT`) ; `export.py`
+régénère le STEP d'assemblage, les DXF et les STL. Une cote qui change se change là, puis on
+réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste »).
+
+| Pièce | Qté | Procédé | Note |
+|---|---|---|---|
+| `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; passage de roue R44 centré à y 50 (roue et joint en butée haute, +9,9 : ≈ 4 mm de jeu, calculé) ; fenêtre écran 108 × 65 |
+| `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | zone autocollant 100 × 70 laissée libre au-dessus de l'écu |
+| `enveloppe_dos` | 1 | plexi fumé 3, laser | 310 × 330 ; fente de l'ascenseur graal x −40 à +42 jusqu'à y 292 ; trou Ø6,2 de la tirette ; encoches des patins |
+| `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; 3 meurtrières ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
+| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; découpe x ±88, z > 58 pour le bloc pompes (monte à 345,9) ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
+| `entretoise_flanc` | 8 | PETG | 32 mm, tenon dans la rainure ; M5 noyée vers le profilé, insert M3 pour le flanc (12,7 mm en dedans de l'axe) ; angle extérieur R7 |
+| `coin_arriere_gauche`, `_droit`, `coin_avant_gauche`, `_droit` | 4 | PETG blanc | quart de tube R7-R10 sur l'arrondi de la plaque, toute la hauteur (330 mm : imprimé couché en diagonale du plateau), collé VHB |
+| `creneaux_flanc` | 2 | PETG blanc | 200 × 9 × 6, 7 merlons de 14 mm ; 2 inserts M3 courts (L 4), vis par-dessous le toit |
+| `creneaux_dos` | 2 | PETG blanc | 155 × 10 × 6 (moitié du dos, symétrique : la même pièce des deux côtés) ; 2 inserts M3 |
+| `creneau_angle` | 4 | PETG blanc | merlon d'angle R10, collé |
+| `anneau_led` | 1 | PETG naturel (translucide) | Ø112 × 6,5 ; lèvre prise sous le pied du mât ; ruban WS2812 5 mm (≈ 33 cm) collé sur la paroi intérieure, fils par le trou Ø4 du toit |
+| `cadre_ecran` | 1 | PETG | serre l'écran contre le flanc, 4 × M3 traversantes |
+| `puits_bau` | 1 | PETG | sous le toit, BAU encastré de 10 mm |
+| `mat_base`, `mat_chapeau` | 1 + 1 | PETG | chapeau : 15 % de remplissage suffit |
+
+Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur : calque `DECOUPE`
+(diamètres de perçage) et `GRAVURE` (≈ 0,4 mm, gravure laser). Les six panneaux tiennent
+sur une plaque de 800 × 600 (joues dans la chute).
+
+### Règlement (vérifié sur l'export de `ROBOT`, script `source/`)
+
+- **Périmètre** : l'enveloppe reste dans le contour de la plaque (coins R10 suivis par le toit
+  et les coins arrière, flancs arrêtés à z −99,3 / +100,7, dos à x ±155) : 1165 mm pince graal
+  sortie, 1111 rentrée, **inchangé** ; le déployé (pile aux ventouses) l'est aussi.
+- **Hauteur** : toit 340,5 ; créneaux 346,5 ; anneau LED 347,0 ; interrupteur **347,5** (point le plus
+  haut sous 350 : 2,5 mm de marge, à mesurer, le plexi coulé 3 mm fait ± 0,3) ; BAU **360,5** (≤ 375).
+- **Plexi fumé et détection** : le PMMA laisse passer une partie de l'infrarouge (lidars, ToF
+  adverses). Le règlement ne fait que *recommander* de fermer les espaces vides ; le mât (PETG
+  opaque) et la méca derrière restent visibles. À essayer face à un lidar avant la coupe.
+- **Mât** : Ø96 (≥ 70, ≤ 100), centré x 0, z 0, à 16 mm du centre de l'emprise ; dessus plat
+  à **430,0** (velcro crochets). Fente du lidar de **19,4 mm** (< 20, exception des dispositifs
+  tournants), la tête du lidar la bouche ; trois piliers 5 × 6,5 font chacun ~6° d'ombre.
+- **Lidar** (RPLIDAR C1, datasheet v1.0) : dessous à 350, **plan laser à 379,8** (= `robot.yaml`),
+  au-dessus du BAU et de tout le robot.
+- Interférences (`ROBOT`, ascenseur ventouses au repos et +40 mm, pince graal +165 mm) : aucune
+  hors appuis voulus (flancs et dos sur la plaque, toit et entretoises sur les profilés).
+
+### Montage
+
+1. Tarauder M5 les 4 bouts hauts des profilés ; inserts M3 dans les entretoises, le pied du
+   mât (3), la bride du puits BAU (3) et les créneaux (8).
+2. Entretoises sur les profilés (M5 × 30 + écrou marteau, tête noyée), flancs dessus (M3 × 8).
+3. Dos sur les profilés arrière (4 × M5 × 10 + écrou marteau) ; les 4 coins au VHB.
+4. À l'établi : mât sous le toit (3 × M3 × 10 par-dessous, têtes sous le toit) ; lidar sur les
+   plots (4 × M2,5 × 10 par le trou Ø76 du toit, **≤ 4 mm** dans le lidar), câble vers le bas ;
+   anneau LED glissé sous le pied du mât avant de le visser ; chapeau sur les piliers
+   (3 × M3 × 16) ; puits BAU (3 × M3 fraisées par-dessus), BAU, interrupteur clipsé ;
+   créneaux (8 × M3 × 8 par-dessous) et merlons d'angle collés.
+5. Toit sur les profilés (4 × M5 × 10 fraisées).
+
+### À vérifier / limites
+
+- Écran 5" HDMI : modélisé 121 × 77 × 10 (zone active 108 × 65) sans relevé : vérifier à réception
+  et corriger `ECR_*` dans le script. Le cadre ne tient que la dalle par les coins.
+- BAU (tête Ø40, 33 mm au-dessus de la face) et interrupteur KCD4 (découpe 29 × 22) : cotes
+  génériques, à relever ; le BAU doit couper la puissance (moteurs, pompes), le Pi peut rester.
+- `slamtec_rplidar_c1` est simplifié d'après la datasheet : remplacer par le STEP officiel Slamtec.
+- La fente du dos suppose une pince graal à x −34 à +36 et qui ne dépasse pas y 292 :
+  l'ascenseur graal n'est pas figé (contraintes en erreur à l'ouverture de `ROBOT`).
+- Aucun calcul de résistance ; le plexi 3 mm casse au choc net sur un angle : percer à 3,4 / 5,5
+  sans forcer, pas de serrage fort.
 
 ## À faire
 
