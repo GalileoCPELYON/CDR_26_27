@@ -211,14 +211,16 @@ joints:
   - parent: encodeur_9__encodeur_mobile_1__roue_odometrie_1
     child:  encodeur_9__encodeur_mobile_1__joint_odometrie_1
     type:   fixed
-  # Ascenseur des ventouses : contrainte limite 'Course ascenseur' (110,77 à 160,77 mm,
-  # position enregistrée 120,77). Plaque : 0 à +90 °, sens trigonométrique vu de face.
+  # Ascenseur des ventouses : contrainte limite 'Course ascenseur' (110,77 à 160,77 mm).
+  # Extrait au point bas : rangées à 55 / 165 / 275 mm du sol, axe de l'AX-12 à 165 mm,
+  # haut du bloc pompes à 295,9 mm (345,9 en haut de course, README mécanique).
+  # Plaque : 0 à +90 °, sens trigonométrique vu de face.
   - parent: ascenseur_module_ventouse_1__mgn9_rail_1
     child:  ascenseur_module_ventouse_1__mgn9h_chariot_1
     type:   prismatic
     axis_dir: [0, 1, 0]
-    lower: -0.01
-    upper: 0.04
+    lower: 0.0
+    upper: 0.05
   - parent: ascenseur_module_ventouse_1__mgn9h_chariot_1
     child:  ascenseur_module_ventouse_1__soutien_profile_horizontal_1
     type:   fixed

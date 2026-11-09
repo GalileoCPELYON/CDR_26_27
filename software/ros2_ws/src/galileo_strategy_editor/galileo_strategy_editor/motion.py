@@ -123,7 +123,8 @@ class Motion:
             return empty
         caps = self.limits.capped(gripper.carrying)
         carrying = Motion(*caps.values, roads=Roads.of(config, carrying=True), paces=paces)
-        return replace(empty, carrying=carrying, pumps=gripper.vacuums)
+        # A row's group stands for its circuits (ADR-068).
+        return replace(empty, carrying=carrying, pumps=(*gripper.vacuums, *gripper.groups))
 
     @property
     def limits(self) -> MotionLimits:

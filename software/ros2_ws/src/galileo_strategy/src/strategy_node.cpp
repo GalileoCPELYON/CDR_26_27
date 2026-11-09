@@ -106,8 +106,9 @@ PointTable load_points(rclcpp::Node & node, const std::string & root)
       root + "at_role", std::vector<std::string>(names.size())));
 }
 
-// The actuators of robot.yaml, as galileo_config lists them; a robot without
-// any leaves the names out.
+// The actuators of robot.yaml, as galileo_config lists them, and the groups
+// the HAL moves as one, such as a row of suction circuits (ADR-068); a robot
+// without any leaves the names out.
 ActuatorTable load_actuators(rclcpp::Node & node)
 {
   std::map<std::string, std::vector<std::string>> positions;
@@ -116,6 +117,12 @@ ActuatorTable load_actuators(rclcpp::Node & node)
   {
     positions[name] = node.declare_parameter<std::vector<std::string>>(
       "actuators." + name + ".position_names", std::vector<std::string>{});
+  }
+  for (const auto & group : node.declare_parameter<std::vector<std::string>>(
+      "actuator_groups.names", std::vector<std::string>{}))
+  {
+    positions[group] = node.declare_parameter<std::vector<std::string>>(
+      "actuator_groups." + group + ".position_names", std::vector<std::string>{});
   }
   return ActuatorTable(positions);
 }

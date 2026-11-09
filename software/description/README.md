@@ -20,7 +20,7 @@ y gauche, z haut). 166 liens, une pièce par lien ; 15 articulations mobiles :
 | `left_wheel_joint`, `right_wheel_joint` | continue, axe +y | — |
 | `left/right_odometry_suspension_joint` | prismatique, +z | −10,5 à +9,9 mm autour du repos |
 | `left/right_odometry_wheel_joint` | continue, axe +y | — |
-| `suction_lift_joint` | prismatique, +z | −10 à +40 mm |
+| `suction_lift_joint` | prismatique, +z | 0 à 50 mm (axe de l'AX-12 de 165 à 215 mm du sol) |
 | `suction_plate_joint` | rotoïde, +x | 0 à 90° (AX-12A : 1,5 N·m, 6,18 rad/s) |
 | poulies de l'ascenseur des ventouses (×2) | continue, **mimic** de `suction_lift_joint` | 196,35 rad/m |
 | leviers des 5 microswitchs | rotoïde | 0 à 30° |

@@ -4,15 +4,15 @@
 # Written by galileo_strategy_editor.
 schema_version: 2
 points:
-  quarry_south_outer: {x: 0.750, y: 0.3314, theta: -1.5708, at: quarry_south_outer}
+  quarry_south_outer: {x: 0.7500, y: 0.3324, theta: -1.5708, at: quarry_south_outer}
   wall_south_diagonal: {x: 0.5899, y: 0.7741, theta: -0.7854, at: wall_south_diagonal}
-  quarry_south_inner: {x: 1.2240, y: 0.3314, theta: -1.5708, at: quarry_south_inner}
-  quarry_center_south: {x: 1.2236, y: 0.500, theta: 0.0000, at: quarry_center_south}
+  quarry_south_inner: {x: 1.2225, y: 0.3324, theta: -1.5708, at: quarry_south_inner}
+  quarry_center_south: {x: 1.2226, y: 0.5000, theta: 0.0000, at: quarry_center_south}
   wall_front: {x: 0.6486, y: 1.085, theta: 0.0000, at: wall_front}
-  quarry_north_outer: {x: 0.750, y: 1.6686, theta: 1.5708, at: quarry_north_outer}
-  quarry_center_north: {x: 1.2236, y: 1.500, theta: 0.0000, at: quarry_center_north}
-  quarry_north_inner: {x: 1.2240, y: 1.6686, theta: 1.5708, at: quarry_north_inner}
-  wall_north_diagonal: {x: 0.8321, y: 1.5781, theta: -2.3562, at: wall_north_diagonal}
+  quarry_north_outer: {x: 0.7500, y: 1.6676, theta: 1.5708, at: quarry_north_outer}
+  quarry_center_north: {x: 1.2226, y: 1.5000, theta: 0.0000, at: quarry_center_north}
+  quarry_north_inner: {x: 1.2225, y: 1.6676, theta: 1.5708, at: quarry_north_inner}
+  wall_north_diagonal: {x: 0.8321, y: 1.5766, theta: -2.3562, at: wall_north_diagonal}
   wall_north: {x: 0.320, y: 1.3986, theta: 1.5708, at: wall_north}
   courtyard_recalibration: {x: 0.400, y: 1.250, theta: 0.0000, wall: west, at: courtyard}
   home_loaded: {x: 0.305, y: 1.190, theta: 0.0000}

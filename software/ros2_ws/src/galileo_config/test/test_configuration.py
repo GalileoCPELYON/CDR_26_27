@@ -35,8 +35,9 @@ def _with_grail(document: Any) -> Any:
     grail = yaml.safe_load(GRAIL_ROBOT.read_text(encoding='utf-8'))
     robot = document['robot']
     robot['grail_lift'], robot['grail'] = grail['grail_lift'], grail['grail']
-    for section in ('actuators', 'footprint', 'skids', 'docking'):
+    for section in ('actuators', 'footprint', 'skids', 'docking', 'gripper', 'mast'):
         robot[section].update(grail[section])
+    robot['sensors']['lidar'].update(grail['lidar'])
     return document
 
 
@@ -103,7 +104,8 @@ def test_hal_parameters_contain_only_backend_neutral_values() -> None:
     assert parameters['field.length_x'] == 3.0
     assert 'robot.footprint_radius' not in parameters
     assert parameters['footprint.empty.x'] == [x for x, _ in config.robot.empty_footprint.vertices]
-    assert parameters['load.vacuums'] == ['vacuum_low', 'vacuum_middle', 'vacuum_high']
+    assert parameters['load.vacuums'] == [
+        f'vacuum_{row}_{side}' for row in ('low', 'middle', 'high') for side in ('left', 'right')]
     assert parameters['start_pose.x'] == 0.25
 
 
@@ -120,8 +122,8 @@ def test_a_held_stack_lies_across_the_plate_and_widens_the_turn() -> None:
         max(length, robot.footprint['width_y']) / 2.0)
     assert loaded.rear == pytest.approx(robot.rear_reach)
     assert loaded.contains(robot.empty_footprint)
-    assert robot.footprint_radius == pytest.approx(math.hypot(0.1464, 0.165), abs=1e-3)
-    assert loaded.radius == pytest.approx(math.hypot(0.1464 + 0.01 + 0.11, 0.16))
+    assert robot.footprint_radius == pytest.approx(math.hypot(0.1491, 0.165), abs=1e-3)
+    assert loaded.radius == pytest.approx(math.hypot(0.1491 + 0.01 + 0.11, 0.16))
     assert config.turning_radius(True) == loaded.radius
 
 
@@ -202,9 +204,10 @@ def test_generated_model_mappings_keep_drive_and_odometry_distinct() -> None:
     config = load_project_config(*installed_config_paths())
     mappings = config.robot_xacro_mappings()
 
-    assert float(mappings['wheel_separation']) == config.robot.drive[
-        'wheel_separation'
-    ]
+    # The CAD gives the drive and odometry wheels; the mapping keeps what the
+    # simulation's own collisions need (ADR-068).
+    assert float(mappings['wheel_radius']) == config.robot.drive['wheel_radius']
+    assert 'wheel_separation' not in mappings
     assert config.robot.odometry['wheel_separation'] != config.robot.drive[
         'wheel_separation'
     ]
@@ -293,11 +296,17 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     assert gripper.cup_spacing + gripper.cup_diameter <= length
     lift = robot.actuators[gripper.lift]
     assert gripper.bottom_z + gripper.height_z + lift.maximum <= robot.rules['max_height']
-    # A stack stays under 350 mm wherever the lift takes it.
-    assert 3 * height + lift.maximum + lift.tolerance <= robot.rules['max_height'] + 1e-9
-    assert not any(robot.actuators[row.vacuum].feedback for row in gripper.rows)
+    # A stack stays under 350 mm wherever a loaded lift may take it (ADR-068).
+    assert (3 * height + gripper.loaded_lift_max + lift.tolerance
+            <= robot.rules['max_height'] + 1e-9)
+    assert not any(robot.actuators[circuit].feedback for circuit in gripper.vacuums)
+    assert dict(gripper.groups) == {
+        f'vacuum_{row}': (f'vacuum_{row}_left', f'vacuum_{row}_right')
+        for row in ('low', 'middle', 'high')}
     mappings = config.robot_xacro_mappings()
-    assert mappings['gripper_rows_vacuum'] == repr([row.vacuum for row in gripper.rows])
+    assert mappings['gripper_circuits'] == repr([list(row.circuits) for row in gripper.rows])
+    plate = robot.actuators[gripper.plate]
+    assert plate.feedback and plate.positions == {'horizontal': 0.0, 'vertical': 1.5708}
 
 
 @pytest.mark.parametrize('edit,problem', [
@@ -311,14 +320,22 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     (lambda r: r['robot']['sensors']['lidar'].update(visual_length=0.03), 'opening'),
     (lambda r: r['robot']['sensors']['lidar'].update(z=0.40), 'below the beacon'),
     (lambda r: r['robot']['actuators']['lift'].update(max=0.07), 'raised plate top'),
-    (lambda r: r['robot']['actuators']['lift'].update(max=0.02), 'stack raised'),
+    (lambda r: r['robot']['gripper'].update(loaded_lift_max=0.03), 'stack raised'),
+    (lambda r: r['robot']['gripper'].update(loaded_lift_max=0.06), 'within the lift'),
+    (lambda r: r['robot']['gripper'].update(turning_lift={'min': 0.02, 'max': 0.06}), 'band'),
+    (lambda r: r['robot']['gripper'].update(plate='vacuum_low_left'), 'plate must be measured'),
+    (lambda r: r['robot']['gripper'].update(plate='lift'), 'of its own'),
+    (lambda r: r['robot']['gripper']['rows'][0].update(left='pump'), 'not an actuator'),
+    (lambda r: r['robot']['gripper']['rows'][0].update(vacuum='lift'), 'names a group'),
+    (lambda r: r['robot']['actuators']['vacuum_low_right']['positions'].pop('hold'),
+     'same positions'),
     (lambda r: r['robot']['gripper']['rows'][0].update(z=0.12), 'stone 1'),
     (lambda r: r['robot']['gripper']['rows'].pop(), 'rows for stacks'),
     (lambda r: r['robot']['gripper'].update(cup_spacing=0.32), 'across the plate'),
     (lambda r: r['robot']['gripper'].update(floor_clearance=0.05), 'off the table'),
     (lambda r: r['robot']['gripper'].update(floor_clearance=0.0), 'floor_clearance'),
     (lambda r: r['robot']['gripper']['rows'][1].update(vacuum='vacuum_low'), 'own vacuum'),
-    (lambda r: r['robot']['gripper'].update(lift='vacuum_low'), 'measured'),
+    (lambda r: r['robot']['gripper'].update(lift='vacuum_low_left'), 'measured'),
     (lambda r: r['robot']['gripper'].update(bottom_z=0.08), 'table borders'),
     (lambda r: r['robot']['gripper'].update(depth_x=0.05), 'front skids'),
     (lambda r: r['robot']['gripper'].update(width_y=0.34), 'wider than the footprint'),
@@ -624,7 +641,7 @@ def test_a_place_is_named_after_the_map_element_it_serves(tmp_path: Path) -> Non
     values = config.strategy_parameters(_points(
         tmp_path,
         '  tower_south_front: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n'
-        '  quarry_center_south_west: {x: 1.2236, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
+        '  quarry_center_south_west: {x: 1.2216, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
     ))
     # The link names the element; it is no parameter of the running robot.
     assert values['points.names'] == ['start', 'tower_south_front', 'quarry_center_south_west']
@@ -696,9 +713,9 @@ def test_travel_time_follows_the_configured_speed() -> None:
     lambda a: a['lift'].update(min=3.0),
     lambda a: a['lift'].pop('tolerance'),
     lambda a: a['lift'].update(tolerance=10.0),
-    lambda a: a['vacuum_low'].update(tolerance=0.1),
-    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum_low'])}),
-    lambda a: a['vacuum_low'].update(speed=0.0),
+    lambda a: a['vacuum_low_left'].update(tolerance=0.1),
+    lambda a: a.update({'Mauvais-Nom': dict(a['vacuum_low_left'])}),
+    lambda a: a['vacuum_low_left'].update(speed=0.0),
 ])
 def test_invalid_actuators_are_rejected(tmp_path: Path, edit: Any) -> None:
     field_path, _ = installed_config_paths()

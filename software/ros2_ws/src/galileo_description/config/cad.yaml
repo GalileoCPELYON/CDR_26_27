@@ -1,0 +1,24 @@
+# Généré par software/description/export_ros.py depuis la CAO : ne pas éditer.
+joints:
+  suction_lift_joint: {lower: 0.0, upper: 0.05}
+  suction_plate_joint: {lower: 0.0, upper: 1.5708}
+wheels:
+  left_wheel: {radius: 0.03650635034244007, width: 0.02133601874504268}
+  right_wheel: {radius: 0.03650635034271605, width: 0.02133603265878241}
+plate:
+  frame: suction_plate_frame
+  box:
+    centre: [0.00578, 0.0, 0.0]
+    size: [0.04015, 0.244, 0.254]
+cups:
+- left: [0.02585, 0.1, -0.11]
+  right: [0.02585, -0.1, -0.11]
+- left: [0.02585, 0.1, -0.0]
+  right: [0.02585, -0.1, 0.0]
+- left: [0.02585, 0.1, 0.11]
+  right: [0.02585, -0.1, 0.11]
+tof:
+  bottom_right: [0.0079, -0.055, -0.11]
+  middle_right: [0.0079, -0.055, 0.0]
+  top_right: [0.0079, -0.055, 0.11]
+  bottom_left: [0.0079, 0.055, -0.11]

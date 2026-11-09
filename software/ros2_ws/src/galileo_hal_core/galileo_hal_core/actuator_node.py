@@ -17,11 +17,12 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Callable, Dict, FrozenSet, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Tuple
 
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuators import ActuatorBank, Code, Ending, Mechanisms
 from galileo_hal_core.authority import PREEMPTING_SOURCE
+from galileo_hal_core.gripper_guard import Actuated, GripperGuard
 from galileo_interfaces.action import MoveActuator
 from galileo_interfaces.msg import ActuatorState, ActuatorStates, HalStatus, LoadState
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
@@ -30,6 +31,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.task import Future
+from sensor_msgs.msg import JointState
 
 
 # The HAL publishes its status every 0.1 s: a silent HAL grants nothing.
@@ -55,6 +57,11 @@ class ActuatorNode(Node):
     and while no route holds the motion lease; a
     pump switched on succeeds once the drive applies the carrying footprint
     and caps, so whatever follows already runs careful (ADR-047).
+
+    A group of actuators, such as a row of suction circuits, moves its
+    members to one named position as a single goal; the gripper's interlocks
+    refuse what its mechanics forbid (ADR-068). The measured joints are
+    published on joint_states, for the robot model.
     """
 
     def __init__(
@@ -69,6 +76,8 @@ class ActuatorNode(Node):
         unknown = [name for name in self._vacuums if name not in actuators]
         if unknown:
             raise ValueError(f'load.vacuums names unknown actuators: {unknown}')
+        self._groups = self._load_groups(actuators)
+        self._guard = self._load_guard(actuators)
         self._mechanisms = mechanisms(actuators)
         self._bank = ActuatorBank(actuators, self._mechanisms)
         self._steady = Clock(clock_type=ClockType.STEADY_TIME)
@@ -78,8 +87,9 @@ class ActuatorNode(Node):
         # What actuators/state last said was moving: a move that starts or
         # ends is published at once, before its goal answers (ADR-047).
         self._published_moving: FrozenSet[str] = frozenset()
-        # Moves in flight: the goal waiting on each, and its verdict to come.
-        self._pending: Dict[int, Tuple[Any, Future[Ending]]] = {}
+        # Moves in flight: the goal waiting on each, its verdict to come, and
+        # the actuator it moves (one goal moves every member of a group).
+        self._pending: Dict[int, Tuple[Any, Future[Ending], str]] = {}
         self.create_subscription(
             HalStatus, 'hal/status', self._on_status,
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
@@ -90,6 +100,11 @@ class ActuatorNode(Node):
             ActuatorStates, 'actuators/state',
             QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
         )
+        self._joints = self._load_joints(actuators)
+        self._joint_pub = self.create_publisher(
+            JointState, 'joint_states',
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
+        ) if self._joints else None
         self._server = ActionServer(
             self, MoveActuator, 'actuators/move',
             execute_callback=self._execute,
@@ -136,6 +151,62 @@ class ActuatorNode(Node):
             )
         return actuators
 
+    def _load_groups(
+        self, actuators: Mapping[str, ActuatorConfig],
+    ) -> Dict[str, Tuple[str, ...]]:
+        names: Any = self.declare_parameter(
+            'actuator_groups.names', Parameter.Type.STRING_ARRAY).value
+        groups = {}
+        for group in names or ():
+            members: Any = self.declare_parameter(
+                f'actuator_groups.{group}.members', Parameter.Type.STRING_ARRAY).value
+            if not members or any(member not in actuators for member in members):
+                raise ValueError(f'actuator_groups.{group}.members names unknown actuators')
+            if group in actuators:
+                raise ValueError(f'actuator group {group!r} shadows an actuator')
+            groups[group] = tuple(members)
+        return groups
+
+    def _load_guard(self, actuators: Mapping[str, ActuatorConfig]) -> Optional[GripperGuard]:
+        values = {
+            key: self.declare_parameter(f'gripper.{key}', kind).value
+            for key, kind in (
+                ('lift', Parameter.Type.STRING),
+                ('plate', Parameter.Type.STRING),
+                ('turning_lift_min', Parameter.Type.DOUBLE),
+                ('turning_lift_max', Parameter.Type.DOUBLE),
+                ('loaded_lift_max', Parameter.Type.DOUBLE),
+            )
+        }
+        if all(value is None for value in values.values()):
+            return None
+        if any(value is None for value in values.values()):
+            raise ValueError('gripper.* is incomplete: use galileo_config')
+        lift, plate = values['lift'], values['plate']
+        if lift not in actuators or plate not in actuators:
+            raise ValueError('gripper.lift and gripper.plate must name actuators')
+        return GripperGuard(
+            lift=lift, plate=plate,
+            turning=(values['turning_lift_min'], values['turning_lift_max']),
+            loaded_lift_max=values['loaded_lift_max'],
+            circuits=self._vacuums,
+            lift_tolerance=actuators[lift].tolerance,
+            plate_tolerance=actuators[plate].tolerance,
+        )
+
+    def _load_joints(self, actuators: Mapping[str, ActuatorConfig]) -> Dict[str, str]:
+        names: Any = self.declare_parameter(
+            'joint_states.actuators', Parameter.Type.STRING_ARRAY).value or []
+        joints: Any = self.declare_parameter(
+            'joint_states.joints', Parameter.Type.STRING_ARRAY).value or []
+        if len(names) != len(joints) or any(name not in actuators for name in names):
+            raise ValueError('joint_states.actuators must pair known actuators with joints')
+        return dict(zip(names, joints))
+
+    def _actuated(self, name: str) -> Actuated:
+        return Actuated(self._bank.commands[name], self._bank.reported(name),
+                        self._bank.moving(name))
+
     def _on_status(self, message: HalStatus) -> None:
         self._status = message
         self._status_received = time.monotonic()
@@ -158,29 +229,50 @@ class ActuatorNode(Node):
     async def _execute(self, goal_handle: Any) -> MoveActuator.Result:
         request = goal_handle.request
         result = MoveActuator.Result()
+        members = self._groups.get(request.actuator, (request.actuator,))
         refusal = self._refusal(time.monotonic())
-        target, what = self._bank.resolve(request.actuator, request.position, request.value)
-        if not refusal and target is None:
-            refusal = what
+        targets: Dict[str, float] = {}
+        what = ''
+        for member in members:
+            if refusal:
+                break
+            target, what = self._bank.resolve(member, request.position, request.value)
+            if target is None:
+                refusal = what
+                break
+            targets[member] = target
+            if self._guard is not None:
+                refusal = self._guard.refusal(member, target, self._actuated)
         engaging = False
-        if not refusal and request.actuator in self._vacuums:
-            assert target is not None
-            engaging = target > 0.0
-            refusal = await self._pump_refusal(request.actuator, engaging)
+        for member, target in targets.items():
+            if refusal:
+                break
+            if member in self._vacuums:
+                engaging = engaging or target > 0.0
+                refusal = await self._pump_refusal(member, target > 0.0)
         if refusal:
             goal_handle.abort()
             result.code, result.detail = Code.REFUSED, refusal
             return result
-        assert target is not None
-        move, replaced = self._bank.start(request.actuator, target, self._mechanism_time())
-        if replaced is not None:
-            self._conclude(replaced)
+        now = self._mechanism_time()
+        verdicts: List[Future[Ending]] = []
+        for member, target in targets.items():
+            move, replaced = self._bank.start(member, target, now)
+            if replaced is not None:
+                self._conclude(replaced)
+            verdict: Future[Ending] = Future()
+            self._pending[move.ident] = (goal_handle, verdict, member)
+            verdicts.append(verdict)
         self._publish_state()
-        verdict: Future[Ending] = Future()
-        self._pending[move.ident] = (goal_handle, verdict)
         self.get_logger().info(f'{request.actuator} -> {what}')
-        ending = await verdict
-        assert ending is not None
+        endings: List[Ending] = []
+        for verdict in verdicts:
+            ended = await verdict
+            assert ended is not None
+            endings.append(ended)
+        # A group fails with its first member that failed.
+        ending = next((ended for ended in endings
+                       if ended.code not in (Code.REACHED, Code.COMMANDED)), endings[0])
         if engaging and ending.code in (Code.REACHED, Code.COMMANDED):
             ending = await self._confirm_carrying(ending)
         if ending.code in (Code.REACHED, Code.COMMANDED):
@@ -250,7 +342,7 @@ class ActuatorNode(Node):
         now = time.monotonic()
         moved = self._mechanism_time()
         self._mechanisms.update(moved)
-        for ident, (goal_handle, _) in list(self._pending.items()):
+        for ident, (goal_handle, _, _) in list(self._pending.items()):
             if goal_handle.is_cancel_requested:
                 ending = self._bank.cancel(ident)
                 if ending is not None:
@@ -264,9 +356,15 @@ class ActuatorNode(Node):
         if now - self._last_feedback >= FEEDBACK_PERIOD:
             self._last_feedback = now
             self._publish_state()
-            for goal_handle, _ in self._pending.values():
+            self._publish_joints()
+            # One feedback per goal: a group reports its first member.
+            fed = set()
+            for goal_handle, _, actuator in self._pending.values():
+                if id(goal_handle) in fed:
+                    continue
+                fed.add(id(goal_handle))
                 feedback = MoveActuator.Feedback()
-                feedback.value = self._bank.reported(goal_handle.request.actuator)
+                feedback.value = self._bank.reported(actuator)
                 goal_handle.publish_feedback(feedback)
 
     def _moving(self) -> FrozenSet[str]:
@@ -285,6 +383,16 @@ class ActuatorNode(Node):
             state.in_place = self._bank.in_place(name)
             message.actuators.append(state)
         self._state_pub.publish(message)
+
+    def _publish_joints(self) -> None:
+        if self._joint_pub is None:
+            return
+        message = JointState()
+        message.header.stamp = self.get_clock().now().to_msg()
+        for actuator, joint in self._joints.items():
+            message.name.append(joint)
+            message.position.append(self._bank.reported(actuator))
+        self._joint_pub.publish(message)
 
     def _conclude(self, ending: Ending) -> None:
         pending = self._pending.pop(ending.move.ident, None)

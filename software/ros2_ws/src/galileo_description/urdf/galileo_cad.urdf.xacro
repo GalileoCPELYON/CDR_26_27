@@ -1,0 +1,3120 @@
+<?xml version="1.0"?>
+<!-- Généré par software/description/export_ros.py depuis la CAO : ne pas éditer. -->
+<robot name="galileo_cad" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <link name="ascenseur_module_ventouse_1__accroche_courroie_bloc_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__accroche_courroie_bloc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.003387320247 0 0.0002059939211" rpy="0 0 0" />
+      <mass value="0.01765" />
+      <inertia ixx="1.1801e-06" ixy="-1.33418e-22" ixz="4.61974e-08" iyy="3.17993e-06" iyz="-5.4254e-23" izz="3.31149e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__accroche_courroie_machoire_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__accroche_courroie_machoire_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -0.0004907890154" rpy="0 0 0" />
+      <mass value="0.00239" />
+      <inertia ixx="8.84078e-08" ixy="-2.09078e-24" ixz="-9.58355e-25" iyy="9.92182e-08" iyz="-1.46417e-24" izz="1.79227e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__mgn9_rail_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__mgn9_rail_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.0001965528988 0.000426787491" rpy="0 0 0" />
+      <mass value="0.09726" />
+      <inertia ixx="0.000506118" ixy="-1.54185e-21" ixz="-4.74071e-20" iyy="0.000506416" iyz="1.67257e-08" izz="1.00049e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__mgn9_rail_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__mgn9_rail_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.0001965528988 0.000426787491" rpy="0 0 0" />
+      <mass value="0.09726" />
+      <inertia ixx="0.000506118" ixy="-1.54185e-21" ixz="-4.74071e-20" iyy="0.000506416" iyz="1.67257e-08" izz="1.00049e-06" />
+    </inertial>
+  </link>
+  <link name="suction_lift">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__mgn9h_chariot_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.001660089514 -6.422923837e-19 -3.002821356e-18" rpy="0 0 0" />
+      <mass value="0.026" />
+      <inertia ixx="4.49051e-06" ixy="2.16114e-22" ixz="1.54334e-21" iyy="1.23835e-06" iyz="-2.6514e-22" izz="3.51112e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__mgn9h_chariot_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__mgn9h_chariot_1_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="1.601776435e-09 -0.0001304425809 -1.683157043e-10" rpy="0 0 0" />
+      <mass value="0.026" />
+      <inertia ixx="3.51112e-06" ixy="-3.48856e-23" ixz="3.53762e-24" iyy="4.49051e-06" iyz="-1.31896e-22" izz="1.23835e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__profile_2020_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__profile_2020_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.07937" />
+      <inertia ixx="0.00021758" ixy="-3.41727e-22" ixz="1.17652e-21" iyy="0.00021758" iyz="4.55205e-21" izz="6.5619e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__soutien_profile_horizontal_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__soutien_profile_horizontal_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.838382504e-09 -0.001403148575 -0.0003988427826" rpy="0 0 0" />
+      <mass value="0.01467" />
+      <inertia ixx="1.54204e-06" ixy="8.69545e-16" ixz="-1.03927e-14" iyy="2.21019e-06" iyz="-9.57965e-08" izz="2.12934e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__soutien_profile_horizontal_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__soutien_profile_horizontal_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.838382504e-09 -0.001403148575 -0.0003988427826" rpy="0 0 0" />
+      <mass value="0.01467" />
+      <inertia ixx="1.54204e-06" ixy="8.69545e-16" ixz="-1.03927e-14" iyy="2.21019e-06" iyz="-9.57965e-08" izz="2.12934e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__support_dynamixel_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_module_ventouse__support_dynamixel_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.0009806397465 -0.000426655123" rpy="0 0 0" />
+      <mass value="0.03195" />
+      <inertia ixx="9.83552e-06" ixy="-4.59501e-21" ixz="-1.17835e-21" iyy="1.26335e-05" iyz="-1.77374e-06" izz="1.88478e-05" />
+    </inertial>
+  </link>
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/chassis__chassis_base_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0007277301408 8.777276816e-06 -0.03150001597" rpy="0 0 0" />
+      <mass value="0.887464" />
+      <inertia ixx="0.00761819" ixy="-4.32794e-07" ixz="2.43354e-11" iyy="0.00369365" iyz="2.58877e-09" izz="0.0113081" />
+    </inertial>
+  </link>
+  <link name="chassis_2__profile_2020_330_5">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/chassis__profile_2020_330_5.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.833262516e-08 0 4.902932496e-08" rpy="0 0 0" />
+      <mass value="0.158106" />
+      <inertia ixx="0.00144122" ixy="-6.01792e-21" ixz="-3.17429e-20" iyy="1.28157e-05" iyz="-2.70998e-21" izz="0.00144122" />
+    </inertial>
+  </link>
+  <link name="chassis_2__profile_2020_330_6">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/chassis__profile_2020_330_5.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.833262516e-08 0 4.902932496e-08" rpy="0 0 0" />
+      <mass value="0.158106" />
+      <inertia ixx="0.00144122" ixy="-6.01792e-21" ixz="-3.17429e-20" iyy="1.28157e-05" iyz="-2.70998e-21" izz="0.00144122" />
+    </inertial>
+  </link>
+  <link name="chassis_2__profile_2020_330_7">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/chassis__profile_2020_330_5.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.833262516e-08 0 4.902932496e-08" rpy="0 0 0" />
+      <mass value="0.158106" />
+      <inertia ixx="0.00144122" ixy="-6.01792e-21" ixz="-3.17429e-20" iyy="1.28157e-05" iyz="-2.70998e-21" izz="0.00144122" />
+    </inertial>
+  </link>
+  <link name="chassis_2__profile_2020_330_8">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/chassis__profile_2020_330_5.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.833262516e-08 0 4.902932496e-08" rpy="0 0 0" />
+      <mass value="0.158106" />
+      <inertia ixx="0.00144122" ixy="-6.01792e-21" ixz="-3.17429e-20" iyy="1.28157e-05" iyz="-2.70998e-21" izz="0.00144122" />
+    </inertial>
+  </link>
+  <link name="encodeur_8__encodeur_portique_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur__encodeur_portique_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000296464648 -0.0009378226526 -0.0004914603421" rpy="0 0 0" />
+      <mass value="0.08972" />
+      <inertia ixx="7.57634e-05" ixy="-6.52158e-06" ixz="1.04636e-07" iyy="0.000134075" iyz="-1.44289e-06" izz="0.000197652" />
+    </inertial>
+  </link>
+  <link name="encodeur_8__mgn12_rail_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur__mgn12_rail_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.199734314e-06 -0.0002056952759 -1.42568965e-08" rpy="0 0 0" />
+      <mass value="0.0470693" />
+      <inertia ixx="1.8926e-05" ixy="4.438e-10" ixz="-8.47656e-15" iyy="1.92116e-05" iyz="7.51069e-14" izz="7.95122e-07" />
+    </inertial>
+  </link>
+  <link name="encodeur_8__ressort_odometrie_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur__ressort_odometrie_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.000431632" />
+      <inertia ixx="1.94404e-08" ixy="4.70954e-41" ixz="5.53856e-40" iyy="1.94404e-08" iyz="2.03365e-40" izz="7.32479e-09" />
+    </inertial>
+  </link>
+  <link name="encodeur_9__encodeur_portique_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur__encodeur_portique_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000296464648 -0.0009378226526 -0.0004914603421" rpy="0 0 0" />
+      <mass value="0.08972" />
+      <inertia ixx="7.57634e-05" ixy="-6.52158e-06" ixz="1.04636e-07" iyy="0.000134075" iyz="-1.44289e-06" izz="0.000197652" />
+    </inertial>
+  </link>
+  <link name="encodeur_9__mgn12_rail_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur__mgn12_rail_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.199734314e-06 -0.0002056952759 -1.42568965e-08" rpy="0 0 0" />
+      <mass value="0.0470693" />
+      <inertia ixx="1.8926e-05" ixy="4.438e-10" ixz="-8.47656e-15" iyy="1.92116e-05" iyz="7.51069e-14" izz="7.95122e-07" />
+    </inertial>
+  </link>
+  <link name="encodeur_9__ressort_odometrie_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur__ressort_odometrie_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.000431632" />
+      <inertia ixx="1.94404e-08" ixy="4.70954e-41" ixz="5.53856e-40" iyy="1.94404e-08" iyz="2.03365e-40" izz="7.32479e-09" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__anneau_led_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__anneau_led_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 -4.751448459e-05 3.536571379e-09" rpy="0 0 0" />
+      <mass value="0.01098" />
+      <inertia ixx="1.49367e-05" ixy="-8.9612e-23" ixz="-1.44931e-36" iyy="2.97722e-05" iyz="-1.09298e-24" izz="1.49367e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__bau_22mm_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__bau_22mm_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="1.072992195e-08 0.001038157378 -3.706510323e-08" rpy="0 0 0" />
+      <mass value="0.0609117" />
+      <inertia ixx="3.71835e-05" ixy="9.22735e-23" ixz="-8.27821e-39" iyy="8.51259e-06" iyz="-1.02358e-22" izz="3.71835e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__cadre_ecran_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__cadre_ecran_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -4.506026909e-05" rpy="0 0 0" />
+      <mass value="0.02737" />
+      <inertia ixx="3.14568e-05" ixy="4.64403e-21" ixz="-6.36319e-22" iyy="8.09611e-05" iyz="3.70039e-22" izz="0.000112191" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__coin_arriere_droit_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__coin_arriere_droit_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0005898764944 -0.002321531131 -0.0005271668622" rpy="0 0 0" />
+      <mass value="0.02796" />
+      <inertia ixx="0.000222221" ixy="8.6256e-07" ixz="-2.63317e-07" iyy="1.25123e-06" iyz="6.00563e-07" izz="0.000222408" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__coin_arriere_gauche_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__coin_arriere_gauche_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0005898764944 -0.002321531131 -0.0005271668622" rpy="0 0 0" />
+      <mass value="0.02796" />
+      <inertia ixx="0.000222221" ixy="-8.6256e-07" ixz="2.63317e-07" iyy="1.25123e-06" iyz="6.00563e-07" izz="0.000222408" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__coin_avant_droit_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__coin_avant_droit_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.129067993e-05 -0.001963821241 0.000913664579" rpy="0 0 0" />
+      <mass value="0.02175" />
+      <inertia ixx="0.000184086" ixy="-4.70295e-08" ixz="1.23034e-07" iyy="6.19591e-07" iyz="-8.36055e-07" izz="0.000183718" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__coin_avant_gauche_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__coin_avant_gauche_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="5.129067993e-05 -0.001963821241 0.000913664579" rpy="0 0 0" />
+      <mass value="0.02175" />
+      <inertia ixx="0.000184086" ixy="4.70295e-08" ixz="-1.23034e-07" iyy="6.19591e-07" iyz="-8.36055e-07" izz="0.000183718" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneau_angle_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneau_angle_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="2.593552035e-05 9.655393634e-05 -2.591406178e-05" rpy="0 0 0" />
+      <mass value="0.00059" />
+      <inertia ixx="5.79701e-09" ixy="8.67854e-13" ixz="1.22527e-09" iyy="8.14385e-09" iyz="-8.11589e-13" izz="5.79696e-09" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneau_angle_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneau_angle_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="2.593552035e-05 9.655393634e-05 -2.591406178e-05" rpy="0 0 0" />
+      <mass value="0.00059" />
+      <inertia ixx="5.79701e-09" ixy="8.67854e-13" ixz="1.22527e-09" iyy="8.14385e-09" iyz="-8.11589e-13" izz="5.79696e-09" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneau_angle_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneau_angle_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="2.593552035e-05 9.655393634e-05 -2.591406178e-05" rpy="0 0 0" />
+      <mass value="0.00059" />
+      <inertia ixx="5.79701e-09" ixy="8.67854e-13" ixz="1.22527e-09" iyy="8.14385e-09" iyz="-8.11589e-13" izz="5.79696e-09" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneau_angle_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneau_angle_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="2.593552035e-05 9.655393634e-05 -2.591406178e-05" rpy="0 0 0" />
+      <mass value="0.00059" />
+      <inertia ixx="5.79701e-09" ixy="8.67854e-13" ixz="1.22527e-09" iyy="8.14385e-09" iyz="-8.11589e-13" izz="5.79696e-09" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneaux_dos_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneaux_dos_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-8.684781116e-09 0.0001891247882 6.089248491e-05" rpy="0 0 0" />
+      <mass value="0.00803" />
+      <inertia ixx="9.24832e-08" ixy="-1.26788e-22" ixz="-5.45236e-23" iyy="1.51152e-05" iyz="-6.52604e-11" izz="1.50724e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneaux_dos_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneaux_dos_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-8.684781116e-09 0.0001891247882 6.089248491e-05" rpy="0 0 0" />
+      <mass value="0.00803" />
+      <inertia ixx="9.24832e-08" ixy="-1.26788e-22" ixz="-5.45236e-23" iyy="1.51152e-05" iyz="-6.52604e-11" izz="1.50724e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneaux_flanc_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneaux_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.028776014e-08 0.0002064478341 3.571003815e-05" rpy="0 0 0" />
+      <mass value="0.00887" />
+      <inertia ixx="8.77779e-08" ixy="-8.01268e-23" ixz="-4.056e-24" iyy="2.5244e-05" iyz="-3.24318e-11" izz="2.52107e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__creneaux_flanc_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__creneaux_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.028776014e-08 0.0002064478341 3.571003815e-05" rpy="0 0 0" />
+      <mass value="0.00887" />
+      <inertia ixx="8.77779e-08" ixy="-8.01268e-23" ixz="-4.056e-24" iyy="2.5244e-05" iyz="-3.24318e-11" izz="2.52107e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__ecran_5p_hdmi_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__ecran_5p_hdmi_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0.0002479751488" rpy="0 0 0" />
+      <mass value="0.076585" />
+      <inertia ixx="3.26326e-05" ixy="-3.02108e-21" ixz="2.66947e-22" iyy="8.24533e-05" iyz="-4.60755e-23" izz="0.000113854" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_5">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_6">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_7">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__entretoise_flanc_8">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__entretoise_flanc_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.000320983427 -5.843085575e-09 -0.0004223618196" rpy="0 0 0" />
+      <mass value="0.02098" />
+      <inertia ixx="2.10951e-06" ixy="-1.4654e-13" ixz="-6.68667e-08" iyy="3.10633e-06" iyz="-9.30919e-14" izz="2.48476e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__enveloppe_dos_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__enveloppe_dos_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0001030081164 3.168686966e-05 -1.782510612e-06" rpy="0 0 0" />
+      <mass value="0.27229" />
+      <inertia ixx="0.00248371" ixy="-2.17054e-06" ixz="-3.86827e-08" iyy="0.00269019" iyz="-8.61062e-09" izz="0.0051735" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__enveloppe_flanc_droit_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__enveloppe_flanc_droit_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="8.949258856e-06 0.001032452256 -2.577491784e-06" rpy="0 0 0" />
+      <mass value="0.20583" />
+      <inertia ixx="0.00160986" ixy="-2.88852e-06" ixz="3.9697e-10" iyy="0.000762593" iyz="2.3255e-08" izz="0.00237215" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__enveloppe_flanc_gauche_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__enveloppe_flanc_gauche_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-2.508531337e-05 0.000346155226 -2.937882925e-06" rpy="0 0 0" />
+      <mass value="0.18064" />
+      <inertia ixx="0.00154277" ixy="1.85814e-06" ixz="-5.30508e-10" iyy="0.000737637" iyz="1.98568e-08" izz="0.00228013" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__enveloppe_joue_avant_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__enveloppe_joue_avant_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.000683244e-05 0.0004172762702 0" rpy="0 0 0" />
+      <mass value="0.047" />
+      <inertia ixx="0.000412436" ixy="2.71625e-06" ixz="3.36967e-23" iyy="7.54551e-06" iyz="4.77016e-22" izz="0.000419911" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__enveloppe_joue_avant_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__enveloppe_joue_avant_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.000683244e-05 0.0004172762702 0" rpy="0 0 0" />
+      <mass value="0.047" />
+      <inertia ixx="0.000412436" ixy="2.71625e-06" ixz="3.36967e-23" iyy="7.54551e-06" iyz="4.77016e-22" izz="0.000419911" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__enveloppe_toit_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__enveloppe_toit_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0003065238489 8.212321663e-05 1.459792336e-06" rpy="0 0 0" />
+      <mass value="0.19977" />
+      <inertia ixx="0.00072844" ixy="1.46848e-05" ixz="7.54781e-09" iyy="0.00212375" iyz="2.97338e-10" izz="0.00285189" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__interrupteur_kcd4_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__interrupteur_kcd4_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -0.0007981495428" rpy="0 0 0" />
+      <mass value="0.02334" />
+      <inertia ixx="3.51381e-06" ixy="-3.97047e-24" ixz="-3.21822e-22" iyy="4.20817e-06" iyz="1.97134e-23" izz="2.58552e-06" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__mat_base_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__mat_base_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-2.620403503e-08 -0.0003195566028 3.376014233e-07" rpy="0 0 0" />
+      <mass value="0.08478" />
+      <inertia ixx="9.16751e-05" ixy="-2.02682e-19" ixz="-4.42692e-20" iyy="0.000165898" iyz="-2.11039e-17" izz="9.16751e-05" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__mat_chapeau_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__mat_chapeau_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.453513712e-08 4.36391978e-05 -1.153769056e-07" rpy="0 0 0" />
+      <mass value="0.34064" />
+      <inertia ixx="0.000234391" ixy="1.91935e-14" ixz="1.47819e-13" iyy="0.00038888" iyz="-1.35633e-14" izz="0.000234391" />
+    </inertial>
+  </link>
+  <link name="enveloppe_4__puits_bau_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__puits_bau_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.806888895e-05 0.000428827053 -9.522725941e-09" rpy="0 0 0" />
+      <mass value="0.02058" />
+      <inertia ixx="6.9175e-06" ixy="1.97141e-09" ixz="-1.67157e-21" iyy="1.31011e-05" iyz="-1.0544e-21" izz="6.91325e-06" />
+    </inertial>
+  </link>
+  <link name="lidar">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/enveloppe__slamtec_rplidar_c1_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0.0005836791348 0" rpy="0 0 0" />
+      <mass value="0.11" />
+      <inertia ixx="3.90801e-05" ixy="5.21745e-22" ixz="-1.07779e-21" iyy="4.88158e-05" iyz="6.26781e-22" izz="3.90801e-05" />
+    </inertial>
+  </link>
+  <link name="moteur_1__banebots_moyeu_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/moteur__banebots_moyeu_3.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.488465607e-06 -0.0006085396946 0.000532351251" rpy="0 0 0" />
+      <mass value="0.00585378" />
+      <inertia ixx="3.67277e-07" ixy="1.88939e-11" ixz="1.33909e-11" iyy="3.67899e-07" iyz="8.11811e-09" izz="3.28111e-07" />
+    </inertial>
+  </link>
+  <link name="moteur_1__banebots_roue_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/moteur__banebots_roue_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-2.905791941e-07 -1.234298697e-07 9.444478953e-05" rpy="0 0 0" />
+      <mass value="0.0653238" />
+      <inertia ixx="2.76197e-05" ixy="3.02938e-11" ixz="1.45003e-11" iyy="2.75314e-05" iyz="7.73255e-09" izz="5.13117e-05" />
+    </inertial>
+  </link>
+  <link name="moteur_1__moteur_berceau_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/moteur__moteur_berceau_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000497321899 -0.001183461546 -7.64161364e-09" rpy="0 0 0" />
+      <mass value="0.08817" />
+      <inertia ixx="8.56303e-05" ixy="8.50166e-06" ixz="4.73404e-12" iyy="8.92261e-05" iyz="4.7494e-12" izz="4.0412e-05" />
+    </inertial>
+  </link>
+  <link name="moteur_2__banebots_moyeu_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/moteur__banebots_moyeu_3.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.488465607e-06 -0.0006085396946 0.000532351251" rpy="0 0 0" />
+      <mass value="0.00585378" />
+      <inertia ixx="3.67277e-07" ixy="1.88939e-11" ixz="1.33909e-11" iyy="3.67899e-07" iyz="8.11811e-09" izz="3.28111e-07" />
+    </inertial>
+  </link>
+  <link name="moteur_2__banebots_roue_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/moteur__banebots_roue_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-2.905791941e-07 -1.234298697e-07 9.444478953e-05" rpy="0 0 0" />
+      <mass value="0.0653238" />
+      <inertia ixx="2.76197e-05" ixy="3.02938e-11" ixz="1.45003e-11" iyy="2.75314e-05" iyz="7.73255e-09" izz="5.13117e-05" />
+    </inertial>
+  </link>
+  <link name="moteur_2__moteur_berceau_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/moteur__moteur_berceau_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000497321899 -0.001183461546 -7.64161364e-09" rpy="0 0 0" />
+      <mass value="0.08817" />
+      <inertia ixx="8.56303e-05" ixy="8.50166e-06" ixz="4.73404e-12" iyy="8.92261e-05" iyz="4.7494e-12" izz="4.0412e-05" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__courroie_moteur_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__courroie_moteur_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="2.545082106e-19 -6.956789746e-18 1.073025394e-17" rpy="0 0 0" />
+      <mass value="0.00493367" />
+      <inertia ixx="3.09693e-05" ixy="5.60277e-24" ixz="2.96043e-24" iyy="3.08334e-05" iyz="-9.64085e-21" izz="1.6551e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__ecrou_m5_iso4032_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__ecrou_m5_iso4032_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-4.990896699e-08 -2.884819438e-09 -5.191426285e-07" rpy="0 0 0" />
+      <mass value="0.00132" />
+      <inertia ixx="1.03843e-08" ixy="-3.17248e-14" ixz="1.25586e-13" iyy="1.03832e-08" iyz="-1.14818e-14" izz="1.59076e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_transmission__entretoise_traverse_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0005651144368 1.953953551e-09 -6.029384937e-07" rpy="0 0 0" />
+      <mass value="0.00863" />
+      <inertia ixx="1.63075e-06" ixy="-8.14339e-14" ixz="3.4085e-12" iyy="1.64849e-06" iyz="-1.36723e-13" izz="6.15838e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_transmission__entretoise_traverse_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0005651144368 1.953953551e-09 -6.029384937e-07" rpy="0 0 0" />
+      <mass value="0.00863" />
+      <inertia ixx="1.63075e-06" ixy="-8.14339e-14" ixz="3.4085e-12" iyy="1.64849e-06" iyz="-1.36723e-13" izz="6.15838e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_transmission__fin_course_ascenseur_support_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.001179003359 -0.0001828010705 -7.122134116e-05" rpy="0 0 0" />
+      <mass value="0.00886" />
+      <inertia ixx="3.62339e-07" ixy="-1.70164e-08" ixz="-4.63686e-08" iyy="3.07611e-06" iyz="1.85344e-10" izz="3.38964e-06" />
+    </inertial>
+  </link>
+  <link name="suction_lift_drive_pulley">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_transmission__poulie_bas_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.003378854005 -4.171284318e-19 2.068951371e-19" rpy="0 0 0" />
+      <mass value="0.00316" />
+      <inertia ixx="6.70362e-08" ixy="-6.06641e-24" ixz="1.36669e-24" iyy="8.93559e-08" iyz="4.81163e-40" izz="8.93559e-08" />
+    </inertial>
+  </link>
+  <link name="suction_lift_idler_pulley">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__poulie_bas_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-2.388577902e-18 -5.459606633e-20 -5.2771952e-19" rpy="0 0 0" />
+      <mass value="0.00164" />
+      <inertia ixx="3.01451e-08" ixy="-1.63219e-24" ixz="-9.44192e-25" iyy="2.91145e-08" iyz="1.23114e-24" izz="2.91145e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__poulie_haute_support_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0004027456457 -7.70764082e-09 -0.0005220388032" rpy="0 0 0" />
+      <mass value="0.0064" />
+      <inertia ixx="3.82645e-07" ixy="-1.11527e-13" ixz="1.19648e-07" iyy="6.70074e-07" iyz="-3.6361e-14" izz="7.95094e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__profile_2020_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_transmission__profile_2020_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="1.00543683e-08 1.046166785e-08 0" rpy="0 0 0" />
+      <mass value="0.118888" />
+      <inertia ixx="0.000674651" ixy="-9.27755e-22" ixz="3.3905e-21" iyy="0.000674651" iyz="-2.11222e-21" izz="9.82906e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__rondelle_m5_iso7089_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.413999314e-07 0 0" rpy="0 0 0" />
+      <mass value="0.00044" />
+      <inertia ixx="3.55914e-09" ixy="4.60966e-42" ixz="1.08232e-41" iyy="3.55914e-09" iyz="3.78644e-42" izz="7.04495e-09" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__rondelle_m5_iso7089_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.413999314e-07 0 0" rpy="0 0 0" />
+      <mass value="0.00044" />
+      <inertia ixx="3.55914e-09" ixy="4.60966e-42" ixz="1.08232e-41" iyy="3.55914e-09" iyz="3.78644e-42" izz="7.04495e-09" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__stepper_st4118m1206a_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__stepper_st4118m1206a_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.881728512e-06 -0.0001139769119 -0.0009122424194" rpy="0 0 0" />
+      <mass value="0.28653" />
+      <inertia ixx="8.16937e-05" ixy="1.88573e-09" ixz="-1.062e-09" iyy="8.16568e-05" iyz="-2.04577e-08" izz="8.94258e-05" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__support_moteur_ascenseur_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.836415101e-05 -0.001067705621 0.0009782380745" rpy="0 0 0" />
+      <mass value="0.02377" />
+      <inertia ixx="1.16248e-05" ixy="-1.75209e-06" ixz="1.01393e-06" iyy="7.72138e-06" iyz="-1.41422e-06" izz="7.63845e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__vis_m5x25_din7984_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ascenseur_graal__vis_m5x25_din7984_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -4.45705925e-06" rpy="0 0 0" />
+      <mass value="0.00541" />
+      <inertia ixx="4.40545e-07" ixy="2.12435e-40" ixz="-2.54755e-25" iyy="4.40545e-07" iyz="1.18461e-39" izz="2.61104e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_1__patins_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__patins_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -7.106586864e-05" rpy="0 0 0" />
+      <mass value="0.00125" />
+      <inertia ixx="3.35909e-08" ixy="-2.57218e-09" ixz="6.54778e-25" iyy="3.35909e-08" iyz="7.85871e-26" izz="6.54446e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_1__support_patin_reglable_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__support_patin_reglable_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0001133216741 3.296037931e-05 -0.0002050705925" rpy="0 0 0" />
+      <mass value="0.01299" />
+      <inertia ixx="2.76876e-06" ixy="2.32306e-09" ixz="1.9178e-07" iyy="2.60707e-06" iyz="2.18831e-11" izz="6.41833e-07" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_2__patins_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__patins_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -7.106586864e-05" rpy="0 0 0" />
+      <mass value="0.00125" />
+      <inertia ixx="3.35909e-08" ixy="-2.57218e-09" ixz="6.54778e-25" iyy="3.35909e-08" iyz="7.85871e-26" izz="6.54446e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_2__support_patin_reglable_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__support_patin_reglable_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0001133216741 3.296037931e-05 -0.0002050705925" rpy="0 0 0" />
+      <mass value="0.01299" />
+      <inertia ixx="2.76876e-06" ixy="2.32306e-09" ixz="1.9178e-07" iyy="2.60707e-06" iyz="2.18831e-11" izz="6.41833e-07" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_1__patins_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__patins_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -7.106586864e-05" rpy="0 0 0" />
+      <mass value="0.00125" />
+      <inertia ixx="3.35909e-08" ixy="-2.57218e-09" ixz="6.54778e-25" iyy="3.35909e-08" iyz="7.85871e-26" izz="6.54446e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_1__support_patin_reglable_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__support_patin_reglable_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0001133216741 3.296037931e-05 -0.0002050705925" rpy="0 0 0" />
+      <mass value="0.01299" />
+      <inertia ixx="2.76876e-06" ixy="2.32306e-09" ixz="1.9178e-07" iyy="2.60707e-06" iyz="2.18831e-11" izz="6.41833e-07" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_2__patins_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__patins_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -7.106586864e-05" rpy="0 0 0" />
+      <mass value="0.00125" />
+      <inertia ixx="3.35909e-08" ixy="-2.57218e-09" ixz="6.54778e-25" iyy="3.35909e-08" iyz="7.85871e-26" izz="6.54446e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_2__support_patin_reglable_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/patins_switch__support_patin_reglable_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0001133216741 3.296037931e-05 -0.0002050705925" rpy="0 0 0" />
+      <mass value="0.01299" />
+      <inertia ixx="2.76876e-06" ixy="2.32306e-09" ixz="1.9178e-07" iyy="2.60707e-06" iyz="2.18831e-11" izz="6.41833e-07" />
+    </inertial>
+  </link>
+  <link name="encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__encodeur_support_mgn12_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0006397181795 0.003939204907 0.0005820268208" rpy="0 0 0" />
+      <mass value="0.04943" />
+      <inertia ixx="1.98097e-05" ixy="-2.60635e-07" ixz="1.24514e-07" iyy="1.98419e-05" iyz="5.94017e-07" izz="2.58589e-05" />
+    </inertial>
+  </link>
+  <link name="encodeur_8__encodeur_mobile_1__joint_odometrie_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__joint_odometrie_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.40465184e-09 0 0" rpy="0 0 0" />
+      <mass value="0.00170991" />
+      <inertia ixx="1.26966e-06" ixy="0" ixz="0" iyy="1.26966e-06" iyz="0" izz="2.5374e-06" />
+    </inertial>
+  </link>
+  <link name="left_odometry_carriage">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__mgn12c_chariot_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-4.69933e-06 -2.607835819e-13 -0.002960090739" rpy="0 0 0" />
+      <mass value="0.034" />
+      <inertia ixx="3.58271e-06" ixy="1.86544e-13" ixz="-1.69378e-10" iyy="2.73117e-06" iyz="-2.11254e-15" izz="5.80569e-06" />
+    </inertial>
+  </link>
+  <link name="encodeur_8__encodeur_mobile_1__omron_e6b2_cwz1x_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__omron_e6b2_cwz1x_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="3.194657926e-09 0.0008519896559 -0.001656182756" rpy="0 0 0" />
+      <mass value="0.1" />
+      <inertia ixx="2.47316e-05" ixy="-1.67625e-13" ixz="-1.79301e-13" iyy="2.39655e-05" iyz="3.36888e-07" izz="1.99445e-05" />
+    </inertial>
+  </link>
+  <link name="left_odometry_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__roue_odometrie_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.002844660673 -3.009078178e-05 2.477865811e-12" rpy="0 0 0" />
+      <mass value="0.03504" />
+      <inertia ixx="2.4736e-05" ixy="1.57034e-16" ixz="-6.41937e-16" iyy="1.25099e-05" iyz="-6.69105e-16" izz="1.25086e-05" />
+    </inertial>
+  </link>
+  <link name="encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__encodeur_support_mgn12_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0006397181795 0.003939204907 0.0005820268208" rpy="0 0 0" />
+      <mass value="0.04943" />
+      <inertia ixx="1.98097e-05" ixy="-2.60635e-07" ixz="1.24514e-07" iyy="1.98419e-05" iyz="5.94017e-07" izz="2.58589e-05" />
+    </inertial>
+  </link>
+  <link name="encodeur_9__encodeur_mobile_1__joint_odometrie_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__joint_odometrie_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.40465184e-09 0 0" rpy="0 0 0" />
+      <mass value="0.00170991" />
+      <inertia ixx="1.26966e-06" ixy="0" ixz="0" iyy="1.26966e-06" iyz="0" izz="2.5374e-06" />
+    </inertial>
+  </link>
+  <link name="right_odometry_carriage">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__mgn12c_chariot_2_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="4.69933e-06 -2.60783945e-13 0.002960090739" rpy="0 0 0" />
+      <mass value="0.034" />
+      <inertia ixx="3.58271e-06" ixy="-1.86544e-13" ixz="-1.69378e-10" iyy="2.73117e-06" iyz="2.11254e-15" izz="5.80569e-06" />
+    </inertial>
+  </link>
+  <link name="encodeur_9__encodeur_mobile_1__omron_e6b2_cwz1x_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__omron_e6b2_cwz1x_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="3.194657926e-09 0.0008519896559 -0.001656182756" rpy="0 0 0" />
+      <mass value="0.1" />
+      <inertia ixx="2.47316e-05" ixy="-1.67625e-13" ixz="-1.79301e-13" iyy="2.39655e-05" iyz="3.36888e-07" izz="1.99445e-05" />
+    </inertial>
+  </link>
+  <link name="right_odometry_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/encodeur_mobile__roue_odometrie_1_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.002844660673 1.604557306e-12 -2.477865425e-12" rpy="0 0 0" />
+      <mass value="0.03504" />
+      <inertia ixx="2.4736e-05" ixy="-1.57034e-16" ixz="-6.41935e-16" iyy="1.25099e-05" iyz="6.69105e-16" izz="1.25086e-05" />
+    </inertial>
+  </link>
+  <link name="moteur_1__stepper_42_1__entretoise_7x3x3_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_1__stepper_42_1__entretoise_7x3x3_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_1__stepper_42_1__entretoise_7x3x3_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_1__stepper_42_1__entretoise_7x3x3_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="left_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__stepper_42_arbre_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.006393851297 9.331946528e-05 5.613213646e-06" rpy="0 0 0" />
+      <mass value="0.00043321" />
+      <inertia ixx="1.3095e-09" ixy="1.05359e-10" ixz="6.33737e-12" iyy="1.99886e-08" iyz="5.08155e-12" izz="1.99044e-08" />
+    </inertial>
+    <collision>
+      <origin xyz="0.012 0 -5.38324e-09" rpy="0 1.5708 0" />
+      <geometry>
+        <cylinder radius="0.0365064" length="0.021336" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="moteur_1__stepper_42_1__stepper_42_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__stepper_42_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.001036766948 0.001294107402" rpy="0 0 0" />
+      <mass value="0.25703" />
+      <inertia ixx="6.93347e-05" ixy="-2.31079e-21" ixz="-1.13697e-21" iyy="6.9172e-05" iyz="-4.5546e-07" izz="6.86908e-05" />
+    </inertial>
+  </link>
+  <link name="moteur_2__stepper_42_1__entretoise_7x3x3_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_2__stepper_42_1__entretoise_7x3x3_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_2__stepper_42_1__entretoise_7x3x3_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_2__stepper_42_1__entretoise_7x3x3_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__entretoise_7x3x3_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 -3.551944971e-08" rpy="0 0 0" />
+      <mass value="9.05662e-05" />
+      <inertia ixx="4.05072e-10" ixy="1.42382e-42" ixz="2.50984e-43" iyy="6.74294e-10" iyz="1.26117e-42" izz="4.05072e-10" />
+    </inertial>
+  </link>
+  <link name="right_wheel">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__stepper_42_arbre_1_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.006393851297 9.331946528e-05 -5.613213646e-06" rpy="0 0 0" />
+      <mass value="0.00043321" />
+      <inertia ixx="1.3095e-09" ixy="-1.05359e-10" ixz="6.33737e-12" iyy="1.99886e-08" iyz="-5.08155e-12" izz="1.99044e-08" />
+    </inertial>
+    <collision>
+      <origin xyz="-0.012 0 5.37983e-09" rpy="0 1.5708 0" />
+      <geometry>
+        <cylinder radius="0.0365064" length="0.021336" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="moteur_2__stepper_42_1__stepper_42_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/stepper_42__stepper_42_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 -0.001036766948 0.001294107402" rpy="0 0 0" />
+      <mass value="0.25703" />
+      <inertia ixx="6.93347e-05" ixy="-2.31079e-21" ixz="-1.13697e-21" iyy="6.9172e-05" iyz="-4.5546e-07" izz="6.86908e-05" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.672468565e-08 0 0" rpy="0 0 0" />
+      <mass value="7.42201e-06" />
+      <inertia ixx="1.19541e-11" ixy="1.56945e-45" ixz="0" iyy="1.19541e-11" iyz="1.88335e-44" izz="2.08744e-12" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.994012535e-05 0.0009438799404 -3.461673934e-05" rpy="0 0 0" />
+      <mass value="0.00122519" />
+      <inertia ixx="1.54633e-08" ixy="1.49214e-09" ixz="-4.71219e-12" iyy="4.3837e-08" iyz="2.38812e-12" izz="5.21638e-08" />
+    </inertial>
+  </link>
+  <link name="suction_lift_bottom_switch_lever">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_languette_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.006711561465 0.001530257421 -1.504621588e-19" rpy="0 0 0" />
+      <mass value="0.0004295" />
+      <inertia ixx="4.0761e-09" ixy="6.33767e-09" ixz="-3.77497e-25" iyy="1.50476e-08" iyz="4.65597e-25" izz="1.76374e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_petit_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_petit_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.948054481e-08 0 0" rpy="0 0 0" />
+      <mass value="5.69414e-05" />
+      <inertia ixx="1.28877e-10" ixy="4.1613e-43" ixz="2.49877e-27" iyy="1.28877e-10" iyz="2.08065e-43" izz="1.77942e-10" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ax12__ax12_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.890263863e-08 0.002265774763 0.0005027158138" rpy="0 0 0" />
+      <mass value="0.0531" />
+      <inertia ixx="1.50282e-05" ixy="-1.30609e-10" ixz="1.34379e-10" iyy="8.26233e-06" iyz="-1.70493e-07" izz="1.2752e-05" />
+    </inertial>
+  </link>
+  <link name="suction_plate">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/ax12__ax12_roue_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="1.239831057e-18 8.67794339e-19 0.002716649198" rpy="0 0 0" />
+      <mass value="0.00149201" />
+      <inertia ixx="4.75048e-08" ixy="1.0649e-23" ixz="2.92326e-23" iyy="4.75048e-08" iyz="2.8585e-23" izz="9.07878e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__jxd_b20_2_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.139007704e-08 3.150519663e-08 -0.002678113887" rpy="0 0 0" />
+      <mass value="0.00181015" />
+      <inertia ixx="1.06967e-07" ixy="-1.46995e-39" ixz="-1.36046e-23" iyy="1.06967e-07" iyz="-2.112e-39" izz="1.03378e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__jxd_b20_2_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.139007704e-08 3.150519663e-08 -0.002678113887" rpy="0 0 0" />
+      <mass value="0.00181015" />
+      <inertia ixx="1.06967e-07" ixy="-1.46995e-39" ixz="-1.36046e-23" iyy="1.06967e-07" iyz="-2.112e-39" izz="1.03378e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__jxd_b20_2_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.139007704e-08 3.150519663e-08 -0.002678113887" rpy="0 0 0" />
+      <mass value="0.00181015" />
+      <inertia ixx="1.06967e-07" ixy="-1.46995e-39" ixz="-1.36046e-23" iyy="1.06967e-07" iyz="-2.112e-39" izz="1.03378e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__jxd_b20_2_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.139007704e-08 3.150519663e-08 -0.002678113887" rpy="0 0 0" />
+      <mass value="0.00181015" />
+      <inertia ixx="1.06967e-07" ixy="-1.46995e-39" ixz="-1.36046e-23" iyy="1.06967e-07" iyz="-2.112e-39" izz="1.03378e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__jxd_b20_2_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.139007704e-08 3.150519663e-08 -0.002678113887" rpy="0 0 0" />
+      <mass value="0.00181015" />
+      <inertia ixx="1.06967e-07" ixy="-1.46995e-39" ixz="-1.36046e-23" iyy="1.06967e-07" iyz="-2.112e-39" izz="1.03378e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__jxd_b20_2_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="7.139007704e-08 3.150519663e-08 -0.002678113887" rpy="0 0 0" />
+      <mass value="0.00181015" />
+      <inertia ixx="1.06967e-07" ixy="-1.46995e-39" ixz="-1.36046e-23" iyy="1.06967e-07" iyz="-2.112e-39" izz="1.03378e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__pololu_3692_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.922908747e-09 0.0002071925468 4.899550262e-06" rpy="0 0 0" />
+      <mass value="0.000225618" />
+      <inertia ixx="2.99875e-09" ixy="-1.00551e-15" ixz="4.36193e-16" iyy="5.5667e-09" iyz="5.07338e-11" izz="8.49797e-09" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__pololu_3692_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.922908747e-09 0.0002071925468 4.899550262e-06" rpy="0 0 0" />
+      <mass value="0.000225618" />
+      <inertia ixx="2.99875e-09" ixy="-1.00551e-15" ixz="4.36193e-16" iyy="5.5667e-09" iyz="5.07338e-11" izz="8.49797e-09" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__pololu_3692_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.922908747e-09 0.0002071925468 4.899550262e-06" rpy="0 0 0" />
+      <mass value="0.000225618" />
+      <inertia ixx="2.99875e-09" ixy="-1.00551e-15" ixz="4.36193e-16" iyy="5.5667e-09" iyz="5.07338e-11" izz="8.49797e-09" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__pololu_3692_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.922908747e-09 0.0002071925468 4.899550262e-06" rpy="0 0 0" />
+      <mass value="0.000225618" />
+      <inertia ixx="2.99875e-09" ixy="-1.00551e-15" ixz="4.36193e-16" iyy="5.5667e-09" iyz="5.07338e-11" izz="8.49797e-09" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__raccord_coude_m5_cannele_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0004717408871 0 -0.0001810350576" rpy="0 0 0" />
+      <mass value="0.000710706" />
+      <inertia ixx="9.59523e-09" ixy="6.56812e-26" ixz="-7.22126e-10" iyy="1.55547e-08" iyz="-1.00974e-25" izz="1.19287e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__raccord_coude_m5_cannele_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0004717408871 0 -0.0001810350576" rpy="0 0 0" />
+      <mass value="0.000710706" />
+      <inertia ixx="9.59523e-09" ixy="6.56812e-26" ixz="-7.22126e-10" iyy="1.55547e-08" iyz="-1.00974e-25" izz="1.19287e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_3">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__raccord_coude_m5_cannele_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0004717408871 0 -0.0001810350576" rpy="0 0 0" />
+      <mass value="0.000710706" />
+      <inertia ixx="9.59523e-09" ixy="6.56812e-26" ixz="-7.22126e-10" iyy="1.55547e-08" iyz="-1.00974e-25" izz="1.19287e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_4">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__raccord_coude_m5_cannele_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0004717408871 0 -0.0001810350576" rpy="0 0 0" />
+      <mass value="0.000710706" />
+      <inertia ixx="9.59523e-09" ixy="6.56812e-26" ixz="-7.22126e-10" iyy="1.55547e-08" iyz="-1.00974e-25" izz="1.19287e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_5">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__raccord_coude_m5_cannele_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0004717408871 0 -0.0001810350576" rpy="0 0 0" />
+      <mass value="0.000710706" />
+      <inertia ixx="9.59523e-09" ixy="6.56812e-26" ixz="-7.22126e-10" iyy="1.55547e-08" iyz="-1.00974e-25" izz="1.19287e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_6">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__raccord_coude_m5_cannele_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0004717408871 0 -0.0001810350576" rpy="0 0 0" />
+      <mass value="0.000710706" />
+      <inertia ixx="9.59523e-09" ixy="6.56812e-26" ixz="-7.22126e-10" iyy="1.55547e-08" iyz="-1.00974e-25" izz="1.19287e-08" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/plaque_ventouses__ventouse_ascenseur_structure_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0001770079715 9.167346773e-05 0.0002397601817" rpy="0 0 0" />
+      <mass value="0.21458" />
+      <inertia ixx="0.00108455" ixy="1.37677e-05" ixz="-3.06361e-06" iyy="0.00114442" iyz="2.5453e-06" izz="0.00222522" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__bloc_pompes_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__bloc_pompes_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.84149923e-09 -0.007190282782 -0.0005006421241" rpy="0 0 0" />
+      <mass value="0.106218" />
+      <inertia ixx="0.000203496" ixy="-2.43842e-20" ixz="-9.76417e-22" iyy="0.000227201" iyz="-1.31887e-05" izz="0.000403921" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__capot_arriere_pompes_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-2.353422917e-10 -1.564202906e-08 2.411324705e-05" rpy="0 0 0" />
+      <mass value="0.01434" />
+      <inertia ixx="9.61437e-06" ixy="1.80476e-21" ixz="-5.70335e-23" iyy="7.42703e-06" iyz="-7.07364e-23" izz="1.70066e-05" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__capot_avant_pompes_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.018900937e-09 -0.0003358866411 0" rpy="0 0 0" />
+      <mass value="0.02047" />
+      <inertia ixx="1.33558e-05" ixy="-1.90853e-21" ixz="6.36846e-24" iyy="5.28006e-05" iyz="-7.94772e-23" izz="6.61428e-05" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__carte_pince_2">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__carte_pince_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-1.743698356e-09 0.0005274591551 0.0004551760932" rpy="0 0 0" />
+      <mass value="0.00689354" />
+      <inertia ixx="1.95196e-06" ixy="1.0925e-14" ixz="4.22082e-14" iyy="4.8129e-07" iyz="1.96008e-08" izz="2.34055e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_10">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__electrovanne_5v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0003284653351 0 0" rpy="0 0 0" />
+      <mass value="0.00399" />
+      <inertia ixx="1.28185e-07" ixy="-5.12038e-24" ixz="-3.21553e-24" iyy="2.00249e-07" iyz="-3.27598e-24" izz="2.18449e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_11">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__electrovanne_5v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0003284653351 0 0" rpy="0 0 0" />
+      <mass value="0.00399" />
+      <inertia ixx="1.28185e-07" ixy="-5.12038e-24" ixz="-3.21553e-24" iyy="2.00249e-07" iyz="-3.27598e-24" izz="2.18449e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_12">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__electrovanne_5v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0003284653351 0 0" rpy="0 0 0" />
+      <mass value="0.00399" />
+      <inertia ixx="1.28185e-07" ixy="-5.12038e-24" ixz="-3.21553e-24" iyy="2.00249e-07" iyz="-3.27598e-24" izz="2.18449e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_7">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__electrovanne_5v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0003284653351 0 0" rpy="0 0 0" />
+      <mass value="0.00399" />
+      <inertia ixx="1.28185e-07" ixy="-5.12038e-24" ixz="-3.21553e-24" iyy="2.00249e-07" iyz="-3.27598e-24" izz="2.18449e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_8">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__electrovanne_5v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0003284653351 0 0" rpy="0 0 0" />
+      <mass value="0.00399" />
+      <inertia ixx="1.28185e-07" ixy="-5.12038e-24" ixz="-3.21553e-24" iyy="2.00249e-07" iyz="-3.27598e-24" izz="2.18449e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_9">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__electrovanne_5v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0003284653351 0 0" rpy="0 0 0" />
+      <mass value="0.00399" />
+      <inertia ixx="1.28185e-07" ixy="-5.12038e-24" ixz="-3.21553e-24" iyy="2.00249e-07" iyz="-3.27598e-24" izz="2.18449e-07" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_10">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__pompe_12v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000770088042 1.500929049e-08 -0.0003685714589" rpy="0 0 0" />
+      <mass value="0.0298761" />
+      <inertia ixx="2.4888e-06" ixy="-1.20431e-13" ixz="-1.04608e-08" iyy="9.56433e-06" iyz="4.76531e-14" izz="9.52819e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_11">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__pompe_12v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000770088042 1.500929049e-08 -0.0003685714589" rpy="0 0 0" />
+      <mass value="0.0298761" />
+      <inertia ixx="2.4888e-06" ixy="-1.20431e-13" ixz="-1.04608e-08" iyy="9.56433e-06" iyz="4.76531e-14" izz="9.52819e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_12">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__pompe_12v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000770088042 1.500929049e-08 -0.0003685714589" rpy="0 0 0" />
+      <mass value="0.0298761" />
+      <inertia ixx="2.4888e-06" ixy="-1.20431e-13" ixz="-1.04608e-08" iyy="9.56433e-06" iyz="4.76531e-14" izz="9.52819e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_7">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__pompe_12v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000770088042 1.500929049e-08 -0.0003685714589" rpy="0 0 0" />
+      <mass value="0.0298761" />
+      <inertia ixx="2.4888e-06" ixy="-1.20431e-13" ixz="-1.04608e-08" iyy="9.56433e-06" iyz="4.76531e-14" izz="9.52819e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_8">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__pompe_12v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000770088042 1.500929049e-08 -0.0003685714589" rpy="0 0 0" />
+      <mass value="0.0298761" />
+      <inertia ixx="2.4888e-06" ixy="-1.20431e-13" ixz="-1.04608e-08" iyy="9.56433e-06" iyz="4.76531e-14" izz="9.52819e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_9">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__pompe_12v_generique_10.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.000770088042 1.500929049e-08 -0.0003685714589" rpy="0 0 0" />
+      <mass value="0.0298761" />
+      <inertia ixx="2.4888e-06" ixy="-1.20431e-13" ixz="-1.04608e-08" iyy="9.56433e-06" iyz="4.76531e-14" izz="9.52819e-06" />
+    </inertial>
+  </link>
+  <link name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/pompes_pince__support_tuyaux_pince_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-0.0002173542836 0.0003417099121 -0.0004788325511" rpy="0 0 0" />
+      <mass value="0.03646" />
+      <inertia ixx="3.05886e-05" ixy="-4.15317e-06" ixz="-4.69344e-06" iyy="2.50787e-05" iyz="9.15679e-06" izz="2.28483e-05" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.672468565e-08 0 0" rpy="0 0 0" />
+      <mass value="7.42201e-06" />
+      <inertia ixx="1.19541e-11" ixy="1.56945e-45" ixz="0" iyy="1.19541e-11" iyz="1.88335e-44" izz="2.08744e-12" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.994012535e-05 0.0009438799404 -3.461673934e-05" rpy="0 0 0" />
+      <mass value="0.00122519" />
+      <inertia ixx="1.54633e-08" ixy="1.49214e-09" ixz="-4.71219e-12" iyy="4.3837e-08" iyz="2.38812e-12" izz="5.21638e-08" />
+    </inertial>
+  </link>
+  <link name="front_right_skid_switch_lever">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_languette_1_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.545559721e-18 0.006711561465 0.001530257421" rpy="0 0 0" />
+      <mass value="0.0004295" />
+      <inertia ixx="1.76374e-08" ixy="-9.75493e-24" ixz="-4.74391e-24" iyy="4.0761e-09" iyz="-6.33767e-09" izz="1.50476e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_1__microswitch_1__microswitch_petit_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_petit_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.948054481e-08 0 0" rpy="0 0 0" />
+      <mass value="5.69414e-05" />
+      <inertia ixx="1.28877e-10" ixy="4.1613e-43" ixz="2.49877e-27" iyy="1.28877e-10" iyz="2.08065e-43" izz="1.77942e-10" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.672468565e-08 0 0" rpy="0 0 0" />
+      <mass value="7.42201e-06" />
+      <inertia ixx="1.19541e-11" ixy="1.56945e-45" ixz="0" iyy="1.19541e-11" iyz="1.88335e-44" izz="2.08744e-12" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.994012535e-05 0.0009438799404 -3.461673934e-05" rpy="0 0 0" />
+      <mass value="0.00122519" />
+      <inertia ixx="1.54633e-08" ixy="1.49214e-09" ixz="-4.71219e-12" iyy="4.3837e-08" iyz="2.38812e-12" izz="5.21638e-08" />
+    </inertial>
+  </link>
+  <link name="rear_left_skid_switch_lever">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_languette_1_3.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="8.299885701e-18 0.006711561465 -0.001530257421" rpy="0 0 0" />
+      <mass value="0.0004295" />
+      <inertia ixx="1.76374e-08" ixy="9.9877e-24" ixz="-4.97929e-24" iyy="4.0761e-09" iyz="6.33767e-09" izz="1.50476e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_2__microswitch_1__microswitch_petit_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_petit_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.948054481e-08 0 0" rpy="0 0 0" />
+      <mass value="5.69414e-05" />
+      <inertia ixx="1.28877e-10" ixy="4.1613e-43" ixz="2.49877e-27" iyy="1.28877e-10" iyz="2.08065e-43" izz="1.77942e-10" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.672468565e-08 0 0" rpy="0 0 0" />
+      <mass value="7.42201e-06" />
+      <inertia ixx="1.19541e-11" ixy="1.56945e-45" ixz="0" iyy="1.19541e-11" iyz="1.88335e-44" izz="2.08744e-12" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.994012535e-05 0.0009438799404 -3.461673934e-05" rpy="0 0 0" />
+      <mass value="0.00122519" />
+      <inertia ixx="1.54633e-08" ixy="1.49214e-09" ixz="-4.71219e-12" iyy="4.3837e-08" iyz="2.38812e-12" izz="5.21638e-08" />
+    </inertial>
+  </link>
+  <link name="rear_right_skid_switch_lever">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_languette_1_3.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="6.530485688e-18 0.006711561465 -0.001530257421" rpy="0 0 0" />
+      <mass value="0.0004295" />
+      <inertia ixx="1.76374e-08" ixy="1.18285e-23" ixz="-5.67635e-24" iyy="4.0761e-09" iyz="6.33767e-09" izz="1.50476e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_petit_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_petit_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.948054481e-08 0 0" rpy="0 0 0" />
+      <mass value="5.69414e-05" />
+      <inertia ixx="1.28877e-10" ixy="4.1613e-43" ixz="2.49877e-27" iyy="1.28877e-10" iyz="2.08065e-43" izz="1.77942e-10" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-3.672468565e-08 0 0" rpy="0 0 0" />
+      <mass value="7.42201e-06" />
+      <inertia ixx="1.19541e-11" ixy="1.56945e-45" ixz="0" iyy="1.19541e-11" iyz="1.88335e-44" izz="2.08744e-12" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-5.994012535e-05 0.0009438799404 -3.461673934e-05" rpy="0 0 0" />
+      <mass value="0.00122519" />
+      <inertia ixx="1.54633e-08" ixy="1.49214e-09" ixz="-4.71219e-12" iyy="4.3837e-08" iyz="2.38812e-12" izz="5.21638e-08" />
+    </inertial>
+  </link>
+  <link name="front_left_skid_switch_lever">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_languette_1_2.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-6.430259727e-18 0.006711561465 0.001530257421" rpy="0 0 0" />
+      <mass value="0.0004295" />
+      <inertia ixx="1.76374e-08" ixy="-8.83454e-24" ixz="-4.39538e-24" iyy="4.0761e-09" iyz="-6.33767e-09" izz="1.50476e-08" />
+    </inertial>
+  </link>
+  <link name="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_petit_axe_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/microswitch__microswitch_petit_axe_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="-7.948054481e-08 0 0" rpy="0 0 0" />
+      <mass value="5.69414e-05" />
+      <inertia ixx="1.28877e-10" ixy="4.1613e-43" ixz="2.49877e-27" iyy="1.28877e-10" iyz="2.08065e-43" izz="1.77942e-10" />
+    </inertial>
+  </link>
+  <link name="moteur_1__stepper_42_1__servo42d_1__servo42d_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/servo42d__servo42d_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0.001159380893 -0.001466293705" rpy="0 0 0" />
+      <mass value="0.00769651" />
+      <inertia ixx="1.33877e-06" ixy="-1.54527e-22" ixz="-1.71895e-22" iyy="2.51369e-06" iyz="-5.19718e-08" izz="1.39457e-06" />
+    </inertial>
+  </link>
+  <link name="moteur_1__stepper_42_1__servo42d_1__servo42d_pcb_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/servo42d__servo42d_pcb_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0002429206634 0.0006192563068 -5.195075471e-05" rpy="0 0 0" />
+      <mass value="0.00468776" />
+      <inertia ixx="5.79226e-07" ixy="6.85759e-09" ixz="1.98796e-08" iyy="1.25945e-06" iyz="-2.97602e-08" izz="7.56817e-07" />
+    </inertial>
+  </link>
+  <link name="moteur_2__stepper_42_1__servo42d_1__servo42d_corps_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/servo42d__servo42d_corps_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0 0.001159380893 -0.001466293705" rpy="0 0 0" />
+      <mass value="0.00769651" />
+      <inertia ixx="1.33877e-06" ixy="-1.54527e-22" ixz="-1.71895e-22" iyy="2.51369e-06" iyz="-5.19718e-08" izz="1.39457e-06" />
+    </inertial>
+  </link>
+  <link name="moteur_2__stepper_42_1__servo42d_1__servo42d_pcb_1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="${mesh_root}/cad/servo42d__servo42d_pcb_1.dae" />
+      </geometry>
+    </visual>
+    <inertial>
+      <origin xyz="0.0002429206634 0.0006192563068 -5.195075471e-05" rpy="0 0 0" />
+      <mass value="0.00468776" />
+      <inertia ixx="5.79226e-07" ixy="6.85759e-09" ixz="1.98796e-08" iyy="1.25945e-06" iyz="-2.97602e-08" izz="7.56817e-07" />
+    </inertial>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <origin xyz="0 -0.02559894077 0.001406107744" rpy="-1.570796327 0 -1.570796327" />
+    <parent link="moteur_1__stepper_42_1__stepper_42_corps_1" />
+    <child link="left_wheel" />
+    <axis xyz="1 0 0" />
+  </joint>
+  <joint name="moteur_1__stepper_42_1__stepper_42_arbre_1__moteur_1__banebots_moyeu_3" type="fixed">
+    <origin xyz="0.01084303352 -0.0002097114037 -0.0002961230709" rpy="-1.570796327 -0.6127819818 -1.570796327" />
+    <parent link="left_wheel" />
+    <child link="moteur_1__banebots_moyeu_3" />
+  </joint>
+  <joint name="moteur_1__stepper_42_1__stepper_42_arbre_1__moteur_1__banebots_roue_2" type="fixed">
+    <origin xyz="0.0118344255 -6.628708764e-08 9.05864316e-08" rpy="-1.570796327 -0.6127819818 -1.570796327" />
+    <parent link="left_wheel" />
+    <child link="moteur_1__banebots_roue_2" />
+  </joint>
+  <joint name="right_wheel_joint" type="continuous">
+    <origin xyz="0 -0.02559894077 0.001406107744" rpy="-1.570796327 0 1.570796327" />
+    <parent link="moteur_2__stepper_42_1__stepper_42_corps_1" />
+    <child link="right_wheel" />
+    <axis xyz="1 0 0" />
+  </joint>
+  <joint name="moteur_2__stepper_42_1__stepper_42_arbre_1__moteur_2__banebots_moyeu_3" type="fixed">
+    <origin xyz="-0.01084303352 -0.0002097113979 0.0002961230678" rpy="1.570796327 0.6127819818 -1.570796327" />
+    <parent link="right_wheel" />
+    <child link="moteur_2__banebots_moyeu_3" />
+  </joint>
+  <joint name="moteur_2__stepper_42_1__stepper_42_arbre_1__moteur_2__banebots_roue_2" type="fixed">
+    <origin xyz="-0.0118344255 -6.628062989e-08 -9.058978543e-08" rpy="1.570796327 0.6127819818 -1.570796327" />
+    <parent link="right_wheel" />
+    <child link="moteur_2__banebots_roue_2" />
+  </joint>
+  <joint name="left_odometry_suspension_joint" type="fixed">
+    <origin xyz="-4.060776192e-06 0.001412188392 -0.0003301046688" rpy="1.570796327 0 0" />
+    <parent link="encodeur_8__mgn12_rail_2" />
+    <child link="left_odometry_carriage" />
+  </joint>
+  <joint name="encodeur_8__encodeur_mobile_1__mgn12c_chariot_2__encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1" type="fixed">
+    <origin xyz="0.002562456371 -0.001609932755 -0.03336775873" rpy="-3.141592654 -1.570796327 3.141592654" />
+    <parent link="left_odometry_carriage" />
+    <child link="encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1" />
+  </joint>
+  <joint name="encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1__encodeur_8__encodeur_mobile_1__omron_e6b2_cwz1x_1" type="fixed">
+    <origin xyz="-0.0006322443586 -0.002257548484 0.002659189485" rpy="3.141592653 0 0" />
+    <parent link="encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1" />
+    <child link="encodeur_8__encodeur_mobile_1__omron_e6b2_cwz1x_1" />
+  </joint>
+  <joint name="left_odometry_wheel_joint" type="fixed">
+    <origin xyz="-0.0006322412705 -0.003359976462 -0.02843754363" rpy="3.141592654 1.570796327 3.141592654" />
+    <parent link="encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1" />
+    <child link="left_odometry_wheel" />
+  </joint>
+  <joint name="encodeur_8__encodeur_mobile_1__roue_odometrie_1__encodeur_8__encodeur_mobile_1__joint_odometrie_1" type="fixed">
+    <origin xyz="0.003 -3.009078339e-05 3.404036532e-09" rpy="-3.141592654 -1.570796327 3.141592654" />
+    <parent link="left_odometry_wheel" />
+    <child link="encodeur_8__encodeur_mobile_1__joint_odometrie_1" />
+  </joint>
+  <joint name="right_odometry_suspension_joint" type="fixed">
+    <origin xyz="-4.060776192e-06 0.001412188392 0.002499986115" rpy="1.570796327 0 -3.141592653" />
+    <parent link="encodeur_9__mgn12_rail_2" />
+    <child link="right_odometry_carriage" />
+  </joint>
+  <joint name="encodeur_9__encodeur_mobile_1__mgn12c_chariot_2__encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1" type="fixed">
+    <origin xyz="-0.002562456371 -0.001609932755 0.03336775873" rpy="3.141592654 1.570796327 3.141592654" />
+    <parent link="right_odometry_carriage" />
+    <child link="encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1" />
+  </joint>
+  <joint name="encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1__encodeur_9__encodeur_mobile_1__omron_e6b2_cwz1x_1" type="fixed">
+    <origin xyz="-0.0006322443586 -0.002257548484 0.002659189485" rpy="3.141592653 0 0" />
+    <parent link="encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1" />
+    <child link="encodeur_9__encodeur_mobile_1__omron_e6b2_cwz1x_1" />
+  </joint>
+  <joint name="right_odometry_wheel_joint" type="fixed">
+    <origin xyz="-0.0006322412705 -0.003390067245 -0.02843754363" rpy="-3.141592654 -1.570796327 3.141592654" />
+    <parent link="encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1" />
+    <child link="right_odometry_wheel" />
+  </joint>
+  <joint name="encodeur_9__encodeur_mobile_1__roue_odometrie_1__encodeur_9__encodeur_mobile_1__joint_odometrie_1" type="fixed">
+    <origin xyz="-0.003 0 -3.405267152e-09" rpy="3.141592654 1.570796327 3.141592654" />
+    <parent link="right_odometry_wheel" />
+    <child link="encodeur_9__encodeur_mobile_1__joint_odometrie_1" />
+  </joint>
+  <joint name="suction_lift_joint" type="prismatic">
+    <origin xyz="0 0.001407697945 0.005910341012" rpy="1.570796327 0 -1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__mgn9_rail_1" />
+    <child link="suction_lift" />
+    <axis xyz="0 1 0" />
+    <limit lower="-0.005" upper="0.055" effort="10" velocity="3.14" />
+    <dynamics friction="10" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__mgn9h_chariot_1__ascenseur_module_ventouse_1__soutien_profile_horizontal_1" type="fixed">
+    <origin xyz="-0.01662474732 -0.003254854166 -3.775048684e-09" rpy="1.165904541 1.570796327 2.736700867" />
+    <parent link="suction_lift" />
+    <child link="ascenseur_module_ventouse_1__soutien_profile_horizontal_1" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__soutien_profile_horizontal_1__ascenseur_module_ventouse_1__profile_2020_1" type="fixed">
+    <origin xyz="-3.79349476e-09 0.08867525268 0.003254854166" rpy="1.570796327 1.570796327 4.10206857e-10" />
+    <parent link="ascenseur_module_ventouse_1__soutien_profile_horizontal_1" />
+    <child link="ascenseur_module_ventouse_1__profile_2020_1" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__profile_2020_1__ascenseur_module_ventouse_1__soutien_profile_horizontal_2" type="fixed">
+    <origin xyz="0.003254854166 -3.775703034e-09 -0.08867525268" rpy="1.570796327 0 -1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__profile_2020_1" />
+    <child link="ascenseur_module_ventouse_1__soutien_profile_horizontal_2" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__profile_2020_1__ascenseur_module_ventouse_1__accroche_courroie_bloc_1" type="fixed">
+    <origin xyz="-2.442849674e-12 0.01884645314 -0.04976414342" rpy="-0.1721908146 -1.570796327 1.742987141" />
+    <parent link="ascenseur_module_ventouse_1__profile_2020_1" />
+    <child link="ascenseur_module_ventouse_1__accroche_courroie_bloc_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__profile_2020_1__ascenseur_module_ventouse_1__support_dynamixel_1" type="fixed">
+    <origin xyz="-0.02723209838 0.005670991517 -1.751520598e-12" rpy="-0.1721908146 -1.570796327 1.742987141" />
+    <parent link="ascenseur_module_ventouse_1__profile_2020_1" />
+    <child link="ascenseur_module_ventouse_1__support_dynamixel_1" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__soutien_profile_horizontal_2__ascenseur_module_ventouse_1__mgn9h_chariot_2" type="fixed">
+    <origin xyz="-5.376811887e-09 -0.01483421523 0.003254854335" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__soutien_profile_horizontal_2" />
+    <child link="ascenseur_module_ventouse_1__mgn9h_chariot_2" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__accroche_courroie_bloc_1__ascenseur_module_ventouse_1__accroche_courroie_machoire_1" type="fixed">
+    <origin xyz="-0.01023585658 0 -0.0132062769" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__accroche_courroie_bloc_1" />
+    <child link="ascenseur_module_ventouse_1__accroche_courroie_machoire_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__support_dynamixel_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" type="fixed">
+    <origin xyz="-6.622683849e-08 0.01485413945 0.01449838472" rpy="0 0 -3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__support_dynamixel_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__bloc_pompes_1" type="fixed">
+    <origin xyz="-6.810245738e-08 -0.05785018568 -0.01213882817" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__bloc_pompes_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1" type="fixed">
+    <origin xyz="-6.650355701e-08 -0.07015377781 -0.03558298777" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1" type="fixed">
+    <origin xyz="-6.728625309e-08 -0.06869129368 0.009772606795" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__carte_pince_2" type="fixed">
+    <origin xyz="-0.0004332163156 -0.07015376151 -0.04427093929" rpy="3.141592653 0 -1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__carte_pince_2" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1" type="fixed">
+    <origin xyz="-0.01027295225 0.07556501044 -0.05721680951" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_7" type="fixed">
+    <origin xyz="-0.0204638699 -0.04055376217 -0.02757739321" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_7" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_8" type="fixed">
+    <origin xyz="0.02046373746 -0.04055376217 -0.02757739321" rpy="3.141592653 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_8" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_9" type="fixed">
+    <origin xyz="-0.0204638699 -0.07015376217 -0.02757739321" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_9" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_10" type="fixed">
+    <origin xyz="0.02046373746 -0.07015376217 -0.02757739321" rpy="3.141592653 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_10" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_11" type="fixed">
+    <origin xyz="-0.0204638699 -0.09975376217 -0.02757739321" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_11" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_12" type="fixed">
+    <origin xyz="0.02046373746 -0.09975376217 -0.02757739321" rpy="3.141592653 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_12" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_7" type="fixed">
+    <origin xyz="-0.04096208415 -0.04055374786 -0.005467299807" rpy="3.141592653 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_7" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_8" type="fixed">
+    <origin xyz="0.04096195171 -0.04055377648 -0.005467299807" rpy="-3.141592653 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_8" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_9" type="fixed">
+    <origin xyz="-0.04096208415 -0.07015374786 -0.005467299807" rpy="3.141592653 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_9" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_10" type="fixed">
+    <origin xyz="0.04096195171 -0.07015377648 -0.005467299807" rpy="-3.141592653 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_10" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_11" type="fixed">
+    <origin xyz="-0.04096208415 -0.09975374786 -0.005467299807" rpy="3.141592653 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_11" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_12" type="fixed">
+    <origin xyz="0.04096195171 -0.09975377648 -0.005467299807" rpy="-3.141592653 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_12" />
+  </joint>
+  <joint name="suction_plate_joint" type="revolute">
+    <origin xyz="-6.621784637e-08 0.01524623783 0.01677260679" rpy="0 0 3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1" />
+    <child link="suction_plate" />
+    <axis xyz="0 0 1" />
+    <limit lower="-0.1" upper="1.6708" effort="1.5" velocity="6.18" />
+    <dynamics friction="1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_roue_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" type="fixed">
+    <origin xyz="-0.002736500983 -0.00348375273 0.004491283171" rpy="0 0 -1.570796327" />
+    <parent link="suction_plate" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1" type="fixed">
+    <origin xyz="-0.1134837959 -0.09726352932 0.01278858434" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2" type="fixed">
+    <origin xyz="-0.1134837959 0.1027364707 0.01278858434" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3" type="fixed">
+    <origin xyz="-0.003483795873 -0.09726352932 0.01278858434" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4" type="fixed">
+    <origin xyz="-0.003483795873 0.1027364707 0.01278858434" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5" type="fixed">
+    <origin xyz="0.1065162041 -0.09726352932 0.01278858434" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6" type="fixed">
+    <origin xyz="0.1065162041 0.1027364707 0.01278858434" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1" type="fixed">
+    <origin xyz="-0.1134879221 -0.05226179661 0.001765614074" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2" type="fixed">
+    <origin xyz="-0.003487922101 -0.05226179661 0.001765614074" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3" type="fixed">
+    <origin xyz="0.1065120779 -0.05226179661 0.001765614074" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4" type="fixed">
+    <origin xyz="0.1065120731 0.05773200099 0.001765614074" rpy="0 0 -3.141592653" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_1" type="fixed">
+    <origin xyz="-0.1134837245 -0.09566013848 -0.002712357501" rpy="0 0 1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_2" type="fixed">
+    <origin xyz="-0.1134837245 0.1011331429 -0.002712357501" rpy="0 0 -1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_2" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_3" type="fixed">
+    <origin xyz="-0.003483724483 -0.09566013848 -0.002712357501" rpy="0 0 1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_3" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_4" type="fixed">
+    <origin xyz="-0.003483724483 0.1011331429 -0.002712357501" rpy="0 0 -1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_4" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_5" type="fixed">
+    <origin xyz="0.1065162755 -0.09566013848 -0.002712357501" rpy="0 0 1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_5" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_6" type="fixed">
+    <origin xyz="0.1065162755 0.1011331429 -0.002712357501" rpy="0 0 -1.570796327" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1" />
+    <child link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_6" />
+  </joint>
+  <joint name="suction_lift_drive_pulley_joint" type="fixed">
+    <origin xyz="-0.01648593474 0.01058368493 -0.01078213656" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1" />
+    <child link="suction_lift_drive_pulley" />
+  </joint>
+  <joint name="suction_lift_idler_pulley_joint" type="fixed">
+    <origin xyz="0.01828400655 -9.165996467e-09 0.004032482726" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1" />
+    <child link="suction_lift_idler_pulley" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1" type="fixed">
+    <origin xyz="0.02301851707 0.004687966172 -0.0058959253" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="suction_lift_bottom_switch_joint" type="fixed">
+    <origin xyz="0.009675228055 0.006314046336 -3.534925132e-05" rpy="0 0 0" />
+    <parent link="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1" />
+    <child link="suction_lift_bottom_switch_lever" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1" type="fixed">
+    <origin xyz="-0.0001966001277 0.004003483282 -0.0001" rpy="0 0 -2.431722513" />
+    <parent link="suction_lift_bottom_switch_lever" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_petit_axe_1" type="fixed">
+    <origin xyz="-9.933169469e-08 4.896447101e-08 0.00015" rpy="0 0 2.477866709" />
+    <parent link="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_petit_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_1__support_patin_reglable_1__chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1" type="fixed">
+    <origin xyz="-0.008284653762 -0.001961283894 -0.0003266475034" rpy="3.141592653 1.570796327 4.10206857e-10" />
+    <parent link="chassis_2__patins_switch_1__support_patin_reglable_1" />
+    <child link="chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="front_right_skid_switch_joint" type="fixed">
+    <origin xyz="0.009675228055 0.006314046336 -3.534925132e-05" rpy="1.570796327 1.570796327 3.141592654" />
+    <parent link="chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1" />
+    <child link="front_right_skid_switch_lever" />
+  </joint>
+  <joint name="chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1__chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1" type="fixed">
+    <origin xyz="0.0001 0.0001966001277 0.004003483282" rpy="-1.570796327 0.7098701404 1.570796327" />
+    <parent link="front_right_skid_switch_lever" />
+    <child link="chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1__chassis_2__patins_switch_1__microswitch_1__microswitch_petit_axe_1" type="fixed">
+    <origin xyz="-9.933169469e-08 4.896447101e-08 0.00015" rpy="0 0 2.477866709" />
+    <parent link="chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1" />
+    <child link="chassis_2__patins_switch_1__microswitch_1__microswitch_petit_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_2__support_patin_reglable_1__chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1" type="fixed">
+    <origin xyz="-0.008284653762 -0.001961283894 -0.0003266475034" rpy="3.141592653 1.570796327 4.10206857e-10" />
+    <parent link="chassis_2__patins_switch_2__support_patin_reglable_1" />
+    <child link="chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="rear_left_skid_switch_joint" type="fixed">
+    <origin xyz="0.009675228055 0.006314046336 -3.534925132e-05" rpy="-1.570796327 -1.570796327 3.141592654" />
+    <parent link="chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1" />
+    <child link="rear_left_skid_switch_lever" />
+  </joint>
+  <joint name="chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1__chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1" type="fixed">
+    <origin xyz="-0.0001 0.0001966001277 -0.004003483282" rpy="1.570796327 -0.7098701404 1.570796327" />
+    <parent link="rear_left_skid_switch_lever" />
+    <child link="chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1__chassis_2__patins_switch_2__microswitch_1__microswitch_petit_axe_1" type="fixed">
+    <origin xyz="-9.933169469e-08 4.896447101e-08 0.00015" rpy="0 0 2.477866709" />
+    <parent link="chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1" />
+    <child link="chassis_2__patins_switch_2__microswitch_1__microswitch_petit_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_oppose_1__support_patin_reglable_1__chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1" type="fixed">
+    <origin xyz="-0.008113955263 0.001010623434 -0.0003266475033" rpy="4.10206857e-10 1.570796327 4.10206857e-10" />
+    <parent link="chassis_2__patins_switch_oppose_1__support_patin_reglable_1" />
+    <child link="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="rear_right_skid_switch_joint" type="fixed">
+    <origin xyz="0.009675228055 0.006314046336 -3.534925132e-05" rpy="-1.570796327 -1.570796327 3.141592654" />
+    <parent link="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1" />
+    <child link="rear_right_skid_switch_lever" />
+  </joint>
+  <joint name="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_languette_1__chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1" type="fixed">
+    <origin xyz="-0.0001 0.0001966001277 -0.004003483282" rpy="1.570796327 -0.7098701404 1.570796327" />
+    <parent link="rear_right_skid_switch_lever" />
+    <child link="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1__chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_petit_axe_1" type="fixed">
+    <origin xyz="-9.933169469e-08 4.896447101e-08 0.00015" rpy="0 0 2.477866709" />
+    <parent link="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1" />
+    <child link="chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_petit_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_oppose_2__support_patin_reglable_1__chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1" type="fixed">
+    <origin xyz="-0.008113955263 0.001010623434 -0.0003266475033" rpy="4.10206857e-10 1.570796327 4.10206857e-10" />
+    <parent link="chassis_2__patins_switch_oppose_2__support_patin_reglable_1" />
+    <child link="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="front_left_skid_switch_joint" type="fixed">
+    <origin xyz="0.009675228055 0.006314046336 -3.534925132e-05" rpy="1.570796327 1.570796327 3.141592654" />
+    <parent link="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1" />
+    <child link="front_left_skid_switch_lever" />
+  </joint>
+  <joint name="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_languette_1__chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1" type="fixed">
+    <origin xyz="0.0001 0.0001966001277 0.004003483282" rpy="-1.570796327 0.7098701404 1.570796327" />
+    <parent link="front_left_skid_switch_lever" />
+    <child link="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1__chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_petit_axe_1" type="fixed">
+    <origin xyz="-9.933169469e-08 4.896447101e-08 0.00015" rpy="0 0 2.477866709" />
+    <parent link="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1" />
+    <child link="chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_petit_axe_1" />
+    <axis xyz="0 0 -1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__mgn9_rail_1" type="fixed">
+    <origin xyz="0.09770003487 0.1067077095 0.09580962202" rpy="3.464102066e-07 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__mgn9_rail_1" />
+    <axis xyz="0 0 1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__mgn9_rail_2" type="fixed">
+    <origin xyz="0.09769996513 -0.1067076864 0.09580969596" rpy="-3.464102065e-07 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__mgn9_rail_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__profile_2020_330_5" type="fixed">
+    <origin xyz="-0.09630008822 -0.1199998528 0.1360000416" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="chassis_2__profile_2020_330_5" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__profile_2020_330_6" type="fixed">
+    <origin xyz="0.09769991178 -0.1199999162 0.1360000416" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="chassis_2__profile_2020_330_6" />
+    <axis xyz="-1 0 0" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__profile_2020_330_7" type="fixed">
+    <origin xyz="0.09769999022 0.1200000838 0.1359999584" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="chassis_2__profile_2020_330_7" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__profile_2020_330_8" type="fixed">
+    <origin xyz="-0.09630000978 0.1200001472 0.1359999584" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="chassis_2__profile_2020_330_8" />
+    <axis xyz="1 0 0" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__encodeur_8__encodeur_portique_1" type="fixed">
+    <origin xyz="0.008974186734 0.1278826797 0.01323151573" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="encodeur_8__encodeur_portique_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__encodeur_8__mgn12_rail_2" type="fixed">
+    <origin xyz="0.03544223006 0.1275040615 0.005999969717" rpy="0 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="encodeur_8__mgn12_rail_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__encodeur_8__ressort_odometrie_1" type="fixed">
+    <origin xyz="3.004395391e-05 0.1345000244 0.04097195341" rpy="-3.464102066e-07 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="encodeur_8__ressort_odometrie_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__encodeur_9__encodeur_portique_1" type="fixed">
+    <origin xyz="-0.008914186738 -0.1278826501 0.01323160433" rpy="1.570796673 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="encodeur_9__encodeur_portique_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__encodeur_9__mgn12_rail_2" type="fixed">
+    <origin xyz="-0.03538223006 -0.1275040368 0.006000058054" rpy="0 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="encodeur_9__mgn12_rail_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__encodeur_9__ressort_odometrie_1" type="fixed">
+    <origin xyz="2.995604609e-05 -0.1344999756 0.04097204659" rpy="3.464102066e-07 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="encodeur_9__ressort_odometrie_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__anneau_led_1" type="fixed">
+    <origin xyz="2.999646408e-05 1.166647358e-07 0.3071499743" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__anneau_led_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__bau_22mm_1" type="fixed">
+    <origin xyz="-0.04997000052 -0.1149998837 0.2899974489" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__bau_22mm_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__cadre_ecran_1" type="fixed">
+    <origin xyz="3.005412044e-05 0.1656121778 0.1984999426" rpy="1.570796673 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__cadre_ecran_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__coin_arriere_droit_1" type="fixed">
+    <origin xyz="-0.1026585208 -0.1576486891 0.1475310996" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__coin_arriere_droit_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__coin_arriere_gauche_1" type="fixed">
+    <origin xyz="-0.1026584178 0.157648879 0.1475309904" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__coin_arriere_gauche_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__coin_avant_droit_1" type="fixed">
+    <origin xyz="0.1031230285 -0.1605376663 0.1432246774" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__coin_avant_droit_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__coin_avant_gauche_1" type="fixed">
+    <origin xyz="0.1031231335 0.1605377187 0.1432245662" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__coin_avant_gauche_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneau_angle_1" type="fixed">
+    <origin xyz="-0.1034886512 0.1592188692 0.3068597983" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneau_angle_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneau_angle_2" type="fixed">
+    <origin xyz="-0.1034887709 -0.1592185528 0.3068599086" rpy="1.570796673 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneau_angle_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneau_angle_3" type="fixed">
+    <origin xyz="0.1049487709 0.1592187855 0.3068597983" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneau_angle_3" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneau_angle_4" type="fixed">
+    <origin xyz="0.1049486511 -0.1592186365 0.3068599086" rpy="1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneau_angle_4" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneaux_dos_1" type="fixed">
+    <origin xyz="-0.10430408 -0.07749984082 0.3063637237" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneaux_dos_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneaux_dos_2" type="fixed">
+    <origin xyz="-0.1043040293 0.07750015917 0.30636367" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneaux_dos_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneaux_flanc_1" type="fixed">
+    <origin xyz="0.0007300627436 0.1605196413 0.3062694083" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneaux_flanc_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__creneaux_flanc_2" type="fixed">
+    <origin xyz="0.0007299372755 -0.1605194091 0.3062695196" rpy="1.570796673 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__creneaux_flanc_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__ecran_5p_hdmi_1" type="fixed">
+    <origin xyz="3.005431592e-05 0.1662107119 0.1984999424" rpy="1.570796673 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__ecran_5p_hdmi_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_1" type="fixed">
+    <origin xyz="0.09399149983 0.1457008566 0.04349995491" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_2" type="fixed">
+    <origin xyz="0.09399149983 0.1457009328 0.2634999549" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_3" type="fixed">
+    <origin xyz="-0.09253140461 0.1457009176 0.04349994415" rpy="-1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_3" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_4" type="fixed">
+    <origin xyz="-0.09253140461 0.1457009938 0.2634999442" rpy="-1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_4" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_5" type="fixed">
+    <origin xyz="0.0939914046 -0.1457008674 0.04350004509" rpy="-1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_5" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_6" type="fixed">
+    <origin xyz="0.0939914046 -0.1457007912 0.2635000451" rpy="-1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_6" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_7" type="fixed">
+    <origin xyz="-0.09253149984 -0.1457008064 0.04350005585" rpy="1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_7" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__entretoise_flanc_8" type="fixed">
+    <origin xyz="-0.09253149984 -0.1457007302 0.2635000558" rpy="1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__entretoise_flanc_8" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__enveloppe_dos_1" type="fixed">
+    <origin xyz="-0.1078203678 -0.0003346723861 0.1474726165" rpy="1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__enveloppe_dos_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__enveloppe_flanc_droit_1" type="fixed">
+    <origin xyz="0.000821556471 -0.1634998842 0.1524591262" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__enveloppe_flanc_droit_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__enveloppe_flanc_gauche_1" type="fixed">
+    <origin xyz="0.0009174819319 0.1635000015 0.1468685322" rpy="1.570796673 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__enveloppe_flanc_gauche_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__enveloppe_joue_avant_1" type="fixed">
+    <origin xyz="0.1092300436 0.1332694567 0.1392114586" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__enveloppe_joue_avant_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__enveloppe_joue_avant_2" type="fixed">
+    <origin xyz="0.1092299564 -0.1332694111 0.1392115509" rpy="1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__enveloppe_joue_avant_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__enveloppe_toit_1" type="fixed">
+    <origin xyz="-0.01135169112 0.001588297819 0.3024965684" rpy="0 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__enveloppe_toit_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__interrupteur_kcd4_1" type="fixed">
+    <origin xyz="-0.04996996242 0.1150001281 0.2930371843" rpy="0 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__interrupteur_kcd4_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__mat_base_1" type="fixed">
+    <origin xyz="2.966240208e-05 1.477022909e-07 0.3211028273" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__mat_base_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__mat_chapeau_1" type="fixed">
+    <origin xyz="3.011537782e-05 1.546142494e-07 0.3746658515" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__mat_chapeau_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__puits_bau_1" type="fixed">
+    <origin xyz="-0.04997002806 -0.1149985497 0.2947910974" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="enveloppe_4__puits_bau_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__enveloppe_4__slamtec_rplidar_c1_1" type="fixed">
+    <origin xyz="3.000000368e-05 1.25081272e-07 0.331446422" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="lidar" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__moteur_berceau_1" type="fixed">
+    <origin xyz="3.001937372e-05 0.0559484378 -0.01440102657" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="moteur_1__moteur_berceau_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__moteur_berceau_1" type="fixed">
+    <origin xyz="2.998063327e-05 -0.05594842726 -0.0144009878" rpy="1.570796327 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="moteur_2__moteur_berceau_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__courroie_moteur_1" type="fixed">
+    <origin xyz="0.06299998039 -0.05999996606 0.1277500208" rpy="-3.141592654 -3.464102066e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__courroie_moteur_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__ecrou_m5_iso4032_1" type="fixed">
+    <origin xyz="0.06299997478 -0.07585038927 0.2560000338" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__ecrou_m5_iso4032_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_1" type="fixed">
+    <origin xyz="0.07030047656 -0.1180484747 0.2560000401" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_2" type="fixed">
+    <origin xyz="0.07030055372 0.1180486267 0.2559999599" rpy="-1.570796327 -3.464102067e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1" type="fixed">
+    <origin xyz="0.08453124229 -0.09869633059 0.0741023931" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1" type="fixed">
+    <origin xyz="0.05896749169 -0.07828392686 0.2560000363" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__profile_2020_1" type="fixed">
+    <origin xyz="0.04289998949 8.489998501e-08 0.2559999899" rpy="3.141592327 -1.57079598 1.570796327" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__profile_2020_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_1" type="fixed">
+    <origin xyz="0.06300012343 -0.05499992163 0.2560000191" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_2" type="fixed">
+    <origin xyz="0.06300012016 -0.06499992163 0.2560000225" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__stepper_st4118m1206a_1" type="fixed">
+    <origin xyz="0.06300609977 -0.02988122353 -0.0003816245395" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__stepper_st4118m1206a_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1" type="fixed">
+    <origin xyz="0.07378212233 -0.04351408294 -0.01108366986" rpy="1.570796327 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__vis_m5x25_din7984_1" type="fixed">
+    <origin xyz="0.06299997945 -0.06289961577 0.2560000218" rpy="1.57079598 0 -3.267948965e-07" />
+    <parent link="base_link" />
+    <child link="ascenseur_module_ventouse_1__ascenseur_transmission_1__vis_m5x25_din7984_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_1__patins_1" type="fixed">
+    <origin xyz="0.09769995441 -0.1395000336 -0.03431691056" rpy="-3.464102066e-07 0 -3.267948959e-07" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_1__patins_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_1__support_patin_reglable_1" type="fixed">
+    <origin xyz="0.09772462505 -0.1368507215 -0.01249758798" rpy="0 3.464102066e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_1__support_patin_reglable_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_2__patins_1" type="fixed">
+    <origin xyz="-0.09629995441 0.1395000298 -0.03431700721" rpy="3.464102067e-07 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_2__patins_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_2__support_patin_reglable_1" type="fixed">
+    <origin xyz="-0.09632462506 0.1368507329 -0.01249768279" rpy="0 -3.464102067e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_2__support_patin_reglable_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_oppose_1__patins_1" type="fixed">
+    <origin xyz="-0.09630004559 -0.1394999702 -0.03431691056" rpy="-3.464102067e-07 0 -3.267948957e-07" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_oppose_1__patins_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_oppose_1__support_patin_reglable_1" type="fixed">
+    <origin xyz="-0.09627537495 -0.1368506581 -0.01249758798" rpy="0 3.464102067e-07 1.570796" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_oppose_1__support_patin_reglable_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_oppose_2__patins_1" type="fixed">
+    <origin xyz="0.09770004559 0.1394999664 -0.03431700721" rpy="3.464102066e-07 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_oppose_2__patins_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__chassis_2__patins_switch_oppose_2__support_patin_reglable_1" type="fixed">
+    <origin xyz="0.09767537494 0.1368506695 -0.01249768279" rpy="0 -3.464102067e-07 -1.570796654" />
+    <parent link="base_link" />
+    <child link="chassis_2__patins_switch_oppose_2__support_patin_reglable_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__entretoise_7x3x3_1" type="fixed">
+    <origin xyz="0.01553001046 0.03199999983 -0.0155000466" rpy="3.141592307 0 -3.267948963e-07" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__entretoise_7x3x3_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__entretoise_7x3x3_2" type="fixed">
+    <origin xyz="-0.01546998285 0.03200000996 -0.01550004596" rpy="3.141592301 -0.1895885907 -2.603211176e-07" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__entretoise_7x3x3_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__entretoise_7x3x3_3" type="fixed">
+    <origin xyz="-0.01546997548 0.0320000207 0.0154999563" rpy="3.141592276 -0.4068672812 -1.775226668e-07" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__entretoise_7x3x3_3" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__entretoise_7x3x3_4" type="fixed">
+    <origin xyz="0.01553003177 0.03200001057 0.0154999605" rpy="3.141592221 -0.6435011088 -6.698724158e-08" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__entretoise_7x3x3_4" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__stepper_42_corps_1" type="fixed">
+    <origin xyz="3.00171244e-05 0.05240106998 0.001406089596" rpy="3.141592307 0 -3.267948963e-07" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__stepper_42_corps_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__entretoise_7x3x3_1" type="fixed">
+    <origin xyz="-0.01547001046 -0.03199999004 -0.01550002444" rpy="-3.141592307 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__entretoise_7x3x3_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__entretoise_7x3x3_2" type="fixed">
+    <origin xyz="0.01552998285 -0.03200000017 -0.0155000238" rpy="-3.141592301 -0.1895885907 3.14159226" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__entretoise_7x3x3_2" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__entretoise_7x3x3_3" type="fixed">
+    <origin xyz="0.01552997548 -0.03199998943 0.01549997846" rpy="-3.141592276 -0.4068672812 3.141592178" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__entretoise_7x3x3_3" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__entretoise_7x3x3_4" type="fixed">
+    <origin xyz="-0.01547003177 -0.0319999793 0.01549998267" rpy="-3.141592221 -0.6435011088 3.141592067" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__entretoise_7x3x3_4" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__stepper_42_corps_1" type="fixed">
+    <origin xyz="2.998287137e-05 -0.05240104848 0.001406125893" rpy="-3.141592307 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__stepper_42_corps_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__servo42d_1__servo42d_corps_1" type="fixed">
+    <origin xyz="3.000843493e-05 0.02581109049 0.0007778881753" rpy="3.141592307 0 -3.267948963e-07" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__servo42d_1__servo42d_corps_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_1__stepper_42_1__servo42d_1__servo42d_pcb_1" type="fixed">
+    <origin xyz="0.0003448174431 0.02799217395 0.001051626127" rpy="3.141592307 0 -3.267948963e-07" />
+    <parent link="base_link" />
+    <child link="moteur_1__stepper_42_1__servo42d_1__servo42d_pcb_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__servo42d_1__servo42d_corps_1" type="fixed">
+    <origin xyz="2.999156349e-05 -0.02581106943 0.0007779060549" rpy="-3.141592307 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__servo42d_1__servo42d_corps_1" />
+  </joint>
+  <joint name="chassis_2__chassis_base_1__moteur_2__stepper_42_1__servo42d_1__servo42d_pcb_1" type="fixed">
+    <origin xyz="-0.0002848174436 -0.0279921527 0.00105164552" rpy="-3.141592307 0 3.141592327" />
+    <parent link="base_link" />
+    <child link="moteur_2__stepper_42_1__servo42d_1__servo42d_pcb_1" />
+  </joint>
+  <link name="laser" />
+  <joint name="laser_joint" type="fixed">
+    <origin xyz="0 0.01185357801 0" rpy="-1.570796 -1.570796 0" />
+    <parent link="lidar" />
+    <child link="laser" />
+  </joint>
+  <link name="gripper_tof_top_right" />
+  <joint name="gripper_tof_top_right_joint" type="fixed">
+    <origin xyz="-2.381881944e-09 -3.101197043e-06 0.001643102755" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1" />
+    <child link="gripper_tof_top_right" />
+  </joint>
+  <link name="gripper_tof_middle_right" />
+  <joint name="gripper_tof_middle_right_joint" type="fixed">
+    <origin xyz="-2.381881944e-09 -3.101197043e-06 0.001643102755" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2" />
+    <child link="gripper_tof_middle_right" />
+  </joint>
+  <link name="gripper_tof_bottom_right" />
+  <joint name="gripper_tof_bottom_right_joint" type="fixed">
+    <origin xyz="-2.381881944e-09 -3.101197043e-06 0.001643102755" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3" />
+    <child link="gripper_tof_bottom_right" />
+  </joint>
+  <link name="gripper_tof_bottom_left" />
+  <joint name="gripper_tof_bottom_left_joint" type="fixed">
+    <origin xyz="-2.381881944e-09 -3.101197043e-06 0.001643102755" rpy="-3.141592307 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4" />
+    <child link="gripper_tof_bottom_left" />
+  </joint>
+  <link name="suction_cup_top_right" />
+  <joint name="suction_cup_top_right_joint" type="fixed">
+    <origin xyz="7.139007704e-08 3.150519663e-08 0.008570132488" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1" />
+    <child link="suction_cup_top_right" />
+  </joint>
+  <link name="suction_cup_top_left" />
+  <joint name="suction_cup_top_left_joint" type="fixed">
+    <origin xyz="7.139007704e-08 3.150519663e-08 0.008570132488" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2" />
+    <child link="suction_cup_top_left" />
+  </joint>
+  <link name="suction_cup_middle_right" />
+  <joint name="suction_cup_middle_right_joint" type="fixed">
+    <origin xyz="7.139007704e-08 3.150519663e-08 0.008570132488" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3" />
+    <child link="suction_cup_middle_right" />
+  </joint>
+  <link name="suction_cup_middle_left" />
+  <joint name="suction_cup_middle_left_joint" type="fixed">
+    <origin xyz="7.139007704e-08 3.150519663e-08 0.008570132488" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4" />
+    <child link="suction_cup_middle_left" />
+  </joint>
+  <link name="suction_cup_bottom_right" />
+  <joint name="suction_cup_bottom_right_joint" type="fixed">
+    <origin xyz="7.139007704e-08 3.150519663e-08 0.008570132488" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5" />
+    <child link="suction_cup_bottom_right" />
+  </joint>
+  <link name="suction_cup_bottom_left" />
+  <joint name="suction_cup_bottom_left_joint" type="fixed">
+    <origin xyz="7.139007704e-08 3.150519663e-08 0.008570132488" rpy="0 -1.570796 0" />
+    <parent link="ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6" />
+    <child link="suction_cup_bottom_left" />
+  </joint>
+  <link name="suction_plate_frame">
+    <inertial>
+      <mass value="0.001" />
+      <inertia ixx="1e-7" ixy="0" ixz="0" iyy="1e-7" iyz="0" izz="1e-7" />
+    </inertial>
+    <collision>
+      <origin xyz="0.00578 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.04015 0.244 0.254" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="suction_plate_frame_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 -1.5708 -1.5708" />
+    <parent link="suction_plate" />
+    <child link="suction_plate_frame" />
+  </joint>
+</robot>

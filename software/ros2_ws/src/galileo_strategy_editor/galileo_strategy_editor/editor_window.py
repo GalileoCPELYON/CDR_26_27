@@ -772,12 +772,12 @@ class EditorWindow(QWidget):
         roles = self._roles()
         found = problems(
             self._plan, self._points, self._sequences, self._walls, roles,
-            self._config.robot.actuators,
+            self._config.robot.commandable_actuators,
         ) if self._plan is not None else []
         places = {HOME_DEFAULT: self._config.field.start_pose('yellow'), **self._points}
         for sequence in self._sequences.values():
             found.extend(sequence_problems(
-                sequence, places, self._walls, self._config.robot.actuators, roles,
+                sequence, places, self._walls, self._config.robot.commandable_actuators, roles,
                 self._config.robot.paces))
         if not self._points:
             found.append('ajoutez au moins un lieu')
@@ -1459,7 +1459,7 @@ class EditorWindow(QWidget):
         self, kind: Kind, sequence: Sequence, current: Optional[Action], row: int,
     ) -> Optional[Action]:
         """Ask an action of ``kind`` at ``row``; None when nothing fits or on cancel."""
-        actuators = self._config.robot.actuators
+        actuators = self._config.robot.commandable_actuators
         choices = ActionChoices(
             actuators={name: list(config.positions) for name, config in actuators.items()},
             flags=flags_raised(self._plan or Plan(), self._sequences),
@@ -1591,7 +1591,7 @@ class EditorWindow(QWidget):
 
     def _carried(self) -> List[bool]:
         """Return, along ``_route``, whether each place is reached carrying (ADR-047)."""
-        pumps = {name: self._config.robot.actuators[name] for name in self._motion.pumps}
+        pumps = {name: self._config.robot.commandable_actuators[name] for name in self._motion.pumps}
         sequence = self._shown_sequence()
         if sequence is not None:
             return [False] + carried(self._preview(sequence), pumps, set())
@@ -1653,7 +1653,7 @@ class EditorWindow(QWidget):
             return None
         return estimate(
             self._plan, self._points, self._config.field.start_pose('yellow'), self._motion,
-            self._config.field.match_duration, self._sequences, self._config.robot.actuators,
+            self._config.field.match_duration, self._sequences, self._config.robot.commandable_actuators,
         )
 
     def refresh(self, step_row: Optional[int] = None, action_row: Optional[int] = None) -> None:
@@ -1778,7 +1778,7 @@ class EditorWindow(QWidget):
         self.margin_spin.setValue(self._plan.home_margin)
         # One already in the tree stays shown even if robot.yaml lost it.
         self._home_moves = [None, *dict.fromkeys([
-            *((name, position) for name, config in self._config.robot.actuators.items()
+            *((name, position) for name, config in self._config.robot.commandable_actuators.items()
               for position in config.positions),
             *([self._plan.before_home] if self._plan.before_home is not None else [])])]
         self.before_home_box.addItems([

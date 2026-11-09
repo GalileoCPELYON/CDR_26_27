@@ -13,16 +13,19 @@
 // limitations under the License.
 
 // Suction cups for Gazebo: rows of cups on one link, each row one vacuum
-// circuit. A row whose pump runs holds what every one of its cups sits on,
-// through a fixed joint, and lets go once the pump stops. A single cup off
-// the object leaks the whole row, as the cups of a circuit share one pump.
+// circuit. A row whose pump runs takes what every one of its cups sits on,
+// through a fixed joint; with the pump stopped and its valve shut it keeps
+// holding, and it lets go once the valve vents. A single cup off the object
+// leaks the whole row, as the cups of a circuit share one pump. On the robot
+// of the CAD each cup is a circuit of its own, a row of one cup (ADR-068).
 //
 // <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
 //   <link>lift</link>              the link carrying the cups
 //   <cup_radius>0.01</cup_radius>
 //   <reach>0.01</reach>            how far ahead of its lip a cup still seals
 //   <row>                          one per circuit
-//     <topic>/sim/actuators/vacuum_low</topic>   gz.msgs.Double, on from 0.5
+//     <topic>/sim/actuators/vacuum_low_left</topic>   gz.msgs.Double: under
+//                                  0.25 vents, from 0.75 sucks, between holds
 //     <cup>x y z</cup>             lip centre in the link, facing +x
 //   </row>
 // </plugin>
@@ -69,12 +72,15 @@ namespace
 
 // Contacts are resolved by the physics to about a millimetre.
 constexpr double kSlack = 0.001;
+// The circuit's command, 0 release, 0.5 hold, 1 suction, ramped by its board.
+constexpr double kVented = 0.25;
+constexpr double kSucking = 0.75;
 
 struct Row
 {
   std::string topic;
   std::vector<gz::math::Vector3d> cups;
-  std::atomic<bool> on{false};
+  std::atomic<double> level{0.0};
   std::vector<gz::sim::Entity> joints;
 };
 
@@ -129,7 +135,7 @@ public:
       Row * target = added.get();
       node_.Subscribe(
         added->topic, std::function<void(const gz::msgs::Double &)>(
-          [target](const gz::msgs::Double & message) {target->on = message.data() >= 0.5;}));
+          [target](const gz::msgs::Double & message) {target->level = message.data();}));
     }
     configured_ = !rows_.empty();
   }
@@ -141,9 +147,10 @@ public:
     }
     for (std::size_t index = 0; index < rows_.size(); ++index) {
       auto & row = *rows_[index];
-      if (!row.on) {
+      const double level = row.level;
+      if (level < kVented) {
         release(row, ecm);
-      } else if (row.joints.empty()) {
+      } else if (level >= kSucking && row.joints.empty()) {
         grip(index, row, ecm);
       }
     }

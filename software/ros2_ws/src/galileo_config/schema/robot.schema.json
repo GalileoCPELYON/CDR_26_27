@@ -10,7 +10,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 5
+      "const": 6
     },
     "robot": {
       "type": "object",
@@ -450,6 +450,9 @@
         "cup_diameter",
         "cup_reach",
         "lift",
+        "plate",
+        "turning_lift",
+        "loaded_lift_max",
         "carrying",
         "rows",
         "tof"
@@ -483,6 +486,30 @@
         "lift": {
           "$ref": "#/definitions/name"
         },
+        "plate": {
+          "$ref": "#/definitions/name"
+        },
+        "turning_lift": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "$ref": "#/definitions/positive"
+            }
+          }
+        },
+        "loaded_lift_max": {
+          "type": "number",
+          "minimum": 0
+        },
         "carrying": {
           "type": "object",
           "additionalProperties": false,
@@ -515,13 +542,21 @@
             "additionalProperties": false,
             "required": [
               "z",
-              "vacuum"
+              "vacuum",
+              "left",
+              "right"
             ],
             "properties": {
               "z": {
                 "$ref": "#/definitions/positive"
               },
               "vacuum": {
+                "$ref": "#/definitions/name"
+              },
+              "left": {
+                "$ref": "#/definitions/name"
+              },
+              "right": {
                 "$ref": "#/definitions/name"
               }
             }

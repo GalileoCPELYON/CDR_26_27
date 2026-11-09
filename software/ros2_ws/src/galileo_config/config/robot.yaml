@@ -1,14 +1,14 @@
 # Authoritative mechanical configuration. SI units only. The geometry follows
-# the CAD (mechanical/ROBOT.SLDASM, ADR-067): x forward, y left, z up from
+# the CAD (mechanical/ROBOT.SLDASM, ADR-067, ADR-068): x forward, y left, z up from
 # base_footprint, on the table under the middle of the drive wheel axis. Masses,
 # motion profiles, sensors and actuators remain hypotheses until measured.
 # The robot of the CAD carries no Graal: no grail_lift, no grail (ADR-067).
-schema_version: 5
+schema_version: 6
 
 robot:
   footprint:
     # From the rear microswitch levers (x = -0.113) to the suction cup lips.
-    length_x: 0.2594
+    length_x: 0.2621
     # The 330 mm chassis plate, wider than a stone is long (320 mm).
     width_y: 0.33
     # Top of the 20x20 uprights, 337.5 mm above the table (ground_clearance +
@@ -17,8 +17,8 @@ robot:
     height_z: 0.335
     # Underside of the 5 mm aluminium plate.
     ground_clearance: 0.0025
-    # Lips of the Piab B35 cups, the gripper face.
-    front_contact_offset: 0.1464
+    # Lips of the B20-2 cups, the gripper face.
+    front_contact_offset: 0.1491
   drive:
     # Banebots wheels, 73 mm, centred in their slots of the plate.
     wheel_separation: 0.18
@@ -124,14 +124,14 @@ robot:
     clearance: 0.0005
   sensors:
     lidar:
-      # In the mast, on its axis.
-      x: 0.06
+      # In the mast, on its axis (CAD: frame laser).
+      x: 0.0
       y: 0.0
       # Sensor-frame height relative to base_link (the wheel axis): the scan
       # plane at 380 mm above the table, inside the beacon mast. Above the
       # 330 mm quarry stacks, walls and towers; below the top of the
       # opponents' masts (430 mm), which the rules keep solid from 350 mm up.
-      z: 0.3435
+      z: 0.3433
       roll: 0.0
       pitch: 0.0
       yaw: 0.0
@@ -147,23 +147,23 @@ robot:
       scan_rate: 10.0
       # Datasheet accuracy is +/-30 mm, modelled as a 15 mm standard deviation.
       range_noise_stddev: 0.015
-  # Beacon support mast (general rules F.6): square section, top plate at
-  # 430 mm for the opponent's beacon, within 100 mm of the robot centre. It
-  # stands 60 mm ahead of the wheel axis (ADR-060). The LiDAR turns in a slot
-  # of it; x and y are from base_link. Not in the CAD yet.
+  # Beacon support mast (general rules F.6): top plate at 430 mm for the
+  # opponent's beacon, within 100 mm of the robot centre. In the CAD a 96 mm
+  # round section over the wheel axis (enveloppe/mat_*), checked here as its
+  # square bound. The LiDAR turns in a slot of it; x and y are from base_link.
   mast:
-    x: 0.06
+    x: 0.0
     y: 0.0
-    side: 0.08
+    side: 0.096
     top_z: 0.43
   # Red emergency stop button on top of the chassis (general rules F.4.c):
-  # hit from above, its top may reach 375 mm. Beside the mast (ADR-060). Not
-  # in the CAD yet.
+  # hit from above, its top may reach 375 mm. In the CAD (enveloppe/bau_22mm):
+  # rear right of the roof, top at 360.5 mm.
   emergency_stop:
-    x: 0.06
-    y: -0.095
+    x: -0.05
+    y: -0.115
     diameter: 0.04
-    height: 0.025
+    height: 0.023
   # Front gripper (theme E.1, ADR-060): a solid plate on a lift, six suction
   # cups in three rows of two, one row per stone of a quarry stack (game_map:
   # three stones lying on one another, which is also what a wall is). Every
@@ -176,34 +176,42 @@ robot:
   # stone leaks its whole row, never the other two; no circuit has a pressure
   # sensor yet.
   gripper:
-    # Front slab of the footprint the plate takes: its back face (x = 0.123)
+    # Front slab of the footprint the plate takes: its back face (x = 0.109)
     # to the cup lips. Lift and AX-12 stand behind, over the chassis.
-    depth_x: 0.0234
+    depth_x: 0.0401
     # Plate width across the robot.
-    width_y: 0.24
+    width_y: 0.244
     # Plate bottom above the table with the lift down, and plate height: the
-    # middle row of cups is on the AX-12 axis, the plate centre. 10 mm over
-    # the stop below: what the lift may sink under its command, by its play
-    # or a stack's weight, never brings the plate down to it.
-    bottom_z: 0.040
-    # Never closer to the floor: the lift's mechanical stop, under its lowest
-    # command, holds the plate there whatever pushes it down, so that it
-    # never rubs the table (ADR-063). Gazebo puts the joint's stop there.
-    floor_clearance: 0.030
-    height_z: 0.25
+    # middle row of cups is on the AX-12 axis, the plate centre (CAD).
+    bottom_z: 0.0381
+    # Never closer to the floor: the lift's lowest command is its mechanical
+    # stop in the CAD ('Course ascenseur'), so that the plate never rubs the
+    # table (ADR-063). Gazebo puts the joint's stop 5 mm under it.
+    floor_clearance: 0.0381
+    height_z: 0.254
     # Across the plate, between the two cups of a row, as in the CAD: each
     # cup lies on its stone while the robot stands up to
     # 160 - 100 - 17.5 = 42.5 mm off the stack's middle.
     cup_spacing: 0.2
-    # Piab B35, already in the CAD: against a stone hanging 55 mm ahead of
-    # the face, two of them hold about 17 times the peeling moment on a
-    # perfect surface, two 20 mm cups only 3 times.
-    # HYPOTHESIS: to confirm on the bench, on cardboard and on the ArUco tag.
-    cup_diameter: 0.035
+    # Lip of the B20-2 bellows cups of the CAD (mechanical/achats.md).
+    # HYPOTHESIS: their hold, to confirm on the bench, on cardboard and on
+    # the ArUco tag.
+    cup_diameter: 0.024
     # HYPOTHESIS: how far ahead of the face a cup still seals on a stone,
     # the play of a bellows cup. To read on the B35 datasheet and measure.
     cup_reach: 0.01
     lift: lift
+    # The AX-12 turning the plate in its own plane, rad: 0 = rows lying across.
+    plate: plate
+    # Lift heights where the plate may turn: the AX-12 axis between 169 and
+    # 181 mm above the table, anywhere else it hits the frame (README
+    # mechanical). The HAL refuses a turn outside, and a lift leaving this
+    # band while the plate is not at 0 (ADR-068).
+    turning_lift: {min: 0.004, max: 0.016}
+    # Highest lift while a circuit sucks or holds: a stack of three stones,
+    # raised with the lift's tolerance, stays under the rules' 350 mm (F.3).
+    # The HAL refuses a higher lift then, and suction above it (ADR-068).
+    loaded_lift_max: 0.018
     # Caps on the base while a row sucks, or still vents (ADR-047): each stone
     # hangs on its two cups, which a hard start, stop or turn shears off; the
     # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
@@ -222,37 +230,55 @@ robot:
     # HYPOTHESIS: mounting from the CAD to come, accuracy to measure on the
     # bench on cardboard and on the ArUco tag.
     tof:
-      recess: 0.010
+      recess: 0.018
       accuracy: 0.005
       stop_distance: 0.004
     # Cup centres above the table with the lift down, bottom to top: the
-    # middle of each stone of a stack.
+    # middle of each stone of a stack. Each cup has its own circuit, a pump
+    # and its vent valve (left and right, seen from behind the robot); the
+    # row's vacuum names both, an actuator group moved as one (ADR-068).
     rows:
-      - {z: 0.055, vacuum: vacuum_low}
-      - {z: 0.165, vacuum: vacuum_middle}
-      - {z: 0.275, vacuum: vacuum_high}
-  # Actuators (ADR-033), each in its own unit: m for the lift, 0/1 for a pump.
+      - {z: 0.055, vacuum: vacuum_low, left: vacuum_low_left, right: vacuum_low_right}
+      - {z: 0.165, vacuum: vacuum_middle, left: vacuum_middle_left, right: vacuum_middle_right}
+      - {z: 0.275, vacuum: vacuum_high, left: vacuum_high_left, right: vacuum_high_right}
+  # Actuators (ADR-033), each in its own unit: m for the lift, rad for the
+  # plate, 0 to 1 for a suction circuit.
   actuators:
     lift:
-      # HYPOTHESIS: a servo on a rack with position readback, the plate on a
-      # single rail (two parallel rails would bind). Its stroke is what the
-      # rules leave: a carried stack (330 mm) may rise until, with the
-      # tolerance, it reaches 350 mm. carry must clear the table joints.
-      # HYPOTHESIS: 15 mm does; to set from the measured stones as
-      # 350 mm - 3 x their tallest height - tolerance.
+      # A stepper and a GT2 belt on two MGN9 rails (ascenseur_transmission),
+      # with an end switch at the bottom: the board counts steps from it, a
+      # measured position. Its stroke is the CAD's (ADR-068): the AX-12 axis
+      # from 165 mm (rows on the stones of a stack) to 215 mm above the table.
+      # HYPOTHESIS: speed, to measure on the mechanism.
       feedback: true
       min: 0.0
-      max: 0.018
-      speed: 0.02
+      max: 0.05
+      speed: 0.05
       tolerance: 0.002
       initial: down
       positions:
         down: 0.0
+        rotate: 0.01
         carry: 0.015
-    # One pump and its vent valve per row: suction runs the pump with the
-    # valve shut, release stops it and vents the row. Commanded, not
-    # measured: nothing proves a stone is held.
-    vacuum_low:
+        up: 0.05
+    plate:
+      # Dynamixel AX-12A, position read back: 0 to 90 deg counterclockwise
+      # seen from the front (README mechanical, the tubes forbid the other way).
+      # HYPOTHESIS: speed under the plate's load, under the 59 rpm (6.18
+      # rad/s) of the datasheet; tolerance of its position reading.
+      feedback: true
+      min: 0.0
+      max: 1.5708
+      speed: 3.0
+      tolerance: 0.03
+      initial: horizontal
+      positions:
+        horizontal: 0.0
+        vertical: 1.5708
+    # One circuit per cup: suction runs the pump with the valve shut, hold
+    # stops the pump and keeps the valve shut, release vents it. Commanded,
+    # not measured: nothing proves a stone is held.
+    vacuum_low_left:
       feedback: false
       min: 0.0
       max: 1.0
@@ -260,8 +286,9 @@ robot:
       initial: release
       positions:
         release: 0.0
+        hold: 0.5
         suction: 1.0
-    vacuum_middle:
+    vacuum_low_right:
       feedback: false
       min: 0.0
       max: 1.0
@@ -269,8 +296,9 @@ robot:
       initial: release
       positions:
         release: 0.0
+        hold: 0.5
         suction: 1.0
-    vacuum_high:
+    vacuum_middle_left:
       feedback: false
       min: 0.0
       max: 1.0
@@ -278,6 +306,37 @@ robot:
       initial: release
       positions:
         release: 0.0
+        hold: 0.5
+        suction: 1.0
+    vacuum_middle_right:
+      feedback: false
+      min: 0.0
+      max: 1.0
+      speed: 4.0
+      initial: release
+      positions:
+        release: 0.0
+        hold: 0.5
+        suction: 1.0
+    vacuum_high_left:
+      feedback: false
+      min: 0.0
+      max: 1.0
+      speed: 4.0
+      initial: release
+      positions:
+        release: 0.0
+        hold: 0.5
+        suction: 1.0
+    vacuum_high_right:
+      feedback: false
+      min: 0.0
+      max: 1.0
+      speed: 4.0
+      initial: release
+      positions:
+        release: 0.0
+        hold: 0.5
         suction: 1.0
 
 # Construction limits of the general rules 1.3, checked on load. Heights are
