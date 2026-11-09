@@ -36,6 +36,11 @@
 - Après une modification de la CAO : réextraire, recopier `graph.json` et
   `meshes/*.3dxml`, reconstruire (procédure dans le README).
 - **Prochaine étape** : refaire la pile ROS 2 proprement, à partir de cet URDF.
+- **Décidé pour la simulation** : les encodeurs d'odométrie lisent la rotation des
+  roues folles **au contact de la table** (physique Gazebo), pas le mouvement du
+  châssis. Il faudra donc : le ressort de suspension sur la glissière (≈ 0,15 N/mm,
+  ≈ 2,9 N de précharge, README mécanique), une collision de roue fidèle (joint
+  torique Ø80) et des frottements réglés, sinon la roue décolle ou glisse.
 
 ## 4. Règles de travail
 
