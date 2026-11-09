@@ -45,6 +45,41 @@ Ou dans l'éditeur (`sw2robot-web`, Windows) : *Open…* → coller le chemin de
 `ROBOT`. L'éditeur réécrit `ROBOT.joints.yaml` à chaque modification et efface alors
 ses commentaires : préférer l'édition à la main, puis relire le diff.
 
+## Exporter vers ROS 2 et Gazebo (`export_ros.py`)
+
+`galileo_description` ne lit pas `ROBOT/` directement : `export_ros.py` reconstruit
+l'URDF avec sw2robot puis écrit, dans `software/ros2_ws/src/galileo_description` :
+
+| Fichier | Contenu |
+|---|---|
+| `urdf/galileo_cad.urdf.xacro` | les pièces de la CAO, une par lien, masses et inerties comprises, maillages sous `${mesh_root}/cad/` |
+| `config/cad.yaml` | les cotes dont la simulation a besoin : butées de l'ascenseur et de la plaque, rayon des roues, boîte de la plaque, lèvres des 6 ventouses et 4 ToF dans `suction_plate_frame` |
+| `meshes/cad/*.dae` | les visuels |
+
+Ces trois sorties sont commitées (la VM et la CI n'ont pas sw2robot) et ne
+s'éditent jamais à la main. Le script :
+
+- **fige** toutes les articulations sauf `left/right_wheel_joint`,
+  `suction_lift_joint` et `suction_plate_joint` (ADR-068) : poulies, leviers et
+  suspensions d'odométrie que rien ne pilote ne sont pas simulés ;
+- élargit les **butées Gazebo** de l'ascenseur (5 mm) et de la plaque (0,1 rad)
+  hors de la course commandable (ADR-063) ; la course commandable reste celle de
+  `robot.yaml` ;
+- ajoute un **frottement** de maintien sur ces deux liaisons, les **collisions
+  des roues** (cylindres) et le lien **`suction_plate_frame`** (sur l'axe de
+  l'AX-12, x hors de la face, z en haut, plaque à 0), qui porte la collision de
+  la plaque, les ventouses et les ToF.
+
+Le reste des collisions (châssis, patins, leviers) est posé par
+`galileo.urdf.xacro` depuis `robot.yaml`. `test_sim_assets` vérifie que la
+plaque de la CAO est bien le préhenseur de `robot.yaml` (face, largeur,
+hauteur, ventouses à ±`cup_spacing`/2).
+
+```bash
+pip install "sw2robot @ git+https://github.com/jsk-ros-pkg/solidworks_urdf_exporter2@v0.4.12"
+python software/description/export_ros.py
+```
+
 ## Après une modification de la CAO
 
 1. `sw2robot-web` → *Open…* → `mechanical\ROBOT.SLDASM` (extraction dans `%TEMP%\sw2robot\output\ROBOT`).
@@ -52,6 +87,8 @@ ses commentaires : préférer l'édition à la main, puis relire le diff.
    (garder notre `ROBOT.joints.yaml`).
 3. Reconstruire, puis vérifier le journal : une pièce renommée ou ajoutée apparaît en
    `matched no link` ou se retrouve fixée à `base_link`.
+4. `export_ros.py`, puis reporter dans `robot.yaml` toute cote qui a bougé
+   (`test_sim_assets` le signale pour la plaque).
 
 Le journal affiche toujours « N component(s) have geometry that is MISSING » : faux
 positif, le contrôle de sw2robot ne suit pas le renommage des liens. Contrôlé en comparant

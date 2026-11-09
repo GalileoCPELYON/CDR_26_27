@@ -221,6 +221,11 @@ joints:
     axis_dir: [0, 1, 0]
     lower: 0.0
     upper: 0.05
+    # HYPOTHESIS : effort de maintien du pas-à-pas ST4118M1206 (0,40 N·m en
+    # bipolaire série, famille Nanotec) sur la poulie GT2 (rayon 5,09 mm) :
+    # 78 N, arrondi en dessous. L'équipage pèse 0,89 kg (8,7 N). À confirmer
+    # avec le câblage et le courant réels.
+    effort: 75
   - parent: ascenseur_module_ventouse_1__mgn9h_chariot_1
     child:  ascenseur_module_ventouse_1__soutien_profile_horizontal_1
     type:   fixed

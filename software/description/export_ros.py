@@ -108,14 +108,26 @@ class Model:
                 self.world(joint.find('parent').get('link')) @ origin(joint.find('origin')))
         return self._world[link]
 
+    def points(self, link: str) -> np.ndarray:
+        """Return the vertices of a link's visuals in base_link."""
+        found = [np.empty((0, 3))]
+        for visual in self.links[link].findall('visual'):
+            name = os.path.basename(visual.find('geometry/mesh').get('filename'))
+            mesh = trimesh.load(os.path.join(self.meshes, name), force='mesh')
+            t = self.world(link) @ origin(visual.find('origin'))
+            found.append((t[:3, :3] @ np.asarray(mesh.vertices).T).T + t[:3, 3])
+        return np.vstack(found)
+
     def bounds(self, link: str) -> tuple[np.ndarray, np.ndarray]:
         """Return a link's visual bounding box in base_link."""
-        visual = self.links[link].find('visual')
-        name = os.path.basename(visual.find('geometry/mesh').get('filename'))
-        mesh = trimesh.load(os.path.join(self.meshes, name), force='mesh')
-        t = self.world(link) @ origin(visual.find('origin'))
-        points = (t[:3, :3] @ np.asarray(mesh.vertices).T).T + t[:3, 3]
+        points = self.points(link)
         return points.min(axis=0), points.max(axis=0)
+
+    def subtree(self, link: str) -> list[str]:
+        """Return a link and every link it carries."""
+        children = [child for child, joint in self.joints.items()
+                    if joint.find('parent').get('link') == link]
+        return [link] + [found for child in children for found in self.subtree(child)]
 
 
 def main() -> None:
@@ -194,15 +206,28 @@ def main() -> None:
         high[0] = face
         plate_box = {'centre': [round(float(v), 5) for v in (low + high) / 2.0],
                      'size': [round(float(v), 5) for v in high - low]}
+        # How far the turning plate reaches from the AX-12 axis: its corners
+        # are rounded, so its bounding box would sweep wider and strike the
+        # table where the plate clears it. The collision is a cross of two
+        # boxes, the face and the full width and height kept, whose corners
+        # stay within that reach.
+        swept = np.vstack([model.points(link) for link in model.subtree(PLATE)])
+        reach = float(np.max(np.hypot(swept[:, 1] - frame[1, 3], swept[:, 2] - frame[2, 3])))
+        width, height = plate_box['size'][1], plate_box['size'][2]
+        crossing = [
+            [plate_box['size'][0], width, 2.0 * math.sqrt(reach ** 2 - (width / 2.0) ** 2)],
+            [plate_box['size'][0], 2.0 * math.sqrt(reach ** 2 - (height / 2.0) ** 2), height],
+        ]
 
         link = ET.SubElement(root, 'link', name='suction_plate_frame')
         inertial = ET.SubElement(link, 'inertial')
         ET.SubElement(inertial, 'mass', value='0.001')
         ET.SubElement(inertial, 'inertia', ixx='1e-7', ixy='0', ixz='0', iyy='1e-7', iyz='0',
                       izz='1e-7')
-        collision = ET.SubElement(link, 'collision')
-        ET.SubElement(collision, 'origin', xyz=fmt(plate_box['centre']), rpy='0 0 0')
-        ET.SubElement(ET.SubElement(collision, 'geometry'), 'box', size=fmt(plate_box['size']))
+        for size in crossing:
+            collision = ET.SubElement(link, 'collision')
+            ET.SubElement(collision, 'origin', xyz=fmt(plate_box['centre']), rpy='0 0 0')
+            ET.SubElement(ET.SubElement(collision, 'geometry'), 'box', size=fmt(size))
         joint = ET.SubElement(root, 'joint', name='suction_plate_frame_joint', type='fixed')
         ET.SubElement(joint, 'origin', xyz=fmt(in_plate[:3, 3]), rpy=fmt(matrix_rpy(in_plate[:3, :3])))
         ET.SubElement(joint, 'parent', link=PLATE)
@@ -211,7 +236,8 @@ def main() -> None:
         data = {
             'joints': stops,
             'wheels': wheels,
-            'plate': {'frame': 'suction_plate_frame', 'box': plate_box},
+            'plate': {'frame': 'suction_plate_frame', 'box': plate_box,
+                      'reach': round(reach, 5)},
             # Cup lips, bottom row first, in the plate frame.
             'cups': cups,
             'tof': tofs,

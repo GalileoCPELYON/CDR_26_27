@@ -26,6 +26,7 @@ from typing import Any
 
 from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
+import numpy
 import xacro
 
 
@@ -41,6 +42,56 @@ def _launch_module() -> Any:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _origin(element: Any) -> Any:
+    """Return the homogeneous transform of an URDF <origin>, identity without one."""
+    transform = numpy.eye(4)
+    origins = element.getElementsByTagName('origin')
+    if not origins:
+        return transform
+    roll, pitch, yaw = (float(v) for v in (origins[0].getAttribute('rpy') or '0 0 0').split())
+    cr, sr = math.cos(roll), math.sin(roll)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    transform[:3, :3] = (
+        numpy.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]])
+        @ numpy.array([[cp, 0.0, sp], [0.0, 1.0, 0.0], [-sp, 0.0, cp]])
+        @ numpy.array([[1.0, 0.0, 0.0], [0.0, cr, -sr], [0.0, sr, cr]])
+    )
+    transform[:3, 3] = [float(v) for v in (origins[0].getAttribute('xyz') or '0 0 0').split()]
+    return transform
+
+
+def _link_pose(model: Any, link: str, root: str = 'base_link') -> Any:
+    """Return where ``link`` is in ``root``, every movable joint at 0."""
+    joints = {
+        joint.getElementsByTagName('child')[0].getAttribute('link'): joint
+        for joint in model.getElementsByTagName('joint')
+    }
+    transform = numpy.eye(4)
+    while link != root:
+        joint = joints[link]
+        transform = _origin(joint) @ transform
+        link = joint.getElementsByTagName('parent')[0].getAttribute('link')
+    return transform
+
+
+def _link(model: Any, name: str) -> Any:
+    return next(link for link in model.getElementsByTagName('link')
+                if link.getAttribute('name') == name)
+
+
+def _box(link: Any) -> tuple[list[float], list[float]]:
+    """Return the centre and size of the box bounding the collision boxes of ``link``."""
+    low, high = numpy.full(3, numpy.inf), numpy.full(3, -numpy.inf)
+    for collision in link.getElementsByTagName('collision'):
+        centre = _origin(collision)[:3, 3]
+        size = numpy.array([float(v) for v in collision.getElementsByTagName('box')[0]
+                            .getAttribute('size').split()])
+        low = numpy.minimum(low, centre - size / 2.0)
+        high = numpy.maximum(high, centre + size / 2.0)
+    return [float(v) for v in (low + high) / 2.0], [float(v) for v in high - low]
 
 
 def test_every_gazebo_executable_resolves() -> None:
@@ -127,13 +178,7 @@ def test_offset_contact_face_and_skids_match_the_geometry_contract() -> None:
                      'urdf', 'galileo.urdf.xacro'),
         mappings=config.robot_xacro_mappings(),
     )
-    base = next(link for link in model.getElementsByTagName('link')
-                if link.getAttribute('name') == 'base_link')
-    (collision,) = base.getElementsByTagName('collision')
-    center = [float(v) for v in
-              collision.getElementsByTagName('origin')[0].getAttribute('xyz').split()]
-    size = [float(v) for v in collision.getElementsByTagName('box')[0]
-            .getAttribute('size').split()]
+    center, size = _box(_link(model, 'chassis_body'))
     # The gripper plate is the front of the footprint, the chassis the rest:
     # the plate's collision face is the contact face (ADR-044). The robot of
     # the CAD has no Graal bay (ADR-067): one block.
@@ -141,15 +186,6 @@ def test_offset_contact_face_and_skids_match_the_geometry_contract() -> None:
     assert gripper is not None
     assert math.isclose(center[0] + size[0] / 2.0, robot.bumper_offset - gripper.depth_x)
     assert math.isclose(center[0] - size[0] / 2.0, -robot.rear_reach)
-    lift = next(joint for joint in model.getElementsByTagName('joint')
-                if joint.getAttribute('name') == 'lift_joint')
-    plate_x = float(lift.getElementsByTagName('origin')[0].getAttribute('xyz').split()[0])
-    plate = next(link for link in model.getElementsByTagName('link')
-                 if link.getAttribute('name') == 'lift')
-    plate_size = [float(v) for v in plate.getElementsByTagName('collision')[0]
-                  .getElementsByTagName('box')[0].getAttribute('size').split()]
-    assert math.isclose(plate_x + plate_size[0] / 2.0, robot.bumper_offset)
-    assert math.isclose(plate_size[1], gripper.width_y)
     assert math.isclose(center[2] + robot.drive['wheel_radius']
                         - robot.footprint['height_z'] / 2.0,
                         robot.footprint['ground_clearance'])
@@ -166,6 +202,51 @@ def test_offset_contact_face_and_skids_match_the_geometry_contract() -> None:
         assert math.isclose(bottom, robot.skids['clearance'])
     assert not [joint for joint in model.getElementsByTagName('joint')
                 if 'grail' in joint.getAttribute('name')]
+
+
+def test_the_plate_of_the_cad_is_the_gripper_of_robot_yaml() -> None:
+    """The plate placed by the CAD lies where robot.yaml says the gripper is (ADR-068)."""
+    config = load_project_config(*installed_config_paths())
+    robot, gripper = config.robot, config.robot.gripper
+    assert gripper is not None
+    model = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings=config.robot_xacro_mappings(),
+    )
+    # Lift down, plate at 0: the frame of the plate faces forward, z up.
+    frame = _link_pose(model, 'suction_plate_frame')
+    assert numpy.allclose(frame[:3, :3], numpy.eye(3), atol=1e-3)
+    centre, size = _box(_link(model, 'suction_plate_frame'))
+    face = frame[0, 3] + centre[0] + size[0] / 2.0
+    bottom = frame[2, 3] + centre[2] - size[2] / 2.0 + robot.drive['wheel_radius']
+    assert abs(face - robot.bumper_offset) <= 5e-4, face
+    assert abs(size[0] - gripper.depth_x) <= 5e-4, size
+    assert abs(size[1] - gripper.width_y) <= 5e-4, size
+    assert abs(size[2] - gripper.height_z) <= 5e-4, size
+    assert abs(bottom - gripper.bottom_z) <= 5e-4, bottom
+    # Turning, the plate never strikes the table: no corner of its collision
+    # reaches farther from the AX-12 axis than the axis stands above the
+    # table with the lift down.
+    axis_height = frame[2, 3] + robot.drive['wheel_radius']
+    for collision in _link(model, 'suction_plate_frame').getElementsByTagName('collision'):
+        size = [float(v) for v in collision.getElementsByTagName('box')[0]
+                .getAttribute('size').split()]
+        assert math.hypot(size[1] / 2.0, size[2] / 2.0) < axis_height, size
+    # The cup lips on the face, a row per stone, the two cups of a row apart
+    # by cup_spacing.
+    for row in ('bottom', 'middle', 'top'):
+        left, right = (_link_pose(model, f'suction_cup_{row}_{side}')[:3, 3]
+                       for side in ('left', 'right'))
+        for lip in (left, right):
+            assert abs(lip[0] - robot.bumper_offset) <= 5e-4, (row, lip)
+        assert abs(left[1] - right[1] - gripper.cup_spacing) <= 5e-4, (row, left, right)
+    # Only the wheels, the lift and the plate move (ADR-068).
+    movable = {joint.getAttribute('name') for joint in model.getElementsByTagName('joint')
+               if joint.getAttribute('type') not in ('fixed', '')
+               and not joint.getElementsByTagName('mimic')}
+    assert movable == {'left_wheel_joint', 'right_wheel_joint',
+                       'suction_lift_joint', 'suction_plate_joint'}, movable
 
 
 def test_every_cad_mesh_of_the_model_is_installed() -> None:

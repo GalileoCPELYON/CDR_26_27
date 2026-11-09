@@ -2258,7 +2258,7 @@
     <parent link="ascenseur_module_ventouse_1__mgn9_rail_1" />
     <child link="suction_lift" />
     <axis xyz="0 1 0" />
-    <limit lower="-0.005" upper="0.055" effort="10" velocity="3.14" />
+    <limit lower="-0.005" upper="0.055" effort="75" velocity="3.14" />
     <dynamics friction="10" />
   </joint>
   <joint name="ascenseur_module_ventouse_1__mgn9h_chariot_1__ascenseur_module_ventouse_1__soutien_profile_horizontal_1" type="fixed">
@@ -3108,7 +3108,13 @@
     <collision>
       <origin xyz="0.00578 0 0" rpy="0 0 0" />
       <geometry>
-        <box size="0.04015 0.244 0.254" />
+        <box size="0.04015 0.244 0.211983" />
+      </geometry>
+    </collision>
+    <collision>
+      <origin xyz="0.00578 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.04015 0.199892 0.254" />
       </geometry>
     </collision>
   </link>
