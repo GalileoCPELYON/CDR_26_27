@@ -9,8 +9,9 @@ root_rpy: [3.141593, 0.0, 1.570796]
 root_xyz: [-0.0007, 0.0, 0.029]
 coordinate_system_links: off
 expand: [enveloppe, plaque_ventouses, pompes_pince, ax12, encodeur_mobile, servo42d]
-# volumes réservés aux tubes (README mécanique), pas des pièces
-exclude: [ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_droite_pince_1, ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_gauche_pince_1]
+# ascenseur du Graal masqué (pas encore figé dans la CAO) ; volumes réservés aux
+# tubes (README mécanique), qui ne sont pas des pièces
+exclude: [ascenseur_graal, ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_droite_pince_1, ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_gauche_pince_1]
 # Masses (kg). Pièces sans matériau dans SolidWorks (1000 kg/m3 par défaut) :
 # masse SolidWorks x densité réelle / densité SolidWorks, l'inertie suit.
 #   PETG imprimé plein 1270, plexi PMMA 1190, alu 2700, acier 7850, POM 1410,
@@ -54,11 +55,6 @@ masses:
   ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_2: 0.00863
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1: 0.0064
   ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1: 0.00886
-  ascenseur_graal_1__support_moteur_ascenseur_1: 0.02377
-  ascenseur_graal_1__poulie_haute_support_1: 0.0064
-  ascenseur_graal_1__accroche_courroie_bloc_1: 0.01765
-  ascenseur_graal_1__accroche_courroie_machoire_1: 0.00239
-  ascenseur_graal_1__Pince_graal_1: 0.13633
   enveloppe_4__coin_arriere_droit_1: 0.02796
   enveloppe_4__coin_arriere_gauche_1: 0.02796
   enveloppe_4__coin_avant_droit_1: 0.02175
@@ -91,25 +87,17 @@ masses:
   enveloppe_4__enveloppe_joue_avant_2: 0.047
   enveloppe_4__enveloppe_toit_1: 0.19977
   ascenseur_module_ventouse_1__profile_2020_1: 0.07937
-  ascenseur_graal_1__profile_2020_1: 0.07937
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: 0.00316
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: 0.00164
-  ascenseur_graal_1__poulie_bas_1: 0.00164
-  ascenseur_graal_1__poulie_bas_2: 0.00164
   ascenseur_module_ventouse_1__mgn9_rail_1: 0.09726
   ascenseur_module_ventouse_1__mgn9_rail_2: 0.09726
   ascenseur_module_ventouse_1__ascenseur_transmission_1__vis_m5x25_din7984_1: 0.00541
   ascenseur_module_ventouse_1__ascenseur_transmission_1__ecrou_m5_iso4032_1: 0.00132
   ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_1: 0.00044
   ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_2: 0.00044
-  ascenseur_graal_1__vis_m5x25_din7984_1: 0.00541
-  ascenseur_graal_1__ecrou_m5_iso4032_1: 0.00132
-  ascenseur_graal_1__rondelle_m5_iso7089_1: 0.00044
-  ascenseur_graal_1__rondelle_m5_iso7089_2: 0.00044
   moteur_1__stepper_42_1__stepper_42_corps_1: 0.25703
   moteur_2__stepper_42_1__stepper_42_corps_1: 0.25703
   ascenseur_module_ventouse_1__ascenseur_transmission_1__stepper_st4118m1206a_1: 0.28653
-  ascenseur_graal_1__stepper_st4118m1206a_1: 0.28653
   chassis_2__patins_switch_1__patins_1: 0.00125
   chassis_2__patins_switch_2__patins_1: 0.00125
   chassis_2__patins_switch_oppose_1__patins_1: 0.00125
@@ -126,9 +114,6 @@ link_names:
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: suction_lift_drive_pulley
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: suction_lift_idler_pulley
   ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1: suction_lift_bottom_switch_lever
-  ascenseur_graal_1__Pince_graal_1: grail_lift
-  ascenseur_graal_1__poulie_bas_1: grail_lift_drive_pulley
-  ascenseur_graal_1__poulie_bas_2: grail_lift_idler_pulley
   enveloppe_4__slamtec_rplidar_c1_1: lidar
   chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1: front_right_skid_switch_lever
   chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1: rear_left_skid_switch_lever
@@ -146,9 +131,6 @@ joint_names:
   ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: suction_lift_drive_pulley_joint
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: suction_lift_idler_pulley_joint
   ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1: suction_lift_bottom_switch_joint
-  ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__Pince_graal_1: grail_lift_joint
-  ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__poulie_bas_1: grail_lift_drive_pulley_joint
-  ascenseur_graal_1__poulie_haute_support_1__ascenseur_graal_1__poulie_bas_2: grail_lift_idler_pulley_joint
   chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1: front_right_skid_switch_joint
   chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1: rear_left_skid_switch_joint
   chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_languette_1: rear_right_skid_switch_joint
@@ -372,7 +354,7 @@ joints:
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_6
     type:   fixed
   # Poulies GT2 16 dents (rayon primitif 5,093 mm) : 196,348 rad/m. L'accroche pince
-  # le brin avant (+Z) : la poulie tourne en sens inverse de l'axe +X quand la pince monte.
+  # le brin avant (+Z) : la poulie tourne en sens inverse de l'axe +X quand la plaque monte.
   - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1
     child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1
     type:   continuous
@@ -397,31 +379,6 @@ joints:
   - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1
     child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_petit_axe_1
     type:   fixed
-  # Ascenseur du Graal : aucune contrainte de course dans la CAO. Bornes déduites :
-  # bas = pince à 0,5 mm du sol (elle est enregistrée 6,3 mm sous le sol),
-  # haut = sommet à Y 292 (fente du dos). Accroche sur le brin arrière (-Z).
-  - parent: ascenseur_graal_1__support_moteur_ascenseur_1
-    child:  ascenseur_graal_1__Pince_graal_1
-    type:   prismatic
-    axis_dir: [0, 1, 0]
-    lower: 0.0068
-    upper: 0.213
-  - parent: ascenseur_graal_1__Pince_graal_1
-    child:  ascenseur_graal_1__accroche_courroie_bloc_1
-    type:   fixed
-  - parent: ascenseur_graal_1__accroche_courroie_bloc_1
-    child:  ascenseur_graal_1__accroche_courroie_machoire_1
-    type:   fixed
-  - parent: ascenseur_graal_1__support_moteur_ascenseur_1
-    child:  ascenseur_graal_1__poulie_bas_1
-    type:   continuous
-    axis_dir: [1, 0, 0]
-    mimic: {joint: ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__Pince_graal_1, multiplier: 196.348, offset: 0}
-  - parent: ascenseur_graal_1__poulie_haute_support_1
-    child:  ascenseur_graal_1__poulie_bas_2
-    type:   continuous
-    axis_dir: [1, 0, 0]
-    mimic: {joint: ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__Pince_graal_1, multiplier: 196.348, offset: 0}
   - parent: chassis_2__patins_switch_1__support_patin_reglable_1
     child:  chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1
     type:   fixed

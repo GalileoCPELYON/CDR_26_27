@@ -13,7 +13,7 @@ Tout le reste (`urdf/`, `*.glb`…) est régénéré et ignoré par git.
 ## Ce que modélise l'URDF
 
 `base_link` sur l'axe des roues motrices, à 36,5 mm du sol, axes REP-103 (x avant,
-y gauche, z haut). 180 liens, une pièce par lien ; 18 articulations mobiles :
+y gauche, z haut). 166 liens, une pièce par lien ; 15 articulations mobiles :
 
 | Articulation | Type | Débattement |
 |---|---|---|
@@ -22,13 +22,15 @@ y gauche, z haut). 180 liens, une pièce par lien ; 18 articulations mobiles :
 | `left/right_odometry_wheel_joint` | continue, axe +y | — |
 | `suction_lift_joint` | prismatique, +z | −10 à +40 mm |
 | `suction_plate_joint` | rotoïde, +x | 0 à 90° (AX-12A : 1,5 N·m, 6,18 rad/s) |
-| `grail_lift_joint` | prismatique, +z | 6,8 à 213 mm (déduit, voir plus bas) |
-| poulies des deux ascenseurs (×4) | continue, **mimic** de leur ascenseur | 196,35 rad/m |
+| poulies de l'ascenseur des ventouses (×2) | continue, **mimic** de `suction_lift_joint` | 196,35 rad/m |
 | leviers des 5 microswitchs | rotoïde | 0 à 30° |
 
 Repères sans géométrie : `laser` (plan du RPLIDAR C1, 379,8 mm du sol),
 `gripper_tof_*` (4 VL53L4CD) et `suction_cup_*` (lèvre des 6 ventouses), x selon l'axe
-de mesure ou de prise. Masse totale : 7,30 kg.
+de mesure ou de prise. Masse totale : 6,73 kg.
+
+L'ascenseur du Graal est **masqué** (`exclude: [ascenseur_graal, …]`) : ni géométrie ni
+masse, tant qu'il n'est pas figé dans la CAO.
 
 ## Reconstruire
 
@@ -58,8 +60,8 @@ la position de chaque pièce avec une extraction sans renommage : écart nul.
 ## Limites connues (côté CAO)
 
 - `encodeur-8` est enregistré 2,8 mm sous le repos : à remettre à Y = 40 mm dans `ROBOT`.
-- La pince du Graal n'a pas de contrainte de course et est enregistrée 6,3 mm sous le sol :
-  bornes déduites du sol et de la fente du dos, à confirmer.
+- Ascenseur du Graal masqué : sa pince n'a pas de contrainte de course et est enregistrée
+  6,3 mm sous le sol. Le réintégrer quand il sera figé (articulation et mimics à recréer).
 - Masses non corrigées (pas de valeur fiable) : pompes, électrovannes, écran, BAU,
   MKS SERVO42D, roues Banebots, carte de la pince, interrupteur, courroies. À peser.
 - Effort et vitesse des articulations : valeurs par défaut de sw2robot (10, 3,14), sauf
