@@ -21,7 +21,7 @@ Décisions prises avec Lucas :
 ## Déjà fait
 
 Commit `62bb665` : restauration de l'archive (`software/ros2_ws`, firmware, outils, conteneur,
-CI, docs). Tout ce qui suit est **non commité**, dans l'arbre de travail.
+CI, docs). Tout ce qui suit est dans le commit `2106d6c` (wip).
 
 - [x] **`software/description/ROBOT/ROBOT.joints.yaml`** : bornes de l'ascenseur corrigées à
       0–50 mm. L'extraction est au point bas (axe de l'AX-12 à 165 mm), et non à 120,77 mm comme
@@ -65,63 +65,42 @@ CI, docs). Tout ce qui suit est **non commité**, dans l'arbre de travail.
 - [x] **`galileo_simulation/src/suction.cpp`** : 3 états. Sous 0,25 le circuit lâche, dès 0,75
       il prend, entre les deux il maintient.
 
-## Reste à faire (code)
+## Fait sur la VM (9 novembre 2026)
 
-- [ ] `galileo_description` : supprimer les anciens `meshes/*.stl` (hors `meshes/cad/`) et
-      ajouter `config` à `install(DIRECTORY …)` dans `CMakeLists.txt` (le xacro lit
-      `config/cad.yaml`).
-- [ ] `galileo_sim_bringup/launch/robot.launch.py` :
-  - `_measured_joints` : `lift → suction_lift_joint`, `plate → suction_plate_joint` ;
-  - passer `joint_states.actuators` et `joint_states.joints` au nœud `sim_actuators`, pour que
-    RViz et le TF suivent l'ascenseur et la plaque ;
-  - vérifier que `mesh_root` pointe toujours sur `share/galileo_description/meshes`.
-- [ ] Vérifier `galileo_hal_sim` : `sim/actuators/<nom>` pour les 8 actionneurs, et la mesure
-      par `sim/joint_states`.
-- [ ] Mettre à jour les tests touchés par les nouveaux noms ou le nouveau modèle :
-  - `galileo_sim_bringup/test/test_actuators.py` : `vacuum_low` est maintenant un groupe ;
-    l'état publié est par circuit ; ajouter des cas pour la plaque et les verrous ;
-  - `galileo_sim_bringup/test/test_sim_assets.py` : il cherche un lien `lift` et les anciens
-    STL ;
-  - `galileo_hal_core/test/test_actuators.py` et `test_hal_node_ros.py` : vérifier qu'ils
-    construisent encore le nœud ;
-  - `galileo_hmi/test/test_operator_window.py` : valeurs de `lift` ;
-  - lancer toute la suite sur la VM et corriger le reste.
-- [ ] Écran opérateur (`galileo_hmi`) : il affiche les 8 actionneurs. Ajouter si besoin des
-      boutons par rangée (groupes `vacuum_low`, `vacuum_middle`, `vacuum_high`).
-- [ ] Documentation :
-  - nouvelle ADR-068 dans `docs/design/decisions.md` (pince de la CAO : course de 50 mm, plaque
-    AX-12, 6 circuits groupés par rangée, verrous, hold, description depuis sw2robot) ;
-  - mettre à jour `docs/project/status.md`, `docs/reference/hardware.md` (6 pompes et vannes,
-    plaque tournante, 4 ToF), `README.md` (commandes de la pince) et `CLAUDE.md` ;
-  - `software/description/README.md` : section sur `export_ros.py`.
-- [ ] Commit, sans mention de Claude.
+- [x] `galileo_description` : anciens STL et `software/tools/cad_meshes` supprimés, `config`
+      installé.
+- [x] `robot.launch.py` : `lift → suction_lift_joint`, `plate → suction_plate_joint`, mesurés
+      sur `sim/joint_states` et republiés sur `joint_states` (TF et RViz suivent) ; `mesh_root`
+      et le pont `sim/actuators/<nom>` des 8 actionneurs vérifiés.
+- [x] Compilation complète du premier coup ; URDF valide (`check_urdf`, `gz sdf`).
+- [x] Deux défauts du modèle trouvés dans Gazebo, corrigés à la source puis régénérés
+      (`export_ros.py` avec sw2robot v0.4.12) :
+  - collision de la plaque en croix de deux boîtes : la boîte englobante heurtait la table
+    vers 45° (la plaque réelle a des coins arrondis, 161,6 mm de l'axe au plus) ;
+  - effort de l'ascenseur 75 N au lieu de 10 N (`ROBOT.joints.yaml`, HYPOTHESIS) : l'équipage
+    de 0,89 kg glissait jusqu'à la butée.
+- [x] Tests mis à jour : `test_sim_assets` (plaque de la CAO = préhenseur de `robot.yaml`),
+      `test_actuators` (plaque, groupes, circuits, verrous ; allure en charge sur la vérité
+      terrain), `test_themes` et l'éditeur (groupes commandables), mypy de `galileo_hal_core`.
+      `test_operator_window` et les tests du HAL passaient sans changement.
+- [x] Validé dans Gazebo : les commandes ci-dessous, les refus des quatre verrous, et une pile
+      de carrière prise (`TakeStack`) puis posée (`BuildWall`) par `test_actuators`.
+- [x] Docs : ADR-068, `status.md`, `hardware.md`, `README.md`, `CLAUDE.md`,
+      `software/description/README.md`.
 
-## À faire par Lucas sur la VM (validation)
+## Reste à faire
 
-```bash
-cd ~/Documents/CDR_26_27 && git pull
-cd software/ros2_ws && rm -rf build install log
-colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
-source install/setup.bash
-colcon test && colcon test-result --verbose      # me coller les échecs
-ros2 launch galileo_sim_bringup robot.launch.py gui:=true hmi:=true
-```
-
-Essais manuels de la pince, dans un second terminal du même environnement :
-
-```bash
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: lift, position: rotate}"
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: plate, position: vertical}"
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: plate, position: horizontal}"
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: lift, position: down}"
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: vacuum_low, position: suction}"
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: vacuum_low_left, position: hold}"
-ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator "{actuator: vacuum_low, position: release}"
-# doivent être refusés : plaque avec l'ascenseur à down, ascenseur à up pendant une aspiration
-```
-
-À contrôler : le modèle s'affiche avec ses pièces, la plaque tourne dans le bon sens (0 → 90°
-trigonométrique vu de face) et une pile de carrière est prise puis lâchée.
+- [ ] Écran opérateur : boutons par rangée (groupes) si l'usage le demande ; il pilote déjà les
+      8 actionneurs un par un.
+- [ ] `mechanical/README.md` (l. 748) renvoie encore à `software/tools/cad_meshes`, supprimé :
+      à remplacer par `software/description/export_ros.py` (hors périmètre de cette branche).
+- [ ] Hors pince, en échec sur la suite (détail dans `docs/project/status.md`) :
+  - séquence de départ (`test_start_calibration`, `test_strategy`, `test_match`) : après le
+    contact nord, le robot de la CAO n'a pas la place de pivoter vers le relais ouest ;
+    `field.yaml` (placement 0,27 / 1,73, non commité) est nécessaire mais pas suffisant ;
+  - `test_lidar` : le plan du scan traverse le visuel du C1 de la CAO, qui aveugle le
+    `gpu_lidar` ;
+  - tests du Graal (`galileo_game`, `galileo_strategy`) sur un robot qui n'en a plus.
 
 ## Limites connues (à garder en tête)
 
@@ -130,7 +109,5 @@ trigonométrique vu de face) et une pile de carrière est prise puis lâchée.
 - Le 4ᵉ ToF de la CAO (en bas à gauche) n'est pas simulé, le firmware n'en connaît que 3.
 - Le maintien (`hold`) ne fuit pas en simulation, alors que le vrai circuit fuit lentement.
 - Hypothèses à mesurer : vitesse de l'ascenseur (0,05 m/s), vitesse de la plaque (3 rad/s),
-  `cup_reach`, masses des pompes, vannes et écran.
+  effort de l'ascenseur (75 N), `cup_reach`, masses des pompes, vannes et écran.
 - La roue d'odométrie gauche apparaît 2,8 mm sous la table (position de la CAO, accepté).
-- Rien n'a encore été compilé : pas d'environnement ROS de mon côté. Seuls les tests Python de
-  `galileo_config` et des verrous ont tourné.

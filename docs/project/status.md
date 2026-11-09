@@ -189,22 +189,27 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
   par `sim_actuators`, sur la permission de mouvement du HAL ; feuille
   `MoveActuator` vérifiée au démarrage.
-- **Préhenseur** (ADR-044, ADR-060) : plaque avant **pleine** sur ascenseur
-  (`lift`, 18 mm de course, mesuré) et six ventouses Ø35 en trois rangées de
-  deux, une par pierre d'une pile ; un circuit pompe + vanne par rangée
-  (`vacuum_low`, `vacuum_middle`, `vacuum_high`, boucle ouverte). Décrit par
-  `robot.gripper`, refusé au chargement s'il ne sert pas une pile ou sort du
-  règlement (plaque levée, et pile portée au haut de course avec la
-  tolérance, sous 350 mm). La plaque est la face de contact de l'empreinte,
-  élargie à 300 mm. Dans Gazebo, `lift_joint` suit la carte simulée, et le
-  système `galileo_simulation::Suction` tient une pierre quand les deux
-  ventouses d'une rangée qui aspire y sont posées, puis la lâche. Approche au
-  contact bornée (`NavigateTranslate.contact`, 0,15 m au plus). La tête à
-  quatre axes de l'ADR-059 et le thème `castle` sont retirés (ADR-060).
-  Acceptations Gazebo passées sur l'hôte (Lyrical, Cyclone DDS du dépôt, une
-  à la fois) avec la plaque Ø35 : `test_actuators` (39 s), `test_wall_south`
-  (106 s), `test_strategy` (177 s) ; elles prouvent l'enchaînement et la
-  prise simulée, pas la tenue sur le carton.
+- **Préhenseur** (ADR-044, ADR-060, ADR-068) : la pince de la CAO, en
+  simulation seulement. Ascenseur `lift` (0–50 mm, mesuré ; `down`, `rotate`,
+  `carry`, `up`), plaque `plate` tournée par l'AX-12 (0–90°, mesurée ;
+  `horizontal`, `vertical`) et six circuits de ventouse
+  `vacuum_{low,middle,high}_{left,right}` (`release`, `hold`, `suction`,
+  boucle ouverte), commandés un par un ou par rangée (groupes `vacuum_low`,
+  `vacuum_middle`, `vacuum_high`, `gripper.rows`). Verrous dans
+  `galileo_hal_core` (`gripper_guard.py`) : la plaque ne tourne qu'avec
+  l'ascenseur entre 4 et 16 mm, l'ascenseur n'en sort que plaque à 0, et ni
+  ascenseur au-dessus de 18 mm ni aspiration là-haut tant qu'un circuit
+  aspire ou maintient (pile sous 350 mm). Modèle et visuels exportés de la
+  CAO (`software/description/export_ros.py`) ; dans Gazebo, ascenseur et
+  plaque suivent la carte simulée et sont mesurés sur `sim/joint_states`,
+  republiés sur `joint_states` pour le TF ; `galileo_simulation::Suction`
+  prend une pierre par circuit qui aspire, la garde en maintien, la lâche à
+  la mise à l'air. Acceptation Gazebo `test_actuators` passée sur la VM
+  (Lyrical) : plaque, groupes, circuit par circuit, refus des quatre verrous,
+  pile de carrière prise (`TakeStack`) puis posée sur le mur avant
+  (`BuildWall`) sous les plafonds en charge. Elle prouve l'enchaînement et la
+  prise simulée, pas la tenue sur le carton ; firmware, catalogue CAN et
+  carte actionneurs ne portent pas encore la plaque ni les six circuits.
 - **Châssis pour l'ascenseur du Graal** (ADR-060) : `robot.yaml` v4 avance le
   mât et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et
   remplace la roulette arrière par une paire de part et d'autre de la baie ;
@@ -498,7 +503,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Capacité | État courant | Phase prévue |
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
-| Actionneurs réels | `MoveActuator` servi en simulation seulement ; préhenseur simulé dans Gazebo, ascenseur et ventouses encore à construire et mesurer (`cup_reach`, masse, servo) | Phase 4–5, avec la carte G0B1 |
+| Actionneurs réels | `MoveActuator` servi en simulation seulement ; pince de la CAO simulée dans Gazebo (ADR-068) ; firmware et catalogue CAN de la carte actionneurs (ascenseur, AX-12, 6 pompes et vannes) à écrire ; vitesses, effort de l'ascenseur, `cup_reach` et masses à mesurer | Phase 4–5, avec la carte G0B1 |
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
@@ -612,6 +617,26 @@ aucun trou de plus de 100 ms sur l'horloge, l'odométrie ni le scan. Les seuils
 ne sont **pas** relâchés : une perception, un HAL ou une pose figés plus d'un
 tiers de seconde doivent arrêter le robot. Avant de conclure à une régression,
 vérifier que rien d'autre ne tourne (`docker stats`, `vmstat 1` dans la VM).
+
+## En échec connu : suites du robot de la CAO (ADR-067)
+
+Constaté le 9 novembre 2026 sur la VM, suite colcon complète ; sans rapport
+avec la pince :
+
+- **Séquence de départ** (`test_start_calibration`, `test_strategy`,
+  `test_match`) : après le contact nord, le robot de la CAO (rayon de
+  pivotement ≈ 0,22 m, face arrière à 0,113 m de l'axe) est trop près du
+  mur pour pivoter vers le relais ouest ; le HAL refuse le `GoToPose`
+  (`goto_has_clearance`). `field.yaml` tel que commité est même refusé au
+  chargement (pas la place de pivoter près des murs).
+- **LiDAR rendu** (`test_lidar`) : le plan du scan (380 mm) traverse le
+  visuel du RPLIDAR C1 de la CAO (350 à 391 mm), à 25 mm, sous `range_min` :
+  le `gpu_lidar` est aveuglé par son propre boîtier presque partout. Le scan
+  calculé par défaut (ADR-038) n'est pas concerné.
+- **Graal** : `galileo_game` (`test_table`, deux tests) et
+  `Themes.WallsSetsTheGrailOnTheRoofWhenItComesHomeEmptyHanded`
+  (`galileo_strategy`) attendent encore un Graal que le robot de la CAO n'a
+  plus.
 
 ## Données provisoires
 

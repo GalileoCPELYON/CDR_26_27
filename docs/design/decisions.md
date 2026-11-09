@@ -3931,3 +3931,94 @@ perception, du match et de l'écran qui s'importent sans ROS ; géométrie de
 `test_sim_assets` ; firmware `motors_g473` sur PC (le test du pivot ci-dessus
 et deux tests déjà rouges sur la branche de départ). Non rejoués : la suite
 colcon, les acceptances Gazebo et la CI.
+
+## ADR-068 — La pince de la CAO : ascenseur de 50 mm, plaque tournante, un circuit par ventouse, verrous dans le HAL
+
+**Contexte.** ADR-060 et ADR-067 décrivaient une plaque fixe sur un ascenseur
+de 18 mm, trois circuits (un par rangée) et des visuels STL placés d'après
+`robot.yaml`. La CAO de la pince (`mechanical/ROBOT.SLDASM`,
+`ascenseur_module_ventouse`) est autre : un ascenseur sur deux rails MGN9 de
+**50 mm** de course (axe de l'AX-12 de 165 à 215 mm du sol), une plaque
+tournée de 0 à 90° par un **AX-12A**, et **six ventouses B20-2**, chacune
+avec sa pompe et sa vanne (`pompes_pince`). La plaque ne tourne qu'à une
+hauteur où l'AX-12 dégage le cadre, et une pile de trois pierres tenue trop
+haut dépasse les 350 mm du règlement (F.3). Le firmware et le catalogue CAN ne
+connaissent encore ni la plaque ni les six circuits.
+
+**Décision.**
+- **Description depuis la CAO.** `software/description/export_ros.py`
+  produit, depuis le paquet sw2robot `ROBOT/`, `galileo_cad.urdf.xacro`,
+  `config/cad.yaml` et `meshes/cad/*.dae` (commités, jamais édités à la main).
+  Seules `left/right_wheel_joint`, `suction_lift_joint` et
+  `suction_plate_joint` restent mobiles ; poulies, leviers et suspensions sont
+  figés. Le lien `suction_plate_frame` (axe de l'AX-12, x hors de la face)
+  porte la collision de la plaque, les 6 ventouses et les 4 ToF ;
+  `galileo.urdf.xacro` garde les collisions primitives du châssis tirées de
+  `robot.yaml`. Les STL et `software/tools/cad_meshes` d'ADR-067 sont
+  retirés. Valeur d'un actionneur = position de son articulation URDF
+  (0 = butée basse de la CAO).
+- **`robot.yaml` v6.** Actionneurs `lift` (m, 0–0,05 ; `down` 0, `rotate`
+  0,01, `carry` 0,015, `up` 0,05, mesuré), `plate` (rad, 0–π/2 ;
+  `horizontal`, `vertical`, mesuré par l'AX-12) et six circuits
+  `vacuum_{low,middle,high}_{left,right}` (`release` 0, `hold` 0,5,
+  `suction` 1, boucle ouverte). `gripper.rows` nomme pour chaque rangée ses
+  deux circuits et son **groupe** `vacuum_<rangée>` ; `gripper.plate`,
+  `turning_lift` et `loaded_lift_max` sont nouveaux.
+- **Groupes.** Un goal `MoveActuator` sur un groupe déplace tous ses membres
+  vers la même position nommée, et réussit ou échoue comme le premier membre
+  qui échoue ; un groupe ne masque jamais un actionneur. La stratégie,
+  l'éditeur et le HAL les lisent dans `actuator_groups.*` (`galileo_config`).
+  `actuators/state` publie chaque circuit, jamais un groupe.
+- **Verrous dans `galileo_hal_core`** (`gripper_guard.py`), valables sur tout
+  backend : la plaque ne tourne que si l'ascenseur (commande et mesure) est
+  dans `turning_lift` (4–16 mm) ; l'ascenseur ne sort de cette bande que la
+  plaque à 0 ; tant qu'un circuit aspire ou maintient, l'ascenseur ne dépasse
+  pas `loaded_lift_max` (18 mm) ; aucun circuit n'aspire au-dessus. Un refus
+  est un résultat `REFUSED` avec sa raison.
+- **`hold`.** Pompe arrêtée, vanne fermée : la ventouse garde ce qu'elle
+  tient sans aspirer. Le HAL le compte comme chargé (ADR-047, commande > 0).
+  Dans Gazebo (`galileo_simulation::Suction`, un circuit par ventouse) : sous
+  0,25 le circuit lâche, à partir de 0,75 il prend, entre les deux il garde
+  ce qu'il tient sans rien prendre de nouveau.
+- **Gazebo.** Deux `JointPositionController` (ascenseur, plaque) suivent
+  `sim/actuators/<nom>` ; `JointStatePublisher` publie les deux liaisons sur
+  `sim/joint_states`, que la carte simulée lit pour juger `REACHED`
+  (ADR-061) ; `sim_actuators` republie ces deux mesures sur `joint_states`
+  pour `robot_state_publisher`, donc pour RViz et le TF.
+
+**Conséquences.**
+- Seule la simulation est concernée : `galileo_hal_can` ne sert pas encore la
+  carte actionneurs, et le firmware, le catalogue CAN et la carte
+  actionneurs G0B1 devront porter la plaque et les six circuits (une ADR à
+  venir). Les verrous restent alors dans le HAL, au-dessus de toute carte.
+- Le maintien ne fuit pas en simulation ; le vrai circuit fuit lentement.
+- Le quatrième ToF de la CAO (bas gauche) n'est pas simulé : le firmware n'en
+  connaît que trois (ADR-066).
+- `HYPOTHESIS` : vitesses de l'ascenseur (0,05 m/s) et de la plaque
+  (3 rad/s), tolérance de la plaque (0,03 rad), `cup_reach`, masses des
+  pompes, vannes et écran.
+- La face avant passe de 0,1464 à 0,1491 m (lèvres des B20-2) : les lieux des
+  thèmes `walls`, `castle` et `test` bougent de 2 mm au plus.
+
+**Alternatives écartées.**
+- *Un circuit par rangée* (ADR-060) : la CAO en a six ; une ventouse qui fuit
+  ne lâche plus la pierre voisine.
+- *Verrous dans le firmware seulement* : la simulation hors firmware des
+  actionneurs ne les aurait pas, et la stratégie apprendrait le refus trop
+  tard ; ils pourront s'y ajouter en défense.
+- *Groupes dans la stratégie* (trois feuilles en parallèle) : chaque thème les
+  réécrirait, et l'écran ou l'éditeur n'en profiteraient pas.
+
+**Vérification.** Sur la VM (Lyrical, Gazebo) : compilation complète ; URDF
+généré par xacro validé par `check_urdf` et `gz sdf` ; `test_sim_assets`
+(plaque de la CAO = préhenseur de `robot.yaml`, dégagement de la table en
+tournant, articulations mobiles) ; acceptation Gazebo `test_actuators` :
+plaque, groupes, circuit par circuit, refus des quatre verrous, pile de
+carrière prise par `TakeStack` puis posée par `BuildWall` sous les plafonds
+en charge (jugés sur la vérité terrain). Commandes de `tache.md` jouées à la
+main dans Gazebo. Deux défauts du modèle trouvés en simulation et corrigés
+dans `export_ros.py` / `ROBOT.joints.yaml` : la boîte englobante de la plaque
+(176 mm de demi-diagonale) heurtait la table en tournant, quand la plaque
+réelle, aux coins arrondis, ne s'éloigne que de 161,6 mm de l'axe (collision
+en croix de deux boîtes) ; l'effort de 10 N par défaut de sw2robot ne portait
+pas l'équipage de l'ascenseur (0,89 kg), porté à 75 N (`HYPOTHESIS`).

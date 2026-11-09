@@ -606,22 +606,34 @@ ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequen
 `robot.actuators` : bornes `min`/`max` dans leur unité (rad pour un servo,
 0/1 pour une pompe), `speed`, `initial` et des `positions` nommées.
 `feedback: true` (la carte mesure la position) exige une `tolerance`. Ce sont
-ceux du **préhenseur** (ADR-044, ADR-060), décrit par `robot.gripper` : une
-plaque pleine à l'avant, sur un ascenseur `lift` (m, 0 à 18 mm, mesuré), avec
-six ventouses Ø35 en trois rangées de deux, une par pierre d'une pile de
-carrière. Chaque rangée est un circuit pompe + vanne du kit robot-maker 605 :
-`vacuum_low`, `vacuum_middle`, `vacuum_high` (0/1, `release`/`suction`, boucle
-ouverte). En simulation, la carte simulée publie chaque mécanisme sur
-`sim/actuators/<nom>` : Gazebo monte la plaque, et une rangée qui aspire tient
-une pierre seulement si ses deux ventouses sont posées dessus. On les règle depuis la page
-**Actionneurs** de l'écran ; en ligne de commande, par nom de position ou par
-valeur :
+ceux de la **pince** de la CAO (ADR-068), décrite par `robot.gripper` :
+
+| Actionneur | Unité, course | Positions | Mesure |
+|---|---|---|---|
+| `lift` (ascenseur) | m, 0 à 0,05 | `down` 0, `rotate` 0,01, `carry` 0,015, `up` 0,05 | oui |
+| `plate` (plaque, AX-12) | rad, 0 à π/2 | `horizontal` 0, `vertical` π/2 | oui |
+| `vacuum_{low,middle,high}_{left,right}` (un circuit par ventouse) | 0 à 1 | `release` 0, `hold` 0,5, `suction` 1 | non |
+
+Les groupes `vacuum_low`, `vacuum_middle` et `vacuum_high` commandent les deux
+circuits d'une rangée en un seul goal. `hold` arrête la pompe et garde la
+vanne fermée : la ventouse tient sans aspirer. Le HAL refuse ce que la
+mécanique interdit : tourner la plaque hors de 4–16 mm d'ascenseur, sortir
+l'ascenseur de cette bande plaque tournée, monter au-dessus de 18 mm ou
+aspirer là-haut tant qu'un circuit aspire ou maintient. En simulation, la
+carte simulée publie chaque mécanisme sur `sim/actuators/<nom>` : Gazebo monte
+et tourne la plaque, et chaque circuit qui aspire prend la pierre sur laquelle
+sa ventouse est posée. On les règle depuis la page **Actionneurs** de
+l'écran ; en ligne de commande, par nom de position ou par valeur :
 
 ```bash
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
-  "{actuator: lift, position: carry}"
+  "{actuator: lift, position: rotate}"
+ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
+  "{actuator: plate, position: vertical}"
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
   "{actuator: vacuum_low, position: suction}"
+ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
+  "{actuator: vacuum_low_left, position: hold}"
 ros2 action send_goal /actuators/move galileo_interfaces/action/MoveActuator \
   "{actuator: lift, value: 0.01}"
 ```
