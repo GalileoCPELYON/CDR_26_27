@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+  Recalibrate against the edge a place names (ADR-032), nothing more: the
+  next motion drives off the edge before it turns. The walls theme plays it
+  before the Graal, the drift of a match corrected before the robot backs
+  onto the pallet and ends in the throne room (ADR-060). Parameter: `place`,
+  a place of the theme that carries a `wall`.
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="RecalibrateAt">
+    <Sequence>
+      <Recalibrate target="{place}"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="RecalibrateAt">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

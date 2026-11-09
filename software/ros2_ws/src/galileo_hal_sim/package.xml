@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>galileo_hal_sim</name>
+  <version>0.2.0</version>
+  <description>Cartes sans firmware émulées en simulation (ADR-057) : actionneurs, ventouses et ascenseur de la carte actionneurs, tirette de la carte match I/O. La carte moteurs est son firmware, dans Gazebo (galileo_sim_motors).</description>
+  <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>galileo_config</depend>
+  <depend>galileo_hal_core</depend>
+  <depend>galileo_interfaces</depend>
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_mypy</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>ament_xmllint</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

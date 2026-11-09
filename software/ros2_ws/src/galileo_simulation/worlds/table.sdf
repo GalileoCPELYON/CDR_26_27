@@ -1,0 +1,131 @@
+<?xml version="1.0"?>
+<!--
+  Monde Gazebo : table de jeu Eurobot 3000 x 2000 mm.
+  Repère monde = COIN de la table (origine 0,0) pour coïncider avec le repère
+  table de field.yaml : x dans [0, 3], y dans [0, 2], z vers le haut.
+  Toutes les dimensions viennent de field.yaml, injectées par le launch.
+-->
+<sdf xmlns:xacro="http://ros.org/wiki/xacro" version="1.10">
+  <!-- Zero defaults are intentionally invalid: supported launches inject field.yaml. -->
+  <xacro:arg name="field_length_x" default="0.0"/>
+  <xacro:arg name="field_width_y" default="0.0"/>
+  <xacro:arg name="field_border_height_z" default="0.0"/>
+  <xacro:arg name="headless" default="false"/>
+  <xacro:arg name="lidar" default="false"/>
+  <!-- Plafond du facteur temps réel. Sous 1, seulement pour prouver que le HAL
+       et le firmware restent cohérents quand Gazebo ne suit pas (ADR-054). -->
+  <xacro:arg name="real_time_factor" default="1.0"/>
+  <xacro:property name="field_length_x" value="$(arg field_length_x)"/>
+  <xacro:property name="field_width_y" value="$(arg field_width_y)"/>
+  <xacro:property name="border_height_z" value="$(arg field_border_height_z)"/>
+  <xacro:property name="border_center_z" value="${border_height_z/2.0}"/>
+  <xacro:property name="border_thickness" value="0.02"/>
+  <world name="table">
+
+    <physics name="default" type="ignored">
+      <!-- 50 Hz is sufficient for this POC and keeps headless real-time factor
+           above the safety watchdog requirements on developer laptops. -->
+      <max_step_size>0.02</max_step_size>
+      <real_time_update_rate>${50.0*$(arg real_time_factor)}</real_time_update_rate>
+      <real_time_factor>$(arg real_time_factor)</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <!-- Produces the LiDAR scan, rendered off-screen. Opt-in: rendering in
+         software pauses physics while a scan is late, which the HAL's
+         odometry freshness checks rightly reject. -->
+    <xacro:if value="$(arg lidar)">
+      <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+        <render_engine>ogre2</render_engine>
+      </plugin>
+    </xacro:if>
+    <!-- Scene transport is unnecessary in CI/headless mode and can starve
+         safety-critical odometry callbacks on resource-constrained hosts. -->
+    <xacro:unless value="$(arg headless)">
+      <!-- 30 Hz suffit à l'œil et divise par deux le flux de scène (60 Hz par défaut). -->
+      <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster">
+        <state_hertz>30</state_hertz>
+      </plugin>
+    </xacro:unless>
+
+    <scene>
+      <ambient>0.6 0.6 0.6 1</ambient>
+      <background>0.8 0.85 0.9 1</background>
+      <grid>false</grid>
+      <!-- Les ombres coûtent cher en rendu logiciel et n'apportent rien ici. -->
+      <shadows>false</shadows>
+    </scene>
+
+    <xacro:unless value="$(arg headless)">
+      <light type="directional" name="sun">
+        <cast_shadows>false</cast_shadows>
+        <pose>1.5 1.0 5 0 0 0</pose>
+        <diffuse>0.9 0.9 0.9 1</diffuse>
+        <specular>0.2 0.2 0.2 1</specular>
+        <direction>-0.3 0.2 -1</direction>
+      </light>
+    </xacro:unless>
+
+    <!-- Sol (plan infini, frottant) -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>${field_length_x} ${field_width_y}</size></plane></geometry>
+          <pose>${field_length_x/2.0} ${field_width_y/2.0} 0 0 0 0</pose>
+          <!-- Plan de table du règlement Eurobot 2027 (figure 8 p. 16, image
+               de la bêta 0.4 ; implantation identique dans l'officiel 1.0),
+               tourné pour que l'origine (0,0) du plan soit en bas à gauche :
+               x vers la droite, y vers le haut, comme ce monde. -->
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+            <pbr>
+              <metal>
+                <albedo_map>$(find galileo_simulation)/media/table_2027.jpg</albedo_map>
+                <metalness>0.0</metalness>
+                <roughness>1.0</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Bordures de la table, posées A L'EXTERIEUR de l'aire de jeu : leur face
+         interne coïncide exactement avec x=0, x=length_x, y=0 et y=width_y.
+         C'est ce qui rend le recalage par contact (ADR-020) exact : la pose
+         corrigée se déduit de field.yaml seul, sans terme d'épaisseur caché. -->
+    <xacro:macro name="border" params="name x y size_x size_y">
+      <collision name="c_${name}">
+        <pose>${x} ${y} ${border_center_z} 0 0 0</pose>
+        <geometry><box><size>${size_x} ${size_y} ${border_height_z}</size></box></geometry>
+      </collision>
+      <visual name="v_${name}">
+        <pose>${x} ${y} ${border_center_z} 0 0 0</pose>
+        <geometry><box><size>${size_x} ${size_y} ${border_height_z}</size></box></geometry>
+        <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material>
+      </visual>
+    </xacro:macro>
+
+    <model name="table_borders">
+      <static>true</static>
+      <link name="borders">
+        <xacro:border name="south" x="${field_length_x/2.0}" y="${-border_thickness/2.0}"
+          size_x="${field_length_x+2*border_thickness}" size_y="${border_thickness}"/>
+        <xacro:border name="north" x="${field_length_x/2.0}" y="${field_width_y+border_thickness/2.0}"
+          size_x="${field_length_x+2*border_thickness}" size_y="${border_thickness}"/>
+        <xacro:border name="west" x="${-border_thickness/2.0}" y="${field_width_y/2.0}"
+          size_x="${border_thickness}" size_y="${field_width_y}"/>
+        <xacro:border name="east" x="${field_length_x+border_thickness/2.0}" y="${field_width_y/2.0}"
+          size_x="${border_thickness}" size_y="${field_width_y}"/>
+      </link>
+    </model>
+
+  </world>
+</sdf>

@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>galileo_sim_motors</name>
+  <version>0.1.0</version>
+  <description>Simulation uniquement : le firmware de la carte moteurs (lib/core du G473) dans Gazebo, au pas de la simulation, sur un bus robot simulé (ADR-054).</description>
+  <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- robot_params.h et le codec du catalogue sont générés au build depuis
+       les sources de galileo_config et galileo_can_catalog (ADR-048). -->
+  <build_depend>python3-yaml</build_depend>
+
+  <depend>gz_msgs_vendor</depend>
+  <depend>gz_plugin_vendor</depend>
+  <depend>gz_sim_vendor</depend>
+  <depend>gz_transport_vendor</depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

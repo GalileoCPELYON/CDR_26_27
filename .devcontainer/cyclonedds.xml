@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Cyclone DDS pour le graphe Galileo, entièrement local à une machine
+  (conteneur de dev, CI, Raspberry Pi 5). Voir ADR-016.
+
+  - Loopback seul : aucun paquet de découverte sur le Wi-Fi ou le LAN du
+    stand, et aucun robot voisin sur le même domaine ne voit notre graphe.
+  - Pas de multicast : `lo` ne le porte pas sous Linux ; la découverte passe
+    en unicast vers localhost, sur un index de participant par processus.
+  - Messages jusqu'à 64 kB : le MTU du loopback évite de fragmenter la
+    description du robot et les scans LiDAR.
+
+  Pour inspecter le graphe depuis une autre machine, relancer avec
+  CYCLONEDDS_URI vide : Cyclone reprend alors ses valeurs par défaut.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain Id="any">
+    <General>
+      <Interfaces>
+        <NetworkInterface address="127.0.0.1"/>
+      </Interfaces>
+      <AllowMulticast>false</AllowMulticast>
+      <MaxMessageSize>65500B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <Peers>
+        <Peer address="localhost"/>
+      </Peers>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <!-- Un participant par processus ROS. Le bringup simulation en compte
+           déjà une quinzaine, plus les tests, le démon ros2 et la CLI : la
+           valeur par défaut (9) refuserait silencieusement les suivants. -->
+      <MaxAutoParticipantIndex>120</MaxAutoParticipantIndex>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

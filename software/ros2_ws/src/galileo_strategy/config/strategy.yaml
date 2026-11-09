@@ -1,0 +1,11 @@
+/**/strategy:
+  ros__parameters:
+    # Un tick toutes les 100 ms suffit : les feuilles attendent des routes
+    # de plusieurs secondes, et le HAL ferme toutes les boucles rapides.
+    tick_period: 0.1
+    # Steady-clock client budgets, independent of a paused simulation clock.
+    # The result budget outlives the 90 s navigation/localization budget.
+    action:
+      acceptance_timeout: 2.0
+      result_timeout: 95.0
+      cancel_timeout: 5.0
