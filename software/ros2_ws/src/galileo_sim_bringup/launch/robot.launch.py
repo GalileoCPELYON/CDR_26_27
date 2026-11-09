@@ -238,14 +238,23 @@ def _gazebo_executable(name: str) -> str:
 
 
 def _measured_joints(config: Any) -> Dict[str, List[str]]:
-    """Name the URDF joint each measured actuator drives, as Gazebo reports it."""
+    """
+    Name the URDF joint each measured actuator drives.
+
+    The board measures each one where Gazebo reports it (joints.*) and
+    publishes it on joint_states (joint_states.*), so that the robot model
+    in RViz and the TF follow the gripper.
+    """
     pairs = []
     if config.robot.gripper is not None:
-        pairs.append((config.robot.gripper.lift, 'lift_joint'))
+        pairs.append((config.robot.gripper.lift, 'suction_lift_joint'))
+        pairs.append((config.robot.gripper.plate, 'suction_plate_joint'))
     if config.robot.grail_lift is not None:
         pairs.append((config.robot.grail_lift.actuator, 'grail_lift_joint'))
-    return {'joints.actuators': [actuator for actuator, _ in pairs],
-            'joints.names': [joint for _, joint in pairs]}
+    actuators = [actuator for actuator, _ in pairs]
+    joints = [joint for _, joint in pairs]
+    return {'joints.actuators': actuators, 'joints.names': joints,
+            'joint_states.actuators': actuators, 'joint_states.joints': joints}
 
 
 def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> list:

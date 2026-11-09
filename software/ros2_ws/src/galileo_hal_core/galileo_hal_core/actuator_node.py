@@ -168,7 +168,7 @@ class ActuatorNode(Node):
         return groups
 
     def _load_guard(self, actuators: Mapping[str, ActuatorConfig]) -> Optional[GripperGuard]:
-        values = {
+        values: Dict[str, Any] = {
             key: self.declare_parameter(f'gripper.{key}', kind).value
             for key, kind in (
                 ('lift', Parameter.Type.STRING),

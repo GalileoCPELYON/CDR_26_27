@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Gazebo acceptance of the actuators: moved on the HAL's permission, then a stack carried."""
+"""Gazebo acceptance of the actuators: the gripper's interlocks, then a stack carried."""
 
 import os
 from pathlib import Path
@@ -87,6 +87,11 @@ def _play(probe: SimulationProbe, client: ActionClient, sequence: str, place: st
 def run_actuators() -> None:
     config = load_project_config(*installed_config_paths())
     lift = config.robot.actuators['lift']
+    plate = config.robot.actuators['plate']
+    gripper = config.robot.gripper
+    assert gripper is not None
+    rows = {f'vacuum_{row}': [f'vacuum_{row}_{side}' for side in ('left', 'right')]
+            for row in ('low', 'middle', 'high')}
     stack = [stone for stone in config.field.game_map.initial_objects
              if stone.group == 'quarry_center_south']
     rclpy.init()
@@ -103,7 +108,9 @@ def run_actuators() -> None:
         QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE),
     )
 
-    # What the HAL says the robot carries, and how fast it really goes then.
+    # What the HAL says the robot carries, and how fast it really goes then:
+    # measured on Gazebo's ground truth, since the published odometry carries
+    # the simulated sensors' scale error (ADR-019).
     loads: list[LoadState] = []
     probe.create_subscription(
         LoadState, 'robot/load', loads.append,
@@ -118,9 +125,7 @@ def run_actuators() -> None:
             carrying_pace[0] = max(carrying_pace[0], abs(twist.linear.x))
             carrying_pace[1] = max(carrying_pace[1], abs(twist.angular.z))
 
-    probe.create_subscription(
-        Odometry, 'odom', on_odom, QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE),
-    )
+    probe.create_subscription(Odometry, 'sim/odom_raw', on_odom, 10)
 
     def front() -> float:
         return max(point.x for point in loads[-1].footprint.points)
@@ -147,7 +152,27 @@ def run_actuators() -> None:
             and abs(published('lift').value - lift.positions['carry']) <= lift.tolerance,
             2.0, 'the lift published where it stopped',
         )
-        assert published('lift').measured and not published('vacuum_low').measured
+        assert published('lift').measured and published('plate').measured
+        assert not published('vacuum_low_left').measured
+        # ADR-068: the plate turns with the lift in its band, and the lift
+        # stays in it until the plate is back at 0.
+        turned = _move(probe, actuators, 'plate', 'vertical')
+        assert turned.code == Result.REACHED, turned.detail
+        assert abs(turned.value - plate.positions['vertical']) <= plate.tolerance
+        for position in ('up', 'down'):
+            held = _move(probe, actuators, 'lift', position)
+            assert held.code == Result.REFUSED and 'plate' in held.detail, held.detail
+        assert _move(probe, actuators, 'lift', 'rotate').code == Result.REACHED
+        back = _move(probe, actuators, 'plate', 'horizontal')
+        assert back.code == Result.REACHED, back.detail
+        assert _move(probe, actuators, 'lift', 'down').code == Result.REACHED
+        stuck = _move(probe, actuators, 'plate', 'vertical')
+        assert stuck.code == Result.REFUSED and 'turns only' in stuck.detail, stuck.detail
+        # Above loaded_lift_max no circuit sucks: a held stack would pass 350 mm.
+        assert _move(probe, actuators, 'lift', 'up').code == Result.REACHED
+        high = _move(probe, actuators, 'vacuum_middle_left', 'suction')
+        assert high.code == Result.REFUSED and '350 mm' in high.detail, high.detail
+        assert _move(probe, actuators, 'lift', 'carry').code == Result.REACHED
         # Open loop: only the command is known, and said so.
         probe.wait_for(lambda: bool(loads) and loads[-1].state == LoadState.EMPTY, 5.0,
                        'the robot empty-handed')
@@ -155,18 +180,37 @@ def run_actuators() -> None:
         pumped = _move(probe, actuators, 'vacuum_low', 'suction')
         assert pumped.code == Result.COMMANDED, pumped.detail
         assert pumped.value == 1.0
+        # A row is a group: both of its circuits, and only them, obey.
+        probe.wait_for(
+            lambda: all(published(c).value == 1.0 for c in rows['vacuum_low'])
+            and all(published(c).value == 0.0
+                    for c in rows['vacuum_middle'] + rows['vacuum_high']),
+            2.0, 'the low row sucking, alone',
+        )
         # ADR-047: a pump on answers once the HAL applies the carrying body.
         assert probe.status is not None and probe.status.load == LoadState.CARRYING
         probe.wait_for(lambda: loads[-1].state == LoadState.CARRYING, 2.0, 'robot/load')
-        gripper = config.robot.gripper
-        assert gripper is not None
         assert front() > empty_front
         assert loads[-1].limits.linear_speed <= gripper.carrying.linear_speed
+        # A circuit sucking or holding keeps the lift at or under loaded_lift_max.
+        loaded = _move(probe, actuators, 'lift', 'up')
+        assert loaded.code == Result.REFUSED and '350 mm' in loaded.detail, loaded.detail
+        # Each circuit on its own: one holds, its neighbour still sucks.
+        held = _move(probe, actuators, 'vacuum_low_left', 'hold')
+        assert held.code == Result.COMMANDED and held.value == 0.5, held.detail
+        probe.wait_for(
+            lambda: published('vacuum_low_left').value == 0.5
+            and published('vacuum_low_right').value == 1.0,
+            2.0, 'one circuit holding, the other sucking',
+        )
+        assert loads[-1].state == LoadState.CARRYING
+        assert _move(probe, actuators, 'lift', 'up').code == Result.REFUSED
         assert _move(probe, actuators, 'vacuum_low', 'release').code == Result.COMMANDED
         probe.wait_for(lambda: loads[-1].state == LoadState.EMPTY, 2.0, 'empty again')
         # A raw value within bounds, as the screen will jog; anything else is refused.
         assert _move(probe, actuators, 'lift', '', 0.01).code == Result.REACHED
-        for args in (('lift', '', 0.05), ('lift', 'middle'), ('gripper', 'down')):
+        for args in (('lift', '', lift.maximum + 0.01), ('lift', 'middle'),
+                     ('gripper', 'down'), ('vacuum_low', 'down')):
             refused = _move(probe, actuators, *args)
             assert refused.code == Result.REFUSED and refused.detail, args
         # A second goal on the same actuator replaces the first.
