@@ -28,29 +28,14 @@
   Les choix logiciels (architecture, découpage en paquets, interfaces,
   simulation) sont **à refaire**.
 
-## 3. Prochaine étape : URDF détaillé depuis la CAO
+## 3. Description du robot (URDF)
 
-Exporter `mechanical/ROBOT.SLDASM` en URDF avec l'exporteur SolidWorks → URDF
-(sw2urdf / `sw_urdf_exporter`), puis l'adapter à ROS 2.
-
-1. **Compatibilité.** La version officielle s'arrête à SolidWorks 2021 ;
-   l'équipe est en SolidWorks 2025 ou plus récent : trouver et valider un fork
-   compatible avant de préparer l'assemblage. À défaut : export STEP + script
-   de meshes (cf. `software/tools/cad_meshes` sur `archive/soft-v1`) et xacro
-   écrit à la main.
-2. **Préparer l'assemblage** (dans une configuration dédiée, sans casser les
-   contraintes existantes) : un système de coordonnées par lien, un axe de
-   référence par articulation, matériaux affectés à toutes les pièces (masses
-   des pièces achetées forcées) pour des inerties exactes.
-3. **Arbre des liens** à arrêter ensemble avant l'export : `base_footprint` →
-   `base_link`, roues motrices (continue), roues folles d'odométrie, ascenseur
-   de la plaque à ventouses (prismatique), ascenseur du Graal (prismatique),
-   repères fixes des capteurs (LiDAR, gyro, ToF, fins de course) et des
-   ventouses. Repères conformes à REP-103/REP-105.
-4. **Après l'export** : paquet ROS 1 généré → paquet ROS 2 (`ament_cmake`,
-   `package.xml` format 3, launch Python), meshes allégés pour les visuels,
-   collisions en primitives simples, vérification dans RViz
-   (`check_urdf`, TF, masses et inerties).
+- **Fait (9 novembre 2026)** : URDF détaillé exporté de `ROBOT.SLDASM` par sw2robot,
+  dans `software/description/` (voir son README). Seule source à éditer :
+  `software/description/ROBOT/ROBOT.joints.yaml`.
+- Après une modification de la CAO : réextraire, recopier `graph.json` et
+  `meshes/*.3dxml`, reconstruire (procédure dans le README).
+- **Prochaine étape** : refaire la pile ROS 2 proprement, à partir de cet URDF.
 
 ## 4. Règles de travail
 

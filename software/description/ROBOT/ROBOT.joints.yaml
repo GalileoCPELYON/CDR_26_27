@@ -1,0 +1,480 @@
+# Configuration sw2robot de ROBOT.SLDASM : arbre cinématique, masses et noms.
+# Source unique de l'URDF : graph.json (extraction SolidWorks) + ce fichier.
+# Reconstruire : voir software/description/README.md
+# Toute pièce non listée sous joints est fixée à base_link.
+base: chassis_2__chassis_base_1
+# base_link sur l'axe des roues motrices (Y 36,5 mm), axes REP-103 :
+# x = +Z SolidWorks (avant), y = +X (gauche), z = +Y (haut).
+root_rpy: [3.141593, 0.0, 1.570796]
+root_xyz: [-0.0007, 0.0, 0.029]
+coordinate_system_links: off
+expand: [enveloppe, plaque_ventouses, pompes_pince, ax12, encodeur_mobile, servo42d]
+# volumes réservés aux tubes (README mécanique), pas des pièces
+exclude: [ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_droite_pince_1, ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_gauche_pince_1]
+# Masses (kg). Pièces sans matériau dans SolidWorks (1000 kg/m3 par défaut) :
+# masse SolidWorks x densité réelle / densité SolidWorks, l'inertie suit.
+#   PETG imprimé plein 1270, plexi PMMA 1190, alu 2700, acier 7850, POM 1410,
+#   pas-à-pas 3900 (NEMA 17 de 40 mm à 0,28 kg, densité apparente).
+# Pièces du commerce, fiches constructeur : AX-12A 54,6 g palonnier compris,
+# RPLIDAR C1 110 g, Omron E6B2-CWZ1X 100 g, HIWIN MGN12C 34 g et MGN9H 26 g.
+# Non corrigées, à peser : pompes, électrovannes, écran, BAU, MKS SERVO42D,
+# roues Banebots, carte de la pince, interrupteur, courroies.
+masses:
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1: 0.0531
+  enveloppe_4__slamtec_rplidar_c1_1: 0.11
+  encodeur_8__encodeur_mobile_1__omron_e6b2_cwz1x_1: 0.1
+  encodeur_9__encodeur_mobile_1__omron_e6b2_cwz1x_1: 0.1
+  encodeur_8__encodeur_mobile_1__mgn12c_chariot_2: 0.034
+  encodeur_9__encodeur_mobile_1__mgn12c_chariot_2: 0.034
+  ascenseur_module_ventouse_1__mgn9h_chariot_1: 0.026
+  ascenseur_module_ventouse_1__mgn9h_chariot_2: 0.026
+  moteur_1__moteur_berceau_1: 0.08817
+  moteur_2__moteur_berceau_1: 0.08817
+  encodeur_8__encodeur_portique_1: 0.08972
+  encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1: 0.04943
+  encodeur_8__encodeur_mobile_1__roue_odometrie_1: 0.03504
+  encodeur_9__encodeur_portique_1: 0.08972
+  encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1: 0.04943
+  encodeur_9__encodeur_mobile_1__roue_odometrie_1: 0.03504
+  chassis_2__patins_switch_1__support_patin_reglable_1: 0.01299
+  chassis_2__patins_switch_2__support_patin_reglable_1: 0.01299
+  chassis_2__patins_switch_oppose_1__support_patin_reglable_1: 0.01299
+  chassis_2__patins_switch_oppose_2__support_patin_reglable_1: 0.01299
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1: 0.21458
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1: 0.02047
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1: 0.01434
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1: 0.03646
+  ascenseur_module_ventouse_1__support_dynamixel_1: 0.03195
+  ascenseur_module_ventouse_1__soutien_profile_horizontal_1: 0.01467
+  ascenseur_module_ventouse_1__soutien_profile_horizontal_2: 0.01467
+  ascenseur_module_ventouse_1__accroche_courroie_bloc_1: 0.01765
+  ascenseur_module_ventouse_1__accroche_courroie_machoire_1: 0.00239
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1: 0.02377
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_1: 0.00863
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__entretoise_traverse_2: 0.00863
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1: 0.0064
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1: 0.00886
+  ascenseur_graal_1__support_moteur_ascenseur_1: 0.02377
+  ascenseur_graal_1__poulie_haute_support_1: 0.0064
+  ascenseur_graal_1__accroche_courroie_bloc_1: 0.01765
+  ascenseur_graal_1__accroche_courroie_machoire_1: 0.00239
+  ascenseur_graal_1__Pince_graal_1: 0.13633
+  enveloppe_4__coin_arriere_droit_1: 0.02796
+  enveloppe_4__coin_arriere_gauche_1: 0.02796
+  enveloppe_4__coin_avant_droit_1: 0.02175
+  enveloppe_4__coin_avant_gauche_1: 0.02175
+  enveloppe_4__creneau_angle_1: 0.00059
+  enveloppe_4__creneau_angle_2: 0.00059
+  enveloppe_4__creneau_angle_3: 0.00059
+  enveloppe_4__creneau_angle_4: 0.00059
+  enveloppe_4__creneaux_dos_1: 0.00803
+  enveloppe_4__creneaux_dos_2: 0.00803
+  enveloppe_4__creneaux_flanc_1: 0.00887
+  enveloppe_4__creneaux_flanc_2: 0.00887
+  enveloppe_4__entretoise_flanc_1: 0.02098
+  enveloppe_4__entretoise_flanc_2: 0.02098
+  enveloppe_4__entretoise_flanc_3: 0.02098
+  enveloppe_4__entretoise_flanc_4: 0.02098
+  enveloppe_4__entretoise_flanc_5: 0.02098
+  enveloppe_4__entretoise_flanc_6: 0.02098
+  enveloppe_4__entretoise_flanc_7: 0.02098
+  enveloppe_4__entretoise_flanc_8: 0.02098
+  enveloppe_4__mat_base_1: 0.08478
+  enveloppe_4__mat_chapeau_1: 0.34064
+  enveloppe_4__cadre_ecran_1: 0.02737
+  enveloppe_4__puits_bau_1: 0.02058
+  enveloppe_4__anneau_led_1: 0.01098
+  enveloppe_4__enveloppe_dos_1: 0.27229
+  enveloppe_4__enveloppe_flanc_droit_1: 0.20583
+  enveloppe_4__enveloppe_flanc_gauche_1: 0.18064
+  enveloppe_4__enveloppe_joue_avant_1: 0.047
+  enveloppe_4__enveloppe_joue_avant_2: 0.047
+  enveloppe_4__enveloppe_toit_1: 0.19977
+  ascenseur_module_ventouse_1__profile_2020_1: 0.07937
+  ascenseur_graal_1__profile_2020_1: 0.07937
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: 0.00316
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: 0.00164
+  ascenseur_graal_1__poulie_bas_1: 0.00164
+  ascenseur_graal_1__poulie_bas_2: 0.00164
+  ascenseur_module_ventouse_1__mgn9_rail_1: 0.09726
+  ascenseur_module_ventouse_1__mgn9_rail_2: 0.09726
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__vis_m5x25_din7984_1: 0.00541
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__ecrou_m5_iso4032_1: 0.00132
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_1: 0.00044
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__rondelle_m5_iso7089_2: 0.00044
+  ascenseur_graal_1__vis_m5x25_din7984_1: 0.00541
+  ascenseur_graal_1__ecrou_m5_iso4032_1: 0.00132
+  ascenseur_graal_1__rondelle_m5_iso7089_1: 0.00044
+  ascenseur_graal_1__rondelle_m5_iso7089_2: 0.00044
+  moteur_1__stepper_42_1__stepper_42_corps_1: 0.25703
+  moteur_2__stepper_42_1__stepper_42_corps_1: 0.25703
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__stepper_st4118m1206a_1: 0.28653
+  ascenseur_graal_1__stepper_st4118m1206a_1: 0.28653
+  chassis_2__patins_switch_1__patins_1: 0.00125
+  chassis_2__patins_switch_2__patins_1: 0.00125
+  chassis_2__patins_switch_oppose_1__patins_1: 0.00125
+  chassis_2__patins_switch_oppose_2__patins_1: 0.00125
+link_names:
+  moteur_1__stepper_42_1__stepper_42_arbre_1: left_wheel
+  moteur_2__stepper_42_1__stepper_42_arbre_1: right_wheel
+  encodeur_8__encodeur_mobile_1__mgn12c_chariot_2: left_odometry_carriage
+  encodeur_8__encodeur_mobile_1__roue_odometrie_1: left_odometry_wheel
+  encodeur_9__encodeur_mobile_1__mgn12c_chariot_2: right_odometry_carriage
+  encodeur_9__encodeur_mobile_1__roue_odometrie_1: right_odometry_wheel
+  ascenseur_module_ventouse_1__mgn9h_chariot_1: suction_lift
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_roue_1: suction_plate
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: suction_lift_drive_pulley
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: suction_lift_idler_pulley
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1: suction_lift_bottom_switch_lever
+  ascenseur_graal_1__Pince_graal_1: grail_lift
+  ascenseur_graal_1__poulie_bas_1: grail_lift_drive_pulley
+  ascenseur_graal_1__poulie_bas_2: grail_lift_idler_pulley
+  enveloppe_4__slamtec_rplidar_c1_1: lidar
+  chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1: front_right_skid_switch_lever
+  chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1: rear_left_skid_switch_lever
+  chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_languette_1: rear_right_skid_switch_lever
+  chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_languette_1: front_left_skid_switch_lever
+joint_names:
+  moteur_1__stepper_42_1__stepper_42_corps_1__moteur_1__stepper_42_1__stepper_42_arbre_1: left_wheel_joint
+  moteur_2__stepper_42_1__stepper_42_corps_1__moteur_2__stepper_42_1__stepper_42_arbre_1: right_wheel_joint
+  encodeur_8__mgn12_rail_2__encodeur_8__encodeur_mobile_1__mgn12c_chariot_2: left_odometry_suspension_joint
+  encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1__encodeur_8__encodeur_mobile_1__roue_odometrie_1: left_odometry_wheel_joint
+  encodeur_9__mgn12_rail_2__encodeur_9__encodeur_mobile_1__mgn12c_chariot_2: right_odometry_suspension_joint
+  encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1__encodeur_9__encodeur_mobile_1__roue_odometrie_1: right_odometry_wheel_joint
+  ascenseur_module_ventouse_1__mgn9_rail_1__ascenseur_module_ventouse_1__mgn9h_chariot_1: suction_lift_joint
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1__ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_roue_1: suction_plate_joint
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: suction_lift_drive_pulley_joint
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: suction_lift_idler_pulley_joint
+  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1__ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1: suction_lift_bottom_switch_joint
+  ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__Pince_graal_1: grail_lift_joint
+  ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__poulie_bas_1: grail_lift_drive_pulley_joint
+  ascenseur_graal_1__poulie_haute_support_1__ascenseur_graal_1__poulie_bas_2: grail_lift_idler_pulley_joint
+  chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1: front_right_skid_switch_joint
+  chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1: rear_left_skid_switch_joint
+  chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_languette_1: rear_right_skid_switch_joint
+  chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1__chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_languette_1: front_left_skid_switch_joint
+# repères des capteurs et des ventouses : x = axe de mesure ou de prise
+ports:
+  - {parent: enveloppe_4__slamtec_rplidar_c1_1, name: laser, joint_name: laser_joint, xyz: [0.0, 0.0298, 0.0], rpy: [-1.570796, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1, name: gripper_tof_top_right, joint_name: gripper_tof_top_right_joint, xyz: [0.0, 0.0, 0.0022], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2, name: gripper_tof_middle_right, joint_name: gripper_tof_middle_right_joint, xyz: [0.0, 0.0, 0.0022], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3, name: gripper_tof_bottom_right, joint_name: gripper_tof_bottom_right_joint, xyz: [0.0, 0.0, 0.0022], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4, name: gripper_tof_bottom_left, joint_name: gripper_tof_bottom_left_joint, xyz: [0.0, 0.0, 0.0022], rpy: [3.141593, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1, name: suction_cup_top_right, joint_name: suction_cup_top_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2, name: suction_cup_top_left, joint_name: suction_cup_top_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3, name: suction_cup_middle_right, joint_name: suction_cup_middle_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4, name: suction_cup_middle_left, joint_name: suction_cup_middle_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5, name: suction_cup_bottom_right, joint_name: suction_cup_bottom_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6, name: suction_cup_bottom_left, joint_name: suction_cup_bottom_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+joints:
+  - parent: moteur_1__stepper_42_1__stepper_42_corps_1
+    child:  moteur_1__stepper_42_1__stepper_42_arbre_1
+    type:   continuous
+    axis_dir: [1, 0, 0]
+  - parent: moteur_1__stepper_42_1__stepper_42_arbre_1
+    child:  moteur_1__banebots_moyeu_3
+    type:   fixed
+  - parent: moteur_1__stepper_42_1__stepper_42_arbre_1
+    child:  moteur_1__banebots_roue_2
+    type:   fixed
+  - parent: moteur_2__stepper_42_1__stepper_42_corps_1
+    child:  moteur_2__stepper_42_1__stepper_42_arbre_1
+    type:   continuous
+    axis_dir: [1, 0, 0]
+  - parent: moteur_2__stepper_42_1__stepper_42_arbre_1
+    child:  moteur_2__banebots_moyeu_3
+    type:   fixed
+  - parent: moteur_2__stepper_42_1__stepper_42_arbre_1
+    child:  moteur_2__banebots_roue_2
+    type:   fixed
+  # Roues d'odométrie : course +9,9 / -10,5 mm autour du repos (Y 40 mm, README mécanique).
+  # encodeur-8 est enregistré 2,8 mm sous le repos dans ROBOT : bornes décalées d'autant.
+  - parent: encodeur_8__mgn12_rail_2
+    child:  encodeur_8__encodeur_mobile_1__mgn12c_chariot_2
+    type:   prismatic
+    axis_dir: [0, 1, 0]
+    lower: -0.0077
+    upper: 0.0127
+  - parent: encodeur_8__encodeur_mobile_1__mgn12c_chariot_2
+    child:  encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1
+    type:   fixed
+  - parent: encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1
+    child:  encodeur_8__encodeur_mobile_1__omron_e6b2_cwz1x_1
+    type:   fixed
+  - parent: encodeur_8__encodeur_mobile_1__encodeur_support_mgn12_1
+    child:  encodeur_8__encodeur_mobile_1__roue_odometrie_1
+    type:   continuous
+    axis_dir: [1, 0, 0]
+    axis_point: [0.1585, 0.0372, 0.0]
+  - parent: encodeur_8__encodeur_mobile_1__roue_odometrie_1
+    child:  encodeur_8__encodeur_mobile_1__joint_odometrie_1
+    type:   fixed
+  - parent: encodeur_9__mgn12_rail_2
+    child:  encodeur_9__encodeur_mobile_1__mgn12c_chariot_2
+    type:   prismatic
+    axis_dir: [0, 1, 0]
+    lower: -0.0105
+    upper: 0.0099
+  - parent: encodeur_9__encodeur_mobile_1__mgn12c_chariot_2
+    child:  encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1
+    type:   fixed
+  - parent: encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1
+    child:  encodeur_9__encodeur_mobile_1__omron_e6b2_cwz1x_1
+    type:   fixed
+  - parent: encodeur_9__encodeur_mobile_1__encodeur_support_mgn12_1
+    child:  encodeur_9__encodeur_mobile_1__roue_odometrie_1
+    type:   continuous
+    axis_dir: [1, 0, 0]
+    axis_point: [-0.1585, 0.04, 0.0]
+  - parent: encodeur_9__encodeur_mobile_1__roue_odometrie_1
+    child:  encodeur_9__encodeur_mobile_1__joint_odometrie_1
+    type:   fixed
+  # Ascenseur des ventouses : contrainte limite 'Course ascenseur' (110,77 à 160,77 mm,
+  # position enregistrée 120,77). Plaque : 0 à +90 °, sens trigonométrique vu de face.
+  - parent: ascenseur_module_ventouse_1__mgn9_rail_1
+    child:  ascenseur_module_ventouse_1__mgn9h_chariot_1
+    type:   prismatic
+    axis_dir: [0, 1, 0]
+    lower: -0.01
+    upper: 0.04
+  - parent: ascenseur_module_ventouse_1__mgn9h_chariot_1
+    child:  ascenseur_module_ventouse_1__soutien_profile_horizontal_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__soutien_profile_horizontal_1
+    child:  ascenseur_module_ventouse_1__profile_2020_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__profile_2020_1
+    child:  ascenseur_module_ventouse_1__soutien_profile_horizontal_2
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__profile_2020_1
+    child:  ascenseur_module_ventouse_1__accroche_courroie_bloc_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__profile_2020_1
+    child:  ascenseur_module_ventouse_1__support_dynamixel_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__soutien_profile_horizontal_2
+    child:  ascenseur_module_ventouse_1__mgn9h_chariot_2
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__accroche_courroie_bloc_1
+    child:  ascenseur_module_ventouse_1__accroche_courroie_machoire_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__support_dynamixel_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__bloc_pompes_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__carte_pince_2
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_7
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_8
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_9
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_10
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_11
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_12
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_7
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_8
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_9
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_10
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_11
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_12
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_roue_1
+    type:   revolute
+    axis_dir: [0, 0, 1]
+    lower: 0.0
+    upper: 1.5708
+    effort: 1.5
+    velocity: 6.18
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_roue_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_2
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_3
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_4
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_5
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__raccord_coude_m5_cannele_6
+    type:   fixed
+  # Poulies GT2 16 dents (rayon primitif 5,093 mm) : 196,348 rad/m. L'accroche pince
+  # le brin avant (+Z) : la poulie tourne en sens inverse de l'axe +X quand la pince monte.
+  - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__support_moteur_ascenseur_1
+    child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1
+    type:   continuous
+    axis_dir: [1, 0, 0]
+    mimic: {joint: ascenseur_module_ventouse_1__mgn9_rail_1__ascenseur_module_ventouse_1__mgn9h_chariot_1, multiplier: -196.348, offset: 0}
+  - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_haute_support_1
+    child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2
+    type:   continuous
+    axis_dir: [1, 0, 0]
+    mimic: {joint: ascenseur_module_ventouse_1__mgn9_rail_1__ascenseur_module_ventouse_1__mgn9h_chariot_1, multiplier: -196.348, offset: 0}
+  - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__fin_course_ascenseur_support_1
+    child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_corps_1
+    child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1
+    type:   revolute
+    lower: 0.0
+    upper: 0.5236
+  - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_languette_1
+    child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1
+    type:   fixed
+  - parent: ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_axe_1
+    child:  ascenseur_module_ventouse_1__ascenseur_transmission_1__microswitch_1__microswitch_petit_axe_1
+    type:   fixed
+  # Ascenseur du Graal : aucune contrainte de course dans la CAO. Bornes déduites :
+  # bas = pince à 0,5 mm du sol (elle est enregistrée 6,3 mm sous le sol),
+  # haut = sommet à Y 292 (fente du dos). Accroche sur le brin arrière (-Z).
+  - parent: ascenseur_graal_1__support_moteur_ascenseur_1
+    child:  ascenseur_graal_1__Pince_graal_1
+    type:   prismatic
+    axis_dir: [0, 1, 0]
+    lower: 0.0068
+    upper: 0.213
+  - parent: ascenseur_graal_1__Pince_graal_1
+    child:  ascenseur_graal_1__accroche_courroie_bloc_1
+    type:   fixed
+  - parent: ascenseur_graal_1__accroche_courroie_bloc_1
+    child:  ascenseur_graal_1__accroche_courroie_machoire_1
+    type:   fixed
+  - parent: ascenseur_graal_1__support_moteur_ascenseur_1
+    child:  ascenseur_graal_1__poulie_bas_1
+    type:   continuous
+    axis_dir: [1, 0, 0]
+    mimic: {joint: ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__Pince_graal_1, multiplier: 196.348, offset: 0}
+  - parent: ascenseur_graal_1__poulie_haute_support_1
+    child:  ascenseur_graal_1__poulie_bas_2
+    type:   continuous
+    axis_dir: [1, 0, 0]
+    mimic: {joint: ascenseur_graal_1__support_moteur_ascenseur_1__ascenseur_graal_1__Pince_graal_1, multiplier: 196.348, offset: 0}
+  - parent: chassis_2__patins_switch_1__support_patin_reglable_1
+    child:  chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_1__microswitch_1__microswitch_corps_1
+    child:  chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1
+    type:   revolute
+    lower: 0.0
+    upper: 0.5236
+  - parent: chassis_2__patins_switch_1__microswitch_1__microswitch_languette_1
+    child:  chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_1__microswitch_1__microswitch_axe_1
+    child:  chassis_2__patins_switch_1__microswitch_1__microswitch_petit_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_2__support_patin_reglable_1
+    child:  chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_2__microswitch_1__microswitch_corps_1
+    child:  chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1
+    type:   revolute
+    lower: 0.0
+    upper: 0.5236
+  - parent: chassis_2__patins_switch_2__microswitch_1__microswitch_languette_1
+    child:  chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_2__microswitch_1__microswitch_axe_1
+    child:  chassis_2__patins_switch_2__microswitch_1__microswitch_petit_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_oppose_1__support_patin_reglable_1
+    child:  chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_corps_1
+    child:  chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_languette_1
+    type:   revolute
+    lower: 0.0
+    upper: 0.5236
+  - parent: chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_languette_1
+    child:  chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_axe_1
+    child:  chassis_2__patins_switch_oppose_1__microswitch_1__microswitch_petit_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_oppose_2__support_patin_reglable_1
+    child:  chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_corps_1
+    child:  chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_languette_1
+    type:   revolute
+    lower: 0.0
+    upper: 0.5236
+  - parent: chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_languette_1
+    child:  chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1
+    type:   fixed
+  - parent: chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_axe_1
+    child:  chassis_2__patins_switch_oppose_2__microswitch_1__microswitch_petit_axe_1
+    type:   fixed

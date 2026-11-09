@@ -1,0 +1,69 @@
+# Description du robot (URDF depuis la CAO)
+
+L'URDF est produit par [sw2robot](https://github.com/jsk-ros-pkg/solidworks_urdf_exporter2)
+(v0.4.12) depuis `mechanical/ROBOT.SLDASM`. Le dossier `ROBOT/` est un paquet sw2robot :
+
+| Fichier | Rôle |
+|---|---|
+| `graph.json`, `meshes/*.3dxml` | extraction SolidWorks : pièces, poses, contraintes, masses ; ne pas éditer |
+| `ROBOT.joints.yaml` | **la seule source à éditer** : arbre cinématique, bornes, mimics, masses, noms, repères |
+
+Tout le reste (`urdf/`, `*.glb`…) est régénéré et ignoré par git.
+
+## Ce que modélise l'URDF
+
+`base_link` sur l'axe des roues motrices, à 36,5 mm du sol, axes REP-103 (x avant,
+y gauche, z haut). 180 liens, une pièce par lien ; 18 articulations mobiles :
+
+| Articulation | Type | Débattement |
+|---|---|---|
+| `left_wheel_joint`, `right_wheel_joint` | continue, axe +y | — |
+| `left/right_odometry_suspension_joint` | prismatique, +z | −10,5 à +9,9 mm autour du repos |
+| `left/right_odometry_wheel_joint` | continue, axe +y | — |
+| `suction_lift_joint` | prismatique, +z | −10 à +40 mm |
+| `suction_plate_joint` | rotoïde, +x | 0 à 90° (AX-12A : 1,5 N·m, 6,18 rad/s) |
+| `grail_lift_joint` | prismatique, +z | 6,8 à 213 mm (déduit, voir plus bas) |
+| poulies des deux ascenseurs (×4) | continue, **mimic** de leur ascenseur | 196,35 rad/m |
+| leviers des 5 microswitchs | rotoïde | 0 à 30° |
+
+Repères sans géométrie : `laser` (plan du RPLIDAR C1, 379,8 mm du sol),
+`gripper_tof_*` (4 VL53L4CD) et `suction_cup_*` (lèvre des 6 ventouses), x selon l'axe
+de mesure ou de prise. Masse totale : 7,30 kg.
+
+## Reconstruire
+
+Sur n'importe quelle machine, sans SolidWorks (Python ≥ 3.12) :
+
+```bash
+pip install "sw2robot @ git+https://github.com/jsk-ros-pkg/solidworks_urdf_exporter2@v0.4.12"
+python -m sw2robot.exporter.build software/description/ROBOT --config software/description/ROBOT/ROBOT.joints.yaml
+```
+
+Ou dans l'éditeur (`sw2robot-web`, Windows) : *Open…* → coller le chemin de ce dossier
+`ROBOT`. L'éditeur réécrit `ROBOT.joints.yaml` à chaque modification et efface alors
+ses commentaires : préférer l'édition à la main, puis relire le diff.
+
+## Après une modification de la CAO
+
+1. `sw2robot-web` → *Open…* → `mechanical\ROBOT.SLDASM` (extraction dans `%TEMP%\sw2robot\output\ROBOT`).
+2. Copier **seulement** `graph.json` et `meshes\*.3dxml` de ce dossier vers `software/description/ROBOT/`
+   (garder notre `ROBOT.joints.yaml`).
+3. Reconstruire, puis vérifier le journal : une pièce renommée ou ajoutée apparaît en
+   `matched no link` ou se retrouve fixée à `base_link`.
+
+Le journal affiche toujours « N component(s) have geometry that is MISSING » : faux
+positif, le contrôle de sw2robot ne suit pas le renommage des liens. Contrôlé en comparant
+la position de chaque pièce avec une extraction sans renommage : écart nul.
+
+## Limites connues (côté CAO)
+
+- `encodeur-8` est enregistré 2,8 mm sous le repos : à remettre à Y = 40 mm dans `ROBOT`.
+- La pince du Graal n'a pas de contrainte de course et est enregistrée 6,3 mm sous le sol :
+  bornes déduites du sol et de la fente du dos, à confirmer.
+- Masses non corrigées (pas de valeur fiable) : pompes, électrovannes, écran, BAU,
+  MKS SERVO42D, roues Banebots, carte de la pince, interrupteur, courroies. À peser.
+- Effort et vitesse des articulations : valeurs par défaut de sw2robot (10, 3,14), sauf
+  l'AX-12A. À renseigner avec les moteurs réels.
+- Pas d'IMU dans la CAO : son repère reste à ajouter.
+- Orientation du 0° du RPLIDAR C1 non vérifiée (repère `laser` posé x avant).
+- Collisions : à choisir avec la simulation (`--collision hull|coacd|primitive`).

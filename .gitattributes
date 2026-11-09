@@ -12,3 +12,6 @@
 *.step -merge -diff
 *.STP  -merge -diff
 *.stp  -merge -diff
+# Extraction sw2robot (software/description) : régénérée depuis la CAO, jamais fusionnée.
+*.3dxml binary
+software/description/**/graph.json -merge -diff

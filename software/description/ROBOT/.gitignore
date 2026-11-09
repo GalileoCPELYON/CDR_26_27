@@ -1,0 +1,9 @@
+# Générés par sw2robot à partir de graph.json, meshes/*.3dxml et ROBOT.joints.yaml
+*.glb
+urdf/
+ROBOT_assembly.3dxml
+part_frames_cache.json
+meshes/cache_manifest.json
+CMakeLists.txt
+package.xml
+loop_closures.yaml
