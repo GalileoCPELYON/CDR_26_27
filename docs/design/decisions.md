@@ -4022,3 +4022,8 @@ dans `export_ros.py` / `ROBOT.joints.yaml` : la boîte englobante de la plaque
 réelle, aux coins arrondis, ne s'éloigne que de 161,6 mm de l'axe (collision
 en croix de deux boîtes) ; l'effort de 10 N par défaut de sw2robot ne portait
 pas l'équipage de l'ascenseur (0,89 kg), porté à 75 N (`HYPOTHESIS`).
+Un troisième défaut arrêtait le client Gazebo (`gui:=true`) : Ogre 1
+(`gui.config`, choisi pour son coût sans GPU) échoue sur certains maillages en
+plusieurs parties (chariots MGN, assertion de boîte englobante) ; `export_ros.py`
+fusionne les parties de chaque maillage (10 maillages, couleur de la plus
+grande pièce).

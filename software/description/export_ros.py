@@ -130,6 +130,26 @@ class Model:
         return [link] + [found for child in children for found in self.subtree(child)]
 
 
+def copy_mesh(source: str, target: str) -> None:
+    """
+    Copy a visual mesh, its parts merged into one.
+
+    The Ogre 1 renderer of the Gazebo client (galileo_simulation/gui) aborts
+    on some meshes of several parts (MGN carriages: an inverted bounding box),
+    while each part alone renders. One part, coloured as the largest.
+    """
+    scene = trimesh.load(source, force='scene')
+    if len(scene.geometry) <= 1:
+        shutil.copy(source, target)
+        return
+    parts = list(scene.dump())
+    largest = max(parts, key=lambda part: part.area)
+    merged = trimesh.util.concatenate(parts)
+    merged.visual = trimesh.visual.TextureVisuals(material=largest.visual.material)
+    with open(target, 'wb') as out:
+        out.write(trimesh.exchange.dae.export_collada(merged))
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         package = export(tmp)
@@ -257,7 +277,7 @@ def main() -> None:
         os.makedirs(config_dir, exist_ok=True)
         used = {os.path.basename(m.get('filename')) for m in root.iter('mesh')}
         for name in sorted(used):
-            shutil.copy(os.path.join(package, 'meshes', name), mesh_dir)
+            copy_mesh(os.path.join(package, 'meshes', name), os.path.join(mesh_dir, name))
         with open(os.path.join(urdf_dir, 'galileo_cad.urdf.xacro'), 'w', encoding='utf-8') as out:
             out.write(header + ET.tostring(root, encoding='unicode') + '\n')
         with open(os.path.join(config_dir, 'cad.yaml'), 'w', encoding='utf-8') as out:

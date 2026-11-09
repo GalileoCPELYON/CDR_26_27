@@ -65,6 +65,9 @@ s'éditent jamais à la main. Le script :
 - élargit les **butées Gazebo** de l'ascenseur (5 mm) et de la plaque (0,1 rad)
   hors de la course commandable (ADR-063) ; la course commandable reste celle de
   `robot.yaml` ;
+- **fusionne** les pièces d'un maillage en une seule (couleur de la plus grande) : le
+  client Gazebo, rendu par Ogre 1, s'arrête sur certains maillages en plusieurs parties
+  (chariots MGN : boîte englobante inversée) ;
 - ajoute un **frottement** de maintien sur ces deux liaisons, les **collisions
   des roues** (cylindres) et le lien **`suction_plate_frame`** (sur l'axe de
   l'AX-12, x hors de la face, z en haut, plaque à 0), qui porte la collision de
