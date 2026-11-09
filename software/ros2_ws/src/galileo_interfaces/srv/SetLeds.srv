@@ -1,4 +1,0 @@
-# Pilotage des LEDs (carte match I/O).
-uint8 pattern            # état / animation
----
-bool ok

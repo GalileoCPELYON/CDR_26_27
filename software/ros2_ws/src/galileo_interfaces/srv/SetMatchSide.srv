@@ -1,7 +1,0 @@
-# Choisit la couleur de l'équipe. galileo_match en est la seule autorité ; l'écran
-# opérateur la règle. Refusé hors de PREPARING : une fois armé, le robot ne
-# change plus de côté.
-uint8 side                       # constantes side de CalibrateStart
----
-bool accepted
-string detail

@@ -1,8 +1,0 @@
-# SIMULATION PRIVATE : tient lieu des mains de l'opérateur sur la tirette.
-# Servi par galileo_hal_sim, qui publie ensuite l'état sur match_io/start_cord.
-# La tirette simulée démarre insérée. Jamais servi sur le robot réel : là, on
-# tire un vrai cordon, et l'écran n'offre aucun départ (ADR-026).
-bool inserted
----
-bool accepted
-string detail

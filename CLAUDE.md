@@ -1,162 +1,67 @@
 # Projet — Robot principal, Coupe de France de Robotique 2027
 
-> Équipe **Galileo, CPE Lyon** — Eurobot / CDR 2027. **Robot principal uniquement** (les PAMI sont gérés par une autre sous-équipe, hors périmètre de ce dépôt).
->
-> Ce dépôt démarre **de zéro**, en repartant sur une base propre après analyse d'un ancien repo. Ce fichier oriente Claude Code : lis-le en entier, puis consulte `docs/README.md` avant de coder.
+> Équipe **Galileo, CPE Lyon** — Eurobot / CDR 2027. **Robot principal
+> uniquement** (les PAMI relèvent d'une autre sous-équipe).
 
----
+## 1. Contexte
 
-## 1. Contexte en une page
+- Robots **autonomes** sur une table **3000 × 2000 mm**, deux robots adverses
+  en même temps (détection et évitement obligatoires), match de **100 s**,
+  départ par **tirette**, arrêt d'urgence, côté jaune/bleu par symétrie.
+- Règlement officiel dans `docs/reglement/`, impact pour le robot dans
+  `docs/reference/reglement-2027.md`. Matériel dans `docs/reference/hardware.md`.
 
-- **Compétition** : robots **autonomes** sur une table **3000 × 2000 mm**, deux robots adverses **simultanément** sur la table (détection/évitement obligatoires). Match de **100 s**. Homologation stricte, arrêt d'urgence, départ par **tirette** (jack), adaptation **couleur/côté** (jaune/bleu) par symétrie.
-- **Thème 2027 : règlement officiel 1.0 (thème) et 1.4 (général), avec la FAQ officielle,** dans `docs/reglement/`. Le barème est chiffré. Les conséquences pour le robot principal sont relevées dans `docs/reference/reglement-2027.md`. La couche stratégie reste remplaçable sans toucher au HAL ni aux couches basses.
-- **Objectif logiciel** : commencer le soft **avant que la mécanique soit prête**, grâce à une **simulation Gazebo** (URDF temporaire), puis brancher le **vrai matériel** via une seule frontière d'abstraction (HAL), sans rien changer au-dessus.
+## 2. État du dépôt (9 novembre 2026)
 
-## 2. État actuel du projet
+- **Mécanique (`mechanical/`) et électronique (`electronics/`) : à préserver.**
+  Ne jamais modifier, renommer ou supprimer un fichier SolidWorks ou KiCad sans
+  demande explicite. Les `.SLDPRT`/`.SLDASM` sont binaires : jamais fusionnés
+  par git (voir `.gitattributes`).
+- **Logiciel : repris de zéro.** L'ancienne pile (ROS 2 Lyrical, HAL, firmware
+  STM32G473, simulation Gazebo, 67 ADR) est archivée sur la branche
+  `archive/soft-v1` et le tag `soft-v1`. Elle sert de **référence** (on peut y
+  reprendre une idée, un calcul, des données comme la carte de la table), pas de
+  base : rien n'en revient dans `main` sans être relu et décidé ensemble.
+- Les choix matériels de `docs/reference/hardware.md` (Raspberry Pi 5, cartes
+  STM32 sur bus CAN, base différentielle à pas-à-pas, deux roues folles
+  d'odométrie, gyro, LiDAR) restent ceux de la mécanique et de l'électronique.
+  Les choix logiciels (architecture, découpage en paquets, interfaces,
+  simulation) sont **à refaire**.
 
-- **Fondation logicielle Phases 0–2 : POC exécutable en simulation.** Le contrat
-  public, le firmware de la carte moteurs dans Gazebo (recalage mur inclus), le
-  monde Gazebo, la navigation par waypoints et le bringup sont en place. Voir
-  **`docs/project/status.md`**, source unique de l'état réellement disponible.
-- `galileo_match` sert le cycle de match (ADR-029) ; `galileo_strategy` joue un
-  arbre BehaviorTree.CPP par thème pendant le match (ADR-030) ;
-  `galileo_perception` arrête le robot devant un adversaire (ADR-038) ;
-  `galileo_game` tient la table crue par le robot (ADR-042).
-  `galileo_can_catalog` définit le protocole CAN de la carte moteurs (ADR-048),
-  `galileo_hal_can` le sert côté Pi (ADR-049) et le firmware de la carte le parle
-  (ADR-050), recalage compris (ADR-053) ; les deux tournent ensemble sur
-  `vcan`, le firmware compilé pour le PC (ADR-051), et dans Gazebo, où
-  `galileo_sim_motors` fait tourner `lib/core` au pas de la simulation sous
-  `galileo_hal_can` (ADR-054), seule carte moteurs de la simulation (ADR-057) ;
-  jamais encore sur un vrai bus.
-  `galileo_localization` ne sert que la séquence de départ (ADR-025). Ne pas
-  inventer de scaffold ou de faux comportement pour compléter la pile visuellement.
-- ROS 2 cible : **Lyrical Luth (LTS)**. Simulateur : **Gazebo (gz)** + `ros_gz`.
+## 3. Prochaine étape : URDF détaillé depuis la CAO
 
-## 3. Comment aider sur ce dépôt (instructions Claude Code)
+Exporter `mechanical/ROBOT.SLDASM` en URDF avec l'exporteur SolidWorks → URDF
+(sw2urdf / `sw_urdf_exporter`), puis l'adapter à ROS 2.
 
-1. **Contrats d'abord.** Rien ne se code avant que les types concernés existent dans `galileo_interfaces`. Toutes les couches communiquent par actions/topics/services, **jamais** par import direct d'un autre paquet métier.
-2. **Respecte la frontière HAL.** Au-dessus du HAL : aucune connaissance du CAN, du STM32, du PID. En dessous : aucune connaissance de la stratégie. Le swap sim↔réel ne change rien au-dessus du HAL : sur le robot comme en simulation, `galileo_hal_can` ; dans Gazebo, il parle au firmware de toute carte qui en a un (ADR-054, ADR-057), et `galileo_hal_sim` n'émule que les cartes sans firmware.
-3. **Sim-first.** Toute fonctionnalité doit tourner en simulation avant le réel. Ce que le contrat promet se code dans `galileo_hal_core`, jamais dans un backend ; si tu ajoutes une primitive HAL, son exécution va dans le firmware de la carte, qui la porte en simulation comme sur le robot (ADR-057).
-4. **Ne réintroduis JAMAIS les anti-patterns de l'ancien repo** (cf. `docs/project/conventions.md`) : pas de code mort/commenté dans `main`, une seule source de vérité pour les constantes, pas de dérive commentaire↔valeur, une seule autorité par topic, manifestes complets, tests + CI.
-5. **Complexité justifiée seulement.** On accepte une complexité si elle simplifie le futur ; sinon on s'en passe. En cas de doute, propose l'option la plus simple d'abord.
-6. **Pas de Nav2, pas de `ros2_control` complet, pas de micro-ROS** (décisions verrouillées, cf. `docs/design/decisions.md`). Si tu penses qu'il faut y revenir, ouvre la discussion explicitement, ne le fais pas en douce.
+1. **Compatibilité.** La version officielle s'arrête à SolidWorks 2021 ;
+   l'équipe est en SolidWorks 2025 ou plus récent : trouver et valider un fork
+   compatible avant de préparer l'assemblage. À défaut : export STEP + script
+   de meshes (cf. `software/tools/cad_meshes` sur `archive/soft-v1`) et xacro
+   écrit à la main.
+2. **Préparer l'assemblage** (dans une configuration dédiée, sans casser les
+   contraintes existantes) : un système de coordonnées par lien, un axe de
+   référence par articulation, matériaux affectés à toutes les pièces (masses
+   des pièces achetées forcées) pour des inerties exactes.
+3. **Arbre des liens** à arrêter ensemble avant l'export : `base_footprint` →
+   `base_link`, roues motrices (continue), roues folles d'odométrie, ascenseur
+   de la plaque à ventouses (prismatique), ascenseur du Graal (prismatique),
+   repères fixes des capteurs (LiDAR, gyro, ToF, fins de course) et des
+   ventouses. Repères conformes à REP-103/REP-105.
+4. **Après l'export** : paquet ROS 1 généré → paquet ROS 2 (`ament_cmake`,
+   `package.xml` format 3, launch Python), meshes allégés pour les visuels,
+   collisions en primitives simples, vérification dans RViz
+   (`check_urdf`, TF, masses et inerties).
 
-## 4. Décisions clés verrouillées (détail + raisons : `docs/design/decisions.md`)
+## 4. Règles de travail
 
-| # | Décision |
-|---|---|
-| ADR-001 | Communication Pi↔cartes via **pont SocketCAN** sur le Pi. **Pas de micro-ROS.** Cartes = esclaves CAN « bruts ». |
-| ADR-002 | MCU : **STM32G473** (carte moteurs ; G474 en rupture, oct. 2026), **STM32G0B1** (cartes simples). Remplace l'ancien ESP32/F446. |
-| ADR-003 | **Pas de Nav2, pas de `ros2_control` complet.** Navigation/contrôle maison, légers. |
-| ADR-004 | Interface de mouvement = **actions** (`GoToPose` en **PID 3 temps** : angle→distance→angle, `Rotate`, `Translate`, `Recalibrate`). **Pas** de flux `cmd_vel` public. |
-| ADR-005 | Odométrie = **2 roues folles** + encodeurs (8000 tics/tour). **Gyro = source primaire du cap θ** ; encodeurs = distance. EKF (sur le STM32) surtout pour fusionner le recalage + croiser le cap. |
-| ADR-006 | Stratégie = **Behavior Tree** (BehaviorTree.CPP). Primitives agnostiques + arbres XML par thème. |
-| ADR-007 | Localisation = **odométrie + recalage par contact mur**. Pas d'AMCL/SLAM/balises. **LiDAR = perception/adversaires uniquement** (monté haut, voit les mâts, pas les bordures de 70 mm). |
-| ADR-008 | **Sim-first** : Gazebo + URDF, swap au niveau HAL (révisé par ADR-054 et ADR-057 : le firmware de la carte moteurs tourne dans Gazebo). |
-| ADR-009 | **Monorepo**, contracts-first, préfixe `galileo_`, dépendances qui pointent vers le bas, **pas de paquet-dieu**. |
-| ADR-012 | Pose conforme **REP-105** : `map→odom→base_footprint→base_link`; le HAL adapte, le STM32 conserve état continu + correction. |
-| ADR-013/014 | Capacités honnêtes et **bringups sim/robot séparés** pour ne jamais installer Gazebo sur le robot. |
-| ADR-015 | **PID 3 temps, EKF, détection de blocage et watchdog moteur sur STM32G473** ; aucune boucle moteur fermée par le Pi. |
-| ADR-019 | La simulation publie une **odométrie qui dérive** (depuis ADR-057 : capteurs simulés de `sensors.yaml` sous l'EKF de la carte) ; la vérité terrain Gazebo n'est jamais republiée. |
-| ADR-020 | Accostage borné ; v0.2/ADR-022 : correction nominale inférée, incertitude conservée, jamais la tangentielle. |
-| ADR-021 | `galileo_navigation` planifie des waypoints et **propage tel quel** le résultat du HAL ; il ne décide pas quand recaler. |
-| ADR-022 | Lease HAL pour toute manœuvre, permissions indépendantes, attentes bornées, pose atomique avec révision ; accostage sensorless inféré. |
-| ADR-023 | `MotionOutcome` réserve **zéro** (`UNKNOWN`) : un résultat non renseigné, ou contredit par le statut ROS, n'est jamais lu « succès ». |
-| ADR-024 | Le HAL publie ses serveurs d'action sur un timer dédié, hors du chemin de l'odométrie, et `READY` n'est annoncé qu'une fois les quatre créés. |
-| ADR-025 | Séquence de départ annexe : pose de coin **déclarée** au HAL (`InitializePose`), deux bords perpendiculaires, contact incohérent **rejeté**, orchestrée par `galileo_localization`. |
-| ADR-026 | Écran tactile opérateur `galileo_hmi` : Qt natif sur le Pi, client des interfaces publiques uniquement, **jamais** de départ de match ni de rôle de sûreté. |
-| ADR-028 | Enveloppe d'erreur : la séquence de départ réussie la **resserre** une fois garée ; en match, un contact sans capteur ne la réduit toujours pas. Borne HAL sim fondée sur des erreurs systématiques. |
-| ADR-029 | `galileo_match` : seule autorité couleur/chrono, **source de permission `match`** (mouvement refusé armé et après la fin) ; tirette publiée par le **HAL** (`StartCord`, zéro réservé). |
-| ADR-030 | Stratégie v1 : thème = `tree.xml` (quoi) + `points.yaml` côté jaune (où), bleu miroité par `galileo_config` ; feuilles génériques derrière une interface `Robot` ; arbre joué seulement en `RUNNING` ; thème choisi à l'écran en préparation (`strategy/select`). |
-| ADR-031 | Séquences = sous-arbres BT paramétrés par des **lieux** (`themes/<thème>/sequences/`), appelés par `tree.xml` ; échec remonté à l'arbre ; validées au démarrage ; jouées seules par `strategy/run_sequence` **en `PREPARING` seulement**. |
-| ADR-032 | Feuilles `Translate`/`Rotate` relayées par la navigation (même lease) ; `Recalibrate` depuis un lieu qui porte son `wall`, orchestré par **`galileo_localization`** qui juge le contact et **annule** un contact incohérent (pose d'avant redéclarée, enveloppe jamais réduite). |
-| ADR-033 | Actionneurs **nommés dans `robot.yaml`** avec positions nommées, `feedback: true/false` ; action HAL `actuators/move` (`MoveActuator`) : `REACHED` mesuré ou `COMMANDED` en boucle ouverte, **même permission que le mouvement** (refus armé/fin/arrêt d'urgence), pas de lease ; feuille `MoveActuator`. |
-| ADR-034 | Contrat HAL servi **une fois** par `galileo_hal_core` ; un backend n'est que les cartes (`MotionBackend` : estimation, mouvement pas à pas, droit de rouler expirant, déclaration ; `Mechanisms` : cible, mesure). |
-| ADR-035 | Chaque mouvement/actionneur écrit sa raison d'échec (`none`, `blocked`, `timeout`, `refused`, `stopped`, `lost`, `fault`) dans `{@failure}` du blackboard racine ; condition `FailedBecause reason=…`, vérifiée au chargement. |
-| ADR-036 | Étapes du plan à **décisions** (temps restant, drapeaux, réessai si bloqué, « sinon », drapeaux levés si réussite) rendues en BT standard ; **mémoire du match** = drapeaux booléens `SetFlag`/`FlagIs` sur le blackboard racine, lecture sans écriture refusée au démarrage. |
-| ADR-037 | Chaque feuille possède son opération ; conflits de ressources parallèles refusés, attentes monotones bornées, arrêt des enfants confirmé avant fin de séquence. XML réécrit seulement si entièrement représentable et validé par le moteur avant sauvegarde. |
-| ADR-038 | `galileo_perception` : source de permission **`perception`** retirée quand le robot **roule vers** un obstacle plus proche que sa distance d'arrêt (jamais à l'arrêt) ; mouvement interrompu → `PREEMPTED` ; publie `perception/obstacles`. En sim, **scan calculé** sans rendu contre les adversaires de `galileo_sim_opponents` (`sim/opponents`). |
-| ADR-039 | Carte initiale dans `field.yaml` v3 : zones et pierres nominales, sources explicites, symétrie et SVG partagé par les interfaces ; aucun état observé ni collision implicite. |
-| ADR-040 | Un lieu de thème qui sert un élément de la carte le déclare (`at:` dans `points.yaml`) et **porte son nom** (côté jaune, bleu déduit) ; vérifié au chargement ; l'éditeur nomme ainsi un lieu posé sur un élément. |
-| ADR-041 | Pierres initiales = obstacles : la navigation garde le **rayon de pivotement** des empreintes de carrières (ligne droite si dégagée, sinon détour par graphe de visibilité, deux coins de suite fusionnés en un si dégagé, sinon `NO_ROUTE`) ; lieux trop proches refusés au chargement ; Gazebo pose les 30 pierres **dynamiques** depuis `game_map`. |
-| ADR-042 | `galileo_game` : **table crue** (`game/state`), déduite uniquement des actions réussies déclarées par la stratégie (`game/move_stones`, feuilles `TakeStones`/`PutStones` sur des lieux `at:`), remise à zéro à l'armement ; la navigation contourne ce qu'elle porte (carrières non vides, tours et murs construits). Jamais la vérité Gazebo. |
-| ADR-043 | Robot conforme au règlement général (`robot.yaml` v3, section `rules` vérifiée au chargement) : châssis 350 mm, BAU à 375 mm, **mât de balise** 80 mm à 430 mm ; **LiDAR dans une fente du mât, plan à 380 mm** (au-dessus des piles de 330 mm) ; il ne voit que les mâts adverses, la perception garde `opponent_reach` pour leur corps. |
-| ADR-044 | (précisée par ADR-060) **Préhenseur** : plaque avant sur ascenseur (`lift`, 18 mm), **6 ventouses en 3 rangées de 2**, une par pierre d'une pile ; un circuit pompe + vanne par rangée (kit robot-maker 605, boucle ouverte) ; la plaque est la face de contact (empreinte 250 × 300 mm) ; prend une carrière entière = un **mur** ; approche bornée `NavigateTranslate.contact` ; thème `walls` (remplace `towers`) ; prise physique Gazebo par le système `galileo_simulation::Suction`. |
-| ADR-047 | **Charge portée** : le HAL déduit des pompes (une rangée allumée ou qui relâche = porte) l'**empreinte** et les **plafonds d'allure**, publiés ensemble sur `robot/load` (`LoadState`, + `robot/footprint` pour RViz) ; source unique `galileo_config.body` ; admission au rayon courant, `begin(motion, limits)`, recalage refusé en charge ; pompes basculées **à l'arrêt** seulement ; navigation, perception, écran et éditeur suivent ; lieux `at:` d'un mur/tour vérifiés chargés. |
-| ADR-048 | **Catalogue CAN** : source unique `galileo_can_catalog/config/catalog.yaml` ; le Pi le lit à l'exécution, les firmwares compilent un codec C **généré** au build (jamais commité) ; ID = classe<<8 \| nœud<<4 \| index ; limites arrondies vers le bas, bornes d'erreur vers le haut ; **zéro réservé** (énumérations, `txn`, `req`…) ; **empreinte CRC-32** échangée à `link_open` (catalogues différents → pas de mouvement) ; mouvement = `motion_caps` + cible joints par `txn`, `drive_grant` = droit de rouler à **durée** relative ; estimation = 4 trames de même `stamp_ms` + `correction`. v0 : carte moteurs ; recalage ajouté par ADR-053. |
-| ADR-049 | **Backend CAN** `galileo_hal_can` : SocketCAN par la **bibliothèque standard** (pas de python-can) ; couches transport / board (protocole, sans ROS) / backend ; **le HAL refuse de démarrer** si la carte ne répond pas, tourne un autre catalogue ou refuse la pose de départ ; profil et tolérances **lus sur la carte** ; nouveau `boot_id` → défaut à redémarrage ; `Recalibrate` jugé par la carte (ADR-053). |
-| ADR-050 | **Firmware carte moteurs sur le catalogue** : codec généré au build (bornes `_MIN`/`_MAX` comprises) ; `app_link.c` dans `lib/core`, même `motion.c`, plafonds qui n'abaissent que le profil ; mouvement démarré au **premier `drive_grant`** (sinon `stopped`/`expired` à 500 ms) ; **lien ouvert = la console ne pilote plus** (garde `stop`) ; **enveloppe table sur la carte** (modèle ADR-028 + échelle gyro) ; seules les bornes saturent, toute autre valeur hors champ n'est **pas envoyée** ; file d'émission 32 trames ; `boot_id` par le RNG ; `0x7F0`/`0x7F1` supprimées. |
-| ADR-051 | **Firmware dans la simulation** : `lib/core` inchangé compilé pour le PC (`host/motors_host`, Linux), `app_tick` à 1 kHz temps réel (`--rate`) ; BSP simulé = **modèle cinématique** des tests de scénario (`host/model`, partagé) ; bus robot sur **SocketCAN/`vcan`**, console stdin/stdout ; Gazebo plus tard ; `galileo_hal_sim` inchangé ; test `test_firmware_vcan.py` sauté sans `vcan` ; contrat partagé complet (ADR-053). |
-| ADR-052 | **La loi de mouvement vise la cible** (`sqrt(2a d)`) ; la **tolérance ne juge que l'arrivée** : rien à faire si l'on y commence, arrêt quand continuer laisserait plus d'erreur (moitié d'une période à la vitesse courante), dépassement ou blocage dans la tolérance = arrivée, dernier tronçon d'un `goto` droit ; même loi sim et firmware. |
-| ADR-053 | **Recalage sur le catalogue : la carte juge le contact.** `motion_dock` (direction de poussée, coordonnée, zone libre) complété par `motion_caps` ; profil d'accostage **sur la carte** (seul le budget passe, `motors_docking`) ; `dock.c` = portage de `recalibration.py` ; `inferred` corrige normale + cap, jamais la tangentielle, **enveloppe élargie** ; correction → `dock_result` (verdict, révision, résidus) → statut `concluded` ; le contrat partagé tolère la résolution du fil (2 mm, 2e-4 rad). |
-| ADR-054 | **Firmware de la carte moteurs dans Gazebo** (révise ADR-008/013) : `galileo_hal_can`, inchangé, face à `lib/core` hébergé par le système gz `galileo_sim_motors::MotorBoard` (MKS → joints des roues, roues folles et gyro lus sur le châssis, `host/model` réutilisé, compilé par `cmake/motors_core.cmake`) ; `galileo_hal_sim` ne garde qu'actionneurs et tirette ; **un `app_tick` par milliseconde simulée**, rattrapé après chaque pas de 20 ms, actionnement au pas suivant ; droit de rouler et horodatage en temps simulé, fraîcheurs du Pi en monotone, facteur temps réel ≤ 1 (testé à 0,5) ; bus robot = **datagrammes Unix abstraits** (`can.channel: sim:<bus>`, `DatagramTransport`), pas `vcan` ; la dérive vient des capteurs simulés (`sensors.yaml`) et de l'EKF. |
-| ADR-057 | **Le firmware, seule carte moteurs de la simulation** : plus de `hal:=`, ni DiffDrive, ni watchdog `cmd_vel` ; `galileo_hal_sim` n'émule que les cartes sans firmware (actionneurs, tirette) ; timings du contrat dans `galileo_hal_core/config/hal_contract.yaml` ; profils de mouvement et d'accostage dans `robot.yaml` (`robot.motion`, `robot.docking`), compilés dans `robot_params.h` et lus par l'éditeur ; une suite d'acceptance, un job CI. |
-| ADR-058 | **Chaque message coûte à chacun de ses abonnés** : pose publique (`odom`, TF, `localization/state`) à `publication.period` (25 Hz, une estimation de la carte sur deux), distincte de `control.period` (50 Hz, mouvements) et plus courte que `odom_stale_timeout` ; en sim, `sim_actuators` ne publie une sortie qu'au changement ou à un nouvel abonné. Le CPU d'un nœud Python vient du nombre de messages, pas de ses callbacks. |
-| ADR-059 | (**remplacée par ADR-060**, conservée pour l'historique) **Tête à quatre axes, tours et porte** (barème officiel : tour 6 pts/pierre, porte 23) : plaque à **4 ventouses en deux colonnes** (±0,12 m), **une vanne par ventouse** ; **tête centrale** (`head_x`, `head_y`, `head_z`, `head_roll` mesurés + `head_vacuum`) par une fente en « + », qui tient la pierre du milieu d'une pile ; **roulis centré à 175 mm** (pierre 6–344 mm) pour dresser ; **kit de 3 tours** en une visite de carrière (pierres garées debout sur les colonnes) ; **porte posée assemblée** depuis la cour (linteau par sa bande basse, tête ≤ 348 mm) ; ADR-047 amendée : 5 vannes, empreintes `loaded` et `reaching` (tête sortie) ; thème `castle`. |
-| ADR-060 | **Le socle : murs + Graal sur le toit + retour**, fiabilité d'abord ; tours et porte en extension. Avant : plaque **pleine** sur un seul rail, **3 rangées de 2 ventouses Piab B35** (Ø35, y = ±0,09 m), une vanne par rangée, pompes sur le châssis ; `lift.max` borné pour qu'une pile reste sous 350 mm (330 + 18 + tolérance), vérifié au chargement. Arrière : **ascenseur dans une baie** (`robot.grail_lift`, v4) qui monte la **palette** du Graal au-delà de **cliquets passifs** à 305 mm, repliés dans une poche de la paroi (10 × 3 mm, palette dépassée de 12 mm ; chariot MGN7C butée, sommet 347,5 mm ; cliquets sous réserve de la FAQ) ; dans Gazebo (`grail:=true`) Graal porté par contact, cliquets approchés par le système `Pawls`, séquence `GrailToRoof`, acceptation `test_grail` ; départ jaune à (0,25 ; 1,085), Graal à (0,25 ; 0,83) ; **le Graal est un élément de la table crue** (`GameElement.GRAIL`, seul celui de la couleur jouée, une fois posé : `grail_placed`), évité par la navigation, enfourché par un **recul au contact** borné par `route.back_contact_reach` (calculé depuis `robot.yaml`), déclaré pris (`TakeStones place="grail"`) ; l'arbre `walls` garde chaque étape par sa durée mesurée plus le retour par le Graal (coupe à 17 s), enchaîne trois murs tant que le temps le permet, se recale une seule fois avant le Graal s'il reste 28 s, rentre par le Graal les mains vides, sinon à `start`, chargé à `home_loaded` ; acceptation `test_walls_grail` ; la séquence de départ part du coin nord et ne passe jamais sur le Graal, qui peut rester posé (contact ouest à y = 1,085) ; mât et LiDAR avancés à +0,06 m, bouton d'arrêt à côté du mât, deux roulettes arrière hors de l'axe. Thème `castle` et empreinte `reaching` retirés. Valeurs non mesurées marquées `HYPOTHESIS`. |
-| ADR-061 | **Le temps des déplacements se mesure** : banc de référence dans Gazebo (six trajets, temps simulé : 52 % du temps en rotations sur place, 0,9 s d'arrêts entre commandes) ; `k_lin` 1,5 → 3 (le terme proportionnel ne prend la main qu'à 0,18 m de la cible, arrêt à 0,4 mm près) : −11,4 % mesuré, erreurs inchangées ; `k_ang` à décider (précision) ; les actionneurs simulés mesurés lisent la liaison Gazebo (`sim/joint_states`) pour juger `REACHED` ; trajectoire continue = rouvrir ADR-004. |
-| ADR-062 | **Allures nommées** : `robot.paces` (`robot.yaml`), plafonds sous le profil de la carte vérifiés au chargement ; `string pace` sur `GoToPose`/`Translate`/`Rotate` et leurs pendants de navigation (vide = profil entier, le rapide par défaut), relayé par la navigation ; le HAL **rejette** un nom inconnu et applique le plus strict de l'allure et de la charge ; port `pace` des feuilles, refusé au démarrage s'il est inconnu ; contacts de `TakeStack`/`GrailToRoof` en `approach` ; firmware et CAN inchangés. |
-| ADR-063 | **Plaque jamais à moins de 3 mm du sol** : `gripper.floor_clearance` (butée mécanique, vérifiée au chargement), position basse `bottom_z` à 13 mm, butée basse de `lift_joint` à 3 mm dans Gazebo ; `ActuatorState.in_place`, et le match **n'arme pas** tant qu'un actionneur n'est pas à sa consigne. |
-| ADR-064 | **Éditeur de stratégie relié à Gazebo** : `strategy_editor --sim` lance la sim avec `strategy:=false` (moteur non lancé par le bringup) ; l'éditeur fait tourner le moteur sur ses thèmes **sources**, relancé à chaque enregistrement ; client des interfaces publiques (au départ, séquence, match, arrêt), pose publiée dessinée sur la table ; paramètres de thèmes en une source (`strategy_themes_parameters`) ; **import** de lieux et séquences d'un autre thème (une séquence apporte ses lieux, l'existant gardé sauf remplacement, jamais une séquence écrite à la main). |
-| ADR-065 | **Recalage par la face arrière** : deux **fins de course** en bas des bords arrière (NC, hors baie du Graal et roulettes), lus par la **G473** qui arrête la poussée, pivote sur un seul levier ; verdict `CONTACT_CONFIRMED` (normale et cap mesurés, fenêtre toujours exigée) qui **resserre l'enveloppe** même en match (ADR-028 rouverte) ; accostage sans capteur gardé en **repli** si un levier est en défaut ; **recalage permis en charge** (pile devant) ; face avant réservée à la pince. |
-| ADR-066 | **Trois ToF VL53L4CD sur la pince**, un par rangée, lus par la **G473** (I2C4 PC6/PC7, XSHUT, ULD de ST portée) : `Translate.sensed` (posé par la navigation sur toute approche au contact vers l'avant) arrête le robot à `stop_distance` de la pile **sans pousser**, blocage en repli ; une pile de carrière droit devant sert de **repère sur un axe** (jamais le cap) si les trois rangées concordent et l'écart tient dans l'enveloppe, qui devient au plus `accuracy + placement_tolerance` ; leviers d'ADR-065 déplacés sur PC10/PC9 ; rien pour une carrière vide. |
-| ADR-067 | **Le robot de la CAO** : `robot.yaml` **v5** suit `mechanical/ROBOT.SLDASM` (empreinte −113/+146,4 × 330 mm, roues Ø73 à 180 mm, 4 patins `skids`, roues folles Ø80 à 323 mm, plaque 240 × 250, leviers à ±145 mm) ; **sans Graal** (`grail_lift`/`grail` facultatifs et retirés, `GrailToRoof` hors des thèmes, `grail:=` refusé sans ascenseur) ; l'URDF garde des **collisions primitives** et prend les **pièces de la CAO** pour visuels (STL par lien, `software/tools/cad_meshes`) ; `gripper_plate` sur l'axe de l'AX-12, fixe. |
-
-## 5. Stack & matériel (détail : `docs/reference/hardware.md`)
-
-- **Cerveau** : Raspberry Pi 5, ROS 2 Lyrical Luth, **physiquement sur le bus CAN** (HAT/USB-CAN, SocketCAN).
-- **Base** : différentiel 2 roues, **moteurs pas-à-pas**, 2 roues folles d'odométrie.
-- **Capteurs** : encodeurs (8000 t/tr), **IMU/gyro**, **LiDAR** en hauteur.
-- **Bus** : **CAN classique** aujourd'hui, **FDCAN-ready** (G4/G0 le permettent). NB : classique et FD ne se mélangent pas sur un même bus → si un jour FD, tous les nœuds doivent être FDCAN, Pi compris.
-- **Cartes CAN** : moteurs (G473 ; 2 steppers+drivers, 2 encodeurs, IMU, PID 3 temps + EKF local), actionneurs (G0B1 ; servos, pompes), match I/O (G0B1 ; tirette, LEDs).
-
-## 6. Structure cible du dépôt (détail : `docs/design/architecture.md`)
-
-```
-.
-├── CLAUDE.md
-├── docs/                           # CE bundle de contexte
-├── mechanical/                     # CAO SolidWorks (châssis, groupe moteur, encodeurs, actionneurs…)
-├── electronics/                    # projets KiCad, un dossier par carte (schéma, PCB, fabrication)
-└── software/
-    ├── ros2_ws/src/
-    │   ├── galileo_interfaces/     # LE socle (.action/.msg/.srv) — dépend de rien
-    │   ├── galileo_config/         # schémas + field.yaml/robot.yaml autoritaires
-    │   ├── galileo_description/    # URDF/xacro + meshes
-    │   ├── galileo_hal_core/       # le contrat HAL, servi une fois au-dessus d'un backend
-    │   ├── galileo_hal_can/        # backend SocketCAN : robot, et firmware dans Gazebo
-    │   ├── galileo_hal_sim/        # sim : cartes sans firmware (actionneurs, tirette)
-    │   ├── galileo_hal_contract_tests/ # tests black-box partagés sim/CAN/HIL
-    │   ├── galileo_can_catalog/    # catalogue CAN : source unique du protocole Pi↔cartes
-    │   ├── galileo_localization/   # orchestration autour de la pose HAL (séquence de départ)
-    │   ├── galileo_perception/     # LiDAR → adversaires + préemption sécurité
-    │   ├── galileo_navigation/     # pose cible → waypoints
-    │   ├── galileo_strategy/       # moteur BT + primitives ; arbres XML séparés
-    │   ├── galileo_strategy_editor/ # éditeur graphique des thèmes de stratégie
-    │   ├── galileo_match/          # cycle de match : tirette, couleur, timer, freeze
-    │   ├── galileo_game/           # table crue : pierres par élément, déduites des actions du robot
-    │   ├── galileo_hmi/            # écran tactile opérateur (Qt), client des interfaces
-    │   ├── galileo_simulation/     # assets Gazebo privés + système ventouses
-    │   ├── galileo_sim_operator/   # sim : mains de l'opérateur (téléportation au coin)
-    │   ├── galileo_sim_motors/     # sim : firmware de la carte moteurs dans Gazebo (ADR-054)
-    │   ├── galileo_sim_opponents/  # sim : adversaires Gazebo + scan calculé sans rendu
-    │   ├── galileo_sim_bringup/    # entrypoint Gazebo : firmware sous hal_can + cartes émulées
-    │   └── galileo_robot_bringup/  # futur entrypoint matériel, échec honnête actuel
-    ├── firmware/                   # projets STM32 (hors colcon)
-    │   └── motors_g473/  actuators_g0b1/  match_io_g0b1/   # codec CAN à générer au build (ADR-048)
-    └── tools/                      # docker, sim, runner de CI (ci_runner/), futurs route_editor + calibration odo/gyro
-```
-
-## 7. Index des documents
-
-L’index canonique et la responsabilité de chaque page sont dans
-`docs/README.md`. Ne pas ajouter de rapport daté au niveau racine de `docs/` :
-intégrer les conclusions durables à la référence concernée et laisser
-l’historique détaillé à Git.
-
-> **Avertissement de fraîcheur** : les hypothèses initiales datent de juin 2026 ;
-> le thème 2027 est en **version officielle 1.0** (octobre 2026) avec barème
-> chiffré. Le statut logiciel courant vit dans `docs/project/status.md` et les
-> exigences du thème dans `docs/reference/reglement-2027.md`. Revalider à chaque
-> clarification de la FAQ avant de figer les mécanismes et la stratégie.
+1. Proposer l'option la plus simple d'abord ; une complexité doit se justifier
+   par ce qu'elle simplifie ensuite.
+2. Une seule source de vérité par constante, pas de code mort ni commenté dans
+   `main`, pas de dérive commentaire ↔ valeur, tests avec le code.
+3. Décider avant de coder : toute décision structurante est discutée puis
+   écrite (format à définir ensemble) avant l'implémentation.
+4. Ne pas mentionner Claude dans les commits (ni `Co-Authored-By`, ni lien de
+   session).
+5. Le dépôt est cloné sous Windows (`core.autocrlf=true`) : depuis un shell
+   Linux sur ce même clone, lancer git avec `-c core.autocrlf=true`, sinon
+   tous les fichiers texte paraissent modifiés.

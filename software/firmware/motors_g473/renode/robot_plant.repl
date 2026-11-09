@@ -1,5 +1,0 @@
-// The robot around the board (models/RobotPlant.cs): loaded on top of
-// stm32g473.repl by motor_board_robot.resc.
-plant: Miscellaneous.RobotPlant @ sysbus 0x5F000000
-    motorBus: fdcan2
-    imu: mpu6050
