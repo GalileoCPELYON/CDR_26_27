@@ -111,7 +111,7 @@ def test_the_return_first_moves_its_actuator_whatever_ended_the_tour() -> None:
 
 def test_the_move_before_home_is_checked_timed_and_carried() -> None:
     config = load_project_config(*installed_config_paths())
-    actuators = config.robot.actuators
+    actuators = config.robot.commandable_actuators
     plan = Plan([Step(seconds=1.0)])
     assert problems(replace(plan, before_home=('lift', 'carry')), {}, actuators=actuators) == []
     assert problems(replace(plan, before_home=('lift', 'top')), {}, actuators=actuators) == [
@@ -353,7 +353,8 @@ def test_carrying_drives_slower_and_turns_wider() -> None:
     motion = drive.on(config)
     gripper = config.robot.gripper
     assert gripper is not None and motion.carrying is not None
-    assert motion.pumps == gripper.vacuums
+    # Each circuit, and the group of each row (ADR-068).
+    assert motion.pumps == (*gripper.vacuums, *gripper.groups)
     assert motion.under({'vacuum_low': 0.0}) is motion
     loaded = motion.under({'vacuum_high': 1.0})
     # The caps only lower the drive profile, never raise it.
@@ -377,7 +378,8 @@ def test_the_walls_plan_drives_to_its_walls_carrying() -> None:
         sequence.name: sequence for path in sorted((WALLS_THEME / 'sequences').glob('*.xml'))
         for sequence in parse_sequences(path.read_text(encoding='utf-8'), path.name)
     }
-    pumps = {name: config.robot.actuators[name] for name in MOTION.on(config).pumps}
+    pumps = {name: config.robot.commandable_actuators[name]
+             for name in MOTION.on(config).pumps}
     places = plan_route(plan, sequences)
     loads = plan_carried(plan, sequences, pumps)
     assert len(loads) == len(places)

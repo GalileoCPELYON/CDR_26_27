@@ -54,7 +54,8 @@ def test_every_named_place_exists_and_fits_on_the_table(theme: str) -> None:
 
 @pytest.mark.parametrize('theme', sorted(path.name for path in THEMES.iterdir()))
 def test_every_actuator_move_is_one_robot_yaml_describes(theme: str) -> None:
-    actuators = load_project_config(*installed_config_paths()).robot.actuators
+    # An actuator, or a group of them such as a gripper row (ADR-068).
+    actuators = load_project_config(*installed_config_paths()).robot.commandable_actuators
     files = [THEMES / theme / 'tree.xml', *sorted((THEMES / theme).glob('sequences/*.xml'))]
     moves = {
         (node.get('actuator'), node.get('position'))

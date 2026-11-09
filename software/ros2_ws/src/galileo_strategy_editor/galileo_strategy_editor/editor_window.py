@@ -1591,7 +1591,8 @@ class EditorWindow(QWidget):
 
     def _carried(self) -> List[bool]:
         """Return, along ``_route``, whether each place is reached carrying (ADR-047)."""
-        pumps = {name: self._config.robot.commandable_actuators[name] for name in self._motion.pumps}
+        actuators = self._config.robot.commandable_actuators
+        pumps = {name: actuators[name] for name in self._motion.pumps}
         sequence = self._shown_sequence()
         if sequence is not None:
             return [False] + carried(self._preview(sequence), pumps, set())
@@ -1653,7 +1654,8 @@ class EditorWindow(QWidget):
             return None
         return estimate(
             self._plan, self._points, self._config.field.start_pose('yellow'), self._motion,
-            self._config.field.match_duration, self._sequences, self._config.robot.commandable_actuators,
+            self._config.field.match_duration, self._sequences,
+            self._config.robot.commandable_actuators,
         )
 
     def refresh(self, step_row: Optional[int] = None, action_row: Optional[int] = None) -> None:
