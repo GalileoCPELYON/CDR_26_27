@@ -38,6 +38,18 @@ static void set_led(void *ctx, bool on)
     bsp_led(on);
 }
 
+static bool dock_switch(void *ctx, unsigned side)
+{
+    (void)ctx;
+    return bsp_dock_switch(side);
+}
+
+static void tof_enable(void *ctx, unsigned row, bool on)
+{
+    (void)ctx;
+    bsp_tof_enable(row, on);
+}
+
 static bool check_hse(void *ctx)
 {
     (void)ctx;
@@ -69,6 +81,7 @@ int main(void)
     bsp_uart_init(UART_BAUD);
     const bool adc_ok = bsp_adc_init();
     const bool i2c_ok = bsp_i2c_init();
+    const bool tof_ok = bsp_tof_i2c_init();
     bsp_encoders_init();
     const bool mot_ok = bsp_can_init(BSP_CAN_MOT, CAN_MOT_BITRATE);
     const bool sys_ok = bsp_can_init(BSP_CAN_SYS, CAN_SYS_BITRATE);
@@ -93,6 +106,9 @@ int main(void)
         .boot_id = boot_id,
         .uart_write = uart_write,
         .set_led = set_led,
+        .dock_switch = dock_switch,
+        .tof_bus = tof_ok ? bsp_tof_bus() : NULL,
+        .tof_enable = tof_enable,
         .ctx = NULL,
         .checks =
             {

@@ -52,7 +52,7 @@ class StonePlacement:
 
 
 def parse_stones(text: str) -> Tuple[StonePlacement, ...]:
-    """Read one ``name x y z roll pitch yaw`` stone placement per line."""
+    """Read one ``name x y z roll pitch yaw`` placement per line: stones, or the Graal's."""
     stones = []
     for line in text.splitlines():
         if not line.strip():
@@ -92,15 +92,23 @@ def set_pose_request(model: str, pose: Pose) -> str:
     return _pose_fields(model, (pose.x, pose.y, 0.0), (0.0, 0.0, pose.theta))
 
 
+def placement_request(placement: StonePlacement) -> str:
+    """Return the gz.msgs.Pose text request that stands a model back at ``placement``."""
+    return _pose_fields(placement.name, (placement.x, placement.y, placement.z),
+                        (placement.roll, placement.pitch, placement.yaw))
+
+
 def set_pose_vector_request(
     model: str, pose: Pose, stones: Sequence[StonePlacement],
 ) -> str:
     """Return the gz.msgs.Pose_V text request that resets the table in one step."""
     # One request, so one simulation step: the stones stand back at their
     # initial places in the very step the robot lands in its corner.
-    entries = [set_pose_request(model, pose)] + [
-        _pose_fields(stone.name, (stone.x, stone.y, stone.z),
-                     (stone.roll, stone.pitch, stone.yaw))
-        for stone in stones
-    ]
+    entries = [set_pose_request(model, pose)] + [placement_request(stone) for stone in stones]
     return ' '.join(f'pose: {{{entry}}}' for entry in entries)
+
+
+def create_request(sdf: str) -> str:
+    """Return the gz.msgs.EntityFactory text request that adds ``sdf`` to the world."""
+    escaped = sdf.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
+    return f'sdf: "{escaped}" allow_renaming: false'

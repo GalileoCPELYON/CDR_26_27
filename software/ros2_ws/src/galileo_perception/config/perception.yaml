@@ -3,7 +3,7 @@
     # Distance d'arrêt devant la face qui avance, à la vitesse v :
     # base_distance + v × reaction_time + v² / (2 × deceleration).
     # PROVISOIRE : à mesurer sur le robot réel (freinage du G473, latence du
-    # pilote LiDAR). À 0,4 m/s, cela laisse 0,27 m.
+    # pilote LiDAR). À 1 m/s, cela laisse 0,73 m.
     guard:
       base_distance: 0.10
       # Un tour de LiDAR (0,1 s), le trajet de la permission et une période HAL.

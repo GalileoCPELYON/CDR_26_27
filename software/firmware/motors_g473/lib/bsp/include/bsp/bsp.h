@@ -20,6 +20,8 @@ bool bsp_clock_hse_ok(void);
 
 void bsp_gpio_init(void);
 void bsp_led(bool on);
+/* Rear limit switch of side (0 left, 1 right) pressed, or its wire cut. */
+bool bsp_dock_switch(unsigned side);
 
 uint32_t bsp_millis(void);
 void bsp_delay_ms(uint32_t ms);
@@ -31,6 +33,10 @@ void bsp_uart_flush(void);                      /* wait until sent */
 
 bool bsp_i2c_init(void);
 const i2c_bus_t *bsp_i2c_bus(void);
+/* I2C4, the gripper's ToF sensors (ADR-066), and their XSHUT, row 0 lowest. */
+bool bsp_tof_i2c_init(void);
+const i2c_bus_t *bsp_tof_bus(void);
+void bsp_tof_enable(unsigned row, bool on);
 
 void bsp_encoders_init(void);
 uint32_t bsp_enc1_raw(void); /* TIM2, 32-bit */

@@ -112,6 +112,16 @@ class ActuatorBank:
         """Return whether the board measures this actuator (closed loop)."""
         return self._configs[actuator].feedback
 
+    def in_place(self, actuator: str) -> bool:
+        """Return whether the actuator is where it was last told: measured, or travelled."""
+        if self.moving(actuator):
+            return False
+        config = self._configs[actuator]
+        if not config.feedback:
+            return True
+        error = self._mechanisms.measure(actuator) - self.commands[actuator]
+        return abs(error) <= config.tolerance
+
     def reported(self, actuator: str) -> float:
         """Return the measure in closed loop, the command in open loop."""
         if self._configs[actuator].feedback:

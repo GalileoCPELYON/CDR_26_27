@@ -20,6 +20,7 @@ from typing import Any, List, Optional
 
 from galileo_config.field_map import Circle, Rectangle
 from galileo_game.table import Element, Table
+from galileo_interfaces.action import CalibrateStart
 from galileo_interfaces.msg import GameElement, GameState, MatchState
 from galileo_interfaces.srv import MoveStones
 from rcl_interfaces.msg import ParameterDescriptor
@@ -29,7 +30,11 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
-ROLES = {'quarry': GameElement.QUARRY, 'tower': GameElement.TOWER, 'wall': GameElement.WALL}
+ROLES = {'quarry': GameElement.QUARRY, 'tower': GameElement.TOWER, 'wall': GameElement.WALL,
+         'grail': GameElement.GRAIL}
+TEAMS = ('yellow', 'blue', 'neutral')
+# MatchState.side, as CalibrateStart numbers it.
+SIDES = {CalibrateStart.Goal.SIDE_YELLOW: 'yellow', CalibrateStart.Goal.SIDE_BLUE: 'blue'}
 NUMBERS = ('x', 'y', 'yaw', 'length', 'width', 'radius')
 
 
@@ -39,7 +44,8 @@ def load_elements(values: Any) -> List[Element]:
     # No element would mean no stone to keep off (ADR-041): a missing map.
     if not names:
         raise ValueError('elements.names lists no element')
-    columns = {key: list(values(key)) for key in ('roles', 'stones', 'shapes', *NUMBERS)}
+    columns = {key: list(values(key))
+               for key in ('roles', 'teams', 'stones', 'shapes', *NUMBERS)}
     if any(len(column) != len(names) for column in columns.values()):
         raise ValueError('elements.* must all list the same number of elements')
     elements = []
@@ -47,6 +53,9 @@ def load_elements(values: Any) -> List[Element]:
         role, kind = columns['roles'][index], columns['shapes'][index]
         if role not in ROLES:
             raise ValueError(f'{name}: unknown role {role!r}')
+        team = columns['teams'][index]
+        if team not in TEAMS:
+            raise ValueError(f'{name}: unknown team {team!r}')
         number = {key: float(columns[key][index]) for key in NUMBERS}
         if kind == 'circle':
             shape: Any = Circle((number['x'], number['y']), number['radius'])
@@ -55,7 +64,7 @@ def load_elements(values: Any) -> List[Element]:
                               (number['length'], number['width']), number['yaw'])
         else:
             raise ValueError(f'{name}: unknown shape {kind!r}')
-        elements.append(Element(name, role, shape, int(columns['stones'][index])))
+        elements.append(Element(name, role, shape, int(columns['stones'][index]), team))
     return elements
 
 
@@ -81,12 +90,16 @@ class Game(Node):
         read_only = ParameterDescriptor(read_only=True)
         for key, kind in (('names', Parameter.Type.STRING_ARRAY),
                           ('roles', Parameter.Type.STRING_ARRAY),
+                          ('teams', Parameter.Type.STRING_ARRAY),
                           ('shapes', Parameter.Type.STRING_ARRAY),
                           ('stones', Parameter.Type.INTEGER_ARRAY),
                           *((key, Parameter.Type.DOUBLE_ARRAY) for key in NUMBERS)):
             self.declare_parameter(f'elements.{key}', kind, read_only)
-        self._table = Table(load_elements(
-            lambda key: self.get_parameter(f'elements.{key}').value or []))
+        # Whether the operator stands the Graal in the throne room (ADR-060).
+        self.declare_parameter('grail_placed', False, read_only)
+        self._table = Table(
+            load_elements(lambda key: self.get_parameter(f'elements.{key}').value or []),
+            bool(self.get_parameter('grail_placed').value))
         self._match: Optional[int] = None
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -97,10 +110,20 @@ class Game(Node):
         self.get_logger().info(f'Game table ready: {len(self._table.elements)} elements')
 
     def _on_match(self, message: MatchState) -> None:
+        # The Graal stands in the throne room of the colour played (ADR-060).
+        changed = self._table.set_side(
+            SIDES.get(message.side) if message.state != MatchState.UNKNOWN else None)
         # Armed, nobody touches the table any more: it is as play starts. What
-        # sequences did while preparing is forgotten (ADR-042).
-        if message.state == MatchState.ARMED and self._match != MatchState.ARMED:
+        # sequences did while preparing is forgotten (ADR-042). A new match is
+        # prepared on a table set up again: what the last one built is gone,
+        # and the start sequence, run again, must not drive around it.
+        armed = message.state == MatchState.ARMED and self._match != MatchState.ARMED
+        new_match = (message.state == MatchState.PREPARING
+                     and self._match == MatchState.FINISHED)
+        if armed or new_match:
             self._table.reset()
+            changed = True
+        if changed:
             self._publish()
         self._match = int(message.state)
 

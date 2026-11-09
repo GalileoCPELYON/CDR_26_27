@@ -83,6 +83,13 @@ enums:
     inferred: 1
     unconfirmed: 2
     no_contact: 3
+    confirmed: 4
+  approach_verdict:
+    unknown: 0
+    measured: 1
+    stopped: 2
+    stalled: 3
+    travelled: 4
 
 messages:
 
@@ -205,27 +212,68 @@ messages:
     index: 7
     completes: {message: motion_caps, key: txn}
     description: >-
-      Recalibration against a table edge (ADR-053): face the direction,
-      approach at the board's docking speed, and read a stall as the contact.
-      The board owns its docking profile (motors_docking, ADR-018) and judges
-      the stall: within the span along the edge, near the coordinate and the
-      heading, it lands the contact in the correction (normal coordinate and
-      heading only, never the tangential one), widens the envelope by the
-      shift and increments the revision; dock_result tells which. Refused
-      beyond the board's approach budget.
+      Recalibration against a table edge (ADR-053, ADR-065): turn the rear
+      face to the edge and back towards it at the board's docking speed.
+      The board owns its docking profile (motors_docking, ADR-018) and its two
+      rear limit switches: it stops as soon as both are pressed, pivots on one
+      until the other is, and judges the contact: within the span along the
+      edge, near the coordinate and the heading, it lands the contact in the
+      correction (normal coordinate and heading only, never the tangential
+      one) and increments the revision. Both switches measure the contact,
+      which tightens the envelope; switches silent at a stall fall back to
+      the sensorless inference, which widens it by the shift. dock_result
+      tells which. Refused beyond the board's approach budget.
     fields:
       - {name: txn, type: u8, nonzero: true}
       - name: direction
         type: enum
         enum: dock_direction
-        description: The way the robot pushes, which is its heading at contact.
+        description: The way the robot pushes, its rear first, opposite its heading at contact.
       - name: coordinate
         type: u16
         scale: 0.0001
         unit: m
-        description: Where the robot reference point stands across the edge once in contact.
+        description: >-
+          Where the robot reference point stands across the edge with its rear
+          face flush; the switches trigger a little before.
       - {name: span_min, type: u16, scale: 0.0001, unit: m, round: up, description: Free span along the edge.}
       - {name: span_max, type: u16, scale: 0.0001, unit: m, round: down}
+
+  motion_approach:
+    node: motors
+    class: command
+    index: 8
+    completes: {message: motion_caps, key: txn}
+    description: >-
+      Forward approach of a quarry stack (ADR-066): drive straight ahead, on
+      the current heading, at most distance, and stop as soon as the
+      gripper's ToF sensors see the face stop_distance away (robot.yaml),
+      without pushing. Unseen, a stall stops it as a translation would. With
+      landmark, the stack face is where the Pi expects it: when all three
+      sensors agree on the face, the heading is square to direction and the
+      robot stands within its envelope plus tolerance of where the face says,
+      the board lands that axis alone in the correction, sets its envelope
+      bound to the lower of its own and tolerance, and increments the
+      revision; approach_result tells which.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - name: distance
+        type: u16
+        scale: 0.001
+        unit: m
+        round: down
+        description: Longest travel ahead.
+      - name: direction
+        type: enum
+        enum: dock_direction
+        description: The table axis and way the robot drives, its heading.
+      - {name: landmark, type: bool}
+      - name: coordinate
+        type: u16
+        scale: 0.0001
+        unit: m
+        description: Where the robot reference point stands across the face with its front face on it.
+      - {name: tolerance, type: u8, scale: 0.001, unit: m, round: up, description: Error of one landmark correction.}
 
   # Motor board -> Pi ---------------------------------------------------------
 
@@ -267,10 +315,14 @@ messages:
     description: >-
       Verdict of the docking txn, sent when it ends, before its motion_status
       concluded, then with every periodic status while it is the last motion.
-      inferred: the contact is in the correction of revision. unconfirmed: a
-      stall away from the edge, its span or its heading; nothing corrected.
-      no_contact: the whole budget travelled; nothing corrected. The residuals
-      say where the robot stopped, before any correction.
+      confirmed: both rear switches pressed, the measured contact is in the
+      correction of revision and the envelope tightened. inferred: the
+      switches stayed silent at a stall, the sensorless contact is in the
+      correction and the envelope widened. unconfirmed: a contact away from
+      the edge, its span or its heading, or one switch alone; nothing
+      corrected. no_contact: the whole budget travelled; nothing corrected.
+      The residuals say where the robot stood at contact, before any
+      correction.
     fields:
       - {name: txn, type: u8, nonzero: true}
       - {name: verdict, type: enum, enum: dock_verdict}
@@ -281,6 +333,31 @@ messages:
         unit: m
         description: Estimate minus coordinate, across the edge.
       - {name: heading_residual, type: i16, scale: 0.0001, unit: rad}
+
+  approach_result:
+    node: motors
+    class: reply
+    index: 4
+    period: 0.1
+    description: >-
+      Verdict of the approach txn, sent when it ends, before its
+      motion_status concluded, then with every periodic status while it is
+      the last motion. measured: stopped by the sensors, the stack face
+      landed in the correction of revision. stopped: stopped by the sensors,
+      nothing corrected (no landmark, sensors disagreeing, askew, or beyond
+      the envelope). stalled: no sensor saw anything, a stall stopped it.
+      travelled: the whole distance driven, nothing seen. rows: the sensors
+      that saw the face when it stopped.
+    fields:
+      - {name: txn, type: u8, nonzero: true}
+      - {name: verdict, type: enum, enum: approach_verdict}
+      - {name: revision, type: u16, description: Of the correction after the approach.}
+      - name: residual
+        type: i16
+        scale: 0.0001
+        unit: m
+        description: Estimate minus where the face says, across it; zero without a landmark.
+      - {name: rows, type: flags8, bits: [low, middle, high]}
 
   pose_declared:
     node: motors
@@ -373,7 +450,8 @@ messages:
       - {name: uptime_ms, type: u32}
       - name: status
         type: flags8
-        bits: [link_open, left_motor_online, right_motor_online, imu_ok, driving, diverged]
+        bits: [link_open, left_motor_online, right_motor_online, imu_ok, driving, diverged,
+               rear_left_switch, rear_right_switch]
 
   motors_identity:
     node: motors
@@ -430,6 +508,22 @@ messages:
     fields:
       - {name: window, type: u16, scale: 0.001, unit: s, round: up}
 
+  gripper_ranges:
+    node: motors
+    class: heartbeat
+    index: 6
+    period: 0.1
+    description: >-
+      What the gripper's ToF sensors see ahead of the plate face, one per
+      row (ADR-066): a stone of a stack in front, or nothing within range.
+      A range beyond its field, or a sensor without a fresh valid reading,
+      clears its bit.
+    fields:
+      - {name: low, type: u16, scale: 0.001, unit: m}
+      - {name: middle, type: u16, scale: 0.001, unit: m}
+      - {name: high, type: u16, scale: 0.001, unit: m}
+      - {name: seen, type: flags8, bits: [low, middle, high]}
+
   motors_health:
     node: motors
     class: heartbeat
@@ -452,6 +546,8 @@ messages:
           - robot_bus
           - left_motor
           - right_motor
+          - dock_switches
+          - tof_sensors
       - {name: warnings, type: flags16, bits: *selftest_items}
       - {name: battery, type: u16, scale: 0.01, unit: V}
       - {name: imu_temperature, type: i8, scale: 1.0, unit: degC}

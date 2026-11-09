@@ -17,8 +17,8 @@ Where a table edge can be docked, and which edge to dock from here (ADR-055).
 
 One definition for every layer: the theme and start-sequence checks at load
 time, and navigation's choice of the edge during the match. The robot turns
-on the spot to face the edge, then drives straight until its bumper touches
-it: the band it sweeps is its width, up to the edge.
+on the spot to put its back to the edge, then backs straight until its rear
+face touches it (ADR-065): the band it sweeps is its width, up to the edge.
 """
 
 from __future__ import annotations
@@ -44,7 +44,8 @@ class DockingTable:
 
     length_x: float
     width_y: float
-    bumper_offset: float
+    # From the reference point to the rear face, the face that docks.
+    dock_offset: float
     # Tangential span of each edge (field.yaml `docking`).
     spans: Mapping[Wall, Tuple[float, float]]
 
@@ -58,7 +59,7 @@ class DockingTable:
 
     def contact(self, wall: Wall) -> WallContact:
         """Return what a flush contact on ``wall`` pins down."""
-        return wall_contact(self.length_x, self.width_y, wall, self.bumper_offset)
+        return wall_contact(self.length_x, self.width_y, wall, self.dock_offset)
 
     def _extent(self, wall: Wall) -> float:
         """Return the length of ``wall``."""
@@ -74,12 +75,12 @@ class DockingTable:
         return lower <= self.along(wall, pose) <= upper
 
     def edge_point(self, wall: Wall, pose: Pose) -> Point:
-        """Return where the bumper meets ``wall`` driving straight to it from ``pose``."""
+        """Return where the rear face meets ``wall`` backing straight to it from ``pose``."""
         contact = self.contact(wall)
         if contact.axis is ContactAxis.X:
-            reach = self.bumper_offset * math.cos(contact.heading)
+            reach = self.dock_offset * math.cos(contact.push)
             return (contact.coordinate + reach, pose.y)
-        reach = self.bumper_offset * math.sin(contact.heading)
+        reach = self.dock_offset * math.sin(contact.push)
         return (pose.x, contact.coordinate + reach)
 
     def corridor_clear(
@@ -94,7 +95,7 @@ class DockingTable:
         self, wall: Wall, toward: Pose, standoff: float, margin: float,
     ) -> Iterator[Pose]:
         """
-        Yield the points facing ``wall`` to dock it from, nearest ``toward`` first.
+        Yield the points, back to ``wall``, to dock it from, nearest ``toward`` first.
 
         Each lies ``standoff`` from the edge, at least ``margin`` from the
         others, and inside the docking span; none if the span leaves no room.

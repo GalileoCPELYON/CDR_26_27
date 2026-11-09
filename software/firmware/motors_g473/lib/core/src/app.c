@@ -16,6 +16,9 @@
 #define MKS_VERDICT_DELAY_MS 500u
 #define VDDA_NOMINAL_V 3.3f
 #define VDDA_TOLERANCE 0.05f
+/* A pressed switch still counts this long after it reads released: a lever
+ * bounces, and a pivot may lift it a hair (ADR-065). */
+#define DOCK_SWITCH_HOLD_MS 100u
 
 void app_out(app_t *app, const char *fmt, ...)
 {
@@ -51,6 +54,7 @@ app_config_t app_default_config(void)
     };
     c.motion = motion_default_config();
     c.dock = dock_default_config();
+    c.approach = approach_default_config();
     c.envelope = envelope_default_config();
     c.drive = drive_default_config(ROBOT_DRIVE_WHEEL_RADIUS_M, ROBOT_DRIVE_WHEEL_SEPARATION_M);
     return c;
@@ -160,6 +164,38 @@ static void check_imu(app_t *app)
     app->imu_ok = plausible;
 }
 
+/* A switch pressed at rest is a robot against something, or a cut wire. */
+static void check_dock_switches(app_t *app)
+{
+    if (app->io.dock_switch == NULL) {
+        selftest_set(&app->selftest, ST_DOCK_SWITCHES, ST_SKIP, "none");
+        return;
+    }
+    const bool left = app->io.dock_switch(app->io.ctx, 0);
+    const bool right = app->io.dock_switch(app->io.ctx, 1);
+    if (left || right) {
+        selftest_set(&app->selftest, ST_DOCK_SWITCHES, ST_WARN, "pressed:%s%s", left ? " L" : "", right ? " R" : "");
+    } else {
+        selftest_set(&app->selftest, ST_DOCK_SWITCHES, ST_PASS, "released");
+    }
+}
+
+/* Without its sensors an approach still stops on a stall: a warning. */
+static void check_tofs(app_t *app)
+{
+    if (app->io.tof_bus == NULL || app->io.tof_enable == NULL) {
+        selftest_set(&app->selftest, ST_TOF, ST_SKIP, "none");
+        return;
+    }
+    const uint8_t up = tof_init(&app->tof, app->io.tof_bus, app->io.tof_enable, app->io.ctx);
+    if (up == (1u << TOF_ROWS) - 1u) {
+        selftest_set(&app->selftest, ST_TOF, ST_PASS, "3 up");
+    } else {
+        selftest_set(&app->selftest, ST_TOF, ST_WARN, "down:%s%s%s", (up & 1u) ? "" : " low",
+                     (up & 2u) ? "" : " middle", (up & 4u) ? "" : " high");
+    }
+}
+
 uint32_t app_selftest(app_t *app, uint32_t now_ms)
 {
     const app_board_checks_t *ck = &app->io.checks;
@@ -192,6 +228,8 @@ uint32_t app_selftest(app_t *app, uint32_t now_ms)
     selftest_set(&app->selftest, ST_ENC_RIGHT, ST_WARN, "turn wheel for index");
     selftest_set(&app->selftest, ST_MKS_LEFT, ST_NOT_RUN, "waiting");
     selftest_set(&app->selftest, ST_MKS_RIGHT, ST_NOT_RUN, "waiting");
+    check_dock_switches(app);
+    check_tofs(app);
     app->now_ms = now_ms;
     app_out(app, "\r\n--- self-test ---\r\n");
     print_report(app);
@@ -203,6 +241,16 @@ static unsigned side_channel(const app_t *app, unsigned side)
     /* side 0 = left, 1 = right; returns the encoder index 0 (ENC1) or 1 (ENC2) */
     const unsigned left = app->cfg.left_encoder == 2 ? 1u : 0u;
     return side == 0 ? left : 1u - left;
+}
+
+static void set_dock_switches(app_t *app, selftest_verdict_t verdict, const char *detail)
+{
+    if (app->selftest.verdict[ST_DOCK_SWITCHES] == verdict &&
+        strcmp(app->selftest.detail[ST_DOCK_SWITCHES], detail) == 0) {
+        return;
+    }
+    selftest_set(&app->selftest, ST_DOCK_SWITCHES, verdict, "%s", detail);
+    app_out(app, "%-14s %s  %s\r\n", selftest_item_name(ST_DOCK_SWITCHES), selftest_verdict_name(verdict), detail);
 }
 
 static void update_live_checks(app_t *app)
@@ -240,6 +288,11 @@ static void update_live_checks(app_t *app)
                 app->selftest.detail[mks_item[side]]);
         }
     }
+    /* Pressed at boot, then both released: the wiring holds. */
+    if (app->selftest.verdict[ST_DOCK_SWITCHES] == ST_WARN && strncmp(app->selftest.detail[ST_DOCK_SWITCHES], "pressed", 7) == 0 &&
+        !app->dock_switch[0].pressed && !app->dock_switch[1].pressed) {
+        set_dock_switches(app, ST_PASS, "released");
+    }
 }
 
 pose2d_t app_table_pose(const app_t *app)
@@ -260,6 +313,7 @@ void app_end_motion(app_t *app, uint8_t acc)
 {
     motion_cancel(&app->motion);
     app->dock.active = false;
+    app->approach.active = false;
     drive_reset(&app->drive);
     mks_client_stop_all(&app->mks, acc);
 }
@@ -272,6 +326,139 @@ bool app_motors_online(const app_t *app)
         }
     }
     return true;
+}
+
+static bool switch_touching(const app_t *app, unsigned side)
+{
+    const app_switch_t *sw = &app->dock_switch[side];
+    return sw->hit && app->now_ms - sw->pressed_ms <= DOCK_SWITCH_HOLD_MS;
+}
+
+/* End the docking at the current pose, and say so. */
+static void dock_conclude(app_t *app, dock_end_t end)
+{
+    const bool pi = app_link_drives(app);
+    const dock_contact_t contact = app->dock.contact;
+    const pose2d_t at = app_table_pose(app);
+    app_end_motion(app, 0);
+    lease_revoke(&app->lease);
+    const dock_verdict_t verdict = dock_judge(&app->cfg.dock, &contact, at, end);
+    static const char *const verdicts[] = {
+        [DOCK_INFERRED] = "contact inferred",
+        [DOCK_UNCONFIRMED] = "contact unconfirmed",
+        [DOCK_NO_CONTACT] = "no contact",
+        [DOCK_CONFIRMED] = "contact confirmed",
+    };
+    app_out(app, "dock: %s at x=%.3f y=%.3f th=%.2fdeg\r\n", verdicts[verdict], (double)at.x, (double)at.y,
+            (double)(at.theta / DEG2RAD));
+    if (app->io.dock_switch != NULL) {
+        if (verdict == DOCK_CONFIRMED) {
+            set_dock_switches(app, ST_PASS, "contact confirmed");
+        } else if (verdict == DOCK_INFERRED && !app->dock_switch[0].pressed && !app->dock_switch[1].pressed) {
+            /* The edge stopped the robot and neither switch felt it. */
+            set_dock_switches(app, ST_WARN, "silent at contact");
+        }
+    }
+    if (pi) {
+        app_link_dock_concluded(app, &contact, verdict, at);
+    }
+}
+
+/* The rear switches, every millisecond: both pressed during the approach or
+ * the pivot is the contact; one alone during the approach starts the pivot
+ * on it, the wheels stopped at once (ADR-065). */
+static void watch_dock_switches(app_t *app, uint32_t now_ms)
+{
+    for (unsigned side = 0; side < 2; side++) {
+        app_switch_t *sw = &app->dock_switch[side];
+        sw->pressed = app->io.dock_switch != NULL && app->io.dock_switch(app->io.ctx, side);
+        if (!sw->pressed) {
+            sw->armed = true;
+        } else if (sw->armed) {
+            sw->hit = true;
+            sw->pressed_ms = now_ms;
+        }
+    }
+    if (!app->dock.active || app->dock.phase == APP_DOCK_FACE) {
+        return;
+    }
+    const bool left = switch_touching(app, 0);
+    const bool right = switch_touching(app, 1);
+    if (left && right) {
+        dock_conclude(app, DOCK_END_SWITCHES);
+        return;
+    }
+    if (app->dock.phase == APP_DOCK_APPROACH && (left || right)) {
+        /* Turn about the pressed switch, its point held on the edge, the
+         * free side backing towards the edge; within twice the heading
+         * window, or the pivot ends without a contact. */
+        const dock_config_t *d = &app->cfg.dock;
+        const float pivot_y = left ? d->switch_y : -d->switch_y;
+        mks_client_stop_all(&app->mks, 0);
+        drive_reset(&app->drive);
+        app->dock.phase = APP_DOCK_PIVOT;
+        app->motion.cfg = dock_pivot_config(&app->dock.approach, d);
+        motion_start_pivot(&app->motion, app_table_pose(app), (left ? -2.0f : 2.0f) * d->max_heading_error, pivot_y,
+                           now_ms);
+    }
+}
+
+/* What the sensors see now: the face distance of each row with a fresh reading. */
+static approach_reading_t approach_reading(const app_t *app)
+{
+    approach_reading_t r;
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        float range = 0.0f;
+        r.seen[row] = tof_range(&app->tof, row, app->now_ms, &range);
+        r.face_m[row] = r.seen[row] ? approach_face_distance(&app->cfg.approach, range) : 0.0f;
+    }
+    return r;
+}
+
+/* End the approach at the current pose, and say so: stopped by the sensors,
+ * or else as the translation ended. */
+static void approach_conclude(app_t *app, bool by_sensors, motion_state_t ended)
+{
+    const bool pi = app_link_drives(app);
+    const approach_target_t target = app->approach.target;
+    const approach_reading_t reading = approach_reading(app);
+    const pose2d_t at = app_table_pose(app);
+    app_end_motion(app, 0);
+    lease_revoke(&app->lease);
+    float across = 0.0f, residual = 0.0f;
+    approach_verdict_t verdict = ended == MOTION_BLOCKED ? APPROACH_STALLED : APPROACH_TRAVELLED;
+    if (by_sensors) {
+        const float bound = target.axis == DOCK_AXIS_X ? app->link.envelope.x : app->link.envelope.y;
+        verdict = approach_judge(&app->cfg.approach, &target, at, &reading, bound, &across, &residual);
+    }
+    uint8_t rows = 0;
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        rows |= reading.seen[row] ? (uint8_t)(1u << row) : 0u;
+    }
+    static const char *const verdicts[] = {
+        [APPROACH_MEASURED] = "stack measured",
+        [APPROACH_STOPPED] = "stopped at the stack",
+        [APPROACH_STALLED] = "stalled, nothing seen",
+        [APPROACH_TRAVELLED] = "travelled, nothing seen",
+    };
+    app_out(app, "approach: %s at x=%.3f y=%.3f residual=%.4f\r\n", verdicts[verdict], (double)at.x, (double)at.y,
+            (double)residual);
+    if (pi) {
+        app_link_approach_concluded(app, &target, verdict, at, across, residual, rows);
+    }
+}
+
+/* Every millisecond during an approach: stop as soon as a row sees the face
+ * at the stop distance, without waiting for the control period. */
+static void watch_approach(app_t *app)
+{
+    if (!app->approach.active) {
+        return;
+    }
+    const approach_reading_t r = approach_reading(app);
+    if (approach_reached(&app->cfg.approach, &r)) {
+        approach_conclude(app, true, MOTION_RUNNING);
+    }
 }
 
 /* Motion machine and velocity loop, every APP_CONTROL_PERIOD_MS. */
@@ -306,32 +493,38 @@ static void control(app_t *app, uint32_t now_ms)
         mks_client_set_speed(&app->mks, 1, d.right_rpm, app->cfg.drive_acc);
         return;
     }
-    if (app->dock.active && !app->dock.approaching && s.state == MOTION_SUCCEEDED) {
-        /* Facing the edge: push towards it, for the believed distance and
-         * the margin, under the approach profile. */
+    if (app->dock.active && app->dock.phase == APP_DOCK_FACE && s.state == MOTION_SUCCEEDED) {
+        /* The rear face to the edge: back towards it, for the believed
+         * distance and the margin, under the approach profile. A switch
+         * already pressed counts only once it has been seen released. */
         const pose2d_t pose = app_table_pose(app);
-        app->dock.approaching = true;
+        app->dock.phase = APP_DOCK_APPROACH;
+        for (unsigned side = 0; side < 2; side++) {
+            app_switch_t *sw = &app->dock_switch[side];
+            sw->armed = !sw->pressed;
+            sw->hit = false;
+        }
         drive_reset(&app->drive);
         app->motion.cfg = app->dock.approach;
-        motion_start_translate(&app->motion, pose, dock_budget(&app->cfg.dock, &app->dock.contact, pose), now_ms);
+        motion_start_translate(&app->motion, pose, -dock_budget(&app->cfg.dock, &app->dock.contact, pose), now_ms);
         return;
     }
-    const bool concluded = app->dock.active && app->dock.approaching;
-    const dock_contact_t contact = app->dock.contact;
-    const pose2d_t at = app_table_pose(app);
+    if (app->approach.active) {
+        approach_conclude(app, false, s.state);
+        return;
+    }
+    if (app->dock.active && app->dock.phase != APP_DOCK_FACE) {
+        /* The approach ran out: a stall is the contact, if anything; a pivot
+         * that ended never pressed the other switch. */
+        dock_end_t end = DOCK_END_ONE_SWITCH;
+        if (app->dock.phase == APP_DOCK_APPROACH) {
+            end = s.state == MOTION_BLOCKED ? DOCK_END_STALL : DOCK_END_BUDGET;
+        }
+        dock_conclude(app, end);
+        return;
+    }
     app_end_motion(app, 0);
     lease_revoke(&app->lease);
-    if (concluded) {
-        /* A stall pushing towards the edge is the contact, if anything. */
-        const dock_verdict_t verdict = dock_judge(&app->cfg.dock, &contact, at, s.state == MOTION_BLOCKED);
-        static const char *const verdicts[] = {"contact inferred", "contact unconfirmed", "no contact"};
-        app_out(app, "dock: %s at x=%.3f y=%.3f th=%.2fdeg\r\n", verdicts[verdict], (double)at.x, (double)at.y,
-                (double)(at.theta / DEG2RAD));
-        if (pi) {
-            app_link_dock_concluded(app, &contact, verdict, at);
-        }
-        return;
-    }
     if (s.state == MOTION_SUCCEEDED) {
         app_out(app, "motion done\r\n");
     } else {
@@ -363,13 +556,21 @@ void app_start_motion(app_t *app, const motion_config_t *cfg, motion_kind_t kind
     }
 }
 
+void app_start_approach(app_t *app, const motion_config_t *cfg, float distance, const approach_target_t *target)
+{
+    const float arg[3] = {distance, 0.0f, 0.0f};
+    app_start_motion(app, cfg, MOTION_KIND_TRANSLATE, arg);
+    app->approach.active = true;
+    app->approach.target = *target;
+}
+
 void app_start_dock(app_t *app, const motion_config_t *cfg, const dock_contact_t *contact)
 {
     const pose2d_t pose = app_table_pose(app);
     const float face[3] = {odometry_wrap_angle(contact->heading - pose.theta), 0.0f, 0.0f};
     app_start_motion(app, cfg, MOTION_KIND_ROTATE, face);
     app->dock.active = true;
-    app->dock.approaching = false;
+    app->dock.phase = APP_DOCK_FACE;
     app->dock.contact = *contact;
     app->dock.approach = dock_approach_config(cfg, &app->cfg.dock);
 }
@@ -448,6 +649,11 @@ void app_tick(app_t *app, uint32_t now_ms, uint32_t enc1_raw, uint32_t enc2_raw)
             }
         }
     }
+    watch_dock_switches(app, now_ms);
+    if (app->io.tof_bus != NULL) {
+        tof_tick(&app->tof, now_ms);
+    }
+    watch_approach(app);
     if (now_ms % APP_CONTROL_PERIOD_MS == 0) {
         control(app, now_ms);
     }
@@ -518,6 +724,8 @@ static void print_status(app_t *app)
             m->speed_rpm, (long)m->encoder_addition, (unsigned long)m->tx_errors,
             (unsigned long)m->rx_rejected);
     }
+    app_out(app, "rear switches L=%s R=%s\r\n", app->dock_switch[0].pressed ? "pressed" : "released",
+            app->dock_switch[1].pressed ? "pressed" : "released");
     app_out(app, "lease %s, %lu ms, %lu expirations\r\n", app->lease.active ? "active" : "off",
         (unsigned long)app->lease_ms, (unsigned long)app->lease.expirations);
     const app_link_t *l = &app->link;

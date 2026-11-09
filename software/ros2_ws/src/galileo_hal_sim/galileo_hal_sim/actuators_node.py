@@ -14,7 +14,7 @@
 
 """Simulated actuator board: MoveActuator of galileo_hal_core, and its outputs."""
 
-from typing import Dict, List, Mapping, Tuple
+from typing import Any, Dict, List, Mapping, Tuple
 
 from galileo_config.configuration import ActuatorConfig
 from galileo_hal_core.actuator_node import ActuatorNode
@@ -22,7 +22,9 @@ from galileo_hal_core.runtime import spin
 from galileo_hal_sim.mechanisms import SimulatedMechanisms
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 
 
@@ -73,6 +75,22 @@ def drive_outputs(node: Node, board: SimulatedMechanisms) -> None:
     node.create_timer(OUTPUT_PERIOD, publish, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
 
+def measure_joints(node: Node, board: SimulatedMechanisms) -> None:
+    """Measure the actuators whose joints Gazebo reports on sim/joint_states."""
+    actuators: Any = node.declare_parameter(
+        'joints.actuators', Parameter.Type.STRING_ARRAY).value or []
+    names: Any = node.declare_parameter('joints.names', Parameter.Type.STRING_ARRAY).value or []
+    if len(actuators) != len(names):
+        raise ValueError('joints.actuators and joints.names must pair up')
+    board.follow_joints(dict(zip(actuators, names)))
+
+    def observed(message: JointState) -> None:
+        for name, position in zip(message.name, message.position):
+            board.observe(name, position)
+
+    node.create_subscription(JointState, 'sim/joint_states', observed, 10)
+
+
 def main() -> None:
     """Serve the simulated actuators and drive their mechanisms in Gazebo."""
     boards: List[SimulatedMechanisms] = []
@@ -84,6 +102,7 @@ def main() -> None:
     def node() -> ActuatorNode:
         served = ActuatorNode('sim_actuators', board)
         drive_outputs(served, boards[-1])
+        measure_joints(served, boards[-1])
         return served
 
     spin(node)

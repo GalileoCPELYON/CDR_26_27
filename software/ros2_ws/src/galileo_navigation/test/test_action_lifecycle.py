@@ -110,7 +110,7 @@ def test_exception_after_acceptance_retains_handle_for_cleanup() -> None:
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     with pytest.raises(RuntimeError, match='result transport fault'):
-        _run(Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx))
+        _run(Navigation._drive_waypoint(node, _paced_goal(), Pose(1., 1., 0.), tx))
     assert tx.handle is admitted.result() and tx.unsettled
     assert _run(Navigation._settle(node, tx))
     assert canceled
@@ -189,9 +189,14 @@ def test_rejection_does_not_claim_an_obstacle() -> None:
         _transport_timeout=0.1, _tick=lambda *_: None,
     )
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
-    code, _ = _run(Navigation._drive_waypoint(node, SimpleNamespace(), Pose(1., 1., 0.), tx))
+    code, _ = _run(Navigation._drive_waypoint(node, _paced_goal(), Pose(1., 1., 0.), tx))
     assert code == MotionOutcome.HAL_REJECTED
     assert not tx.unsettled
+
+
+def _paced_goal(pace: str = '') -> Any:
+    """Return a navigation goal handle whose request names only ``pace``."""
+    return SimpleNamespace(request=SimpleNamespace(pace=pace))
 
 
 def test_wall_departure_uses_the_route_lease_and_propagates_failure() -> None:
@@ -215,10 +220,12 @@ def test_wall_departure_uses_the_route_lease_and_propagates_failure() -> None:
     node._drive_hal_motion = lambda *args: Navigation._drive_hal_motion(node, *args)
     tx = RouteTransaction('session', 0, time.monotonic() + 1.0, lease='route-lease')
 
-    code, detail = _run(Navigation._drive_departure(node, SimpleNamespace(), -0.10, tx))
+    code, detail = _run(Navigation._drive_departure(node, _paced_goal('approach'), -0.10, tx))
 
     assert sent[0].distance == pytest.approx(-0.10)
     assert sent[0].lease_id == 'route-lease'
+    # Every HAL motion of a navigation runs at the pace it asked for (ADR-062).
+    assert sent[0].pace == 'approach'
     assert code == MotionOutcome.BLOCKED and detail == 'done'
     assert not tx.unsettled
 
@@ -362,9 +369,12 @@ def _admission_node(state: LocalizationState) -> Any:
         _snapshot=lambda: state, _field_length=3., _field_width=2.,
         _footprint_radius=0.1665, _route_lock=threading.Lock(),
         _route_active=False, _faulted=False, _obstacles=[STONES], _passing=PASSING,
-        _contact_reach=0.1, _footprint=CHASSIS,
+        _contact_reach=0.1, _back_contact_reach=0.0, _footprint=CHASSIS,
     )
     node._claim = lambda: Navigation._claim(node)
+    node.refusals = []
+    node.get_logger = lambda: SimpleNamespace(warning=node.refusals.append)
+    node._refuse = lambda reason: Navigation._refuse(node, reason)
     return node
 
 
@@ -400,7 +410,9 @@ def test_a_translation_never_brings_the_robot_closer_to_the_stones() -> None:
     state.pose.x, state.pose.y, state.pose.theta = 1.0, 0.9, 0.0
     goal = NavigateTranslate.Goal()
     goal.distance = 0.33
-    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    node = _admission_node(state)
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
+    assert node.refusals and 'closer to a stone' in node.refusals[0]
     goal.distance = 0.3
     assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.ACCEPT
     # Already too close, as after a wrong estimate: backing away stays allowed.
@@ -425,6 +437,39 @@ def test_an_approach_into_contact_is_short_and_forward() -> None:
         goal.distance = distance
         assert Navigation._admit_translation(
             _admission_node(state), goal) == GoalResponse.REJECT, distance
+
+
+def test_a_take_along_a_border_is_admitted_past_the_turning_clearance() -> None:
+    # An approach 75 mm from a stack by the south border, overshot by 11 mm:
+    # driving on would end where the robot cannot turn, but it fits, and it
+    # backs off from the stack before it turns.
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 0.755, 0.299, -math.pi / 2.0
+    goal = NavigateTranslate.Goal()
+    goal.distance, goal.contact = 0.11, True
+    node = _admission_node(state)
+    node._footprint_radius, node._contact_reach = 0.195, 0.15
+    assert Navigation._admit_translation(node, goal) == GoalResponse.ACCEPT
+    goal.contact = False
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
+    assert 'too close to a border' in node.refusals[0]
+
+
+def test_backing_into_contact_needs_a_bay_and_stays_within_its_reach() -> None:
+    # The element behind, as the Graal's pallet is when the robot backs onto it.
+    state = LocalizationState()
+    state.pose.x, state.pose.y, state.pose.theta = 1.25, 0.9, math.pi
+    goal = NavigateTranslate.Goal()
+    goal.distance, goal.contact = -0.085, True
+    # Without a bay (reach 0), no backing into contact.
+    assert Navigation._admit_translation(_admission_node(state), goal) == GoalResponse.REJECT
+    node = _admission_node(state)
+    node._back_contact_reach = 0.1
+    assert Navigation._admit_translation(node, goal) == GoalResponse.ACCEPT
+    goal.contact = False
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
+    goal.contact, goal.distance = True, -0.15
+    assert Navigation._admit_translation(node, goal) == GoalResponse.REJECT
 
 
 def test_a_route_without_a_clear_path_moves_nothing() -> None:
@@ -657,7 +702,7 @@ def _located(x: float, y: float, bound: float = 0.0) -> LocalizationState:
     return state
 
 
-def test_a_wall_approach_faces_the_nearest_edge_and_says_which() -> None:
+def test_a_wall_approach_backs_onto_the_nearest_edge_and_says_which() -> None:
     feedback: list[Any] = []
     node, sent = _wall_node(_located(1.5, 0.45, 0.02), LoadState.EMPTY, [])
     goal = SimpleNamespace(publish_feedback=feedback.append)
@@ -665,17 +710,18 @@ def test_a_wall_approach_faces_the_nearest_edge_and_says_which() -> None:
         node, goal, RouteTransaction('session', 0, time.monotonic() + 1.0)))
     assert code == MotionOutcome.SUCCEEDED and choice is not None
     assert choice.wall is Wall.SOUTH
-    # Turning room and the envelope from the edge, straight below the robot.
-    assert sent[-1] == pytest.approx(Pose(1.5, CHASSIS.radius + 0.02, -math.pi / 2.0))
+    # Turning room and the envelope from the edge, straight below the robot,
+    # its back to the edge (ADR-065).
+    assert sent[-1] == pytest.approx(Pose(1.5, CHASSIS.radius + 0.02, math.pi / 2.0))
     assert feedback and all(message.wall == int(Wall.SOUTH) for message in feedback)
 
 
-def test_no_wall_is_approached_while_carrying() -> None:
+def test_a_wall_is_approached_while_carrying() -> None:
+    # The stack hangs in front, the rear face docks (ADR-065).
     node, sent = _wall_node(_located(1.5, 0.45), LoadState.CARRYING, [])
-    code, detail, choice = _run(Navigation._drive_wall_approach(
+    code, _, choice = _run(Navigation._drive_wall_approach(
         node, _goal(Pose(0., 0., 0.)), RouteTransaction('session', 0, time.monotonic() + 1.0)))
-    assert code == MotionOutcome.NO_ROUTE and 'hold stones' in detail
-    assert choice is None and not sent
+    assert code == MotionOutcome.SUCCEEDED and choice is not None and sent
 
 
 def test_without_a_dockable_edge_nothing_moves() -> None:
@@ -687,3 +733,24 @@ def test_without_a_dockable_edge_nothing_moves() -> None:
         node, _goal(Pose(0., 0., 0.)), RouteTransaction('session', 0, time.monotonic() + 1.0)))
     assert code == MotionOutcome.NO_ROUTE and detail.startswith('no dockable edge')
     assert choice is None and not sent
+
+
+def test_only_a_sensed_approach_takes_in_a_new_correction(monkeypatch: Any) -> None:
+    """A stack's face may correct the pose under the approach itself (ADR-066)."""
+    monkeypatch.setattr('galileo_navigation.navigation_node.rclpy.ok', lambda: True)
+    state = LocalizationState()
+    state.session_id, state.correction_revision = 'current', 3
+    node = _node(_snapshot=lambda: state)
+    goal = SimpleNamespace(is_cancel_requested=False)
+    tx = RouteTransaction('current', 3, time.monotonic() + 5.0)
+    state.correction_revision = 4
+    with pytest.raises(RouteStopped) as caught:
+        Navigation._tick(node, tx, goal)
+    assert caught.value.code == MotionOutcome.POSE_CHANGED
+    tx.adopts_corrections = True
+    Navigation._tick(node, tx, goal)
+    assert tx.revision == 4
+    # Never another session, which a restarted HAL would be.
+    state.session_id = 'restarted'
+    with pytest.raises(RouteStopped):
+        Navigation._tick(node, tx, goal)

@@ -72,7 +72,7 @@ ADMISSION_RETRY = 0.05
 
 
 def obstacles_of(message: GameState) -> List[Obstacle]:
-    """Return the shapes of the elements believed to hold stones (ADR-042)."""
+    """Return the shapes of the elements believed to hold stones, or the Graal (ADR-042)."""
     obstacles: List[Obstacle] = []
     for element in message.elements:
         if element.stones == 0:
@@ -83,6 +83,13 @@ def obstacles_of(message: GameState) -> List[Obstacle]:
             obstacles.append(
                 Rectangle((element.x, element.y), (element.length, element.width), element.yaw))
     return obstacles
+
+
+def _pace(goal: Any) -> str:
+    """Return the pace every HAL motion of ``goal`` runs at (ADR-062)."""
+    # The HAL checks the name; a wall approach names none, its docking has
+    # the board's own profile.
+    return str(getattr(goal.request, 'pace', ''))
 
 
 class RouteStopped(Exception):
@@ -108,6 +115,9 @@ class RouteTransaction:
     renew_at: float = 0.0
     renew_deadline: float = 0.0
     unsettled: bool = False
+    # A sensed approach may land a stack's face in the correction (ADR-066):
+    # a straight leg whose end never depended on the pose takes it in.
+    adopts_corrections: bool = False
 
 
 class Navigation(Node):
@@ -158,7 +168,8 @@ class Navigation(Node):
                      'route.contact_reach', 'route.departure_clearance',
                      'route.max_departure_length', 'route.timeout',
                      'waypoint_timeout', 'pose_timeout', 'transport_timeout',
-                     'lease_duration', 'admission_wait', 'robot.bumper_offset'):
+                     'lease_duration', 'admission_wait', 'robot.dock_offset',
+                     'route.back_contact_reach'):
             self.declare_parameter(name, 0.0, read_only)
         for wall in Wall:
             for bound in ('min', 'max'):
@@ -178,6 +189,10 @@ class Navigation(Node):
         self._lease_duration = value('lease_duration')
         self._admission_wait = value('admission_wait')
         self._contact_reach = value('route.contact_reach')
+        # 0 without a Graal bay: no backing into contact (ADR-060).
+        self._back_contact_reach = value('route.back_contact_reach')
+        if not math.isfinite(self._back_contact_reach) or self._back_contact_reach < 0.0:
+            raise ValueError('_back_contact_reach must be finite and not negative')
         self._route_config = RouteConfig(
             value('route.departure_clearance'),
             value('route.max_departure_length'),
@@ -195,7 +210,7 @@ class Navigation(Node):
         # Where the HAL admits docking each edge: the choice of the edge to
         # recalibrate against keeps to it (ADR-055).
         self._docking = DockingTable(
-            self._field_length, self._field_width, value('robot.bumper_offset'),
+            self._field_length, self._field_width, value('robot.dock_offset'),
             {wall: (value(f'docking.{wall.name.lower()}.min'),
                     value(f'docking.{wall.name.lower()}.max')) for wall in Wall},
         )
@@ -327,30 +342,54 @@ class Navigation(Node):
                 or not math.isfinite(request.timeout) or request.timeout < 0.0):
             return GoalResponse.REJECT
         # The heading is kept: the arrival is known now. It must still leave
-        # room to turn, or the next route could not even start.
+        # room to turn, or the next route could not even start. Not into
+        # contact: it stops on what it meets and backs straight off before
+        # turning; its end needs only to lie on the table, else the 15 mm
+        # an approach may overshoot by would refuse a take along a border.
         heading = state.pose.theta
         arrival = Pose(
             state.pose.x + request.distance * math.cos(heading),
             state.pose.y + request.distance * math.sin(heading),
             heading,
         )
-        if not is_pose_within_field(
-            arrival, self._field_length, self._field_width, self._footprint_radius,
-        ):
-            return GoalResponse.REJECT
         if request.contact:
-            # Into what lies straight ahead, a stack for the gripper: short
-            # and forward, it may end closer to the stones than passing needs.
-            if not 0.0 < request.distance <= self._contact_reach:
-                return GoalResponse.REJECT
+            fits = self._footprint is not None and self._footprint.turn_fits(
+                arrival, 0.0, self._field_length, self._field_width)
+        else:
+            fits = is_pose_within_field(
+                arrival, self._field_length, self._field_width, self._footprint_radius,
+            )
+        if not fits:
+            return self._refuse(
+                f'translation of {request.distance:.3f} m from ({state.pose.x:.3f}, '
+                f'{state.pose.y:.3f}) would end at ({arrival.x:.3f}, {arrival.y:.3f}), '
+                'too close to a border'
+            )
+        if request.contact:
+            # Into what lies straight ahead, a stack for the gripper, or
+            # straight behind, the Graal's pallet into the bay (ADR-060):
+            # short, it may end closer to the elements than passing needs.
+            if not (0.0 < request.distance <= self._contact_reach
+                    or -self._back_contact_reach <= request.distance < 0.0):
+                return self._refuse(
+                    f'contact translation of {request.distance:.3f} m beyond its reach'
+                )
         # Nor may it bring the robot closer to the initial stones than turning
         # needs, unless it already stood closer and moves away.
         elif not leg_keeps_clear(
             self._obstacles or [], (state.pose.x, state.pose.y), (arrival.x, arrival.y),
             self._passing,
         ):
-            return GoalResponse.REJECT
+            return self._refuse(
+                f'translation of {request.distance:.3f} m would pass closer to a '
+                'stone than turning needs'
+            )
         return self._claim()
+
+    def _refuse(self, reason: str) -> GoalResponse:
+        # A refused goal reaches the caller with no word of why.
+        self.get_logger().warning(f'Goal refused: {reason}')
+        return GoalResponse.REJECT
 
     def _admit_rotation(self, request: NavigateRotate.Goal) -> GoalResponse:
         if (self._snapshot() is None or not math.isfinite(request.angle)
@@ -422,6 +461,9 @@ class Navigation(Node):
             raise RouteStopped(
                 MotionOutcome.ODOM_STALE, f'localization is stale: {self._staleness()}',
             )
+        if (tx.adopts_corrections and state.session_id == tx.session
+                and state.correction_revision > tx.revision):
+            tx.revision = state.correction_revision
         if state.session_id != tx.session or state.correction_revision != tx.revision:
             raise RouteStopped(
                 MotionOutcome.POSE_CHANGED, 'localization session or revision changed',
@@ -601,13 +643,10 @@ class Navigation(Node):
     async def _drive_wall_approach(
         self, goal: Any, tx: RouteTransaction,
     ) -> Tuple[int, str, Optional[WallChoice]]:
-        """Face the nearest edge that can be docked, by the shortest route (ADR-055)."""
+        """Turn the back to the nearest dockable edge, by the shortest route (ADR-055)."""
+        # A held stack hangs in front, the rear face docks (ADR-065): the
+        # approach keeps the turning circle of whatever the robot carries.
         self._tick(tx, goal)
-        if self._load is None or self._load.state != LoadState.EMPTY:
-            # The HAL would refuse the docking: a held stack, not the plate,
-            # would meet the edge (ADR-047). Nothing moves.
-            return (MotionOutcome.NO_ROUTE,
-                    'the gripper may hold stones: no edge can be docked', None)
         start, failure = await self._clear_wall(goal, tx)
         if failure is not None:
             return (*failure, None)
@@ -673,7 +712,16 @@ class Navigation(Node):
         motion = Translate.Goal()
         motion.distance = goal.request.distance
         motion.lease_id = tx.lease
-        return await self._drive_hal_motion(goal, tx, self._translate, motion, 'the translation')
+        motion.pace = _pace(goal)
+        # Forward into contact is the gripper meeting a stack: its ToF sensors
+        # stop it short of pushing, and may measure the stack (ADR-066).
+        motion.sensed = bool(goal.request.contact and goal.request.distance > 0.0)
+        tx.adopts_corrections = motion.sensed
+        try:
+            return await self._drive_hal_motion(
+                goal, tx, self._translate, motion, 'the translation')
+        finally:
+            tx.adopts_corrections = False
 
     async def _drive_rotation(self, goal: Any, tx: RouteTransaction) -> Tuple[int, str]:
         self._tick(tx, goal)
@@ -684,12 +732,13 @@ class Navigation(Node):
         motion = Rotate.Goal()
         motion.angle = goal.request.angle
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._rotate, motion, 'the rotation')
 
     async def _clear_wall(
         self, goal: Any, tx: RouteTransaction,
     ) -> Tuple[Pose, Optional[Tuple[int, str]]]:
-        """Back straight away from a just-touched wall; return where turning may start."""
+        """Drive straight off a just-touched wall; return where turning may start."""
         state = self._snapshot()
         assert state is not None
         start = Pose(state.pose.x, state.pose.y, state.pose.theta)
@@ -700,7 +749,7 @@ class Navigation(Node):
         )
         if departure is None:
             return start, None
-        self.get_logger().info(f'Backing away from wall by {-departure:.3f} m')
+        self.get_logger().info(f'Leaving the wall by {departure:+.3f} m')
         code, detail = await self._drive_departure(goal, departure, tx)
         if code != MotionOutcome.SUCCEEDED:
             return start, (code, f'wall departure: {detail}')
@@ -712,6 +761,7 @@ class Navigation(Node):
         motion = Translate.Goal()
         motion.distance = distance
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._translate, motion, 'wall departure')
 
     async def _await_departure_pose(
@@ -747,6 +797,7 @@ class Navigation(Node):
             waypoint.x, waypoint.y, waypoint.theta,
         )
         motion.lease_id = tx.lease
+        motion.pace = _pace(goal)
         return await self._drive_hal_motion(goal, tx, self._goto, motion, 'the waypoint')
 
     async def _drive_hal_motion(

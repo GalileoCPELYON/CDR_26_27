@@ -120,6 +120,14 @@ ActuatorTable load_actuators(rclcpp::Node & node)
   return ActuatorTable(positions);
 }
 
+// The paces of robot.yaml (ADR-062), as galileo_config lists them; a robot
+// without any leaves the names out.
+std::vector<std::string> load_paces(rclcpp::Node & node)
+{
+  return node.declare_parameter<std::vector<std::string>>(
+    "paces.names", std::vector<std::string>{});
+}
+
 // Every theme the bringup offers, each with its own places and sequences,
 // all checked now: a malformed tree or a misspelt place stops the bringup,
 // not the robot after the operator picked it (ADR-030, ADR-031).
@@ -159,6 +167,7 @@ public:
       .start_parameter_event_publisher(!validate_only).enable_rosout(!validate_only)),
     // Before the themes: each one checks its actuator moves against them.
     actuators_(load_actuators(*this)),
+    paces_(load_paces(*this)),
     themes_(load_themes(*this, this)),
     theme_(declare_parameter<std::string>("theme", themes_.begin()->first)),
     operations_(steady_seconds, {
@@ -229,27 +238,30 @@ public:
 
   const PointTable & points() const override {return themes_.at(theme_)->points();}
 
-  OperationPtr start_navigation(const Pose & target) override
+  OperationPtr start_navigation(const Pose & target, const std::string & pace) override
   {
     NavigateAction::Goal goal;
     goal.target.x = target.x;
     goal.target.y = target.y;
     goal.target.theta = target.theta;
+    goal.pace = pace;
     return send_motion<NavigateAction>(navigate_, goal);
   }
 
-  OperationPtr start_translation(double distance, bool contact) override
+  OperationPtr start_translation(double distance, bool contact, const std::string & pace) override
   {
     TranslateAction::Goal goal;
     goal.distance = static_cast<float>(distance);
     goal.contact = contact;
+    goal.pace = pace;
     return send_motion<TranslateAction>(translate_, goal);
   }
 
-  OperationPtr start_rotation(double angle) override
+  OperationPtr start_rotation(double angle, const std::string & pace) override
   {
     RotateAction::Goal goal;
     goal.angle = static_cast<float>(angle);
+    goal.pace = pace;
     return send_motion<RotateAction>(rotate_, goal);
   }
 
@@ -273,6 +285,8 @@ public:
 
   const ActuatorTable & actuators() const override {return actuators_;}
 
+  const std::vector<std::string> & paces() const override {return paces_;}
+
   OperationPtr start_actuator(
     const std::string & actuator, const std::string & position) override
   {
@@ -281,7 +295,8 @@ public:
     goal.position = position;
     return send<MoveActuator>(
       move_actuator_, goal, "actuator/" + actuator,
-      [](const MoveActuator::Result & result) {return actuator_failure_of(result.code);});
+      [](const MoveActuator::Result & result) {return actuator_failure_of(result.code);},
+      [](const MoveActuator::Result & result) {return result.detail;});
   }
 
   OperationPtr start_stone_move(
@@ -333,13 +348,16 @@ private:
       client, goal, "motion",
       [](const typename ActionT::Result & result) {
         return motion_failure_of(result.outcome.code);
-      });
+      },
+      [](const typename ActionT::Result & result) {return result.outcome.detail;});
   }
 
-  template<typename ActionT, typename Verdict>
+  // `detail` says why, in the server's words, when the verdict is a failure.
+  template<typename ActionT, typename Verdict, typename Detail>
   OperationPtr send(
     const typename rclcpp_action::Client<ActionT>::SharedPtr & client,
-    const typename ActionT::Goal & goal, const std::string & resource, Verdict verdict)
+    const typename ActionT::Goal & goal, const std::string & resource, Verdict verdict,
+    Detail detail)
   {
     using GoalHandle = rclcpp_action::ClientGoalHandle<ActionT>;
     if (!client->action_server_is_ready()) {
@@ -348,7 +366,7 @@ private:
     }
     const auto logger = get_logger();
     return operations_.start(
-      resource, [client, goal, verdict, logger, resource](const auto & operation) {
+      resource, [client, goal, verdict, detail, logger, resource](const auto & operation) {
         // A queued successor may start several ticks after its leaf did.
         if (!client->action_server_is_ready()) {
           operation->complete(Failure::kRefused);
@@ -356,8 +374,9 @@ private:
         }
         typename rclcpp_action::Client<ActionT>::SendGoalOptions options;
         options.goal_response_callback =
-        [operation, client](const typename GoalHandle::SharedPtr & handle) {
+        [operation, client, logger, resource](const typename GoalHandle::SharedPtr & handle) {
           if (!handle) {
+            RCLCPP_WARN(logger, "%s failed (refused): goal rejected", resource.c_str());
             operation->complete(Failure::kRefused);
             return;
           }
@@ -365,13 +384,17 @@ private:
           operation->accepted([client, handle]() {client->async_cancel_goal(handle);});
         };
         options.result_callback =
-        [operation, verdict, logger, resource](const typename GoalHandle::WrappedResult & result) {
+        [operation, verdict, detail, logger,
+        resource](const typename GoalHandle::WrappedResult & result) {
           auto failure = result.result ? verdict(*result.result) : Failure::kFault;
           if (failure == Failure::kNone && result.code != rclcpp_action::ResultCode::SUCCEEDED) {
             failure = Failure::kFault;
           }
           if (failure != Failure::kNone) {
-            RCLCPP_WARN(logger, "%s failed (%s)", resource.c_str(), failure_name(failure).c_str());
+            const std::string why = result.result ? detail(*result.result) : "no result";
+            RCLCPP_WARN(
+              logger, "%s failed (%s): %s", resource.c_str(), failure_name(failure).c_str(),
+              why.c_str());
           }
           operation->complete(failure);
         };
@@ -567,6 +590,7 @@ private:
   }
 
   ActuatorTable actuators_;
+  std::vector<std::string> paces_;
   std::map<std::string, std::unique_ptr<Playbook>> themes_;
   std::string theme_;
   std::unique_ptr<BT::Tree> tree_;

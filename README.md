@@ -19,7 +19,7 @@ et la responsabilité de chaque document sont dans [`docs/README.md`](docs/READM
 
 La [carte géométrique initiale](docs/reference/field-map.md) se superpose au fond
 avec « Plan initial » dans l'éditeur et dans Outils → Carte de l'écran opérateur.
-Elle montre les zones et les pierres nominales de la bêta, avec les hypothèses
+Elle montre les zones et les pierres nominales du règlement officiel, avec les hypothèses
 tracées dans `field.yaml` (schéma 3). Un lieu de stratégie posé sur un
 élément de la carte en prend le nom (`tower_south`, `quarry_center_south`…),
 vérifié au chargement : la carte reste la seule source des noms.
@@ -202,10 +202,11 @@ Arguments du bringup simulation :
 |---|---|---|---|
 | `gui` | `true` / `false` | `true` | Ouvre la fenêtre Gazebo ; `false` = headless, le mode testé en CI. |
 | `start_side` | `yellow` / `blue` | `yellow` | Couleur de départ : pose de départ que le HAL croit au lancement, apparition, couleur initiale de l'écran. Le bleu est le miroir généré. |
-| `placement` | `start` / `corner` | `start` | `start` : le robot apparaît à la pose de départ, au centre de la salle du trône. `corner` : il apparaît à une pose tirée au hasard près du coin de table (±4 cm, ±0,1 rad), comme une pose à la main avant la [séquence de départ](#séquence-de-départ). Dans les deux cas, le HAL croit être à la pose de départ tant que la séquence n'a pas déclaré le coin. |
+| `placement` | `auto` / `start` / `corner` | `auto` | `auto` : `corner` avec l'écran (`hmi:=true`), dont « Lancer le recalage » déclare le robot au coin, `start` sinon. `start` : le robot apparaît à la pose de départ, dans la salle du trône (85 mm au nord de son centre, pour laisser la place au Graal). `corner` : il apparaît à une pose tirée au hasard près du coin de table (±4 cm, ±0,1 rad), comme une pose à la main avant la [séquence de départ](#séquence-de-départ). Dans les deux cas, le HAL croit être à la pose de départ tant que la séquence n'a pas déclaré le coin. |
 | `placement_seed` | texte libre | vide | Graine du tirage de `placement:=corner` et des téléportations de l'écran : la même graine rejoue les mêmes poses ; vide = nouveau tirage à chaque lancement. |
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
+| `grail` | `auto` / `true` / `match` / `false` | `auto` | Le Graal de l'équipe (un calice doré) sur sa palette dans la salle du trône, à `grail_pose` de `field.yaml` (ADR-060). `true` : posé dès le lancement. `match` : les mains de l'opérateur simulé le posent quand le match est armé, après la séquence de départ. `auto` : `match` avec l'écran (`hmi:=true`), `false` sinon. La séquence `GrailToRoof` du thème `walls` le monte sur les cliquets, et l'arbre `walls` la joue en rentrant, les mains vides. La table crue ne le croit posé qu'avec `true` ou `match`. |
 | `strategy_theme` | nom de dossier | `walls` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
@@ -346,31 +347,31 @@ recale sur deux murs puis se gare au centre de sa salle du trône. Aujourd'hui
 elle ne tourne qu'en simulation ; le bringup robot échoue tant que le firmware
 ne parle pas le catalogue CAN.
 
-**1. Poser le robot.** Près du coin de table **sud** de sa couleur (jaune :
-coin x = 0, y = 0 ; bleu : coin x = 3 m, y = 0), **face à la table**, à l'œil,
-**sans toucher les murs** :
+**1. Poser le robot.** Près du coin de table **nord** de sa couleur (jaune :
+coin x = 0, y = 2 m ; bleu : coin x = 3 m, y = 2 m), **face à la table**, à
+l'œil, **sans toucher les murs** :
 
 ```
-   y ▲                         jaune, vu de dessus
-     │
+   coin (0, 2 m)
+     ┌──────────────────────► x
+     │ ≥4 cm   ≥6 cm entre le flanc et le mur nord
      │   ┌──────────┐
      │   │  robot ─►│  face à la table (+x)
      │   └──────────┘
-     │ ≥4 cm   ≥6 cm entre le flanc et le mur sud
-     └──────────────────────► x
-   coin (0, 0)
+     │
+   y ▼                         jaune, vu de dessus
 ```
 
 - au moins **~4 cm** entre l'arrière et le mur ouest (est pour le bleu), et
-  **~6 cm** entre le flanc et le mur sud ; plus près, le robot ne peut pas
+  **~6 cm** entre le flanc et le mur nord ; plus près, le robot ne peut pas
   pivoter sans frotter ;
 - viser la pose nominale : **8,5 cm** derrière, **10 cm** sur le flanc, droit ;
   la séquence tolère ±4 cm et ±6° autour ;
-- le bleu est le miroir exact : même coin sud, arrière contre le mur est.
+- le bleu est le miroir exact : même coin nord, arrière contre le mur est.
 
-Ce coin est l'**écurie** : poser les PAMI une fois que le robot l'a quittée. Le
-chemin vers le mur sud puis la salle du trône doit être libre (Graal compris :
-le poser après la séquence).
+Ce coin est l'**écurie nord** : poser les PAMI une fois que le robot l'a quittée.
+Le chemin vers le mur nord puis la salle du trône doit être libre ; le Graal
+peut déjà être posé : la séquence ne passe jamais dessus.
 
 **2. Lancer le système.** En simulation, `placement:=corner` fait apparaître le
 robot à une pose **tirée au hasard** dans la tolérance (±4 cm, ±6°) autour de la
@@ -605,14 +606,14 @@ ros2 action send_goal /strategy/run_sequence galileo_interfaces/action/RunSequen
 `robot.actuators` : bornes `min`/`max` dans leur unité (rad pour un servo,
 0/1 pour une pompe), `speed`, `initial` et des `positions` nommées.
 `feedback: true` (la carte mesure la position) exige une `tolerance`. Ce sont
-ceux du **préhenseur** (ADR-044), décrit par `robot.gripper` : une plaque à
-l'avant, sur un ascenseur `lift` (m, 0 à 20 mm, mesuré), avec six ventouses en
-trois rangées de deux, une par pierre d'une pile de carrière. Chaque rangée est
-un circuit pompe + vanne du kit robot-maker 605 : `vacuum_low`,
-`vacuum_middle`, `vacuum_high` (0/1, `release`/`suction`, boucle ouverte). En
-simulation, la carte simulée publie chaque mécanisme sur `sim/actuators/<nom>` :
-Gazebo monte la plaque, et une rangée qui aspire tient une pierre seulement si
-ses deux ventouses sont posées dessus. On les règle depuis la page
+ceux du **préhenseur** (ADR-044, ADR-060), décrit par `robot.gripper` : une
+plaque pleine à l'avant, sur un ascenseur `lift` (m, 0 à 18 mm, mesuré), avec
+six ventouses Ø35 en trois rangées de deux, une par pierre d'une pile de
+carrière. Chaque rangée est un circuit pompe + vanne du kit robot-maker 605 :
+`vacuum_low`, `vacuum_middle`, `vacuum_high` (0/1, `release`/`suction`, boucle
+ouverte). En simulation, la carte simulée publie chaque mécanisme sur
+`sim/actuators/<nom>` : Gazebo monte la plaque, et une rangée qui aspire tient
+une pierre seulement si ses deux ventouses sont posées dessus. On les règle depuis la page
 **Actionneurs** de l'écran ; en ligne de commande, par nom de position ou par
 valeur :
 

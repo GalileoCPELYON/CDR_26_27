@@ -1,6 +1,7 @@
 # Hardware-free logic, compiled for the STM32 and for the host tests.
 add_library(core STATIC
     src/app.c
+    src/approach.c
     src/app_link.c
     src/can_queue.c
     src/can_timing.c
@@ -18,7 +19,9 @@ add_library(core STATIC
     src/odometry.c
     src/selftest.c
     src/status_led.c
+    src/tof.c
     src/vbat.c
+    src/vl53l4cd.c
 )
 target_include_directories(core PUBLIC include)
 target_compile_features(core PUBLIC c_std_11)

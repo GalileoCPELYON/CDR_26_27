@@ -20,7 +20,8 @@ from dataclasses import dataclass
 import math
 from typing import Any, Callable, Mapping, Optional, Tuple
 
-from galileo_config.body import Footprint, MotionLimits
+from galileo_config.body import Footprint, MotionLimits, Pace, PACE_CAPS
+from galileo_config.field_map import Rectangle
 from galileo_config.geometry import is_pose_within_field, Pose
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
@@ -30,12 +31,17 @@ WALL_NAMES = ('north', 'south', 'east', 'west')
 FOOTPRINT_PARAMETERS = (
     'footprint.empty.x', 'footprint.empty.y', 'footprint.loaded.x', 'footprint.loaded.y',
 )
+# The quarry stacks the gripper's ToF sensors may correct on (ADR-066).
+LANDMARK_COLUMNS = (
+    'landmarks.x', 'landmarks.y', 'landmarks.length', 'landmarks.width', 'landmarks.yaw',
+)
 CARRYING_LIMITS = (
     'carrying.linear_speed', 'carrying.angular_speed',
     'carrying.linear_acceleration', 'carrying.angular_acceleration',
 )
 FLOAT_PARAMETERS = (
-    'field.length_x', 'field.width_y', 'robot.bumper_offset',
+    'field.length_x', 'field.width_y', 'robot.dock_offset', 'robot.front_offset',
+    'landmarks.tolerance', 'landmarks.heading_window',
     'start_pose.x', 'start_pose.y', 'start_pose.theta',
     'start_pose.position_bound', 'start_pose.heading_bound',
     'control.period', 'control.feedback_period', 'publication.period',
@@ -65,7 +71,17 @@ class HalConfiguration:
     # the caps on the drive meanwhile; none without a gripper.
     vacuums: Tuple[str, ...]
     carrying: Optional[MotionLimits]
-    bumper_offset: float
+    # Paces a motion goal may name, applied under the drive's profile (ADR-062).
+    paces: Mapping[str, Pace]
+    # From the reference point to the rear face, which docks (ADR-065).
+    dock_offset: float
+    # From the reference point to the front face, the gripper plate's.
+    front_offset: float
+    # Quarry stacks before play, the bound on one correction on them, and the
+    # heading window square to a face (ADR-066).
+    landmarks: Tuple[Rectangle, ...]
+    landmark_tolerance: float
+    landmark_heading_window: float
     start_pose: Pose
     # Envelope the HAL boots with around start_pose: only whoever put the
     # robot there can vouch for it (ADR-029).
@@ -111,9 +127,12 @@ def declare_parameters(node: Any) -> None:
         node.declare_parameter(name, default, descriptor)
     for name in FLOAT_PARAMETERS + CARRYING_LIMITS:
         node.declare_parameter(name, 0.0, descriptor)
-    for name in FOOTPRINT_PARAMETERS:
+    for name in FOOTPRINT_PARAMETERS + LANDMARK_COLUMNS:
         node.declare_parameter(name, rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
     node.declare_parameter('load.vacuums', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
+    node.declare_parameter('paces.names', rclpy.Parameter.Type.STRING_ARRAY, descriptor)
+    for cap in PACE_CAPS:
+        node.declare_parameter(f'paces.{cap}', rclpy.Parameter.Type.DOUBLE_ARRAY, descriptor)
     for wall in WALL_NAMES:
         node.declare_parameter(f'docking.{wall}.min', 0.0, descriptor)
         node.declare_parameter(f'docking.{wall}.max', 0.0, descriptor)
@@ -141,7 +160,12 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         vacuums=vacuums,
         carrying=MotionLimits(*(float(value(name)) for name in CARRYING_LIMITS))
         if vacuums else None,
-        bumper_offset=float(value('robot.bumper_offset')),
+        paces=_paces(value),
+        dock_offset=float(value('robot.dock_offset')),
+        front_offset=float(value('robot.front_offset')),
+        landmarks=_landmarks(value),
+        landmark_tolerance=float(value('landmarks.tolerance')),
+        landmark_heading_window=float(value('landmarks.heading_window')),
         start_pose=Pose(*(float(value(f'start_pose.{axis}')) for axis in ('x', 'y', 'theta'))),
         start_position_bound=float(value('start_pose.position_bound')),
         start_heading_bound=float(value('start_pose.heading_bound')),
@@ -167,12 +191,34 @@ def _footprint(value: Callable[[str], Any], name: str) -> Footprint:
     return Footprint(tuple(zip((float(x) for x in xs), (float(y) for y in ys))))
 
 
+def _landmarks(value: Callable[[str], Any]) -> Tuple[Rectangle, ...]:
+    columns = [[float(v) for v in value(name) or ()] for name in LANDMARK_COLUMNS]
+    if any(len(column) != len(columns[0]) for column in columns):
+        raise ValueError('every landmarks column must list one value per stack')
+    return tuple(Rectangle((x, y), (length, width), yaw)
+                 for x, y, length, width, yaw in zip(*columns))
+
+
+def _paces(value: Callable[[str], Any]) -> Mapping[str, Pace]:
+    """Read the paces, one column per cap, 0 where a pace keeps the profile's."""
+    names = [str(name) for name in value('paces.names') or ()]
+    columns = [list(value(f'paces.{cap}') or ()) for cap in PACE_CAPS]
+    if any(len(column) != len(names) for column in columns):
+        raise ValueError('every paces column must list one cap per pace name')
+    if '' in names or len(set(names)) != len(names):
+        raise ValueError('pace names must be distinct and not empty')
+    return {
+        name: Pace(*(float(column[index]) or None for column in columns))
+        for index, name in enumerate(names)
+    }
+
+
 def validate_configuration(config: HalConfiguration) -> None:
     """Reject cross-parameter combinations that would weaken the contract."""
     positive = {
         'field.length_x': config.field_length,
         'field.width_y': config.field_width,
-        'robot.bumper_offset': config.bumper_offset,
+        'robot.dock_offset': config.dock_offset,
         'start_pose.position_bound': config.start_position_bound,
         'start_pose.heading_bound': config.start_heading_bound,
         'control.period': config.control_period,
@@ -202,5 +248,5 @@ def validate_configuration(config: HalConfiguration) -> None:
         config.footprint_radius,
     ):
         raise ValueError('configured starting pose is outside field bounds')
-    if config.bumper_offset >= config.footprint_radius:
-        raise ValueError('robot.bumper_offset must stay inside the footprint radius')
+    if config.dock_offset >= config.footprint_radius:
+        raise ValueError('robot.dock_offset must stay inside the footprint radius')

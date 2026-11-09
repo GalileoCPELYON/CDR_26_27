@@ -94,6 +94,7 @@ static void reset_command(motion_t *m, uint32_t now_ms)
     m->last_linear = 0.0f;
     m->last_angular = 0.0f;
     m->last_command_ms = now_ms;
+    m->pivot_y = 0.0f;
 }
 
 static void reset_progress(motion_t *m, uint32_t now_ms, float remaining)
@@ -148,6 +149,12 @@ void motion_start_rotate(motion_t *m, pose2d_t pose, float relative_angle, uint3
     reset_command(m, now_ms);
     m->kind = MOTION_KIND_ROTATE;
     begin_rotation(m, MOTION_ROTATE_FINAL, pose, odometry_wrap_angle(pose.theta + relative_angle), now_ms);
+}
+
+void motion_start_pivot(motion_t *m, pose2d_t pose, float relative_angle, float pivot_y, uint32_t now_ms)
+{
+    motion_start_rotate(m, pose, relative_angle, now_ms);
+    m->pivot_y = pivot_y;
 }
 
 void motion_start_translate(motion_t *m, pose2d_t pose, float distance, uint32_t now_ms)
@@ -311,8 +318,13 @@ motion_step_t motion_step(motion_t *m, pose2d_t pose, uint32_t now_ms)
     const float elapsed = (float)(now_ms - m->last_command_ms) * 1e-3f;
     const float dv = m->cfg.linear_accel_max * elapsed;
     const float dw = m->cfg.angular_accel_max * elapsed;
-    s.linear = clampf(s.linear, m->last_linear - dv, m->last_linear + dv);
     s.angular = clampf(s.angular, m->last_angular - dw, m->last_angular + dw);
+    if (m->pivot_y != 0.0f && m->phase != MOTION_TRANSLATE) {
+        /* The pivot point's velocity across is v - w y: held at zero. */
+        s.linear = s.angular * m->pivot_y;
+    } else {
+        s.linear = clampf(s.linear, m->last_linear - dv, m->last_linear + dv);
+    }
     m->last_linear = s.linear;
     m->last_angular = s.angular;
     m->last_command_ms = now_ms;

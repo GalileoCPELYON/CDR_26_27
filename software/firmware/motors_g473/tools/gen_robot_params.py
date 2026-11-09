@@ -19,7 +19,8 @@ MOTION = (
 )
 DOCKING = (
     "approach_speed", "contact_window", "contact_progress", "contact_margin",
-    "max_approach", "max_contact_error", "max_heading_error",
+    "max_approach", "max_contact_error", "max_heading_error", "switch_y", "trigger_reach",
+    "switch_tolerance",
 )
 WANTED = {
     ("robot", "odometry", "wheel_diameter"): "ROBOT_ODOM_WHEEL_DIAMETER_M",
@@ -29,6 +30,8 @@ WANTED = {
     ("robot", "drive", "wheel_separation"): "ROBOT_DRIVE_WHEEL_SEPARATION_M",
     **{("robot", "motion", key): f"ROBOT_MOTION_{key.upper()}" for key in MOTION},
     **{("robot", "docking", key): f"ROBOT_DOCKING_{key.upper()}" for key in DOCKING},
+    **{("robot", "gripper", "tof", key): f"ROBOT_TOF_{key.upper()}"
+       for key in ("recess", "accuracy", "stop_distance")},
 }
 
 

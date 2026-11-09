@@ -323,13 +323,15 @@ def test_the_shared_hal_contract_holds_on_the_firmware() -> None:
             {
                 'length_x': config.field.length_x,
                 'width_y': config.field.width_y,
-                'bumper_offset': config.robot.bumper_offset,
+                'dock_offset': config.robot.dock_offset,
+                'trigger_reach': config.robot.docking['trigger_reach'],
             },
             _resolution(),
         )
         # The contact corrected a drift the casters really made.
         assert measurement.position_before > 2.0 * _resolution()[0], measurement
-        assert rig.firmware.printed('dock: contact inferred')
+        # The rear switches measured it (ADR-065).
+        assert rig.firmware.printed('dock: contact confirmed')
     finally:
         if probe is not None:
             probe.destroy_node()

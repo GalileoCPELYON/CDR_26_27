@@ -19,6 +19,11 @@ Forthcoming
   navigation choose the edge. Its feedback names the edge being docked.
 * Remove the simulation-private DriveCommand: the motor board's firmware turns
   the wheels in Gazebo and its own right to drive expires (ADR-057).
+* Add MotionOutcome.CONTACT_CONFIRMED: the rear limit switches measured the
+  contact; Recalibrate docks backwards, ApproachWall turns the back to the edge
+  and no longer refuses a loaded robot (ADR-065).
+* Add Translate.sensed: a forward approach the gripper's ToF sensors stop,
+  correcting one axis on a quarry stack ahead (ADR-066).
 
 0.2.0 (2026-09-11)
 ------------------

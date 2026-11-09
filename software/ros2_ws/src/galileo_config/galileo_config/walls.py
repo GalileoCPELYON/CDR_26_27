@@ -55,14 +55,21 @@ class ContactAxis(IntEnum):
 
 @dataclass(frozen=True)
 class WallContact:
-    """The two degrees of freedom a flush bumper contact pins down."""
+    """The two degrees of freedom a flush rear-face contact pins down."""
 
     # A wall tells the robot where it is *across* the wall and which way it
     # faces. It says nothing about where it stands *along* the wall, so no
-    # consumer may treat this as a full pose fix.
+    # consumer may treat this as a full pose fix. The robot docks with its
+    # rear face (ADR-065): ``heading`` is its heading in contact, its back to
+    # the wall, and it backs towards the wall along ``push``.
     axis: ContactAxis
     coordinate: float
     heading: float
+
+    @property
+    def push(self) -> float:
+        """Return the direction the robot travels towards the wall, rear first."""
+        return math.atan2(-math.sin(self.heading), -math.cos(self.heading))
 
     def measured(self, pose: Pose) -> float:
         """Return the component of ``pose`` the contact constrains."""
@@ -75,13 +82,13 @@ class WallContact:
         return Pose(pose.x, self.coordinate, self.heading)
 
     def remaining_approach(self, pose: Pose) -> float:
-        """Return the forward travel ``pose`` still owes before touching."""
+        """Return the travel, backwards, ``pose`` still owes before touching."""
         # Zero once the estimate already sits at or beyond the contact: a robot
-        # that believes it has arrived must push, not reverse.
+        # that believes it has arrived must push, not move away.
         direction = (
-            math.cos(self.heading)
+            math.cos(self.push)
             if self.axis is ContactAxis.X
-            else math.sin(self.heading)
+            else math.sin(self.push)
         )
         return max(0.0, (self.coordinate - self.measured(pose)) * direction)
 
@@ -90,22 +97,22 @@ def wall_contact(
     length_x: float,
     width_y: float,
     wall: Wall,
-    bumper_offset: float,
+    dock_offset: float,
 ) -> WallContact:
-    """Return the pose constraint a flush contact on ``wall`` produces."""
-    # bumper_offset is the distance from the robot reference point to the
-    # contacting face, so the returned coordinate is where the robot *centre*
+    """Return the pose constraint a flush rear-face contact on ``wall`` produces."""
+    # dock_offset is the distance from the robot reference point to its rear
+    # face (ADR-065), so the returned coordinate is where the robot *centre*
     # ends up, not where the wall is. The table interior is exactly
     # [0, length_x] x [0, width_y]; the Gazebo borders sit outside it so this
     # single definition holds in simulation as it will on the real table.
-    if not math.isfinite(bumper_offset) or bumper_offset <= 0.0:
-        raise ValueError('bumper_offset must be finite and positive')
+    if not math.isfinite(dock_offset) or dock_offset <= 0.0:
+        raise ValueError('dock_offset must be finite and positive')
     if wall is Wall.WEST:
-        return WallContact(ContactAxis.X, bumper_offset, math.pi)
+        return WallContact(ContactAxis.X, dock_offset, 0.0)
     if wall is Wall.EAST:
-        return WallContact(ContactAxis.X, length_x - bumper_offset, 0.0)
+        return WallContact(ContactAxis.X, length_x - dock_offset, math.pi)
     if wall is Wall.SOUTH:
-        return WallContact(ContactAxis.Y, bumper_offset, -math.pi / 2.0)
+        return WallContact(ContactAxis.Y, dock_offset, math.pi / 2.0)
     if wall is Wall.NORTH:
-        return WallContact(ContactAxis.Y, width_y - bumper_offset, math.pi / 2.0)
+        return WallContact(ContactAxis.Y, width_y - dock_offset, -math.pi / 2.0)
     raise ValueError(f'unknown wall: {wall!r}')

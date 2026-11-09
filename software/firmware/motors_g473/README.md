@@ -4,7 +4,8 @@ Firmware de la carte odométrie/moteurs (`electronics/Carte_Odometrie_v2`) : lec
 codeuses passives (J20/J21) et du MPU6050, estimation de pose par EKF au cap gyro (ADR-015,
 ADR-046), mouvement en trois temps avec boucle de vitesse, pilotage des deux MKS SERVO42D sur le
 bus CAN privé, protocole Pi du catalogue CAN sur le bus robot (ADR-048, ADR-050) et recalage
-contre un bord, où la carte juge le contact et corrige sa pose (`dock.c`, ADR-053).
+contre un bord par la face arrière, où la carte lit ses deux fins de course, juge le contact
+et corrige sa pose (`dock.c`, ADR-053, ADR-065).
 
 ## Architecture
 
@@ -184,10 +185,10 @@ d'impulsion d'erreur sur le bus ; le BSP réel n'est pas exercé.
 
 | Niveau | Quoi | Où |
 |---|---|---|
-| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (rampes, freinage, blocage, plus court chemin ; arrêt sur la cible, pas au bord de la tolérance, ADR-052), accostage (budget, jugement du contact, correction), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense) | `tests/test_*.cpp` |
+| Unitaires PC | codec MKS, client MKS (acquittements, timeouts, reprise), EKF (biais à l'arrêt et en roulant, échelle gyro apprise en tournant, patinage rejeté, défauts codeuses non absorbés par le gyro, repli sans IMU, covariance symétrique définie positive, cohérence Monte-Carlo), machine 3 temps (rampes, freinage, blocage, plus court chemin ; arrêt sur la cible, pas au bord de la tolérance, ADR-052), accostage (budget, jugement du contact, correction), boucle de vitesse (rayon de roue faux, saturation, anti-windup), codeuses (débordement 16/32 bits, index), MPU6050 (init, contrôle des plages, calibration), lease, VBAT, timings CAN/I2C, CLI, self-test, LED, ring buffer, file d'émission CAN, enveloppe (contient les erreurs systématiques à leurs bornes, aller-retour qui se compense), VL53L4CD (séquences de ST contre un modèle de registres, adresses, capteur muet ou absent), jugement de l'approche ToF | `tests/test_*.cpp` |
 | Scénarios PC | carte complète en boucle fermée (`sim_robot`) : démarrage, self-test, conduite, perte d'un MKS, panne IMU → repli codeuses, expiration du lease, calibration refusée en mouvement… | `tests/test_app_scenarios.cpp` |
 | Mouvements PC | `goto`/`rot`/`tr` jusqu'à la pose vraie, roues motrices usées de 5 %, mur → BLOCKED en < 0,7 s, lease perdu → arrêt sans rampe, moteur perdu en route, `stop`, gyro faux de 3 % sur quatre tours de table | `tests/test_motion_scenarios.cpp` |
-| Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée, accostage contre un bord de la table (contact déduit avec correction et enveloppe élargie, `unconfirmed` hors zone, `no_contact`, refus hors budget, ordre correction → verdict → statut) | `tests/test_pi_link.cpp` |
+| Protocole Pi | carte complète face à un faux Pi qui parle le codec généré : périodes, estimation en quatre trames d'un même `stamp_ms`, lien et empreinte, `txn`/`req` répétés répondus sans double effet, droit de rouler absent, d'un autre `txn`, expiré (arrêt à 100 ms, sans rampe), retiré, `busy`, mur, moteurs perdus, correction avant l'estimation de sa révision, enveloppe contre la vérité sur un tour de table, console muette lien ouvert, valeur hors champ non envoyée, accostage arrière contre un bord de la table (deux leviers : contact confirmé, enveloppe resserrée ; un levier d'abord : pivot jusqu'à l'autre ; leviers muets : contact déduit, enveloppe élargie, défaut signalé ; fils coupés : jamais confirmé ; un seul levier vivant : `unconfirmed` ; `unconfirmed` hors zone, `no_contact`, refus hors budget, dégagement après contact, ordre correction → verdict → statut) ; approche d'une pile sur les ToF (arrêt sans pousser, un axe recalé sur un repère, pile déplacée et rangée seule sans correction, capteurs absents : blocage, rien devant : distance parcourue) | `tests/test_pi_link.cpp` |
 | Sanitizers | ASan + UBSan sur toute la suite | preset `host-asan` |
 | Avec le Pi | `HalNode` + `galileo_hal_can` face à `motors_host` sur `vcan` : lien, pose de départ, `GoToPose` en trois phases (pose estimée et vraie), droit de rouler expiré, arrêt d'urgence, redémarrage (`boot_id`), contrat HAL partagé complet, recalage compris | `galileo_hal_can/test/test_firmware_vcan.py` (6 tests) |
 | Dans Gazebo | la carte sous `galileo_hal_can` dans le bringup simulation : toute la suite d'acceptance (contrat HAL partagé et sûreté de la simulation, routine de waypoints avec et sans recalage, séquence de départ, faux contact annulé, match, stratégie, prise et dépose d'une pile, perception, deux couleurs) ; à la moitié du temps réel, mouvements réussis et arrêt seul quand le HAL meurt | `galileo_sim_bringup` (toute la suite, `test_firmware_slow` compris, ADR-054, ADR-057) |
@@ -270,7 +271,7 @@ Ce que le firmware ajoute au catalogue :
 ## Limites connues — à vérifier sur la carte réelle
 
 - **Réglages provisoires** : les profils de mouvement et d'accostage de `robot.yaml` (v_max
-  0,4 m/s, 0,8 m/s², tolérances 15 mm / 0,02 rad, fenêtre de blocage 0,6 s) ; les gains du PI et
+  0,7 m/s, 0,8 m/s², tolérances 15 mm / 0,02 rad, fenêtre de blocage 0,6 s) ; les gains du PI et
   le modèle de bruit de l'EKF sont des estimations. Tout est à mesurer sur le robot.
 - **Échelle du gyro** : les codeuses n'observent que la différence entre l'erreur d'échelle du
   gyro et l'erreur d'entraxe des codeuses. Le gyro est donc appris à la précision de l'entraxe

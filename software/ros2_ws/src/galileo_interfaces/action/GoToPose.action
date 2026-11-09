@@ -4,6 +4,7 @@
 # Goal
 galileo_interfaces/Pose2D target   # cible en repère table
 string lease_id             # empty only for unowned diagnostic motion
+string pace                 # allure nommée de robot.yaml (ADR-062) ; vide = profil entier
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

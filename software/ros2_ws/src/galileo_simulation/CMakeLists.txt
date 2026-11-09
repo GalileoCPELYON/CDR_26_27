@@ -26,7 +26,14 @@ target_link_libraries(galileo_suction_system
   gz-sim::gz-sim
   gz-transport::gz-transport
 )
-install(TARGETS galileo_suction_system LIBRARY DESTINATION lib)
+# The pawls of the Graal bay, an approximation of their contact (ADR-060).
+add_library(galileo_pawls_system SHARED src/pawls.cpp)
+target_link_libraries(galileo_pawls_system
+  gz-plugin::register
+  gz-sim::gz-sim
+  gz-transport::gz-transport
+)
+install(TARGETS galileo_suction_system galileo_pawls_system LIBRARY DESTINATION lib)
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/env-hooks/${PROJECT_NAME}.dsv.in")
 
 install(DIRECTORY gui media worlds

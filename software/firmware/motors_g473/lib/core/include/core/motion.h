@@ -95,6 +95,7 @@ typedef struct {
     bool locked;                 /* goto: the last stretch, straight along the heading */
     pose2d_t translation_start;
     float translation_distance;
+    float pivot_y;               /* rotations turn about this body y, not the centre */
     uint32_t progress_anchor_ms;
     float progress_anchor_remaining;
     float last_linear, last_angular;
@@ -115,6 +116,10 @@ void motion_init(motion_t *m, const motion_config_t *cfg);
 void motion_start_rotate(motion_t *m, pose2d_t pose, float relative_angle, uint32_t now_ms);
 void motion_start_translate(motion_t *m, pose2d_t pose, float distance, uint32_t now_ms);
 void motion_start_goto(motion_t *m, pose2d_t pose, pose2d_t target, uint32_t now_ms);
+/* A rotation about the point of the rear face at body y pivot_y: the base
+ * backs as it turns so that point stays where it is across, sliding along
+ * (ADR-065). */
+void motion_start_pivot(motion_t *m, pose2d_t pose, float relative_angle, float pivot_y, uint32_t now_ms);
 
 /* Forget the active motion (cancel, lease lost, fault). */
 void motion_cancel(motion_t *m);

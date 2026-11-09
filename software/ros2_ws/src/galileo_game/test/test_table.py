@@ -68,6 +68,30 @@ def test_an_impossible_move_changes_nothing(move: Any, problem: str) -> None:
     assert (table.revision, table.held, table.elements) == before
 
 
+def test_only_the_graal_of_the_colour_played_stands_and_it_is_never_held() -> None:
+    values = load_project_config(*installed_config_paths()).game_parameters()
+    table = Table(load_elements(lambda key: values[f'elements.{key}']), grail_placed=True)
+    # No colour chosen yet: neither Graal is believed in its throne room.
+    assert _stones(table, 'yellow_grail') == 0 == _stones(table, 'blue_grail')
+    revision = table.revision
+    assert table.set_side('blue')
+    assert (_stones(table, 'yellow_grail'), _stones(table, 'blue_grail')) == (0, 1)
+    assert table.revision == revision + 1 and not table.set_side('blue')
+    assert 'holds 0' in str(table.take('yellow_grail', 1))
+    # Onto the roof, not into the hands; armed again, it stands once more.
+    assert table.take('blue_grail', 1) is None
+    assert (_stones(table, 'blue_grail'), table.held) == (0, 0)
+    table.reset()
+    assert _stones(table, 'blue_grail') == 1
+
+
+def test_a_graal_the_operator_did_not_place_never_stands() -> None:
+    table = _table()
+    table.set_side('yellow')
+    assert _stones(table, 'yellow_grail') == 0
+    assert 'holds 0' in str(table.take('yellow_grail', 1))
+
+
 def test_reset_forgets_every_move_and_counts_as_a_change() -> None:
     table = _table()
     table.take('quarry_south_outer', 3)

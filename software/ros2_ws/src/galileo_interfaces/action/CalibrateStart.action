@@ -2,7 +2,7 @@
 # bords perpendiculaires, vérifie que chaque contact est cohérent avec ce qui
 # était attendu, puis rejoint la pose de départ configurée.
 # PLACED_AT_CORNER : l'opérateur vient de poser le robot à quelques centimètres
-# du coin de table sud de sa couleur, face à la table ; la séquence déclare au
+# du coin de table nord de sa couleur, face à la table ; la séquence déclare au
 # HAL la pose nominale de ce coin, avec une enveloppe couvrant une pose à l'œil.
 # KEEP_ESTIMATE : personne n'a déplacé le robot à la main depuis que le HAL le
 # suit (par exemple après une séquence réussie) ; l'estimation courante est

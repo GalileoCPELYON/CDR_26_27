@@ -4,9 +4,9 @@
 # Written by galileo_strategy_editor.
 schema_version: 2
 points:
-  quarry_south_outer: {x: 0.750, y: 0.310, theta: -1.5708, at: quarry_south_outer}
+  quarry_south_outer: {x: 0.750, y: 0.3314, theta: -1.5708, at: quarry_south_outer}
   # Carrying the stack, the robot may only turn a few degrees at wall_south,
   # 0.24 m from the west edge: it comes from here, nearly facing south
   # (ADR-047).
   wall_south_approach: {x: 0.320, y: 1.080, theta: -1.7469}
-  wall_south: {x: 0.240, y: 0.630, theta: -1.5708, at: wall_south}
+  wall_south: {x: 0.240, y: 0.6514, theta: -1.5708, at: wall_south}

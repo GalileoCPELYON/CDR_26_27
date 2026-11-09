@@ -22,7 +22,7 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   pierre prise est crue sur un mur jaune ou en main, et Gazebo la trouve
   réellement dans une zone de mur jaune.
 - **Pierres initiales** (ADR-041) : obstacles de la navigation (rayon de
-  pivotement gardé, détour par graphe de visibilité), lieux trop proches ou
+  pivotement gardé, détour par graphe de visibilité, deux coins de suite fusionnés quand c'est dégagé), lieux trop proches ou
   accostages à travers des pierres refusés au chargement et dans l'éditeur,
   qui dessine et chronomètre les mêmes détours que la navigation ; 30 pierres dynamiques dans Gazebo, masse et
   frottement supposés. Acceptation Gazebo : la routine de waypoints contourne la
@@ -52,17 +52,40 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   disparu. Testé sur PC face à un faux Pi, sous ASan/UBSan, et sous Renode
   sur le binaire ARM (lien, déclaration, mouvement sous droit de rouler, arrêt
   à son expiration) ; tout cela en CI, compilation croisée comprise.
-- **Recalage sur le catalogue** (ADR-053) : `motion_dock` envoie la géométrie
-  du contact ; la carte se tourne vers le bord, pousse avec son propre profil
-  d'accostage (`robot.docking` de `robot.yaml`), juge le blocage (`dock.c`) et, s'il est
-  plausible, corrige elle-même coordonnée normale et cap, élargit l'enveloppe
-  et incrémente la révision ; `dock_result` porte le verdict. Le HAL refuse un
+- **Recalage sur le catalogue** (ADR-053, ADR-065) : `motion_dock` envoie la
+  géométrie du contact ; la carte tourne le dos au bord et recule avec son
+  propre profil d'accostage (`robot.docking` de `robot.yaml`). Ses deux fins de
+  course arrière l'arrêtent dès qu'ils sont appuyés (pivot sur un seul jusqu'à
+  l'autre) ; elle juge le contact (`dock.c`) et, s'il est plausible, corrige
+  elle-même coordonnée normale et cap et incrémente la révision : contact
+  **confirmé**, enveloppe resserrée à ce que mesurent les leviers ; leviers muets
+  à un blocage, repli sans capteur, enveloppe élargie et défaut
+  `DOCK_SWITCHES` signalé. `dock_result` porte le verdict, le heartbeat l'état
+  des leviers.
+- **Approche des piles sur les ToF** (ADR-066) : trois VL53L4CD lus par la
+  carte (ULD de ST portée, testée contre un modèle de registres) ; la prise
+  d'une pile s'arrête à 4 mm de sa face sans la pousser, et recale l'axe qui
+  la traverse quand les trois rangées concordent. Testé sur PC (arrêt,
+  repère, pile déplacée rejetée, capteurs absents, bordure vue par la seule
+  rangée basse) et dans Gazebo (rayons contre les pierres et les bordures).
+  BSP de l'I2C4 non compilé pour l'ARM ici. Le HAL refuse un
   accostage hors du budget annoncé par la carte (`motors_docking`) et publie le
   dernier contact avec la révision qui le porte.
 - **Loi de mouvement** (ADR-052) : chaque phase vise sa cible, la tolérance ne
   juge que l'arrivée, dans le firmware seul ; profil dans `robot.yaml`
   (`robot.motion`), compilé dans `robot_params.h` et lu par l'éditeur
   (ADR-057). Un `GoToPose` finit à 1 mm de sa cible au lieu de 15 mm.
+- **Allures nommées** (ADR-062) : `robot.paces` dans `robot.yaml`, port
+  `pace` des feuilles `NavigateTo`, `Translate` et `Rotate`, relayé par la
+  navigation, appliqué par le HAL avec les plafonds de la charge ; sans
+  allure, le profil entier. Les approches au contact d'une pile et du Graal
+  roulent en `approach` (0,15 m/s, `HYPOTHESIS`). L'éditeur la choisit, la
+  vérifie et la chronomètre.
+- **Garde au sol de la plaque et armement** (ADR-063) : la plaque ne
+  descend jamais à moins de 3 mm du sol (`gripper.floor_clearance`, butée
+  de `lift_joint` dans Gazebo), sa position basse à 13 mm ; le match
+  n'arme pas tant qu'un actionneur n'est pas à sa consigne
+  (`ActuatorState.in_place`).
 - **Backend CAN** `galileo_hal_can` (ADR-049) : la carte moteurs sous
   `galileo_hal_core`, sur SocketCAN par la bibliothèque standard. Lien ouvert
   au démarrage (sinon le HAL refuse de démarrer), pose de départ déclarée à la
@@ -108,11 +131,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   carte (`envelope.c`) : un aller-retour se compense au lieu de s'additionner.
   Un test du firmware vérifie à chaque pas que l'erreur réelle du modèle reste
   dedans (ADR-028).
-- **Accostage sensorless borné** : approche lente avec surcourse dans les zones
-  configurées, rejet des blocages précoces ou de travers, correction nominale
-  `CONTACT_INFERRED`. Un mur n'est pas identifié par le blocage seul ; aucune
-  réduction d'incertitude n'est revendiquée, sauf à la fin d'une séquence de
-  départ réussie. Voir ADR-022 et ADR-028.
+- **Accostage par la face arrière** (ADR-065) : approche lente en reculant
+  avec surcourse dans les zones configurées. Deux leviers appuyés là où le bord
+  doit être : `CONTACT_CONFIRMED`, normale et cap mesurés, enveloppe resserrée,
+  en match aussi. Leviers muets : repli sensorless, rejet des blocages précoces
+  ou de travers, correction nominale `CONTACT_INFERRED` sans réduction
+  d'incertitude. Un appui hors de la fenêtre, ou un seul levier, ne corrige
+  rien. Voir ADR-022, ADR-028 et ADR-065.
 - **Localisation cohérente** : pose table, correction, session, révision, date
   source et enveloppes d'erreur dans `localization/state`, publiée avec `odom`
   et la TF à 25 Hz (`publication.period`, ADR-058). Les doublons ne
@@ -123,7 +148,8 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   bouger (ADR-041). La carte moteurs borne les variations de vitesse et
   corrige le cap pendant la translation, avec des limites provisoires à
   calibrer sur la mécanique (`robot.motion`). La lease couvre
-  toute la route. Après contact contre un mur, recul droit calculé et borné
+  toute la route. Après contact contre un mur, dégagement droit calculé et borné
+  (en avant après un accostage arrière)
   sous cette même lease si la pose courante manque de dégagement pour tourner ;
   nouvelle pose observée avant les waypoints. Attentes bornées, nettoyage sur
   exception et annulation, expiration indépendante puis récupération explicite
@@ -163,30 +189,110 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
   par `sim_actuators`, sur la permission de mouvement du HAL ; feuille
   `MoveActuator` vérifiée au démarrage.
-- **Préhenseur** (ADR-044) : plaque avant sur ascenseur (`lift`, 20 mm de
-  course, mesuré) et six ventouses en trois rangées de deux, une par pierre
-  d'une pile ; un circuit pompe + vanne par rangée (`vacuum_low`,
-  `vacuum_middle`, `vacuum_high`, boucle ouverte). Décrit par `robot.gripper`,
-  refusé au chargement s'il ne sert pas une pile ou sort du règlement (plaque
-  levée sous 350 mm). La plaque est la face de contact de l'empreinte, élargie
-  à 300 mm. Dans Gazebo, `lift_joint` suit la carte simulée, et le système
-  `galileo_simulation::Suction` tient une pierre quand les deux ventouses
-  d'une rangée qui aspire y sont posées, puis la lâche. Approche au contact
-  bornée (`NavigateTranslate.contact`, 0,15 m au plus). Acceptation Gazebo :
-  atteint, commandé, état publié, refus, préemption, arrêt d'urgence en route,
-  refus armé, puis `TakeStack` qui lève réellement la pile centrale sud, et
-  `BuildWall` qui la pose et la lâche dans la zone du mur avant.
+- **Préhenseur** (ADR-044, ADR-060) : plaque avant **pleine** sur ascenseur
+  (`lift`, 18 mm de course, mesuré) et six ventouses Ø35 en trois rangées de
+  deux, une par pierre d'une pile ; un circuit pompe + vanne par rangée
+  (`vacuum_low`, `vacuum_middle`, `vacuum_high`, boucle ouverte). Décrit par
+  `robot.gripper`, refusé au chargement s'il ne sert pas une pile ou sort du
+  règlement (plaque levée, et pile portée au haut de course avec la
+  tolérance, sous 350 mm). La plaque est la face de contact de l'empreinte,
+  élargie à 300 mm. Dans Gazebo, `lift_joint` suit la carte simulée, et le
+  système `galileo_simulation::Suction` tient une pierre quand les deux
+  ventouses d'une rangée qui aspire y sont posées, puis la lâche. Approche au
+  contact bornée (`NavigateTranslate.contact`, 0,15 m au plus). La tête à
+  quatre axes de l'ADR-059 et le thème `castle` sont retirés (ADR-060).
+  Acceptations Gazebo passées sur l'hôte (Lyrical, Cyclone DDS du dépôt, une
+  à la fois) avec la plaque Ø35 : `test_actuators` (39 s), `test_wall_south`
+  (106 s), `test_strategy` (177 s) ; elles prouvent l'enchaînement et la
+  prise simulée, pas la tenue sur le carton.
+- **Châssis pour l'ascenseur du Graal** (ADR-060) : `robot.yaml` v4 avance le
+  mât et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et
+  remplace la roulette arrière par une paire de part et d'autre de la baie ;
+  `robot.grail_lift` décrit la baie, les cliquets, la palette, les dents et le
+  chariot. Refusé au chargement : des cliquets à 300 mm ou moins, des dents
+  trop épaisses pour la palette ou qui entrent dans la table, un chariot au-
+  dessus de 350 mm, une baie qui atteint la plaque ou les flancs, une
+  roulette, une roue, le mât ou le bouton dans la baie ; un bouton sur le mât ;
+  une roulette hors de l'empreinte ou sur une roue motrice. L'URDF porte les
+  trois roulettes.
+- **Graal sur le toit** (ADR-060, C5) : `robot.grail` décrit le Graal sur sa
+  palette, contrôlé contre la règle PAMI F.7 ; `grail_pose` (`field.yaml`) le
+  pose dans la salle du trône, la pose de départ jaune passant à
+  (0,25 ; 1,085) pour que le robot y pivote et revienne l'enfourcher ;
+  l'actionneur `grail_lift` (`down`, `up`, mesuré) monte les dents. Refusé au
+  chargement : des cliquets trop courts pour passer sous les pieds au pire
+  jeu, ou que la palette ne dépasse pas assez pour qu'ils retombent ; un Graal
+  hors de la salle, dans le cercle de pivotement du départ, ou que le robot ne
+  peut pas enfourcher en restant dans la salle à la tolérance d'arrivée près.
+  Dans Gazebo (`grail:=true`) : la baie découpée dans le châssis, les dents et
+  le chariot butée, le Graal porté par contact, et les cliquets par le système
+  `galileo_simulation::Pawls`, une approximation (ils ne sont qu'une image ; la
+  palette qui les a dépassés est jointe au châssis à leur hauteur). Séquence
+  `GrailToRoof` du thème `walls` ; acceptation `test_grail`, jugée sur Gazebo :
+  le Graal sur les cliquets à 5 mm près, dans la baie, l'ascenseur redescendu,
+  le robot entier dans la salle du trône (5 passages sur 5). Les cliquets
+  attendent la FAQ et un essai sur maquette.
+  **Choisir une couleur à l'écran remet la table à zéro** : nouveau match si
+  le précédent est fini (désarmé s'il était armé), couleur, chaque actionneur
+  à sa position initiale (pompes d'abord), puis, dans Gazebo, les mains
+  simulées reposent le robot au coin de cette couleur, les pierres et le
+  Graal, décroché des cliquets (service `/model/<robot>/pawls/release` du
+  système `Pawls`), dans la salle du trône de la couleur. Essayé : `castle`
+  en jaune, Graal sur les cliquets, puis bleu, puis jaune.
+- **Temps des déplacements** (ADR-061) : sur un banc de six trajets dans
+  Gazebo, 52 % du temps part en rotations sur place et 0,9 s seulement en
+  arrêts entre commandes. `k_lin` passe de 1,5 à 3 : 47,7 → 42,2 s, erreurs
+  d'arrivée inchangées, à confirmer sur la mécanique. Les actionneurs
+  simulés mesurés jugent leur arrivée sur la liaison Gazebo
+  (`sim/joint_states`), plus sur la rampe de la carte simulée. Le 25
+  octobre 2026, la suite unitaire passe (913 tests) et toutes les
+  acceptations aussi, sauf `test_lidar` ; `test_walls_grail` a échoué une
+  fois sur trois (dents bloquées à 40 mm, palette de travers dans la baie).
+- **Le Graal dans le match** (ADR-060, C6) : le Graal de la couleur jouée est
+  un élément de la table crue (`GameElement.GRAIL`) une fois posé par
+  l'opérateur (`grail_placed`, l'argument `grail` dans Gazebo), que la navigation évite
+  comme une carrière pleine ; sans cela l'arbre `walls` le poussait de 171 mm
+  dès son premier trajet. `GrailToRoof` recule dessus au contact
+  (`NavigateTranslate.contact` en arrière, borné par `route.back_contact_reach`
+  calculé depuis `robot.yaml`) et le déclare pris (`TakeStones place="grail"`).
+  L'arbre `walls` rentre par le Graal les mains vides, sinon à `start`, et
+  chargé à `home_loaded`, en partie dans la salle. Chaque étape du tour ne
+  commence que si sa durée mesurée dans Gazebo laisse le retour par le
+  Graal (gardes de 46 à 61 s) ; une étape qui déborde est coupée à 17 s.
+  Le tour enchaîne le mur nord, le mur diagonal sud et le mur avant, posé
+  de l'intérieur de la cour avec la pile de la carrière centrale nord ; le
+  mur diagonal nord reste libre et le château ouvert. Un seul recalage, sur
+  le bord ouest à y = 1,25, précède le Graal s'il reste 28 s. Dans Gazebo
+  (profil `HYPOTHESIS` 1 m/s, 3 rad/s), deux matchs : trois murs à 54 s,
+  le recalage à 64 s, le Graal monté à 72 s. La séquence de départ part du
+  coin nord : le Graal peut rester sur la table, elle n'y passe jamais.
+  **Point ouvert** : l'ascenseur
+  avant reste parfois collé en bas après une prise (environ un match sur
+  trois) ; le robot garde alors sa pile et perd le Graal. La stratégie
+  journalise le détail de chaque échec. L'éditeur relit et réécrit ce
+  retour sans le modifier à l'écran. Acceptation `test_walls_grail` : un
+  match entier avec le Graal, au moins un mur, le Graal déclaré pris et sur
+  les cliquets, le robot entier dans la salle. La séquence de départ part du coin nord : le Graal peut
+  rester sur la table, elle n'y passe jamais (acceptation avec
+  `grail:=true`). Le 25 octobre 2026, la suite unitaire
+  passe (912 tests) et toutes les acceptations aussi, sauf `test_lidar`.
+  **`test_lidar` échoue** : dès que le LiDAR quitte x = 0 (même à 0,02 m), le
+  `gpu_lidar` rendu de Gazebo renvoie la portée minimale sur tous les rayons,
+  mât, flèche, visuel du capteur et bouton retirés compris. Cause inconnue, à
+  rejouer dans le conteneur ou la CI ; le scan calculé de la perception n'est
+  pas concerné.
 - **Charge portée** (ADR-047) : dès qu'une pompe aspire, ou relâche encore,
   le HAL publie sur `robot/load` une empreinte élargie à la pile (avant à
   0,245 m, demi-largeur 0,16 m, rayon de pivotement 0,293 m au lieu de
-  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,2 m/s, 1 rad/s,
+  0,195 m) et des plafonds d'allure (`gripper.carrying` : 0,4 m/s, 1 rad/s,
   0,4 m/s², 2 rad/s², hypothèses), appliqués par son admission et par la
   carte moteurs simulée ; `robot/footprint` les montre dans RViz. La
   navigation garde le rayon et la bande de l'empreinte publiée, la
   perception s'arrête plus loin (pile en avant, freinage plafonné), l'écran
   dessine la pile, l'éditeur trace et chronomètre les trajets chargés, et un
   lieu `at:` d'un mur ou d'une tour est vérifié au chargement avec le rayon
-  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage refusé en charge.
+  chargé. Les pompes ne basculent qu'à l'arrêt ; recalage permis en charge,
+  par la face arrière (ADR-065).
   Rotations jugées sur l'arc réellement balayé (HAL et rotation finale de la
   navigation). `TakeStack` accoste avant d'aspirer ; `wall_north` (walls)
   passe à x = 0,32 m ; le thème `test` pose son mur à x = 0,24 m en y
@@ -229,7 +335,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   sur une zone de mur (`BuildWall`) : mur diagonal sud, mur avant (carrière
   intérieure sud réessayée si bloquée, sinon centrale sud), mur nord s'il
   reste 40 s. Drapeau `stack_held` pour ne prendre une pile que les mains
-  vides. Retour dans la salle du trône, marge de 15 s, ascenseur levé
+  vides, levé avant la première pompe et baissé au lâcher (amendement
+  ADR-036) : une prise ratée après l'aspiration ne repart jamais vers une
+  autre carrière avec la pile. Retour dans la salle du trône, marge de 15 s, ascenseur levé
   d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
   la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.
@@ -249,12 +357,13 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   un lieu qui porte son bord (`wall`, miroité par `galileo_config`),
   orchestré par `localization/recalibrate` qui juge le contact et annule un
   contact incohérent. Acceptation Gazebo : séquence `WallRecalibration` (accostage
-  ouest jugé cohérent, recul, demi-tour, retour), puis séquence de départ
-  rejouée sur place avant d'armer ; mât à 2 cm du mur : contact incohérent,
-  pose d'avant restaurée, à moins de 5 cm de la vérité.
+  ouest jugé cohérent, dégagement en avant, retour), puis séquence de départ
+  rejouée sur place avant d'armer ; panneau à 6 cm du mur, qui appuie les deux
+  leviers : contact confirmé par la carte, jugé incohérent, pose d'avant
+  restaurée, à moins de 5 cm de la vérité.
   **Recalage à mur choisi** (ADR-055) : `<Recalibrate/>` sans lieu ; la
   navigation (`navigation/approach_wall`) retient le bord accostable de plus
-  court trajet sur les pierres crues, refuse en charge ou sans bord
+  court trajet sur les pierres crues, dos au bord, refuse sans bord
   (`refused`), puis la localisation accoste et juge comme avant. L'éditeur le
   propose et le chronomètre sur les pierres initiales.
   Acceptation Gazebo : le robot part à la tirette, s'éloigne, et finit le
@@ -287,6 +396,17 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   l'identique. Les
   séquences du thème démo sont des sorties de l'éditeur, relues à
   l'identique. Testé hors écran, gestes compris.
+  **Gazebo à côté** (ADR-064) : `ros2 run galileo_strategy_editor
+  strategy_editor --sim`, depuis le dépôt, lance la simulation sans moteur de
+  stratégie (`strategy:=false`) ; l'éditeur le fait tourner sur ses thèmes
+  sources et le relance à chaque enregistrement. Sous la table : au départ,
+  ▶ séquence (celle de l'onglet au lieu sélectionné, ou l'étape choisie),
+  ▶ match, arrêter ; le robot simulé (pose publiée) et sa trace sur la table.
+  Essayé dans Gazebo sans rendu : départ, `GoAndBack`, rechargement, match
+  lancé puis arrêté, retour au départ. **Importer** des lieux et séquences
+  d'un autre thème, la séquence apportant ses lieux. Interface refaite
+  (en-tête, cartes, table sur fond sombre, trajets chargé/à vide fléchés,
+  noms en pastilles masquables, légende).
 - **Stratégie sur la carte de l'écran opérateur**, sur demande : lieux du
   thème choisi et étapes numérotées dans l'ordre de l'arbre, du côté joué,
   publiés par le moteur dans `strategy/state`.
@@ -434,6 +554,8 @@ intermittente, on revoit d'abord l'erreur de rotation du profil `stress`
 | `test_actuators` | 42 s |
 | `test_perception` | 18 s |
 | `test_firmware_slow` | 27 s |
+| `test_grail` | 20 s |
+| `test_walls_grail` | 108 s |
 | **Suite** | **≈ 17 min** (16,6 min le 21 octobre 2026) |
 
 ## Limite externe observée : LiDAR et rendu logiciel
@@ -495,14 +617,14 @@ vérifier que rien d'autre ne tourne (`docker stats`, `vmstat 1` dans la VM).
 
 Les dimensions de table, la pose de départ, la salle du trône et les
 accostages de la séquence de départ vivent dans `field.yaml`, relevés sur le plan
-du règlement bêta 0.4. La section `game_map` décrit aussi les marquages et
+du règlement officiel 1.0. La section `game_map` décrit aussi les marquages et
 les pierres initiales avec leurs sources et hypothèses. La simulation physique
 et la navigation ne les exploitent pas encore. Voir la [revue du règlement](../reference/reglement-2027.md). La
 géométrie du châssis, des roues motrices, des roues d’odométrie et des capteurs
 vit dans `robot.yaml` ; la distance de contact du recalage y est explicite
 (`footprint.front_contact_offset`) et n’est répétée nulle part. Les cotes tirées
-de la bêta restent à confirmer par la version officielle et les cotes mécaniques
-par la validation du châssis. Elles constituent déjà l’unique entrée runtime des launches
+du règlement restent à confirmer par la FAQ et les cotes mécaniques par la
+validation du châssis. Elles constituent déjà l’unique entrée runtime des launches
 et des modèles générés.
 
 

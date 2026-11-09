@@ -45,7 +45,7 @@ def test_a_ready_robot_offers_the_corner_calibration_only() -> None:
     assert not view.can_cancel
     assert view.can_choose_side
     assert view.level is Level.OK
-    assert 'coin sud jaune' in view.headline
+    assert 'coin nord jaune' in view.headline
 
 
 def test_nothing_starts_while_the_robot_is_not_ready() -> None:

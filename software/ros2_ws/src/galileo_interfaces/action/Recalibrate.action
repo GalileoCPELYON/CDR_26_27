@@ -1,6 +1,9 @@
-# Accostage sensorless borné. Un blocage plausible donne CONTACT_INFERRED :
-# correction nominale de la normale et du cap, incertitude conservée (ADR-022).
-# La coordonnée tangentielle n'est pas corrigée. Le blocage ne prouve pas le mur.
+# Accostage par la face arrière, en reculant (ADR-065). Les deux fins de course
+# arrière appuyés là où le bord doit être donnent CONTACT_CONFIRMED : normale et
+# cap mesurés, enveloppe resserrée. Leviers muets au contact : repli sans
+# capteur, un blocage plausible donne CONTACT_INFERRED, correction nominale de
+# la normale et du cap, incertitude conservée (ADR-022) ; le blocage ne prouve
+# pas le mur. La coordonnée tangentielle n'est jamais corrigée.
 # Goal
 uint8 WALL_NORTH=0
 uint8 WALL_SOUTH=1

@@ -39,6 +39,12 @@ void envelope_recenter(envelope_t *e, float shift_x, float shift_y, float shift_
     envelope_set(e, &cfg, e->x + fabsf(shift_x), e->y + fabsf(shift_y), e->theta + fabsf(shift_theta));
 }
 
+void envelope_measured(envelope_t *e, bool across_x, float across, float theta)
+{
+    const envelope_config_t cfg = e->cfg;
+    envelope_set(e, &cfg, across_x ? across : e->x, across_x ? e->y : across, theta);
+}
+
 void envelope_advance(envelope_t *e, float dx, float dy, float dtheta, float elapsed_s)
 {
     const envelope_config_t *c = &e->cfg;

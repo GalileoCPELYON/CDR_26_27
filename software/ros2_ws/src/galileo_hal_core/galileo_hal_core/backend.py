@@ -33,6 +33,7 @@ from typing import Optional, Protocol, Tuple, TYPE_CHECKING, Union
 from builtin_interfaces.msg import Time
 from galileo_config.body import MotionLimits
 from galileo_config.geometry import compose_pose, Pose
+from galileo_config.landmarks import StackFace
 from galileo_config.walls import ContactAxis, Wall, WallContact
 
 if TYPE_CHECKING:
@@ -68,6 +69,8 @@ class Estimate:
     covariance: Tuple[float, ...]
     last_contact_wall: int = -1
     last_contact_stamp: Optional[Time] = None
+    # The last contact was measured by the rear switches (ADR-065), not inferred.
+    last_contact_confirmed: bool = False
 
     @property
     def pose(self) -> Pose:
@@ -99,6 +102,13 @@ class TranslateMotion:
     """Signed straight move holding the heading of its start."""
 
     distance: float
+    # Forward approach the gripper's ToF sensors stop (ADR-066), with the
+    # stack face ahead if it is a landmark, and the bound on its correction.
+    sensed: bool = False
+    face: Optional[StackFace] = None
+    # From the reference point to the plate face, which meets the stack.
+    reach: float = 0.0
+    tolerance: float = 0.0
 
 
 @dataclass(frozen=True)

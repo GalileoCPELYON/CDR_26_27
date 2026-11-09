@@ -1301,13 +1301,23 @@ facultatives, chacune rendue en BehaviorTree.CPP standard :
 |---|---|
 | ne commencer que s'il reste plus de X s | `TimeRemainingAbove` en tête d'une `Sequence` |
 | ne jouer que si des drapeaux sont levés / baissés | `FlagIs flag="…" [value="false"]` en tête |
-| bloquée : réessayer N fois (N ≤ 3) après W s | `Fallback` : l'action, puis N fois `Sequence(FailedBecause blocked, Wait W, action)` |
-| sinon, jouer une autre étape | dernier enfant du `Fallback` |
+| bloquée : réessayer N fois (N ≤ 3) après W s | `Fallback` : l'action, puis N fois `Sequence(FailedBecause blocked, FlagIs…, Wait W, action)` |
+| sinon, jouer une autre étape | dernier enfant du `Fallback`, dans `Sequence(FlagIs…, étape)` si l'étape a des drapeaux |
 | en cas de réussite, lever / baisser des drapeaux | `SetFlag flag="…" [value="false"]` en fin de `Sequence` |
 
 L'étape reste sous son `ForceSuccess` : ne pas jouer ou échouer quand même la
 fait sauter, sans arrêter le tour (ADR-030). Une étape de remplacement ne
 décide rien elle-même.
+
+*Amendement (29 octobre 2026).* Chaque réessai et l'étape de remplacement
+revérifient les drapeaux de l'étape : la première tentative a pu les changer
+avant d'échouer. Dans le thème `walls`, `TakeStack` lève `stack_held` avant
+d'allumer la première pompe et `BuildWall` le baisse dès le lâcher : le
+drapeau suit les pompes, pas la réussite de l'étape. Une prise qui échoue
+après l'aspiration (ascenseur resté en bas) laisse donc la pile tenue, qui
+est posée au mur suivant au lieu d'être poussée dans une autre carrière. Un
+arbre écrit avant, aux réessais sans ces gardes, reste lisible par le moteur
+mais en lecture seule dans l'éditeur.
 
 Le retour peut commencer par **un actionneur mis en place**, sous son propre
 `ForceSuccess` entre le tour et `RetryUntilSuccessful` : il se joue quelle
@@ -1575,6 +1585,18 @@ table. Une marge de sécurité en plus du rayon de pivotement : les approches de
 carrière n'ont que quelques centimètres, et le disque circonscrit est déjà
 large de 5,6 cm par côté en translation.
 
+*Amendement (30 octobre 2026).* Chaque point de passage est un arrêt complet
+et une rotation sur place (ADR-004). Deux coins qui se suivent sont donc
+remplacés par le seul point où se croisent la branche qui arrive au premier et
+celle qui part du second, si ce point garde le rayon de pivotement, si les deux
+branches gardent la bande de translation et si le détour n'excède pas
+`MERGE_DETOUR` (0,3 m, environ un arrêt et une rotation, ADR-061). Mesuré dans
+Gazebo sur le thème `castle`, du mur nord diagonal construit à la carrière sud
+extérieure : 3 → 2 points de passage, 10,5 → 7,4 s. La précision visée à
+chaque point de passage (ADR-052) n'a pas changé : un point intermédiaire
+atteint seulement à sa tolérance demanderait un nouveau champ dans
+`GoToPose` et le catalogue CAN.
+
 ## ADR-042 — La table crue par le robot, déduite de ses propres actions
 
 **Contexte.** Une carrière vidée ne doit plus bloquer la navigation, une tour
@@ -1658,6 +1680,8 @@ Un robot adverse très allongé, ou au mât décentré, peut dépasser la marge
 invisibles au LiDAR.
 
 ## ADR-044 — Un préhenseur à ventouses sur ascenseur, qui prend une pile entière
+
+> Révisé par ADR-059, puis rétabli par ADR-060 : une rangée de deux ventouses Ø35 par pierre, ascenseur borné par la pile.
 
 **Contexte.** Une carrière est une pile de trois pierres couchées (ADR-042), et
 un mur est exactement cela : trois pierres couchées empilées dans une zone de
@@ -1834,6 +1858,8 @@ devient nettement trop confiant (NEES ≈ 12 en Monte-Carlo). Une boucle de vite
 feedforward : le PI porterait toute la commande et la réponse dépendrait de ses gains.
 
 ## ADR-047 — Ce que le robot porte : une empreinte et une allure publiées par le HAL
+
+> Amendé par ADR-059 (cinq vannes, empreinte `reaching`), amendement annulé par ADR-060 : trois vannes de rangée, une empreinte chargée.
 
 **Contexte.** Une pile tenue par le préhenseur dépasse de 110 mm devant la
 plaque et mesure 320 mm de large (ADR-044). Le rayon de pivotement passait
@@ -2876,3 +2902,1032 @@ un nouvel abonné), contrat partagé, perception, navigation, séquence de dépa
 match et écran verts. Acceptances Gazebo vertes : `test_sim_contract`,
 `test_actuators`, `test_start_calibration` (deux couleurs), `test_perception`.
 Non rejouées ici : le reste de la suite `galileo_sim_bringup`, et la CI.
+
+## ADR-059 — Une tête à quatre axes qui dresse les pierres : tours et porte
+
+> **Remplacée par ADR-060 (octobre 2026)** : la revue mécanique l'a jugée non
+> réalisable telle quelle. Conservée pour l'historique.
+>
+> Adoptée (octobre 2026). Révise ADR-044 (les rangées de la plaque) et
+> amende ADR-047 (les vannes de la charge, l'empreinte `loaded`, une empreinte
+> `reaching`). Se fonde sur le règlement officiel du thème 1.0 et le règlement
+> général 1.4, publiés le 17 octobre 2026, qui remplacent la bêta 0.4.
+
+**Contexte.** Le barème officiel (thème E) donne 1 point à une pierre en zone
+de construction, 5 à un mur, 5 à une tour et 20 à une porte ; un mur vaut 5
+plus 1 par pierre (FAQ n° 269) et une pierre ne compte que pour une
+construction (FAQ n° 257). Une tour d'une pierre vaut donc **6 points**, une
+porte de trois pierres **23**, un mur de trois pierres **8**. ADR-044 ne dresse
+aucune pierre : il ne construit que des murs, **32 points** au plus avec les
+douze pierres de nos quatre carrières. Un château complet vaut 79 points
+mais demande 19 pierres, hors d'atteinte ; avec douze pierres, trois tours,
+deux murs et une porte en rapportent **57**.
+
+Trois réponses de l'arbitre (FAQ officielle) règlent la géométrie. N° 5 : les
+limites de dimension sont exprimées hors de toute interaction avec les
+éléments de jeu, donc les pierres tenues ne comptent pas dans le périmètre (la
+hauteur, elle, inclut les objets manipulés). N° 281 : les éléments de jeu
+peuvent dépasser la hauteur dans les zones de construction et dans le château,
+les actionneurs jamais, à aucun moment du match. N° 248 : seule la projection
+verticale compte, des pierres en travers sont admises.
+
+Dresser une pierre est la difficulté. Dans une carrière on n'atteint que la
+grande face d'une pierre couchée (320 × 110 mm, `field.yaml`), alors qu'une
+tour ou un montant se tient debout : il faut un **roulis de 90°** autour de
+l'axe avant. La pierre balaie le cercle dont le rayon est la demi-diagonale de
+sa face, sqrt(0,16² + 0,055²) = 0,1692 m ; centrée à 0,175 m au-dessus de la
+table, elle balaie de 0,006 à 0,344 m, sous les 350 mm. Tout pivot décentré
+dépasse. Un linteau, lui, se pose sur des montants debout de 320 mm : son bas
+est au-dessus de 320 mm, et un actionneur limité à 350 mm ne peut le tenir que
+par sa **bande basse**. Il n'est à cette hauteur que dans le château, où la
+pierre a le droit de dépasser : la porte se construit depuis la cour.
+
+**Décision.** La base, la plaque avant sur son ascenseur de 20 mm (`lift`) et
+la face de contact ne changent pas (ADR-044). La plaque change de ventouses,
+et une **tête centrale à quatre axes** s'y ajoute : elle prend une pierre dans
+une pile, la dresse, la range ou la pose. `galileo_config` décrit le tout dans
+`robot.gripper` et le vérifie au chargement.
+
+- **Plaque : quatre ventouses, une vanne chacune.** Quatre ventouses de
+  20 mm en **deux colonnes** à y = ±`column_y` = ±0,12 m (`left` = +y) et deux
+  rangées : la basse à z = 0,055 m (pierre 1 d'une pile) et la haute à
+  z = 0,275 m (pierre 3). Chaque ventouse a son circuit, une pompe et sa vanne
+  du kit robot-maker 605 : `vacuum_low_left`, `vacuum_low_right`,
+  `vacuum_high_left`, `vacuum_high_right` (0/1, `release` / `suction`, boucle
+  ouverte). Une pierre couchée est tenue par les deux ventouses d'une rangée ;
+  une pierre **debout et garée** à y = ±0,12 m, par la colonne de son côté
+  (basse et haute). Une ventouse hors de la pierre ne fait plus fuir qu'elle.
+- **Tête : quatre axes mesurés et une vanne.** Elle traverse la plaque par une
+  fente en « + » (verticale à y = 0, horizontale à z ≈ 0,165 m) où la plaque ne
+  porte aucune ventouse. Une barrette porte deux ventouses de 20 mm espacées
+  de 0,05 m en travers à roulis 0, sur un seul circuit, `head_vacuum`. Les
+  quatre axes sont en boucle fermée (`feedback: true`), `head_vacuum` en
+  boucle ouverte (ADR-033) :
+
+  | Actionneur | Unité | Course | Vitesse | Tolérance | Initial | Positions |
+  |---|---|---|---|---|---|---|
+  | `head_x` | m (0 = lèvres au ras de la face) | 0 à 0,125 | 0,25 | 0,003 | `flush` | `flush` 0,0 ; `out` 0,12 |
+  | `head_y` | m (+ = gauche) | −0,125 à 0,125 | 0,30 | 0,003 | `centre` | `centre` 0,0 ; `left` 0,12 ; `right` −0,12 |
+  | `head_z` | m, centre des ventouses au-dessus de la table | 0,015 à 0,338 | 0,25 | 0,002 | `middle` | `band` 0,015 ; `band_lifted` 0,02 ; `low` 0,055 ; `low_lifted` 0,06 ; `stand` 0,16 ; `middle` 0,165 ; `middle_lifted` 0,17 ; `roll` 0,175 ; `high` 0,275 ; `high_lifted` 0,28 ; `lintel_set` 0,335 ; `lintel` 0,338 |
+  | `head_roll` | rad | 0 à 1,5708 | 3,0 | 0,02 | `flat` | `flat` 0,0 ; `upright` 1,5708 |
+  | `head_vacuum` | 0/1 | 0 à 1 | 4,0 | — | `release` | `release` 0,0 ; `suction` 1,0 (`feedback: false`) |
+
+- **La pierre du milieu est prise en sandwich.** La rangée du milieu d'une
+  pile n'a plus de ventouses de plaque. Les rangées basse et haute tiennent
+  les pierres 1 et 3 ; celle du milieu repose sur la première, sous la
+  troisième, et la tête, rentrée à `flush` / `centre` / `middle` / `flat`,
+  lui sert de butée **sans aspirer** : la tête ne monte pas avec l'ascenseur,
+  et l'aspirer pendant que `lift carry` lève la plaque enfoncerait la pierre
+  du bas dans celle du milieu (observé dans Gazebo). Un mur se prend d'un bloc
+  par `vacuum_low_*` et `vacuum_high_*`.
+- **Roulis centré à 175 mm.** La pierre tenue par la tête tourne autour de
+  son centre, à `head_z` = `roll` (0,175 m) : elle balaie 6 à 344 mm et ne
+  touche ni la table ni le plafond de 350 mm. Debout, elle se pose à `stand`
+  (0,16 m : sommet à 0,32 m, bas au sol) ou se tient à `middle` (0,165 m : bas
+  à 5 mm du sol).
+- **Linteau par sa bande basse.** La tête tient la pierre couchée `A` par sa
+  bande basse, la ventouse à `band_offset` = 15 mm au-dessus de son arête ;
+  au linteau, `head_z` = `lintel` = 0,338 m et le sommet de la tête est à
+  0,338 + `top_above_cups` (0,01, le rayon d'une ventouse) = **0,348 m**. Le bas du linteau est
+  alors à 0,323 m, au-dessus des montants (sommets à 0,32 m), et il se pose à
+  `lintel_set`.
+- **Procédures** (la référence des séquences et de l'acceptation) :
+  - *Mur.* Approche au contact d'une carrière pleine, tête à `flush` / `centre`
+    / `middle` / `flat` ; aspirer les quatre ventouses de plaque (la tête, butée, n'aspire pas) ; `lift` `carry` ;
+    aller sur la zone de mur ; `lift` `down` ; tout relâcher ; reculer.
+  - *Kit de trois tours, en une visite de carrière pleine* (robot face à la
+    pile, au contact), les pierres prises du haut vers le bas, `C`, `B` puis
+    `A`, et rangées debout côte à côte devant la plaque (`C` à y = +0,12 m,
+    `B` à −0,12 m, `A` au centre). Pour `C` : `lift` `down` ; tête `flush` /
+    `centre` / `high`, aspirer ; `head_z` `high_lifted` ; reculer de 0,13 m (`C`
+    glisse de la pile) ; `head_z` `roll`, `head_roll` `upright`, `head_z`
+    `middle`, `head_y` `left`, `head_z` `stand` (`C` debout au sol) ; aspirer
+    `vacuum_low_left` et `vacuum_high_left`, relâcher la tête ; `head_y`
+    `centre`, `head_roll` `flat` ; `lift` `carry` (les pierres garées ne
+    traînent jamais au sol pendant un déplacement). Pour `B` : avancer au
+    contact (la face avant de `C` touche la pile restante) ; `head_x` `out`,
+    `head_z` `middle`, aspirer ; `middle_lifted` ; reculer de 0,13 m ; `roll`,
+    `upright`, `middle` ; `head_y` `right`, `head_x` `flush` ; `lift` `down`,
+    `head_z` `stand` ; aspirer `vacuum_low_right` et `vacuum_high_right`,
+    relâcher la tête ; `centre`, `flat`, `lift` `carry`. Pour `A` : avancer au
+    contact ; `head_x` `out`, `head_z` `low`, aspirer ; `low_lifted` ; reculer
+    de 0,13 m ; `roll`, `upright`, `middle` ; `head_x` `flush` : `A` se range
+    entre `B` et `C`, avec 10 mm de jeu de chaque côté (pas de 120 mm pour
+    110 mm de large), tenue par la tête, le bas à 5 mm de la table.
+  - *Pose d'une tour.* Aller au lieu. La pierre de la tête : `head_z`
+    `stand`, relâcher la tête, reculer. Une pierre garée se pose en baissant
+    `lift` puis en relâchant sa colonne, ou repasse d'abord par la tête
+    (`head_y` `left` ou `right`, `head_roll` `upright`, `head_z` `middle`,
+    aspirer, relâcher la colonne) puis se pose comme la pierre de la tête. Les
+    voisines garées dépassent de ±0,12 m : on pose les tours avant les murs
+    voisins, et le lieu se décale au besoin (FAQ n° 248 : la projection
+    suffit).
+  - *Kit de porte, depuis une carrière pleine.* Les étapes `C` et `B` du kit de
+    tours (`C` à gauche, `B` à droite : les montants), puis `A` gardée
+    **couchée** : avancer au contact, `head_x` `out`, `head_z` `band`, aspirer,
+    `band_lifted`, reculer. Le reste ne se fait **que dans la cour**.
+  - *Porte posée assemblée, depuis la cour.* `lift` `down` (montants au sol,
+    sommets à 0,32 m) ; `head_z` `lintel` (bas du linteau à 0,323 m) ;
+    `head_x` `flush` (le linteau glisse au-dessus des montants garés, 3 mm de
+    jeu) ; `head_z` `lintel_set` (posé sur les montants) ; relâcher la tête ;
+    `lift` `carry` (la porte entière monte de 15 mm, permis dans le château) ;
+    avancer de 0,2 m dans la zone de mur avant ; `lift` `down` ; relâcher les
+    quatre ventouses de plaque ; reculer. Les montants sont tenus pendant
+    toute la pose.
+- **Configuration.** `gripper.rows` donne pour chaque rangée un `z` et deux
+  vannes `left` et `right` (au lieu d'un `vacuum`) ; `gripper.column_y`
+  remplace le `cup_spacing` de la plaque ; `gripper.head` nomme les cinq
+  actionneurs de la tête (`x`, `y`, `z`, `roll`, `vacuum`) et porte
+  `cup_spacing` (0,05 m, désormais celui de la barrette), `top_above_cups`
+  (0,01 m) et `band_offset` (0,015 m) ; `mass.head` vaut 0,15 kg (barrette,
+  servo de roulis, chariots). `vacuum_low`, `vacuum_middle` et `vacuum_high`
+  disparaissent ; les séquences et thèmes qui les nommaient suivent.
+  `gripper.carrying` (ADR-047) vaut pour toute charge.
+- **Validations au chargement** (`galileo_config`, ADR-044 étendu). Plaque : la
+  rangée basse fait face à la pierre 1 d'une pile et la haute à la dernière ;
+  chaque ventouse tient sur la plaque et sur une pierre couchée
+  (2·`column_y` + diamètre ≤ longueur d'une pierre) ; `column_y` + rayon de
+  ventouse ≤ demi-largeur de l'empreinte ; `column_y` ≥ largeur d'une pierre
+  (trois pierres debout côte à côte) ; les noms de vannes sont distincts et
+  les circuits 0/1. Tête : les actionneurs existent ; x, y, z et roll sont
+  mesurés ; `head_y` a `centre` à 0, `left` à `column_y` et `right` à
+  −`column_y` ; `head_x` `out` ≥ largeur d'une pierre ; `head_z` `middle` fait
+  face à la pierre du milieu d'une pile ; `head_z` `roll` − R ≥ 0 et
+  `roll` + R ≤ `max_height`, R étant la demi-diagonale de la face (longueur ×
+  hauteur) d'une pierre ; `head_z` max + `top_above_cups` ≤ `max_height` ;
+  `head_z` `lintel` − `band_offset` ≥ longueur d'une pierre (le linteau passe
+  au-dessus d'une pierre debout) ; `band_offset` ≥ rayon de ventouse ;
+  `head_roll` `flat` = 0 et `upright` = π/2 ; `cup_spacing` + diamètre ≤
+  hauteur d'une pierre, et ≤ largeur d'une pierre (les deux ventouses tiennent
+  aussi sur la face d'une pierre debout).
+- **Amendement d'ADR-047 : la charge.** `load.vacuums` compte les **cinq
+  vannes**, les quatre de la plaque et `head_vacuum` : une seule qui aspire ou
+  relâche suffit à porter (`CARRYING`). L'empreinte **`loaded`** (tête rentrée)
+  est le châssis plus le rectangle de la face (pare-chocs et `cup_reach`),
+  prolongé d'une largeur de pierre, de demi-largeur
+  max(longueur / 2, `column_y` + largeur / 2) = **0,175 m** : les pierres
+  garées debout dépassent de la plaque. Une nouvelle empreinte **`reaching`**
+  (tête sortie, une pierre tenue devant les pierres garées) prolonge la même
+  jusqu'à la face plus `head_x.out` plus une largeur de pierre. Le HAL choisit
+  `reaching` s'il porte et que le `head_x` mesuré dépasse la moitié de `out`
+  ou est inconnu, `loaded` sinon. Paramètres : `footprint.reaching.x` et
+  `.y`, `load.reach` (le nom de l'actionneur) et `load.reach_threshold`. Les
+  deux empreintes viennent de `galileo_config.body` et sont publiées avec les
+  plafonds d'allure sur `robot/load`, comme avant ; le reste d'ADR-047 tient.
+- **Simulation.** L'URDF de `galileo_description` porte la plaque et ses
+  quatre ventouses, avec un visuel qui montre la fente en « + » (collision :
+  une boîte pleine, la face de contact), et la chaîne de la tête :
+  `base_link` → `head_y_joint` (prismatique, y) → `head_z_joint` (prismatique,
+  z ; sa valeur est la hauteur des ventouses au-dessus de la table) →
+  `head_x_joint` (prismatique, x ; 0 = lèvres au ras de la face) →
+  `head_roll_joint` (révolution autour de x) → lien `head` (la barrette, deux
+  ventouses sur sa face +x), de masse `mass.head`. Les butées de Gazebo sont
+  posées hors de la course, de 0,01 m (axes prismatiques) et de 0,05 rad
+  (roulis), comme celles de `lift` (ADR-054). Un `JointPositionController` par
+  axe, sur `<sim>/actuators/<nom>`, commande une vitesse bornée à celle de
+  l'actionneur ; tout vient de `robot.yaml` par `robot_xacro_mappings`. Dans le
+  système `Suction` (ADR-044), chaque rangée peut nommer son lien (par défaut,
+  celui du plugin) : la plaque déclare quatre rangées d'une ventouse, la tête
+  une rangée de deux sur `head`. Une pierre déjà tenue par une rangée n'est
+  pas reprise par une autre, et une rangée qui aspire sans rien tenir
+  réessaie à chaque pas : c'est le passage de main entre la tête et la
+  plaque. Le thème **`castle`**
+  (`galileo_strategy/themes/castle`) joue ces séquences, avec les
+  déclarations `TakeStones` et `PutStones` de la table crue (ADR-042) : kit de
+  tours sur `quarry_north_inner`, tours (nord, avant nord, avant sud), murs
+  diagonaux sud puis nord, kit de porte sur `quarry_south_inner`, porte depuis
+  la cour, salle du trône, le tout gardé par `TimeRemainingAbove`.
+  L'acceptation Gazebo (`galileo_sim_bringup/test`) est jugée sur la vérité
+  terrain des pierres, les poses de Gazebo, et non sur la table crue.
+
+**Chrono.** Les chiffres suivants sont un **modèle grossier**, pas une mesure :
+mouvement en trois temps, 15 % de marge, une base à **0,7 m/s à vide et
+0,4 m/s chargée**. Dans ce modèle, trois tours, deux murs et la porte (douze
+pierres, 57 points de château plus 10 de retour complet) prennent environ
+**83 s** ; une tête simple sans X ni Y (deux murs, une tour, la porte :
+45 points), environ 90 s ; quatre murs seuls (32 points), environ 72 s. Avec
+le profil actuel de `robot.yaml` (0,4 m/s à vide, `gripper.carrying` à
+0,2 m/s chargé), le plan à trois tours, deux murs et porte prend environ
+**101 s**, soit plus que le match de 100 s. D'où une **exigence sur la base** :
+tenir 0,7 m/s à vide et 0,4 m/s chargée, accélérations comprises. C'est une
+hypothèse du plan, à mesurer sur le robot. Une base plus lente ne dépasse pas
+le match : `TimeRemainingAbove` garde l'arbre, qui perd la fin du plan, la
+porte et ses 23 points, plutôt que de la jouer trop tard.
+
+**Limites.** **Centrage avant le roulis.** Les 6 mm de marge valent aussi
+pour le centrage : la tête doit saisir la pierre à 6 mm près de son centre,
+sinon le roulis la monte au-dessus de 350 mm (0,428 m mesurés dans Gazebo pour
+10 cm d'écart, après une approche au contact qui avait poussé la pile et
+tourné le robot de 14°). Hors du château, un roulis exige donc soit un
+centrage mesuré (deux télémètres aux bouts de la plaque, puis `head_y` sur
+l'écart mesuré : capteur et primitive à ajouter), soit un roulis fait dans
+les limites du château, où la pierre, élément de jeu, peut dépasser 350 mm
+tant que la tête reste dessous. Une réapproche au contact avec une seule
+pierre garée appuie d'un seul côté et fait tourner le robot : se réapprocher
+d'une distance connue. Aucun vacuostat n'existe : la prise des cinq circuits reste
+`COMMANDED`, comme en ADR-044, et une pierre manquée ou lâchée en route ne se
+voit pas ; un vacuostat par circuit est prévu, pas codé. Les marges sont
+serrées et viennent de cotes, pas de mesures : **6 mm** de la pierre en roulis
+à la table, le sommet de la tête **à 348 mm** au linteau (2 mm de marge, que
+la tolérance de 2 mm de `head_z` consomme : la butée mécanique de l'axe, à
+338 mm, doit la tenir), **3 mm** de jeu entre le linteau et les montants,
+**5 mm** entre la pierre de la tête et la table, **10 mm** entre deux pierres
+garées. Elles sont à valider en CAO et sur de vraies pierres, comme les
+courses, vitesses et tolérances des quatre axes, la masse de la tête et la
+tenue en cisaillement d'une pierre debout sur deux ventouses. La vitesse de
+base du chrono est à mesurer (voir ci-dessus). Les pierres garées voisines
+dépassent de ±0,12 m : on pose les tours avant les murs voisins. L'empreinte
+est jugée sur le `head_x` mesuré à l'admission d'un mouvement (ADR-047) : une
+tête qui sort pendant un déplacement n'est pas couverte, et les procédures ne
+la sortent qu'à l'arrêt. Gazebo soude les pierres (ADR-044) : sa physique est
+approchée, elle prouve les séquences et les cotes, pas l'adhérence d'une
+pierre debout, la glisse hors de la pile ni l'inertie d'un roulis.
+
+**Alternatives rejetées.**
+- *Garder ADR-044, des murs seuls* : quatre murs, 32 points avec les douze
+  pierres, quand les mêmes pierres en trois tours, deux murs et une porte en
+  rapportent 57.
+- *Une tête simple, en Z et roulis, sans X ni Y* : elle ne sort pas devant les
+  pierres garées et ne les range pas côte à côte. Elle donne 45 points en
+  environ 90 s.
+- *Un robot à deux faces préhensives* : environ 2 s gagnées sur le plan, pour
+  un second préhenseur.
+- *Un pivot décentré, ou un basculement de la pierre sur son arête* : le
+  balayage dépasse 350 mm ; seul le centre de la pierre, à 0,175 m, tient
+  sous 0,344 m.
+- *Le roulis d'une pile de deux ou trois pierres d'un coup* : le balayage
+  dépasse 350 mm hors du château, et 430 mm dedans pour trois pierres ; les
+  montants sortiraient jointifs.
+- *Des pinces par les bouts des pierres* : leurs mors dépassent des bouts et
+  heurtent les tours et les murs voisins d'un château serré, qui ne laissent
+  que 10 à 60 mm d'écart.
+- *Le linteau sur une fourche par-dessous* : la fourche devrait passer entre
+  les montants.
+- *Garer les pierres debout sur la plaque sans axe X* : la pierre garée
+  bloque la face pour la pierre suivante.
+
+## ADR-060 — Le socle : une plaque par pile et un ascenseur pour le Graal
+
+> **Adoptée (octobre 2026).** Remplace ADR-059. Rétablit et précise ADR-044
+> (une rangée de ventouses par pierre) ; annule l'amendement d'ADR-047 par
+> ADR-059 (cinq vannes, empreinte `reaching`). Revue complète, calculs et
+> comparaisons : dossier de la refonte, publié hors du dépôt.
+
+**Contexte.** Une revue mécanique d'ADR-059 a établi, par le calcul et dans le
+code, que la tête à quatre axes n'était pas réalisable telle quelle :
+- les séquences ne tournaient jamais la pierre au roulis centré à 175 mm qui
+  justifiait la tête, mais à 280 mm : la pierre montait à 449 mm, et le
+  roulis n'était légal que dans le château ;
+- la barrette, à `flush`, était dans l'épaisseur de la plaque ; les séquences
+  la déplaçaient à 280 mm de haut alors que la fente horizontale allait de 115
+  à 215 mm. Gazebo ne pouvait pas le voir (plaque en boîte pleine, pas
+  d'auto-collision, chariots sans géométrie), et rien n'interdisait une
+  combinaison d'axes hors de la fente ;
+- l'axe X traversait la roulette avant aux hauteurs basses ; la course de Z
+  (323 mm) ne laissait que 27 mm sous 350 mm pour le chariot et ses
+  extrémités ;
+- la réapproche avec deux pierres garées demandait 20 mm de fenêtre à une
+  base tolérante à ±15 mm ; le linteau n'avait que 2 mm de marge ; un roulis
+  hors du château demandait un centrage à 3–4 mm sans capteur ;
+- le basculement d'une pierre sur son arête, rejeté par ADR-059 comme
+  dépassant 350 mm, culmine en fait à √(0,32² + 0,11²) = 338,4 mm.
+
+La tête n'existait pas en CAO. Ses axes X et Y ne servaient qu'à garer des
+pierres à bord pour un kit de trois tours que l'arbre `castle` ne jouait pas.
+
+**Objectifs.** L'équipe privilégie la fiabilité. Dans un modèle de temps
+grossier (profil actuel de `robot.yaml`, détour ×1,25, 4 s par prise ou
+dépose), trois murs, le retour et le Graal sur le toit rapportent 59 points en
+environ 64 s, quatre murs 67 points en environ 85 s : autant que le plan
+d'ADR-059 (67 points en environ 101 s) avec deux axes au lieu de cinq. Le
+Graal sur le toit (niveau 4, thème E.2) vaut 25 points sans pierre ; nous le
+fabriquons, donc le dessinons pour son mécanisme : il est posé sur une
+palette qu'on enfourche. Tours et porte deviennent une
+extension, la porte (+15 points sur un mur) seulement si une mise debout fait
+ses preuves sur de vraies pierres.
+
+**Décision.**
+- **Avant : une plaque pleine sur ascenseur, une rangée de deux ventouses par
+  pierre** (ADR-044). Chaque pierre est retenue : deux pierres seulement posées
+  sur la première glissent dès 2,9–4,9 m/s² et basculent à 4,9 m/s², ce
+  qu'un arrêt brusque dépasse. Ventouses **Piab B35** (Ø35, déjà en CAO) à
+  y = ±0,09 m : chaque ventouse reste sur sa pierre jusqu'à 52,5 mm d'écart
+  latéral, deux fois l'erreur d'approche supposée ; contre le moment de
+  pelage d'une pierre de 180 g dont le centre est à 55 mm de la face, deux Ø35
+  tiennent 17 fois sur une surface parfaite, deux Ø20 seulement 3. Un circuit
+  par rangée (pompe et vanne sur le châssis, plus sur la plaque levée). La
+  plaque glisse sur **un seul rail** : deux rails parallèles sont
+  hyperstatiques de degré 5 et coincent.
+- **Course de l'ascenseur bornée par la pile.** `galileo_config` refuse un
+  ascenseur dont le haut de course, plus sa tolérance, porterait une pile de
+  trois pierres au-dessus de 350 mm : `lift.max` vaut 18 mm (330 + 18 + 2).
+  Le plafond tient pour toute commande, un réglage de l'écran compris.
+- **Arrière : un ascenseur dans une baie, qui pose le Graal sur des
+  cliquets.** Un seul axe mesuré, un servo qui tire un câble (descente par le
+  poids). Le Graal est posé sur une **palette** de 100 mm à pieds de 12 mm,
+  le canal des dents entre eux, posée dans l'axe où le robot recule. Le
+  robot recule jusqu'à ce que la palette entre dans une **baie** ouverte à
+  l'arrière (110 mm de profondeur, **2 mm de jeu** de chaque côté, bouche
+  évasée pour l'erreur d'approche), les dents de 6 mm de l'ascenseur sous
+  elle ; le chariot, au fond, sert de **butée**. L'ascenseur la monte tout
+  droit au-delà de **cliquets** à 305 mm (plus de 300 mm, thème E.2.b), qu'elle
+  relève en passant et qui retombent sous leur poids, puis redescend : la
+  palette reste sur les cliquets, libre de tout actionneur. Couper
+  l'ascenseur à 100 s ne change rien, la palette ne repose plus sur lui.
+- **Les cliquets, dimensionnés par trois contraintes que la simulation a
+  montrées.** Articulés dans une poche de la paroi, leur épaisseur (3 mm)
+  au-delà de la face, ils s'y replient entièrement : relevés dans la baie, ils
+  coinçaient la palette. Leur bout passe 5 mm sous les pieds, encore 3 mm
+  palette plaquée de l'autre côté (longueur 10 mm ≥ 2 × jeu + épaisseur +
+  3 mm) : avec 10 mm de jeu, une palette décalée de 5 mm passait à côté. Un
+  cliquet relevé appuie son bout sur le flanc de la palette et ne retombe
+  qu'une fois les pieds plus hauts que ce bout, √(10² − 3²) = 9,5 mm :
+  l'ascenseur les dépasse de 12 mm. Les dents montent donc de 9 à 329 mm, et
+  le chariot (MGN7C, 22,5 mm) culmine à 347,5 mm, tolérance comprise, sous
+  350 mm. Le chariot butée vient du même passage : la base s'arrête à 15 mm
+  près, plus que le jeu de la palette en profondeur, et une palette poussée
+  trop loin glissait sous le châssis.
+- **Placement dans la salle du trône.** Le robot y pivote au départ et y
+  revient enfourcher le Graal ; avec un cercle de pivotement de 195 mm de
+  rayon (HAL) et la tolérance d'arrivée de la base (15 mm), la salle de
+  500 mm ne contient les deux que si le Graal est entre y = 0,82 et 0,855 m
+  et le départ 0,245 m au nord de lui. Retenus, avec 10 mm de marge partout :
+  départ jaune à (0,25 ; **1,085**), Graal à (0,25 ; 0,83), passages
+  nord-sud ; le robot recule de 0,185 m cap nord et finit à (0,25 ; 0,90).
+  `galileo_config` le vérifie au chargement, tolérance d'arrivée comprise.
+- **Simulation des cliquets : une approximation.** Au pas de 20 ms de
+  Gazebo, l'ascenseur monte de 3 mm par pas, autant que le recouvrement des
+  cliquets : modélisés en volets articulés, ils laissaient la palette se
+  poser sur leur bout ou la traverser selon l'essai (2 réussites sur 5).
+  Le système `galileo_simulation::Pawls` en garde l'issue sans le contact :
+  une palette qui a dépassé les cliquets de √(longueur² − épaisseur²) dans
+  la baie est jointe au châssis quand elle redescend à leur hauteur, à un pas
+  de course près ; les cliquets n'y sont qu'une image. Ce qui a dimensionné
+  les cliquets (poche, recouvrement, dépassement) vient des essais avec les
+  volets articulés ; leur tenue réelle se juge sur une maquette.
+- **Châssis.** Le mât avance à x = +0,06 m et le bouton d'arrêt passe à côté
+  de lui, hors de la baie ; la roulette arrière devient une paire de part et
+  d'autre de la baie.
+
+**Réalisation par étapes.** La plaque (C2) est en place : `robot.gripper`
+retrouve trois rangées et une vanne par rangée (`vacuum_low`,
+`vacuum_middle`, `vacuum_high`), l'URDF une plaque pleine, la charge
+d'ADR-047 ses trois vannes et une seule empreinte chargée. Le thème `castle`
+et ses acceptations sont retirés ; `walls` et `test` reprennent les rangées.
+Le châssis (C4) est en place : `robot.yaml` v4 avance le mât et le LiDAR à
+x = +0,06 m, pose le bouton d'arrêt à côté du mât (y = −0,095 m, au milieu de
+la bande que son centre peut occuper entre le mât et le flanc), remplace la
+roulette arrière par une paire à (−0,08 ; ±0,101) m (à mi-chemin entre les
+roues motrices et la face arrière, et entre la baie et le flanc) et décrit
+l'ascenseur (`robot.grail_lift` : baie, cliquets, dents, chariot ;
+`rules.min_grail_roof`). Le Graal et son ascenseur (C5) sont dans Gazebo :
+`robot.grail` (palette, hauteur, masse, contrôlés contre la règle PAMI F.7),
+`grail_pose` dans `field.yaml`, l'actionneur `grail_lift` (`down`, `up`), la
+baie découpée dans le châssis de l'URDF, les dents et le chariot butée, les
+cliquets du système `Pawls`, le modèle `grail.sdf` porté par les dents par
+contact (`grail:=true`), la séquence `GrailToRoof` du thème
+`walls` et l'acceptation `test_grail`. `galileo_config` refuse au chargement
+des cliquets à 300 mm ou moins, trop courts pour passer sous les pieds au
+pire jeu, ou que la palette ne dépasse pas assez pour qu'ils retombent ; des
+dents qui ne passent pas sous la palette ou entre ses pieds, ou entrent dans
+la table ; un chariot qui monte au-dessus de 350 mm ; une palette qui ne tient
+pas dans la baie ; une baie qui atteint la plaque ou les flancs ; une
+roulette, une roue, le mât ou le bouton dans la baie ; un Graal hors de la
+salle du trône, dans le cercle de pivotement du départ, ou que le robot ne
+peut pas enfourcher en restant dans la salle. L'arbre du socle (C6) joue le
+Graal en rentrant ; [`status.md`](../project/status.md) dit ce qui est fait.
+
+**Le Graal dans le match (C6).** Joué tel quel, l'arbre `walls` poussait le
+Graal dans Gazebo dès son premier trajet (171 mm), puis l'emportait au
+recalage (434 mm) : la navigation ne le connaissait pas. Le porter tout le
+match n'est pas permis : à 430 mm environ, il ne dépasse les 350 mm que dans
+le château (E.2.b, FAQ n° 281). Il est donc pris en fin de match, et évité
+jusque-là :
+- **Un élément de la table crue** (amende ADR-042). `galileo_config` ajoute
+  le Graal de chaque couleur aux éléments de `game_parameters` (rôle
+  `grail`, `GameElement.GRAIL`), carré de la palette à `grail_pose`.
+  `galileo_game` ne croit debout que celui de la couleur jouée
+  (`MatchState.side`), et seulement si l'opérateur le pose (paramètre
+  `grail_placed`, l'argument `grail` dans Gazebo) : le thème `test` mène
+  sa pile au mur sud à travers la salle du trône ; un match peut se jouer
+  sans lui. La séquence de départ, elle, tolère un Graal posé trop tôt : son
+  contact ouest se fait à la hauteur de la pose de départ, y = 1,085 (point
+  d'approche à 0,228 m de la palette pour 0,195 m ; à y = 1,0 il en était à
+  0,156 m et la navigation le refusait), et le chargement refuse un point
+  d'approche qui pivoterait dans la palette ou accosterait à travers. Celui de l'adversaire,
+  de taille et de place inconnues, vaut 0. La navigation l'évite comme une carrière pleine,
+  accostage du recalage compris. `TakeStones place="grail"` le déclare pris
+  (`MoveStones` TAKE sur `<couleur>_grail`) : il quitte la table sans entrer
+  dans les pierres tenues. Un lieu de thème le sert par `at: grail` (ADR-040),
+  nom que `galileo_config` connaît sans `game_map` (`element_names`).
+- **Le recul au contact** (amende ADR-044). `NavigateTranslate.contact`
+  admet un recul jusqu'à `route.back_contact_reach`, que `galileo_config`
+  calcule depuis `robot.yaml` : du Graal juste hors du cercle de pivotement,
+  sa demi-diagonale au-delà, à sa palette au milieu de la baie, plus la
+  tolérance d'arrivée (0,211 m ; 0 sans baie, donc aucun recul au contact).
+  Il peut finir plus près des éléments que le passage ne le permet ; un
+  blocage contre le chariot y est le contact cherché. `GrailToRoof` recule
+  ainsi de 0,185 m, puis déclare le Graal pris une fois l'ascenseur
+  redescendu.
+- **L'arbre : une garde de temps par étape.** Une coupe globale qui laisse
+  le retour le plus long (20,6 s depuis la carrière sud intérieure) coupait
+  le deuxième mur à 77 s, le robot à 14 s de la salle. Chaque étape ne
+  commence donc que si sa durée, mesurée dans Gazebo, laisse le retour par
+  le Graal depuis là où elle finit (13,6 à 17,3 s), l'ascenseur avant
+  (0,9 s) et 1,5 s pour arrêter une étape (`HYPOTHESIS`), arrondi à la
+  seconde au-dessus ; une prise compte le mur qui la suit, le robot ne
+  prenant le Graal que les mains vides. Mesures : prise sud extérieure
+  12,5 s, mur diagonal 14,7 s, recalage 6,7 s, prise sud intérieure 27,2 s,
+  mur de façade 20,9 s, prise nord 16,4 s, mur nord 14,6 s ; gardes 45, 33,
+  73, 66, 39, 49 et 33 s. Une étape qui déborde est coupée à 17 s (le retour
+  simple depuis le fond du tour, 14 s, l'ascenseur et l'arrêt). Sans le
+  recalage du milieu du tour (`recalibrated`), aucune pile n'est prise après
+  la première : dans Gazebo, la prise sud intérieure manquait alors sa pile.
+  Enfin, s'il reste 32 s et les mains vides, `RecalibrateAt` se recale sur
+  le bord ouest au nord de la salle (`courtyard_recalibration`, 9,4 à
+  11,4 s, puis 17,3 s de retour par le Graal, environ 13 s de plus qu'en
+  direct) : sans lui, la dérive d'un match avait laissé un coin arrière du
+  robot hors de la salle, le Graal enfourché. Puis l'ascenseur avant monte
+  et le robot rentre : les mains vides et s'il reste 19 s, par
+  `GrailToRoof` ; sinon, ou en cas d'échec, à `start` ; chargé, il ne peut
+  pivoter ni au départ (0,25 m du bord ouest) ni à côté du Graal (rayon
+  chargé 0,293 m) : il va à `home_loaded` (0,305 ; 1,19), en partie dans la
+  salle (retour partiel). L'éditeur représente ce retour (`Plan.home_by`,
+  sa garde de temps et ses drapeaux, `Plan.home_otherwise`) ; il ne le
+  modifie pas encore à l'écran.
+- **Amendement (28 octobre 2026) : murs tant que le temps le permet, un
+  seul recalage.** À 0,7 m/s (ADR-059), le recalage du milieu du tour
+  n'est plus fait : les piles suivantes sont prises sans lui dans Gazebo.
+  Quatre murs prennent 106 s, et le dernier des deux diagonales et du mur
+  avant ferme le château : il ne se pose que depuis l'extérieur, et la
+  navigation ne trouve plus de route vers la salle. Le tour enchaîne donc
+  le mur diagonal sud (24,8 s), le mur nord (prise nord 13 s, mur 12,4 s)
+  et le mur diagonal nord depuis les douves (`wall_north_diagonal`,
+  0,817 ; 1,567 ; −135°, 22,6 s plus 5 s pour rentrer dans la cour), le mur
+  avant restant libre. Chaque garde laisse le recalage (32 s) et l'arrêt :
+  59, 47, 59, 46, 61 et 49 s. Le seul recalage reste `RecalibrateAt` sur
+  `courtyard_recalibration`, descendu à y = 1,25 pour rester hors du mur
+  nord construit (10,7 s, puis 15,2 s pour le Graal). Mesuré : deux murs,
+  le recalage et le Graal en 72,6 s ; le troisième mur est sauté.
+- **Amendement (29 octobre 2026) : départ du coin nord, profil plus rapide,
+  trois murs.** Le Graal reste en (0,25 ; 0,83) et peut être posé dès la
+  préparation : l'opérateur pose le robot au coin **nord** de sa couleur
+  (0,25 ; 1,75), la séquence accoste le bord nord puis le bord ouest à
+  y = 1,085 et rejoint la pose de départ sans jamais passer sur le Graal ;
+  dans Gazebo avec l'écran, `grail:=auto` le pose dès le lancement. Profil
+  `HYPOTHESIS` : 1 m/s, 3 rad/s, 0,8 m/s², 4 rad/s², 0,6 m/s et 2 rad/s
+  chargé (à 1,6 m/s², la prise au contact écrasait la pile contre la
+  bordure). Le tour : mur diagonal sud, mur nord, mur diagonal nord depuis
+  les douves puis retour dans la cour (`BuildWallFromMoat`) ; le mur avant
+  reste libre, le Graal ne laissant dans la cour aucune place pour pivoter
+  chargé avant de le poser, et posé de l'extérieur il enfermerait le robot
+  dehors. Une prise ne commence que si le mur qui la suit et le Graal
+  tiennent encore. Mesuré : trois murs, le recalage et le Graal en 92 s.
+  Les actionneurs simulés sont jugés en temps simulé (horloge du nœud) :
+  au temps du système, une simulation ralentie faisait croire bloqué un
+  ascenseur à peine parti, retenu ensuite en bas sous sa pile. Point
+  ouvert : dans Gazebo, l'ascenseur avant reste parfois collé en bas après
+  une prise (environ un match sur trois), sans appui de la pile contre la
+  bordure ; cause non trouvée.
+- **Amendement (29 octobre 2026) : le mur avant posé de l'intérieur, plus
+  de passage par les douves.** Mesuré dans Gazebo, le recalage avant le
+  Graal n'était jamais joué, et le tour perdait son temps en détours :
+  - la troisième prise visait `quarry_north_inner`, où le robot chargé,
+    aspiré contre le bord nord, ne peut ni reculer (la carrière centrale
+    nord est trop près, à quelques centimètres d'arrivée près) ni pivoter
+    (0,24 m du bord pour un rayon chargé de 0,293 m) ; le mur des douves
+    n'était posé qu'en repartant vers `quarry_center_north` la pile aux
+    ventouses, et le temps perdu sautait le recalage ;
+  - posé depuis les douves, le mur diagonal nord fermait la cour : 5 points
+    de passage et 22 s pour rentrer jusqu'au recalage ;
+  - au départ, la première carrière (sud) obligeait à contourner le Graal.
+  Le tour devient : pile nord extérieure au mur nord, pile sud extérieure
+  au mur diagonal sud, pile centrale nord (réessayée si bloquée) au **mur
+  avant**, posé de l'intérieur de la cour en (0,67 ; 1,085 ; 0°), puis le
+  recalage et le Graal. Le premier trajet va droit au nord, loin du Graal.
+  Les lieux ont été cherchés par le planificateur de la navigation, la pile
+  tenue modélisée à 0,18 m devant l'axe (0,32 × 0,11 m). Au mur avant, le
+  cap 0° pose la pile parallèle à la zone (87 % de sa projection dedans,
+  92° mesurés dans Gazebo pour une zone à 90°) ; un cap de −15° en couvrait
+  99 % mais la posait de travers, et plus au sud le mur diagonal sud empêche
+  de pivoter chargé. Le château reste ouvert au nord-est et chaque trajet
+  tient en un seul point de passage.
+  `BuildWallFromMoat` est retirée. `wall_south` (le long du bord sud) a été
+  écarté : de l'intérieur, le Graal empêche d'y pivoter chargé, et posé de
+  la bande sud, il y enferme le robot. Un recalage au milieu du tour aussi :
+  le reste du tour laissait 24 mm d'erreur latérale à l'enfourchage, plus
+  que les 2 mm de jeu de la palette, et le Graal était poussé. Mesuré, deux
+  matchs : murs posés à 16,5, 35 et 54 s, recalage à 64 s, Graal monté à
+  72 s, arbre fini à 77 s (contre 90 s), `test_strategy` (pierres dans les
+  zones de mur sur la vérité Gazebo) et `test_walls_grail` passent. Les
+  gardes de temps n'ont pas changé : il reste environ 20 s inutilisées, et
+  elles ne suffisent pas à une quatrième pile. Aucun quatrième mur n'est
+  faisable (diagonale nord ou mur sud, depuis toute carrière restante, sans
+  pivot chargé dégagé ou sans retour au Graal) ; une pile posée en partie
+  sur la zone de tour nord coûterait environ 20 s pour 3 points au mieux
+  et ferait sauter le recalage, donc le Graal. Ces 20 s restent une marge
+  pour le robot réel, plus lent et gêné par l'adversaire.
+  L'éditeur ne trace ni le Graal ni les murs construits : il ne montre pas
+  ces détours.
+- **Lieux du thème revus.** Les murs construits sont des obstacles
+  (ADR-042) : `wall_front` passe à y = 1,085, hors du cercle de pivotement
+  chargé autour du mur diagonal (0,226 m à y = 1,0), et `wall_south_diagonal`
+  glisse de 80 mm vers le nord-est, hors de celui du Graal (0,260 m) ; les
+  deux refus coûtaient un mur. La stratégie journalise désormais le détail
+  de chaque échec (`motion failed (refused): target lies…`).
+- **Acceptation** `test_walls_grail` : un match entier avec le Graal posé,
+  au moins un mur, le Graal déclaré pris et, sur la vérité Gazebo, sur les
+  cliquets dans la baie, le robot entier dans la salle du trône.
+
+La procédure de préparation pose le Graal **après** la séquence de départ
+(README), qui ne peut pas se jouer avec lui. Sans Graal posé, `GrailToRoof`
+échoue à sa déclaration et l'arbre `walls` rentre à `start`, environ 10 s
+plus tard.
+
+**Hypothèses** (marquées `HYPOTHESIS` dans `robot.yaml`) : tenue des B35 sur le
+carton et sur le tag ArUco, jeu de soufflet `cup_reach`, profondeur de la
+tranche avant, masse de la plaque (0,4 kg), `carry` à 15 mm (à fixer d'après
+la plus haute pierre mesurée : 350 mm − 3 × H − tolérance), erreur latérale
+d'approche de ±25 mm.
+
+**Limites.** Rien n'est validé physiquement. La FAQ doit dire si des
+cliquets qui retiennent la palette par-dessous, sans la serrer ni l'empêcher
+d'être soulevée, sont un support ou un « moyen de fixation » ; s'ils sont
+refusés, le Graal se limite aux 5 points de présence au château. L'ascenseur
+est serré : 2,5 mm sous 350 mm pour un chariot de 22,5 mm, un rail de 3 à
+350 mm, des poulies ou un treuil aux extrémités ; la baie prend 110 × 104 mm
+sur toute la hauteur de l'arrière du châssis. Les 2 mm de jeu latéral
+supposent une bouche évasée qui recentre la palette malgré l'erreur
+d'approche ; Gazebo, où la base arrive à 1 mm près, ne la modélise pas. Les
+cliquets y sont une approximation (système `Pawls`) ; leur tenue réelle est
+à essayer sur une maquette. Un banc doit mesurer les pierres
+(cotes, masse) et les B35 (dépression, temps de prise, arrachement,
+cisaillement, pelage, lâcher) ; il dira aussi s'il faut un circuit par
+ventouse. La CAO doit loger les deux modules avec les roues, roues folles,
+batterie, cartes et le pied du mât. La FAQ doit dire si le Graal compte 5
+points sans être déplacé, ce que « ne pas bloquer la balise adverse » impose
+à sa hauteur, et si le masquage d'un secteur du LiDAR par le Graal en fin de
+match est admis. La prise reste `COMMANDED` : les vacuostats viendront après
+le banc, avec leur propre ADR, puisqu'ils changent ce que rend une vanne
+(ADR-033). Gazebo ne prouve ni l'adhérence sur le carton, ni l'absence
+d'interférences internes.
+
+**Alternatives rejetées.**
+- *La tête d'ADR-059* : voir le contexte.
+- *Une pince qui serre la pile par ses bouts* : pas de vide, et elle centre la
+  pile, mais l'ouverture pour ±25 mm d'erreur porte la largeur à environ
+  400 mm, soit 200 mm de long au départ (périmètre 1200 mm), sauf mâchoires
+  repliables, un axe de plus.
+- *Tenir la pierre du haut et celle du bas, celle du milieu en sandwich* : son
+  frottement (environ 1 N) égale à peine l'inertie d'un arrêt à 10 m/s²
+  (0,9 N).
+- *Ventouses Ø20* : marge de pelage 3,2 en théorie, moins sur le carton.
+- *Un bras en parallélogramme (ou gardé horizontal par une courroie) qui
+  dépose le Graal sur le toit*, d'abord retenu : calculé sur le Graal et non
+  plus sur le bras seul, le Graal traverse le haut arrière du châssis de
+  44 mm et arrive par-dessous, si bien que des appuis fixes ne peuvent pas le
+  recevoir. Aucun bras à un pivot ne le pose par-dessus en restant sous
+  350 mm avec 150 mm de dépassement arrière au plus.
+- *Un arc suivi d'une glissière horizontale* : sans géométrie si les deux axes
+  bougent l'un après l'autre ; possible s'ils bougent ensemble (pivot à
+  (0,025 ; 0,175) m, bras de 180 mm, glissière de 115 mm), mais deux
+  actionneurs coordonnés, que le contrat des actionneurs ne sait pas faire.
+- *Un ascenseur derrière le robot, puis un transfert au-dessus du toit* : le
+  transfert ne tient ni sur le chariot (34 mm) ni par une bascule du mât, qui
+  redescend le Graal de 20 mm. *Télescopique* : le haut de l'étage mobile
+  vaut la course totale plus le chariot, la même limite.
+- *Un bras à un pivot* : le Graal s'incline d'environ 60°.
+
+## ADR-061 — Le temps des déplacements se mesure : banc de référence, approche plus franche, actionneurs simulés mesurés
+
+> **Adoptée (octobre 2026).** Précise ADR-052 (réglage de la loi) et ADR-057
+> (`galileo_hal_sim`). Ne touche pas ADR-004 : le mouvement reste en trois
+> temps.
+
+**Contexte.** Les déplacements semblaient perdre leur temps en arrêts entre
+commandes. L'audit de la chaîne (navigation → `GoToPose` → carte moteurs)
+confirme qu'elle est faite de mouvements indépendants : la navigation attend
+chaque waypoint (`_follow`), le HAL refuse un but pendant un mouvement, et
+`motion.c` freine jusqu'à zéro sur chaque cible puis pivote sur place. Un
+banc dans Gazebo (six trajets entre lieux du tour, temps simulé, vitesse de
+`odom`) chiffre le reste : sur 47,7 s, 24,9 s de rotation sur place, 21,8 s
+de translation, mais seulement 0,9 s d'arrêt complet (cinq fois 0,13 s) :
+les temps morts entre commandes ne sont pas le problème.
+
+**Décision.**
+- **`k_lin` passe de 1,5 à 3.** La vitesse vaut `min(k · reste,
+  √(2 · a · reste))` ; à 1,5, le terme proportionnel prenait la main dès
+  0,71 m de la cible, d'où une approche exponentielle. Balayé avec le vrai
+  `motion.c` au pas de 20 ms (modèle cinématique, sans retard des moteurs),
+  l'arrêt reste à 0,4 mm près jusqu'à 3 et passe à 3,5 mm à 4. Mesuré dans
+  Gazebo, deux fois : 47,7 → 42,2 s (−11,4 %), translation 21,8 → 16,5 s,
+  erreurs d'arrivée vraies inchangées. `k_ang` (rotations) reste à 3 : à 4,
+  le modèle gagne environ 10 s mais l'erreur de cap passe de 0,0004 à
+  0,0044 rad, au-delà du test de 0,002 rad ; c'est une décision de précision
+  à prendre à part.
+- **Les actionneurs simulés mesurés lisent Gazebo.** Le passage à 3 a fait
+  échouer `test_grail` : les dents montaient dans Gazebo avec quelques
+  centimètres de retard sur la rampe de `galileo_hal_sim`, qui les disait
+  arrivées, et la palette redescendait avant d'avoir dépassé les cliquets.
+  Aucune consigne n'était perdue (les 215 consignes publiées arrivaient toutes
+  à Gazebo). Désormais, le système `JointStatePublisher` publie `lift_joint`
+  et `grail_lift_joint` sur `sim/joint_states`, et `SimulatedMechanisms`
+  mesure un actionneur par sa liaison (`joints.actuators`, `joints.names`,
+  fournis par le lancement) dès que Gazebo l'a prise en main, c'est-à-dire
+  vue une fois à la tolérance près de la position de la carte simulée : au
+  démarrage, tant que le pont n'a pas transmis de première consigne,
+  l'ascenseur avant repose où le robot s'est posé (−6 mm) et c'est encore le
+  modèle qui répond. Ensuite, `REACHED` veut dire arrivé dans Gazebo, comme
+  la recopie d'un servo sur le robot. L'ascenseur avant reçoit le gain de
+  celui du Graal (`p_gain` 25). La montée du Graal dure environ 1,3 s de plus
+  qu'annoncé avant. Une fois sur trois matchs avec le Graal, la mesure a
+  révélé des dents bloquées à 40 mm (« not reached in time ») : la palette
+  entrée de travers dans une baie à 2 mm de jeu, la bouche évasée n'étant
+  pas modélisée (ADR-060) ; l'arbre rentre alors à `start`.
+
+**Banc de référence** (`route_bench`, à reprendre sur le robot réel) : même
+parcours, au moins deux passages, temps total, temps à l'arrêt, en rotation
+et en translation, nombre d'arrêts, erreur vraie à chaque lieu, vitesse de
+pointe. Une optimisation n'est retenue que si elle gagne au moins 10 %, sans
+plus de 2 mm d'erreur moyenne en plus par lieu, sans dépasser les limites du
+profil et sans casser la suite d'acceptation.
+
+**Ensuite, par ordre de coût.** `k_ang` et la queue des rotations (précision
+à décider) ; un cap final facultatif là où l'arbre n'en a pas besoin
+(contrat de `NavigateTo`) ; passer les coins de contournement sans s'arrêter,
+ce qui demande d'envoyer la route entière à la carte, une vitesse non nulle
+aux transitions, un suivi de trajectoire et un nouveau calcul de l'emprise
+balayée en virage, et rouvre ADR-004.
+
+**Limites.** Tout est mesuré dans Gazebo, dont les moteurs n'ont ni le retard
+des MKS SERVO42D ni le patinage : la précision d'arrêt avec `k_lin` = 3 est
+à vérifier sur la mécanique. Les gardes de temps de l'arbre `walls`
+(ADR-060) ont été mesurées avant ces deux changements.
+
+## ADR-062 — Des allures nommées : rapide par défaut, lent au contact
+
+> **Adoptée (octobre 2026).** Précise ADR-004 (actions de mouvement), ADR-032
+> (feuilles relayées par la navigation) et ADR-047 (plafonds). Ne touche ni
+> le firmware ni le catalogue CAN : `motion_caps` portait déjà des plafonds
+> par mouvement.
+
+**Contexte.** Un seul profil réglait tout : le relever pour tenir trois murs
+et le Graal (ADR-060, amendement) faisait toucher une pile de carrière à
+environ 0,4 m/s (`√(2 · 0,8 · 0,11)`), et la palette du Graal à peu près
+autant en reculant ; à 1,6 m/s², la prise écrasait la pile contre la
+bordure. Seule la charge abaissait l'allure, et une approche se fait à vide.
+
+**Décision.**
+- **`robot.paces` dans `robot.yaml`** : des allures nommées, chacune un
+  ou plusieurs plafonds (`linear_speed`, `angular_speed`,
+  `linear_acceleration`, `angular_acceleration`) ; un plafond omis garde la
+  valeur du profil. Vérifiées au chargement : aucun au-dessus du profil de la
+  carte (il ne s'appliquerait jamais), aucune vitesse sous `v_min`/`w_min`.
+  Première allure : `approach` (0,15 m/s, 0,5 m/s²), `HYPOTHESIS`.
+- **Sans allure, le profil entier** : le déplacement rapide de base reste
+  le défaut, rien à écrire dans l'arbre.
+- **`string pace`** sur `GoToPose`, `Translate`, `Rotate` et leurs
+  pendants de navigation ; vide = profil entier. La navigation le relaie à
+  chaque mouvement HAL de l'action (waypoints, dégagement d'un mur compris).
+  Le HAL **rejette** un nom inconnu à l'admission, puis passe à `begin` le
+  profil abaissé aux plafonds de la charge **et** de l'allure, le plus
+  strict l'emportant : une allure ne relève jamais une limite. Un recalage
+  garde son profil d'accostage, sur la carte (ADR-053).
+- **Feuilles** `NavigateTo`, `Translate` et `Rotate` : port `pace`,
+  littéral (un paramètre de séquence est un lieu), refusé au démarrage s'il
+  n'est pas dans `robot.yaml`, comme un actionneur (ADR-033).
+- **Éditeur** : allure choisie dans le dialogue d'un mouvement, écrite,
+  relue, vérifiée et chronométrée.
+- `TakeStack` et `GrailToRoof` font leur approche au contact en `approach`.
+
+**Rejeté.** Des plafonds chiffrés dans l'arbre (des nombres que rien ne
+vérifie, et une deuxième source des allures) ; une allure implicite pour
+tout contact (moins de code, mais un choix caché à la stratégie, et rien pour
+les autres cas) ; une allure limitée au dernier tronçon d'un `NavigateTo`
+(à rouvrir si une arrivée lente sur un lieu lointain devient utile).
+
+**Limites.** Les valeurs d'`approach` sont à mesurer sur la mécanique : une
+pile qui glisse, une palette qui entre de travers. La détection de blocage
+(`stall_window`, 5 mm en 0,6 s) reste valable jusqu'à environ 0,01 m/s.
+
+## ADR-063 — La plaque ne descend jamais à moins de 3 mm du sol ; un actionneur pas en place empêche d'armer
+
+> **Adoptée (octobre 2026).** Précise ADR-044 (plaque du préhenseur),
+> ADR-061 (actionneurs simulés mesurés) et ADR-029/033 (armement,
+> actionneurs).
+
+**Contexte.** Dans Gazebo, le match `walls` échouait presque à chaque coup
+sur sa première prise : la plaque ne montait pas (« lift: stopped at -0.000,
+0.015 not reached in time »), le robot restait chargé et plus large, et tout
+le reste était refusé. Mesuré sur `sim/joint_states` : suivie en vitesse, la
+liaison descendait sous 0 à chaque `down` (jusqu'à −5 mm sans charge), et sa
+butée, un centimètre plus bas, laissait la plaque, à 5 mm de la table, s'y
+poser et y frotter quand le robot roulait ; posée sur sa butée, elle n'en
+repartait plus. Une première hypothèse, la pile serrée contre la bordure,
+est écartée : la panne se produisait loin de tout bord et sans pile.
+
+**Décision.**
+- **Garde au sol** : la plaque ne descend jamais à moins de
+  `gripper.floor_clearance` (3 mm) du sol, la butée mécanique de l'ascenseur,
+  vérifiée au chargement (`0 < floor_clearance <= bottom_z`). Gazebo pose la
+  butée basse de `lift_joint` à cette hauteur.
+- **Position basse à 13 mm** (`bottom_z`, au lieu de 5) : 10 mm au-dessus de
+  la butée, ce que la plaque peut descendre sous sa consigne (jeu, poids
+  d'une pile ; dans Gazebo, le dépassement du suivi en vitesse) ne l'y amène
+  jamais. Les ventouses gardent leurs hauteurs ; la plaque couvre toujours
+  la pierre du bas et les bordures.
+- **Rejeté** : l'ascenseur simulé suivi en effort (PID). Il suivait sa rampe
+  sans dépasser, mais bloquait dans Gazebo l'ascenseur du Graal vers 0,20 m
+  (cause non trouvée) ; et une butée à 2 mm sous `down` en suivi de vitesse,
+  où la plaque tombée au démarrage restait collée.
+- `ActuatorState.in_place` : mesuré à sa consigne à la tolérance près, ou
+  en boucle ouverte course finie. `galileo_match` refuse d'armer tant qu'un
+  actionneur ne l'est pas (« actionneur pas en place : lift »), sur le robot
+  comme dans Gazebo.
+
+**Limites.** La carte simulée répond par son modèle tant que la liaison
+n'a pas été vue à sa position : `in_place` n'y voit pas une plaque tombée
+sur sa butée au démarrage. Le jeu réel sous la consigne est à mesurer sur la
+crémaillère ; 10 mm est la marge que Gazebo demande.
+
+---
+
+## ADR-064 — L'éditeur de stratégie essaie le thème dans Gazebo, et passe lieux et séquences d'un thème à l'autre
+
+> **Adoptée (octobre 2026).** Précise ADR-026 (clients des interfaces
+> publiques), ADR-030/031 (thèmes, séquences) et ADR-013/014 (bringup sim).
+
+**Contexte.** Mettre au point un thème demandait d'enregistrer, reconstruire
+ou relancer le bringup, puis de jouer la séquence depuis l'écran opérateur.
+Les séquences et les lieux utiles à plusieurs thèmes se recopiaient à la
+main d'un dossier à l'autre. La liste des paramètres de thèmes du moteur
+était écrite deux fois (bringup sim et validation de l'éditeur).
+
+**Décision.**
+- **Une source pour les paramètres des thèmes** :
+  `ProjectConfig.strategy_themes_parameters(themes, theme)` (fichiers
+  `tree.xml`, `sequences/*.xml`, lieux miroités) sert le bringup sim, la
+  validation de l'éditeur et le moteur que l'éditeur lance.
+- **`strategy:=false`** dans `galileo_sim_bringup` : le bringup ne lance pas
+  le moteur de stratégie, qui n'est alors pas critique. Défaut `true`,
+  inchangé.
+- **`strategy_editor --sim`** lance Gazebo ainsi, Graal posé (`grail:=true`),
+  à côté de l'éditeur ;
+  l'éditeur y fait tourner le moteur sur ses **thèmes sources** et le
+  relance à chaque enregistrement (un seul moteur à la fois). Si un bringup
+  lancé à part a son propre moteur, l'éditeur le voit (`strategy/state`
+  publié par un autre) et ne recharge rien.
+- **L'éditeur est un client des interfaces publiques**, comme l'écran
+  (ADR-026) : sous la table, « Au départ » (fin du match par l'arrêt
+  d'urgence relâché aussitôt, nouveau match, actionneurs à leur position
+  initiale, pompes d'abord, mains simulées, séquence de départ),
+  « ▶ Séquence » (`strategy/run_sequence`, la séquence de l'onglet au lieu
+  sélectionné ou l'étape choisie du plan), « ▶ Match » (au départ d'abord
+  si l'armement est bloqué, puis armer, tirette simulée), « ■ Arrêter ».
+  Chaque essai enregistre d'abord : le moteur ne joue que ce qui est écrit.
+  La pose publiée (`localization/state`) est dessinée sur la table avec sa
+  trace ; jamais la vérité Gazebo (ADR-019).
+- **Importer d'un autre thème** : lieux et séquences cochés ; une séquence
+  importée apporte les lieux qu'elle nomme elle-même, avec leur mur et leur
+  élément ; ce qui diffère ici est gardé sauf « Remplacer » ; une séquence
+  écrite à la main n'est jamais copiée ni remplacée. Une étape d'annulation,
+  rien d'écrit avant l'enregistrement.
+
+**Limites.** L'éditeur ne joue que le côté choisi par le match ; ses lieux
+restent jaunes.
+
+*Amendement (30 octobre 2026).* Choisir une couleur à l'écran (ADR-026)
+prépare toute la table : nouveau match ou désarmement, couleur, actionneurs
+à leur position initiale (pompes d'abord), puis les mains simulées
+(`sim/place_robot`) : robot au coin, pierres, et Graal décroché des cliquets
+(`Pawls` relâche sa liaison sur demande) dans la salle du trône de la
+couleur. « Au départ » de l'éditeur reprend les mêmes mains. Sur le robot
+réel, seuls le match, la couleur et les actionneurs sont concernés. Gazebo et le moteur lancés par l'éditeur s'arrêtent avec lui.
+
+---
+
+## ADR-065 — Recalage par la face arrière, sur deux fins de course lus par la carte moteurs
+
+> **Adoptée (31 octobre 2026).** Révise ADR-020/022/053 (accostage sans
+> capteur, gardé en repli), rouvre ADR-028 (enveloppe en match) comme elle le
+> prévoyait, lève le refus de recalage en charge d'ADR-047.
+
+**Contexte.** Le recalage pousse aujourd'hui la face avant, c'est-à-dire la
+plaque du préhenseur, contre la bordure, et la carte déduit le contact d'une
+perte de progression des roues folles : un blocage prouve un obstacle, pas le
+mur, et le cap n'est que supposé aligné. La mécanique pose deux fins de course
+à l'arrière, côté libre du robot, l'avant étant pris par la pince.
+
+**Décision.**
+- **Capteurs** : deux fins de course à levier, en bas des deux bords de la
+  face arrière, câblés en **NC** (un fil coupé se voit) sur deux GPIO libres
+  de la carte moteurs G473. Hauteur entre la garde au sol (35 mm) et le haut
+  de la bordure (70 mm) ; en largeur, hors de la baie du Graal
+  (|y| ≤ 0,052 m) et des roulettes arrière (y = ±0,101 m), vers y = ±0,13 m ;
+  le levier commute quelques millimètres avant la face. Cotes dans
+  `robot.yaml`, `HYPOTHESIS` jusqu'à la CAO.
+- **Recalage par l'arrière seulement** : le robot tourne le dos au bord et
+  recule à `docking.approach_speed`. La face de contact du recalage devient
+  la face arrière ; la face avant ne sert plus qu'aux approches de la pince
+  (`TakeStack`), qui restent sans capteur (blocage cherché, ADR-062).
+- **La carte juge** (ADR-015, ADR-053) : elle lit les deux leviers dans sa
+  boucle et arrête la poussée dès le contact, sans attendre le Pi. Un seul
+  levier appuyé : elle pivote autour de lui, borné par
+  `docking.max_heading_error`, jusqu'au second ; sinon `CONTACT_UNCONFIRMED`.
+- **`CONTACT_CONFIRMED`**, nouveau verdict : les deux leviers appuyés, arrêt
+  dans la fenêtre où le bord doit être (`max_contact_error`). La coordonnée
+  normale et le cap sont **mesurés** ; la tangentielle n'est jamais corrigée.
+  La fenêtre reste exigée : deux leviers appuyés peuvent aussi être le flanc
+  plat d'un adversaire.
+- **Enveloppe** (ADR-028 rouverte) : un contact confirmé la resserre en
+  normale et en cap, en match comme au départ ; un contact inféré ne la
+  réduit toujours pas.
+- **Repli sans capteur** : un levier déjà appuyé quand le robot commence à
+  reculer (fil coupé, ou robot déjà plaqué) ne compte pas tant qu'il n'a pas
+  été vu relâché ; si aucun levier ne confirme, l'accostage actuel s'applique
+  (`CONTACT_INFERRED`, progression des roues folles), et un blocage dans la
+  fenêtre sans aucun levier appuyé signale le défaut. Les MKS SERVO42D ne publient pas
+  d'effort ; leur erreur d'angle ou leur protection de blocage pourraient
+  s'y ajouter comme indice, après mesure au banc.
+- **Recalage en charge permis** : une pile tenue à l'avant ne touche pas la
+  face arrière. La rotation qui tourne le dos au bord reste admise sur
+  l'empreinte chargée (ADR-047) ; plafonds d'allure inchangés.
+- **Contrat** : catalogue CAN (état des leviers et verdict dans
+  `dock_result`, défaut des leviers), firmware (`dock.c`), HAL et contrat
+  partagé ; la séquence de départ accoste ses deux bords en reculant.
+- **Sim-first** : deux capteurs de contact Gazebo à l'arrière du châssis,
+  lus par `galileo_sim_motors::MotorBoard` comme les GPIO de la carte
+  (et par `host/model` pour les tests de scénario) ; acceptance de la
+  séquence de départ et d'un recalage en match, chargé.
+
+**Mise en œuvre.**
+- `robot.yaml` : `robot.docking.switch_y` (0,13 m), `switch_z` (0,05 m),
+  `trigger_reach` (2 mm), `switch_tolerance` (2 mm), `HYPOTHESIS`, vérifiés au
+  chargement (dans la largeur, hors de la baie, sous les bordures, plus serrés
+  que la fenêtre) et compilés dans `robot_params.h`. `robot.dock_offset` (la
+  face arrière) remplace `bumper_offset` dans tout ce qui accoste ;
+  `WallContact.heading` est le cap dos au bord, `push` le sens de l'approche.
+- Firmware : leviers lus chaque milliseconde (`app_io_t.dock_switch`,
+  PC6/PC7 sur J11, NC à la masse, pull-up : à confirmer sur le câblage) ;
+  un appui ne compte que vu venir (relâché puis appuyé), tenu 100 ms ; deux
+  appuyés : fin, verdict `confirmed` ; un seul pendant l'approche : roues
+  arrêtées à la milliseconde, puis pivot (`motion_start_pivot`, rotation
+  dont la vitesse linéaire tient le levier sur le bord) ; blocage sans levier
+  appuyé : `inferred`, `DOCK_SWITCHES` en avertissement. Enveloppe
+  `envelope_measured` sur un contact confirmé.
+- Catalogue : `dock_verdict.confirmed`, bits `rear_left_switch` /
+  `rear_right_switch` du heartbeat, item `dock_switches` de la santé.
+- Pi : `MotionOutcome.CONTACT_CONFIRMED` (18), `contact_evidence` publié,
+  admission en charge, navigation qui approche dos au bord et se dégage du
+  mur dans le sens qui l'en éloigne ; la séquence de départ ne déclare jamais
+  une enveloppe plus large que celle que les leviers ont mesurée.
+- Gazebo : un lien sans frottement par levier, dépassant la face de
+  `trigger_reach` ; `MotorBoard` lit ses contacts comme l'entrée de la carte.
+  Acceptation `test_recalibration` : contact confirmé au mur, puis panneau
+  plat à 6 cm du mur qui appuie les deux leviers, confirmé par la carte,
+  rejeté par la localisation, pose restaurée.
+
+**Limites.** Pivoter sur un levier frotte le coin contre le bord : à
+vérifier sur la mécanique. La position des leviers, leur course et leurs
+broches sont à relever ; la précision du cap mesuré (≈ 15 mrad pour 2 mm sur
+0,26 m) aussi.
+
+**On reviendrait dessus si** les leviers se montraient peu fiables au banc
+(repli permanent), ou si un recalage par l'avant devenait nécessaire.
+
+---
+
+## ADR-066 — Trois ToF sur la pince : s'arrêter devant une pile, et s'y recaler sur un axe
+
+> **Adoptée (31 octobre 2026).** Précise ADR-044/060 (préhenseur), ADR-062
+> (approche au contact), ADR-053 (la carte juge et corrige) ; déplace les
+> fins de course d'ADR-065 de PC6/PC7 vers PC10/PC9.
+
+**Contexte.** `TakeStack` approchait une pile jusqu'au blocage : la plaque
+poussait la pile contre la bordure. Trois VL53L4CD, un par rangée de
+ventouses, voient la pierre en face de chaque rangée ; les arbitres posent
+les piles avec précision : la face d'une pile, droit devant, dit où se tient
+le robot sur l'axe qui la traverse.
+
+**Décision.**
+- **Capteurs** : un VL53L4CD par rangée, sur l'axe de la plaque, à la hauteur
+  de sa rangée, en retrait de `robot.gripper.tof.recess` derrière la face
+  (`HYPOTHESIS` jusqu'à la CAO). Lus par la **carte moteurs G473**, sur
+  l'**I2C4 (PC6/PC7 de J11)** ; un XSHUT par capteur (PC15, PB10, PB14), pour
+  les sortir un à un de leur arrêt et leur donner leur adresse (0x30, 0x31,
+  0x32). Pilote : la ULD de ST portée en C (`vl53l4cd.c`, BSD-3, séquences et
+  configuration de ST inchangées), budget de 10 ms en continu, un capteur lu
+  par créneau d'une milliseconde. Les leviers d'ADR-065 passent sur PC10/PC9.
+- **Approche** (`motion_approach`) : une translation en avant que la carte
+  arrête dès qu'une rangée voit la face à `stop_distance` (4 mm, sous
+  `cup_reach`), sans pousser ; rien vu, un blocage l'arrête comme avant.
+  Côté Pi, `Translate.sensed` ; la navigation le pose sur toute translation
+  au contact vers l'avant : `TakeStack` en profite sans changer d'arbre.
+- **Recalage pendant la prise** : le HAL cherche une pile de carrière
+  (`landmarks.*`, les empreintes initiales de `game_map`) droit devant,
+  d'aplomb à `max_heading_error` près, l'axe du robot dans sa largeur, et
+  envoie à la carte où se tiendrait le robot plaque contre sa face. La carte
+  corrige **cet axe seulement, jamais le cap** (les capteurs sont l'un
+  au-dessus de l'autre) si les trois rangées voient la face et concordent à
+  deux précisions près, si le cap est d'aplomb et si l'écart tient dans
+  l'enveloppe plus la tolérance du repère ; l'enveloppe de cet axe devient
+  le plus petit de la sienne et de `tof.accuracy + placement_tolerance`
+  (`field.yaml`, 2 mm, `HYPOTHESIS`). Sinon, rien n'est corrigé et la prise
+  continue. Verdicts : `measured`, `stopped`, `stalled`, `travelled`.
+- **Diagnostic** : `gripper_ranges` (heartbeat, 10 Hz) donne ce que voit
+  chaque rangée ; item `tof_sensors` de la santé (un capteur absent
+  avertit, l'approche retombe sur le blocage).
+- **Carrière vide** : rien de neuf pour l'instant ; la séquence échoue comme
+  avant, la table crue reste déduite des seules actions (ADR-042).
+- **Simulation** : sur PC, un modèle de registres des trois capteurs et les
+  rayons du robot cinématique contre piles et bordures ; dans Gazebo,
+  `MotorBoard` lance trois rayons depuis la plaque contre les pierres (où
+  que la physique les ait mises) et, sous 70 mm, contre les bordures. Les
+  adversaires et le Graal n'y sont pas vus.
+
+**Limites.** Le BSP (I2C4, broches, horloge) n'a pas été compilé pour l'ARM
+dans cette session. La ToF du bas voit aussi la bordure : une approche le
+long d'un bord s'y arrête, ce qui est voulu, mais une seule rangée ne
+corrige jamais rien. La lecture d'arrêt date au plus d'un créneau (≈ 1,5 mm à
+l'allure d'approche), sous la précision du capteur. Dans Gazebo les pierres
+sont exactement à leur place : le rejet d'une pile déplacée n'y est testé
+que sur PC.
+
+**On reviendrait dessus si** la précision mesurée au banc dépassait le
+centimètre, ou si l'on voulait que la table crue retienne une carrière vue
+vide (rouvrir ADR-042).
+
+## ADR-067 — Le robot de la CAO : `robot.yaml` v5 la suit, l'URDF en porte les pièces, sans Graal
+
+**Contexte.** `robot.yaml` (v4) décrivait le robot d'ADR-060 : 250 × 300 mm,
+garde au sol 35 mm, roues Ø70 à 220 mm, trois roulettes à bille, roues folles
+Ø60 à 200 mm, une baie du Graal à l'arrière. La CAO
+(`mechanical/ROBOT.SLDASM`) est autre : plaque de 330 mm à 2,5 mm du sol,
+roues Banebots Ø73 à 180 mm, quatre patins d'angle à 0,5 mm de la table, roues
+folles Ø80 à 323 mm, plaque à ventouses de 240 × 250 mm, ventouses à ±100 mm,
+microswitchs sur les patins arrière à ±145 mm, et les berceaux des moteurs là
+où passait la baie du Graal. L'URDF n'en montrait que des boîtes.
+
+**Décision.**
+- `robot.yaml` passe en **v5** et sa géométrie suit la CAO : empreinte de
+  −113 à +146,4 mm sur 330 mm, faîte à 337,5 mm, roues, roues folles,
+  plaque (`gripper.width_y` nouveau, `cup_spacing` 0,2 m, `bottom_z` 40 mm et
+  butée `floor_clearance` 30 mm pour garder les rangées des piles), leviers de
+  recalage (`switch_y` 0,145 m, `switch_z` 22 mm), LiDAR à 380 mm du sol. La
+  section `caster` devient `skids`, les quatre patins.
+- **Pas de Graal** : la CAO n'a ni baie, ni ascenseur, ni cliquets. Les
+  sections `grail_lift` et `grail` deviennent facultatives dans le schéma et
+  disparaissent de `robot.yaml`, avec l'actionneur `grail_lift` ; le Graal
+  n'est alors plus un élément de la table crue (ADR-060 le prévoyait déjà
+  sans `robot.grail`). La séquence `GrailToRoof` et les lieux `grail` quittent
+  les thèmes `walls` et `castle` ; `walls` rentre à `start`, ou à
+  `home_loaded` chargé. Le bringup refuse `grail:=true|match` sans ascenseur
+  du Graal, et `auto` vaut alors `false` ; les acceptations `test_grail` et
+  `test_walls_grail` sont retirées. Le code de l'ascenseur du Graal reste dans
+  `galileo_config`, ses validations testées sur le robot d'ADR-060
+  (`test/grail_robot.yaml`) : le robot de 330 mm pivote trop large au départ
+  pour laisser une place au Graal dans la salle du trône.
+- L'URDF garde des **collisions primitives** (bloc du châssis, roues, patins,
+  leviers, plaque dont la face est la face de contact) et prend pour
+  **visuels** les pièces de la CAO : un STL par lien et matière, dans le
+  repère du lien, produit par `software/tools/cad_meshes` depuis un export
+  STEP et `robot.yaml`. Nouveaux repères : quatre patins, deux roues folles
+  (fixes, sans collision : le firmware lit leur déplacement sur le châssis,
+  ADR-054) et `gripper_plate` sur l'axe de l'AX-12, fixe tant que l'actionneur
+  de rotation n'existe pas (ADR-033). Gazebo reçoit les meshes en `file://`.
+- Les lieux des thèmes sont recalculés : le robot pivote plus large (221 mm
+  au lieu de 195, 311 en charge au lieu de 293). Les lieux de carrière et de
+  mur reculent de 21 mm ; `quarry_south_inner` et `quarry_north_inner` se
+  décalent de 26 mm vers l'ouest, la carrière centrale étant trop proche pour
+  pivoter au milieu de la leur ; `wall_north_diagonal` recule de 15 mm en x et
+  11 mm en y pour pivoter chargé.
+
+**Conséquences.**
+- Le mât, le bouton d'arrêt, les ToF et les pompes ne sont pas dans la CAO :
+  ils restent des hypothèses de `robot.yaml`, comme les masses, la course de
+  l'ascenseur (18 mm, quand la CAO a des rails de 250 mm) et les profils.
+- Les durées des étapes de `walls` (`TimeRemainingAbove`) ont été mesurées
+  sur l'ancien robot, avec le retour par le Graal : à remesurer.
+- Avec les leviers à ±145 mm, `PiLink.OneSwitchFirstPivotsUntilTheOtherPresses`
+  (firmware) échoue : pendant le pivot, le premier levier s'écarte de 2,3 à
+  2,5 mm du bord et retombe au-delà des 2 mm de `trigger_reach`, si bien que
+  les deux ne sont jamais pressés ensemble. Course réelle du levier,
+  hystérésis ou pivot à reprendre (ADR-065) ; non masqué ici.
+- Toute modification de la CAO qui touche un repère se reporte dans
+  `robot.yaml`, puis on régénère les meshes.
+
+**Alternatives écartées.**
+- *Garder la géométrie d'ADR-060 et n'ajouter que des meshes* : l'image juste,
+  les calculs faux, et des meshes décalées des collisions.
+- *Garder la baie du Graal dans le modèle* : la CAO n'a pas la place, les
+  berceaux moteurs l'occupent.
+- *Collisions en meshes* : coûteuses pour Gazebo, et la face de contact
+  dépendrait des ventouses plutôt que de la configuration.
+
+**Vérification.** Dans un conteneur sans ROS : tests Python de
+`galileo_config` (dont les validations du Graal sur `grail_robot.yaml`), des
+thèmes, de l'éditeur, de la navigation, du catalogue CAN, du HAL, de la
+perception, du match et de l'écran qui s'importent sans ROS ; géométrie de
+`test_sim_assets` ; firmware `motors_g473` sur PC (le test du pivot ci-dessus
+et deux tests déjà rouges sur la branche de départ). Non rejoués : la suite
+colcon, les acceptances Gazebo et la CI.

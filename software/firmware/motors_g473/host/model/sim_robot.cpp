@@ -1,5 +1,6 @@
 #include "sim_robot.h"
 
+#include <algorithm>
 #include <cmath>
 
 void SimRobot::table_pose(double &tx, double &ty, double &tth) const
@@ -10,6 +11,33 @@ void SimRobot::table_pose(double &tx, double &ty, double &tth) const
     ty = table.start_y + s * x + c * y;
     tth = table.start_theta + theta;
 }
+
+namespace {
+// Distance along (dx, dy) from (px, py) to the box, infinite if missed.
+double ray_box(double px, double py, double dx, double dy, const SimStack &b)
+{
+    double t0 = 0.0, t1 = INFINITY;
+    const double o[2] = {px, py}, d[2] = {dx, dy}, lo[2] = {b.x0, b.y0}, hi[2] = {b.x1, b.y1};
+    for (int k = 0; k < 2; k++) {
+        if (std::abs(d[k]) < 1e-12) {
+            if (o[k] < lo[k] || o[k] > hi[k]) {
+                return INFINITY;
+            }
+            continue;
+        }
+        double a = (lo[k] - o[k]) / d[k], c = (hi[k] - o[k]) / d[k];
+        if (a > c) {
+            std::swap(a, c);
+        }
+        t0 = std::max(t0, a);
+        t1 = std::min(t1, c);
+        if (t0 > t1) {
+            return INFINITY;
+        }
+    }
+    return t0;
+}
+}  // namespace
 
 bool SimRobot::inside_table(double px, double py, double pth) const
 {
@@ -25,9 +53,61 @@ bool SimRobot::inside_table(double px, double py, double pth) const
             if (cx < 0.0 || cx > table.length_x || cy < 0.0 || cy > table.width_y) {
                 return false;
             }
+            for (const SimStack &b : table.stacks) {
+                if (cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1) {
+                    return false;
+                }
+            }
         }
     }
     return true;
+}
+
+void SimRobot::touch_switches()
+{
+    for (int side = 0; side < 2; side++) {
+        dock_switch_touched[side] = false;
+    }
+    if (!table.enabled) {
+        return;
+    }
+    double tx, ty, th;
+    table_pose(tx, ty, th);
+    const double reach = table.trigger_reach;
+    for (int side = 0; side < 2; side++) {
+        const double across = side == 0 ? table.switch_y : -table.switch_y;
+        const double px = tx - table.back * std::cos(th) - across * std::sin(th);
+        const double py = ty - table.back * std::sin(th) + across * std::cos(th);
+        dock_switch_touched[side] =
+            px <= reach || px >= table.length_x - reach || py <= reach || py >= table.width_y - reach;
+    }
+}
+
+void SimRobot::aim_tofs()
+{
+    if (!table.enabled) {
+        return;
+    }
+    double tx, ty, th;
+    table_pose(tx, ty, th);
+    const double dx = std::cos(th), dy = std::sin(th);
+    const double px = tx + table.tof_ahead * dx, py = ty + table.tof_ahead * dy;
+    for (unsigned row = 0; row < FakeTofBus::kRows; row++) {
+        double best = INFINITY;
+        for (const SimStack &b : table.stacks) {
+            if (table.tof_z[row] < b.height) {
+                best = std::min(best, ray_box(px, py, dx, dy, b));
+            }
+        }
+        if (table.tof_z[row] < table.border_height) {
+            // Leaving [0, L] x [0, W].
+            if (dx > 0) best = std::min(best, (table.length_x - px) / dx);
+            if (dx < 0) best = std::min(best, -px / dx);
+            if (dy > 0) best = std::min(best, (table.width_y - py) / dy);
+            if (dy < 0) best = std::min(best, -py / dy);
+        }
+        tofs.sensors[row].range_m = std::isfinite(best) ? best : std::nan("");
+    }
 }
 
 void SimRobot::run_ms(uint32_t ms)
@@ -54,6 +134,8 @@ void SimRobot::run_ms(uint32_t ms)
             y = ny;
             theta = nth;
         }
+        touch_switches();
+        aim_tofs();
         sense(v, w);
     }
 }

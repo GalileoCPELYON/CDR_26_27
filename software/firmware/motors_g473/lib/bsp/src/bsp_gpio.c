@@ -34,6 +34,42 @@ void bsp_gpio_init(void)
     HAL_GPIO_Init(GPIOC, &g);
     g.Pin = GPIO_PIN_2;
     HAL_GPIO_Init(GPIOD, &g);
+
+    /* The ToF sensors held in their shutdown until the self-test brings them
+     * up one by one (ADR-066). */
+    HAL_GPIO_WritePin(TOF_XSHUT_LOW_PORT, TOF_XSHUT_LOW_PIN, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(TOF_XSHUT_MIDDLE_PORT, TOF_XSHUT_MIDDLE_PIN, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(TOF_XSHUT_HIGH_PORT, TOF_XSHUT_HIGH_PIN, GPIO_PIN_RESET);
+    g.Mode = GPIO_MODE_OUTPUT_PP;
+    g.Pull = GPIO_NOPULL;
+    g.Pin = TOF_XSHUT_LOW_PIN;
+    HAL_GPIO_Init(TOF_XSHUT_LOW_PORT, &g);
+    g.Pin = TOF_XSHUT_MIDDLE_PIN;
+    HAL_GPIO_Init(TOF_XSHUT_MIDDLE_PORT, &g);
+    g.Pin = TOF_XSHUT_HIGH_PIN;
+    HAL_GPIO_Init(TOF_XSHUT_HIGH_PORT, &g);
+
+    /* Rear limit switches, NC to ground: pulled up, a press or a cut wire
+     * reads high. */
+    g.Pin = DOCK_SWITCH_LEFT_PIN | DOCK_SWITCH_RIGHT_PIN;
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(DOCK_SWITCH_PORT, &g);
+}
+
+void bsp_tof_enable(unsigned row, bool on)
+{
+    static GPIO_TypeDef *const ports[3] = {TOF_XSHUT_LOW_PORT, TOF_XSHUT_MIDDLE_PORT, TOF_XSHUT_HIGH_PORT};
+    static const uint16_t pins[3] = {TOF_XSHUT_LOW_PIN, TOF_XSHUT_MIDDLE_PIN, TOF_XSHUT_HIGH_PIN};
+    if (row < 3u) {
+        HAL_GPIO_WritePin(ports[row], pins[row], on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    }
+}
+
+bool bsp_dock_switch(unsigned side)
+{
+    const uint16_t pin = side == 0 ? DOCK_SWITCH_LEFT_PIN : DOCK_SWITCH_RIGHT_PIN;
+    return HAL_GPIO_ReadPin(DOCK_SWITCH_PORT, pin) == GPIO_PIN_SET;
 }
 
 void bsp_led(bool on)

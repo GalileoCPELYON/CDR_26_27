@@ -20,7 +20,10 @@ Les noms ci-dessous sont relatifs au namespace du robot. À la racine,
 | `motion/translate` | `distance` signée | Cap capturé au départ ; une distance négative fait reculer |
 | `motion/recalibrate` | `wall` | Orientation vers le bord puis accostage lent et borné |
 
-Chaque goal porte aussi `lease_id`. Un seul mouvement est réservé à la fois.
+Chaque goal porte aussi `lease_id`, et `GoToPose`, `Rotate` et `Translate`
+une allure `pace` : vide pour le profil entier de la carte, sinon une allure
+nommée de `robot.yaml` (`robot.paces`, ADR-062), rejetée si inconnue. Un seul
+mouvement est réservé à la fois.
 Un goal concurrent, non fini, hors limites, sans odométrie fraîche ou sans
 permission est rejeté avant exécution. Le HAL annonce les actions après sa
 première mesure valide. Un rejet ROS n'identifie pas sa cause : la navigation
@@ -79,47 +82,73 @@ Un accord ou un retrait qui change les sources bloquantes publie `hal/status`
 aussitôt, sans attendre la période : les actionneurs et le match y lisent la
 permission.
 
-## Accostage sans capteur de contact
+## Accostage par la face arrière, sur deux fins de course
 
 L'appelant rejoint une position d'approche dans une zone configurée de
-`field.yaml`, puis demande le bord. Le HAL tourne face au bord, pousse lentement
-sur la distance estimée **plus une marge**, et s'arrête sur absence de progression
-mesurée. Cette mesure doit venir des roues libres/IMU ou d'une autre estimation
-du châssis ; la rotation des roues motrices qui patinent ne suffit pas.
+`field.yaml`, puis demande le bord. La carte tourne **le dos** au bord et recule
+lentement sur la distance estimée **plus une marge** (ADR-065). Deux fins de
+course, aux deux bouts du bas de la face arrière (`robot.docking.switch_y`,
+`switch_z`), l'arrêtent dès qu'ils sont appuyés tous les deux ; un seul appuyé,
+elle pivote autour de lui, son point tenu sur le bord, jusqu'à l'autre, dans
+deux fois la fenêtre de cap. Ils commutent quand la face est à
+`trigger_reach` du bord. Leviers muets, elle s'arrête sur absence de
+progression mesurée par les roues libres et l'IMU : la rotation des roues
+motrices qui patinent ne suffit pas.
 
-Une perte de progression prouve un obstacle, pas son identité ni un appui
-mécanique parfaitement parallèle. La configuration de zone n'est pas une mesure
-d'absence d'adversaire. La simulation ne prétend donc pas confirmer le mur.
+Deux leviers appuyés prouvent un appui plat, pas qu'il s'agit du mur : le flanc
+d'un adversaire en donne autant. La fenêtre où le bord doit être reste exigée,
+et la localisation juge encore le contact contre l'enveloppe d'avant
+(ADR-032). La configuration de zone n'est pas une mesure d'absence d'adversaire.
 
 | Résultat d'accostage | Effet |
 |---|---|
-| `CONTACT_INFERRED` | Arrêt plausible dans la fenêtre normale et angulaire ; pose nominale corrigée, incertitude conservée |
-| `CONTACT_UNCONFIRMED` | Arrêt trop loin de la face ou avec un cap incompatible ; aucune correction |
-| `NO_CONTACT` | Tout le budget a été parcouru sans arrêt de progression ; aucune correction |
+| `CONTACT_CONFIRMED` | Deux leviers appuyés dans la fenêtre normale et angulaire ; normale et cap mesurés, pose corrigée, enveloppe ramenée à ce que mesurent les leviers (`switch_tolerance`, et `switch_tolerance / switch_y` en cap) |
+| `CONTACT_INFERRED` | Leviers muets, arrêt plausible dans la fenêtre ; pose nominale corrigée, incertitude conservée, leviers signalés en défaut |
+| `CONTACT_UNCONFIRMED` | Appui ou arrêt trop loin de la face, cap incompatible, ou un seul levier ; aucune correction |
+| `NO_CONTACT` | Tout le budget a été parcouru sans appui ni arrêt de progression ; aucune correction |
 | Autre échec | Annulation, timeout, odométrie périmée, e-stop ou perte d'autorité propagés |
 
-La face de contact est `robot.footprint.front_contact_offset`. Une correction
-nominale fixe la coordonnée normale au bord et le cap sortant ; elle conserve la
-coordonnée tangentielle. Elle est écrite entièrement dans `map -> odom`.
-L'odométrie locale reste continue. L'enveloppe d'erreur est agrandie du déplacement
-de la pose nominale pour conserver toutes les positions admises avant
-l'inférence. Aucune confiance supplémentaire n'est créée par un simple blocage.
+La face d'accostage est la face arrière (`robot.dock_offset`, déduit de
+l'empreinte) ; un contact confirmé se tient `trigger_reach` plus loin du bord.
+Une correction fixe la coordonnée normale au bord et le cap, dos au bord ; elle
+conserve la coordonnée tangentielle. Elle est écrite entièrement dans
+`map -> odom`. L'odométrie locale reste continue. Inférée, elle agrandit
+l'enveloppe du déplacement de la pose nominale pour conserver toutes les
+positions admises avant ; un simple blocage ne crée aucune confiance. Seul un
+levier vu relâché puis appuyé pendant l'accostage compte : un fil coupé, qui se
+lit appuyé, ne confirme jamais rien. `LocalizationState.contact_evidence` dit
+lequel des deux a corrigé la pose. Le recalage est permis en charge : la pile
+est devant.
 
 Le profil d'accostage de la carte est explicite dans `robot.yaml`
 (`robot.docking`) : approche 0,12 m/s, portée maximale 0,50 m plus marge
 0,20 m, fenêtre normale 0,18 m et angulaire 0,15 rad. Ces valeurs sont
 provisoires ; elles ne constituent pas une calibration du robot réel.
 
-Pour rejoindre un coin : accoster un bord, **reculer suffisamment pour libérer
-le rayon de rotation**, rejoindre l'approche du bord perpendiculaire, puis
-accoster à nouveau. Cette séquence peut améliorer la pose nominale dans une
+Pour rejoindre un coin : accoster un bord, **s'en dégager en avant
+suffisamment pour libérer le rayon de rotation**, rejoindre l'approche du bord
+perpendiculaire, puis accoster à nouveau. Cette séquence peut améliorer la pose nominale dans une
 zone connue libre ; elle ne certifie pas une position exacte sans observation
-indépendante. Aucun capteur de contact n'est ajouté au modèle.
+indépendante.
 
 Le résultat contient `session_id`, `correction_revision` et `stamp`. Le HAL
 attend la publication de la révision avant de répondre. L'appelant doit ensuite
 **observer cette révision dans sa propre souscription** avant de consommer la
 pose : des topics DDS différents n'offrent pas un ordre global de livraison.
+
+## Approche d'une pile sur les ToF
+
+`Translate.sensed`, en avant seulement (ADR-066) : la carte s'arrête dès
+qu'une des trois ToF du préhenseur voit la face à `robot.gripper.tof.stop_distance`,
+sans pousser ; rien vu, un blocage l'arrête (`BLOCKED`), comme une approche
+au contact sans capteur. Si une pile de carrière (`landmarks.*`) est droit
+devant, d'aplomb, et l'axe du robot dans sa largeur, le HAL la donne comme
+repère : la carte corrige alors la coordonnée qui traverse sa face, **un seul
+axe, jamais le cap**, quand les trois rangées concordent et que l'écart tient
+dans l'enveloppe plus `landmarks.tolerance` ; l'enveloppe de cet axe devient
+au plus cette tolérance et la révision est publiée avant la réponse. Sinon,
+rien n'est corrigé. Le résultat reste `SUCCEEDED` (arrêt sur les capteurs ou
+distance parcourue) ou `BLOCKED`.
 
 ## Déclaration de pose
 
@@ -171,11 +200,13 @@ la course plus 0,5 s, l'actionneur tenu là où il est. En boucle ouverte,
 `COMMANDED` dit seulement que la commande a été tenue le temps de la course.
 Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. Le HAL
 publie tous les actionneurs sur `actuators/state` (`ActuatorStates`, 10 Hz) :
-valeur, mesurée ou seulement commandée, et mouvement en cours. En
+valeur, mesurée ou seulement commandée, mouvement en cours, et `in_place` :
+mesuré à sa consigne à la tolérance près, ou en boucle ouverte course finie.
+Le match n'arme pas tant qu'un actionneur n'est pas en place (ADR-063). En
 simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
 servira depuis la carte actionneurs.
 
-Exception pour les pompes du préhenseur (`robot.gripper`, ADR-047) : elles ne
+Exception pour les pompes du préhenseur (`robot.gripper`, ADR-047 ; une par rangée, ADR-060) : elles ne
 basculent qu'**à l'arrêt**. Une pompe à allumer ou couper pendant qu'un
 mouvement est actif attend au plus 0,5 s que la base s'arrête, puis finit
 `REFUSED`. Une pompe allumée ne répond `COMMANDED` qu'une fois que
@@ -204,7 +235,8 @@ RViz ; aucun nœud Galileo ne la lit.
   `Recalibrate` est refusé en charge : la pile, pas la plaque, toucherait le
   bord, et la pose inférée serait fausse de sa profondeur.
 - Exécution : `begin(motion, limits)` reçoit le profil de la carte abaissé aux
-  plafonds de la charge ; un plafond n'élève jamais une limite. Une charge qui
+  plafonds de la charge et à ceux de l'allure demandée (ADR-062) ; un plafond
+  n'élève jamais une limite. Une charge qui
   change entre l'admission et la fin d'un mouvement le termine
   `INTERNAL_ERROR`, la base arrêtée.
 - Démarrage : `READY` n'est annoncé qu'une fois les pompes entendues ; jusque-là,

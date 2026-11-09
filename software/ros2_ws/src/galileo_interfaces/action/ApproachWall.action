@@ -1,4 +1,4 @@
-# Navigation -> se placer face au bord de table le plus proche qui s'accoste,
+# Navigation -> se placer dos au bord de table le plus proche qui s'accoste,
 # pour un recalage dont le robot choisit le mur (ADR-055). Servi par
 # galileo_navigation sur navigation/approach_wall, sous sa lease, avec ses
 # routes ; appelé par galileo_localization, qui accoste et juge ensuite.
@@ -8,9 +8,9 @@
 #   enveloppe d'erreur, et assez loin des pierres crues (game/state) ;
 # - dont la bande d'accostage, de la largeur du robot jusqu'au bord, ne
 #   touche aucune pierre crue.
-# Rien ne bouge et le résultat vaut NO_ROUTE si aucun bord ne convient, ou
-# si le robot porte peut-être une pile (robot/load, ADR-047) : c'est elle, et
-# non la plaque, qui toucherait le bord.
+# Rien ne bouge et le résultat vaut NO_ROUTE si aucun bord ne convient. Une
+# pile tenue ne l'empêche pas : elle est devant, le recalage se fait par
+# l'arrière (ADR-065) ; le robot tourne avec son empreinte chargée.
 # Goal
 string expected_session_id   # vide : la session courante
 uint64 min_correction_revision
@@ -20,7 +20,7 @@ float32 timeout             # budget total en secondes monotones ; 0 = défaut
 # `wall` et `approach` ne valent que pour un résultat SUCCEEDED.
 galileo_interfaces/MotionOutcome outcome
 uint8 wall                   # bord retenu (constantes WALL_* de Recalibrate)
-galileo_interfaces/Pose2D approach  # repère table, face au bord
+galileo_interfaces/Pose2D approach  # repère table, dos au bord
 ---
 # Feedback
 uint8 wall                   # bord retenu, dès le trajet planifié

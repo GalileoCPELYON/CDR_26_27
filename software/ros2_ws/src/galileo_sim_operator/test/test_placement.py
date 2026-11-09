@@ -19,7 +19,8 @@ import random
 
 from galileo_config.geometry import Pose
 from galileo_sim_operator.placement import (
-    hand_placement, parse_stones, set_pose_request, set_pose_vector_request,
+    create_request, hand_placement, parse_stones, placement_request, set_pose_request,
+    set_pose_vector_request,
 )
 import pytest
 
@@ -75,3 +76,18 @@ def test_table_reset_moves_the_robot_and_every_stone_in_one_request() -> None:
     assert 'name: "a" position: {x: 1.000000 y: 2.000000 z: 0.050000}' in request
     assert 'orientation: {x: 0.000000000 y: 0.000000000 z: 1.000000000 w: 0.000000000}' in request
     assert 'name: "b" position: {x: 3.000000 y: 4.000000 z: 0.160000}' in request
+
+
+def test_a_model_is_quoted_whole_into_one_create_request() -> None:
+    request = create_request('<model name="grail">\n<pose>0 0 0 0 0 0</pose>\\</model>')
+    assert request == (
+        'sdf: "<model name=\\"grail\\">\\n<pose>0 0 0 0 0 0</pose>\\\\</model>" '
+        'allow_renaming: false'
+    )
+
+
+def test_the_grail_stands_back_where_its_colour_puts_it() -> None:
+    (blue,) = parse_stones('blue 2.75 0.83 -0.003 0 0 3.14159265\n')
+    request = placement_request(blue)
+    assert request.startswith('name: "blue" ')
+    assert 'x: 2.750000 y: 0.830000 z: -0.003000' in request

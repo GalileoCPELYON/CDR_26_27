@@ -123,6 +123,8 @@ class FieldMap:
     zones: Tuple[MapZone, ...]
     initial_objects: Tuple[InitialObject, ...]
     object_dimensions_source: str
+    # How far a stack may stand from its nominal place before play (ADR-066).
+    placement_tolerance: float = 0.0
 
     @property
     def element_names(self) -> Tuple[str, ...]:
@@ -395,5 +397,9 @@ def load_field_map(
                 raise ValueError(f'initial stones overlap: {first.name}, {second.name}')
     if stone['source'] not in sources:
         raise ValueError('unknown stone dimensions source')
+    tolerance = _number(stone['placement_tolerance'])
+    if not tolerance > 0.0:
+        raise ValueError('stone placement tolerance must be positive')
     return FieldMap(
-        values['rules_version'], sources, tuple(zones), tuple(objects), stone['source'])
+        values['rules_version'], sources, tuple(zones), tuple(objects), stone['source'],
+        tolerance)

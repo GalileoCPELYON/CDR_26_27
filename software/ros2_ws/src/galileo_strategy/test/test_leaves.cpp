@@ -71,21 +71,25 @@ public:
   double remaining() const override {return 100.0 - clock;}
   Side side() const override {return playing;}
   const PointTable & points() const override {return table;}
-  OperationPtr start_navigation(const Pose & target) override
+  OperationPtr start_navigation(const Pose & target, const std::string & pace) override
   {
     sent.push_back(target);
+    paces_asked.push_back(pace);
     return started();
   }
-  OperationPtr start_translation(double distance, bool contact) override
+  OperationPtr start_translation(double distance, bool contact, const std::string & pace) override
   {
     moves.push_back({contact ? "contact" : "translate", distance});
+    paces_asked.push_back(pace);
     return started();
   }
-  OperationPtr start_rotation(double angle) override
+  OperationPtr start_rotation(double angle, const std::string & pace) override
   {
     moves.push_back({"rotate", angle});
+    paces_asked.push_back(pace);
     return started();
   }
+  const std::vector<std::string> & paces() const override {return pace_names;}
   OperationPtr start_recalibration(const Pose & approach, int wall) override
   {
     sent.push_back(approach);
@@ -124,6 +128,8 @@ public:
   std::vector<std::pair<std::string, std::string>> actuator_moves;
   std::map<std::string, std::shared_ptr<FakeOperation>> actuator_operations;
   std::vector<std::string> actuator_cancels;
+  std::vector<std::string> pace_names{"approach"};
+  std::vector<std::string> paces_asked;
   std::vector<std::tuple<StoneMove, std::string, int>> stone_moves;
   std::shared_ptr<FakeOperation> stone_operation;
 
@@ -356,6 +362,22 @@ TEST(Translate, AsksForAContactApproachOnlyWhenTold)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.moves.size(), 1u);
   EXPECT_EQ(robot.moves[0], (std::pair<std::string, double>{"contact", 0.085}));
+}
+
+TEST(MotionLeaf, AsksForItsPaceOrTheFullProfile)
+{
+  FakeRobot robot;
+  BT::BehaviorTreeFactory factory;
+  auto tree = tree_from(
+    "<Sequence><NavigateTo target=\"tour_a\"/>"
+    "<Translate distance=\"0.1\" contact=\"true\" pace=\"approach\"/>"
+    "<Rotate angle=\"0.5\" pace=\"approach\"/></Sequence>", robot, factory);
+  for (int step = 0; step < 3; ++step) {
+    tree.tickOnce();
+    robot.motion->state = MotionStatus::kSucceeded;
+  }
+  EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::SUCCESS);
+  EXPECT_EQ(robot.paces_asked, (std::vector<std::string>{"", "approach", "approach"}));
 }
 
 TEST(Rotate, BlueTurnsTheOtherWay)
@@ -770,6 +792,19 @@ TEST(Playbook, AnActuatorMoveRobotYamlDoesNotDescribeStopsTheStartup)
       demo_points()));
 }
 
+TEST(Playbook, APaceRobotYamlDoesNotDescribeStopsTheStartup)
+{
+  Files files;
+  FakeRobot robot;
+  const auto build = [&](const std::string & body) {
+      Playbook(&robot, files.write("tree.xml", main_tree(body)), {}, demo_points());
+    };
+  EXPECT_NO_THROW(build("<Translate distance=\"0.1\" pace=\"approach\"/>"));
+  EXPECT_ANY_THROW(build("<Translate distance=\"0.1\" pace=\"aproach\"/>"));
+  EXPECT_ANY_THROW(build("<NavigateTo target=\"tour_a\" pace=\"fast\"/>"));
+  EXPECT_ANY_THROW(build("<Rotate angle=\"1\" pace=\"slow\"/>"));
+}
+
 TEST(Themes, EveryTreeAndSequenceLoadsWithTheLeaves)
 {
   // Place names are checked against points.yaml by test_themes.py; here the
@@ -1091,22 +1126,29 @@ PointTable walls_points()
 {
   const std::vector<std::string> names{
     "start", "quarry_south_outer", "wall_south_diagonal", "quarry_south_inner",
-    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north"};
+    "quarry_center_south", "wall_front", "quarry_north_outer", "wall_north",
+    "quarry_north_inner", "quarry_center_north", "wall_north_diagonal", "grail",
+    "home_loaded", "courtyard_recalibration", "place_1"};
   std::map<Side, std::vector<std::string>> elements;
   std::vector<std::string> roles;
   for (const auto & name : names) {
     const bool quarry = name.rfind("quarry_", 0) == 0;
-    const bool wall = name.rfind("wall_", 0) == 0;
-    elements[Side::kYellow].push_back(quarry ? name : wall ? "yellow_" + name : "");
-    elements[Side::kBlue].push_back(quarry ? name : wall ? "blue_" + name : "");
-    roles.push_back(quarry ? "quarry" : wall ? "wall" : "");
+    const bool team = name.rfind("wall_", 0) == 0 || name == "grail";
+    elements[Side::kYellow].push_back(quarry ? name : team ? "yellow_" + name : "");
+    elements[Side::kBlue].push_back(quarry ? name : team ? "blue_" + name : "");
+    roles.push_back(quarry ? "quarry" : name == "grail" ? "grail" : team ? "wall" : "");
   }
   std::vector<Pose> yellow, blue;
+  std::vector<int> walls;
   for (std::size_t i = 0; i < names.size(); ++i) {
     yellow.push_back({0.25 + 0.1 * static_cast<double>(i), 1.0, 0.0});
     blue.push_back({2.75 - 0.1 * static_cast<double>(i), 1.0, 3.14});
+    // The recalibration before the Graal docks the west edge (yellow side).
+    walls.push_back(names[i] == "courtyard_recalibration" ? 3 : kNoWall);
   }
-  return PointTable(names, {{Side::kYellow, yellow}, {Side::kBlue, blue}}, {}, elements, roles);
+  return PointTable(
+    names, {{Side::kYellow, yellow}, {Side::kBlue, blue}},
+    {{Side::kYellow, walls}, {Side::kBlue, walls}}, elements, roles);
 }
 
 TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
@@ -1118,7 +1160,8 @@ TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
   robot.table = walls_points();
   robot.actuator_table = ActuatorTable{{
     {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
-    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}}}};
+    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}},
+    {"grail_lift", {"down", "up"}}}};
   const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
   std::vector<std::string> sequences;
   for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {
@@ -1162,6 +1205,120 @@ TEST(Themes, WallsComesHomeWithTheLiftRaisedWhenTimeStopsAWallSetDown)
   EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
   ASSERT_EQ(robot.sent.size(), visited + 1);
   EXPECT_DOUBLE_EQ(robot.sent.back().x, 0.25);
+}
+
+TEST(Themes, WallsSetsTheGrailOnTheRoofWhenItComesHomeEmptyHanded)
+{
+  // Every step succeeds: the tour ends with the stack set down on the north
+  // wall, and the robot comes home by the Graal (ADR-060).
+  FakeRobot robot;
+  robot.table = walls_points();
+  robot.actuator_table = ActuatorTable{{
+    {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
+    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}},
+    {"grail_lift", {"down", "up"}}}};
+  const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
+  std::vector<std::string> sequences;
+  for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {
+    sequences.push_back(file.path().string());
+  }
+  Playbook playbook(&robot, (theme / "tree.xml").string(), sequences, robot.table);
+  auto tree = playbook.match_tree();
+  auto status = BT::NodeStatus::RUNNING;
+  for (int ticks = 0; status == BT::NodeStatus::RUNNING; ++ticks) {
+    ASSERT_LT(ticks, 400) << "the match tree never ends";
+    status = tree.tickOnce();
+    for (auto * operation : {robot.motion.get(), robot.stone_operation.get()}) {
+      if (operation) {
+        operation->state = MotionStatus::kSucceeded;
+      }
+    }
+    for (auto & [actuator, operation] : robot.actuator_operations) {
+      operation->state = MotionStatus::kSucceeded;
+    }
+    robot.clock += 0.1;
+  }
+  ASSERT_EQ(status, BT::NodeStatus::SUCCESS);
+  // Backed onto the Graal into contact, lifted past the pawls, lowered,
+  // then declared taken: the robot stays where it took it.
+  EXPECT_EQ(robot.moves.back(), std::make_pair(std::string("contact"), -0.185));
+  const auto & moves = robot.actuator_moves;
+  ASSERT_GE(moves.size(), 2U);
+  EXPECT_EQ(moves[moves.size() - 2], std::make_pair(std::string("grail_lift"), std::string("up")));
+  EXPECT_EQ(moves.back(), std::make_pair(std::string("grail_lift"), std::string("down")));
+  ASSERT_FALSE(robot.stone_moves.empty());
+  EXPECT_EQ(
+    robot.stone_moves.back(), std::make_tuple(StoneMove::kTake, std::string("yellow_grail"), 1));
+  const auto grail = robot.table.find(Side::kYellow, "grail");
+  ASSERT_TRUE(grail);
+  EXPECT_DOUBLE_EQ(robot.sent.back().x, grail->x);
+}
+
+TEST(Themes, WallsNeverTakesAStackWhileItsPumpsStillHoldOne)
+{
+  // The lift stays down after the first take, the pumps running: the stack
+  // is held all the same. The tour must set it down on a wall, never drive
+  // into another quarry with it, retries and alternatives included.
+  FakeRobot robot;
+  robot.table = walls_points();
+  robot.actuator_table = ActuatorTable{{
+    {"lift", {"down", "carry"}}, {"vacuum_low", {"suction", "release"}},
+    {"vacuum_middle", {"suction", "release"}}, {"vacuum_high", {"suction", "release"}},
+    {"grail_lift", {"down", "up"}}}};
+  const std::filesystem::path theme = std::filesystem::path(GALILEO_STRATEGY_THEMES) / "walls";
+  std::vector<std::string> sequences;
+  for (const auto & file : std::filesystem::directory_iterator(theme / "sequences")) {
+    sequences.push_back(file.path().string());
+  }
+  Playbook playbook(&robot, (theme / "tree.xml").string(), sequences, robot.table);
+  auto tree = playbook.match_tree();
+  const auto pumps_on = [&robot]() {
+      for (auto move = robot.actuator_moves.rbegin(); move != robot.actuator_moves.rend(); ++move) {
+        if (move->first == "vacuum_low") {
+          return move->second == "suction";
+        }
+      }
+      return false;
+    };
+  const auto approaches = [&robot]() {
+      return std::count_if(
+        robot.moves.begin(), robot.moves.end(),
+        [](const auto & move) {return move.first == "contact" && move.second > 0.0;});
+    };
+  bool stuck = false;
+  auto status = BT::NodeStatus::RUNNING;
+  for (int ticks = 0; status == BT::NodeStatus::RUNNING; ++ticks) {
+    ASSERT_LT(ticks, 400) << "the match tree never ends";
+    const bool holding = pumps_on();
+    const auto before = approaches();
+    status = tree.tickOnce();
+    EXPECT_FALSE(holding && approaches() > before)
+      << "a quarry approached with a stack still held, tick " << ticks;
+    for (auto * operation : {robot.motion.get(), robot.stone_operation.get()}) {
+      if (operation) {
+        operation->state = MotionStatus::kSucceeded;
+      }
+    }
+    for (auto & [actuator, operation] : robot.actuator_operations) {
+      if (operation->state != MotionStatus::kRunning) {
+        continue;
+      }
+      if (!stuck && actuator == "lift" && robot.actuator_moves.back().second == "carry") {
+        stuck = true;
+        operation->state = MotionStatus::kFailed;
+        operation->reason = Failure::kBlocked;
+      } else {
+        operation->state = MotionStatus::kSucceeded;
+      }
+    }
+    robot.clock += 0.1;
+  }
+  ASSERT_TRUE(stuck);
+  EXPECT_NE(
+    std::find(
+      robot.actuator_moves.begin(), robot.actuator_moves.end(),
+      std::make_pair(std::string("vacuum_low"), std::string("release"))),
+    robot.actuator_moves.end()) << "the stack held is set down on a wall";
 }
 
 TEST(Playbook, RejectsConflictingParallelResourcesIncludingNestedBranches)

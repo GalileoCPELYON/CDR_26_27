@@ -72,6 +72,24 @@ def test_a_closed_loop_move_is_reached_once_measured_there() -> None:
     assert abs(endings[0].value - 0.2) <= ARM.tolerance
 
 
+def test_a_closed_loop_move_waits_for_its_joint_once_the_joint_is_observed() -> None:
+    # Gazebo's joint trails the ramp: reached when the joint is there, not the ramp.
+    bank, mechanisms = _board()
+    mechanisms.follow_joints({'arm': 'arm_joint'})
+    # Not yet where the mechanism is: Gazebo has not taken the joint in hand.
+    mechanisms.observe('arm_joint', 1.2)
+    assert mechanisms.measure('arm') == pytest.approx(1.6)
+    mechanisms.observe('arm_joint', 1.6)
+    move, _ = bank.start('arm', 0.2, now=0.0)
+    assert _run(bank, mechanisms, 0.0, 1.0) == [], 'the joint has not moved yet'
+    mechanisms.observe('arm_joint', 0.21)
+    endings = _run(bank, mechanisms, 1.0, 1.1)
+    assert [(e.code, e.move) for e in endings] == [(Code.REACHED, move)]
+    assert endings[0].value == pytest.approx(0.21)
+    with pytest.raises(ValueError, match='unknown actuators'):
+        mechanisms.follow_joints({'wheel': 'wheel_joint'})
+
+
 def test_a_jammed_closed_loop_move_is_blocked_and_holds_there() -> None:
     bank, mechanisms = _board()
     mechanisms.jams['arm'] = (0.0, 1.0)

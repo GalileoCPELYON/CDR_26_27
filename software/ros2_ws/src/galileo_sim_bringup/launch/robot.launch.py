@@ -24,7 +24,7 @@ import os
 import random
 import re
 import tempfile
-from typing import Any
+from typing import Any, Dict, List
 import uuid
 
 from ament_index_python.packages import (
@@ -131,6 +131,44 @@ def _remove_temporary_world(
     return []
 
 
+def _grail_model(config: Any, side: str, simulation_share: str) -> Any:
+    """Return the team's Graal on its pallet where the operator stands it (ADR-060)."""
+    model = xacro.process_file(
+        os.path.join(simulation_share, 'worlds', 'grail.sdf'),
+        mappings=config.grail_xacro_mappings(side),
+    ).getElementsByTagName('model')[0]
+    # Sent as a service request when spawned later: comments, French
+    # included, would only weigh on it.
+    for element in [model, *model.getElementsByTagName('*')]:
+        for child in list(element.childNodes):
+            if child.nodeType == child.COMMENT_NODE:
+                element.removeChild(child)
+    return model
+
+
+def _grail_placements(config: Any, simulation_share: str) -> str:
+    """
+    Return where the Graal stands for each colour, as its model's SDF ``<pose>``.
+
+    One ``side x y z roll pitch yaw`` line per colour: the operator's hands
+    move it to the colour the screen chooses (ADR-060).
+    """
+    lines = []
+    for side in ('yellow', 'blue'):
+        model = _grail_model(config, side, simulation_share)
+        pose = next(
+            child for child in model.childNodes if getattr(child, 'tagName', '') == 'pose'
+        )
+        lines.append(f'{side} {pose.firstChild.data.strip()}')
+    return '\n'.join(lines)
+
+
+def _add_grail(world: Any, config: Any, side: str, simulation_share: str) -> None:
+    """Stand the Graal in the world from the start."""
+    (table,) = world.getElementsByTagName('world')
+    table.appendChild(world.importNode(_grail_model(config, side, simulation_share), True))
+
+
 def _add_initial_stones(world: Any, config: Any, simulation_share: str) -> str:
     """
     Stand every stone of game_map at its initial place in the world document.
@@ -199,6 +237,17 @@ def _gazebo_executable(name: str) -> str:
     return matches[0]
 
 
+def _measured_joints(config: Any) -> Dict[str, List[str]]:
+    """Name the URDF joint each measured actuator drives, as Gazebo reports it."""
+    pairs = []
+    if config.robot.gripper is not None:
+        pairs.append((config.robot.gripper.lift, 'lift_joint'))
+    if config.robot.grail_lift is not None:
+        pairs.append((config.robot.grail_lift.actuator, 'grail_lift_joint'))
+    return {'joints.actuators': [actuator for actuator, _ in pairs],
+            'joints.names': [joint for _, joint in pairs]}
+
+
 def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> list:
     gui_value = LaunchConfiguration('gui').perform(context).lower()
     if gui_value not in ('true', 'false'):
@@ -218,8 +267,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     simulation_env = {'GZ_PARTITION': partition} if namespace else {}
     ros_remappings = [('/clock', 'clock'), ('/tf', 'tf'), ('/tf_static', 'tf_static')]
     start_side = LaunchConfiguration('start_side').perform(context).lower()
-    placement = LaunchConfiguration('placement').perform(context).lower()
     hmi_value = LaunchConfiguration('hmi').perform(context).lower()
+    placement = LaunchConfiguration('placement').perform(context).lower()
+    # The screen's start sequence declares the robot at its corner: with the
+    # screen, the robot appears there unless asked otherwise.
+    if placement == 'auto':
+        placement = 'corner' if hmi_value == 'true' else 'start'
     lidar_value = LaunchConfiguration('lidar').perform(context).lower()
     if lidar_value not in ('computed', 'rendered'):
         raise RuntimeError("lidar must be exactly 'computed' or 'rendered'")
@@ -239,9 +292,20 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     stones_value = LaunchConfiguration('stones').perform(context).lower()
     if stones_value not in ('true', 'false'):
         raise RuntimeError("stones must be exactly 'true' or 'false'")
+    grail_value = LaunchConfiguration('grail').perform(context).lower()
+    if grail_value not in ('auto', 'true', 'false', 'match'):
+        raise RuntimeError("grail must be exactly 'auto', 'true', 'false' or 'match'")
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
+    # With the screen, the Graal stands on the table from the start: the
+    # start sequence runs from the north corner and never crosses it. A
+    # robot without a Graal lift has no Graal on the table (ADR-067).
+    if grail_value == 'auto':
+        grail_value = ('true' if hmi_value == 'true' and config.robot.grail is not None
+                       else 'false')
+    if grail_value != 'false' and config.robot.grail is None:
+        raise RuntimeError(f'grail:={grail_value} needs a robot.yaml with a Graal lift (ADR-067)')
     start = config.field.start_pose(start_side)
     # The HAL always boots believing the configured start pose. A robot spawned
     # near the corner is only known there once the start sequence declares it,
@@ -276,6 +340,17 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     stone_placements = ''
     if stones_value == 'true':
         stone_placements = _add_initial_stones(world_document, config, simulation_share)
+    if grail_value == 'true':
+        _add_grail(world_document, config, start_side, simulation_share)
+    grail_sdf = ''
+    grail_placements = ''
+    if grail_value in ('true', 'match'):
+        grail_placements = _grail_placements(config, simulation_share)
+    if grail_value == 'match':
+        grail_sdf = (
+            '<sdf version="1.10">'
+            f'{_grail_model(config, start_side, simulation_share).toxml()}</sdf>'
+        )
     # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
     # serves the contract over its bus (ADR-054, ADR-057). Unique to this
     # launch: a simulator still shutting down keeps its name.
@@ -284,6 +359,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings={
             **config.robot_xacro_mappings(),
+            # Gazebo resolves no package:// URI: the meshes by their path.
+            'mesh_root': 'file://' + os.path.join(description_share, 'meshes'),
             'sim_topic_prefix': topic_prefix,
             'frame_prefix': frame_prefix,
             'lidar_sensor': str(lidar).lower(),
@@ -416,8 +493,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
         arguments=[
-            f'{topic_prefix}/actuators/{name}@std_msgs/msg/Float64]gz.msgs.Double'
-            for name in config.robot.actuators
+            *(f'{topic_prefix}/actuators/{name}@std_msgs/msg/Float64]gz.msgs.Double'
+              for name in config.robot.actuators),
+            f'{topic_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
         ],
     )
     # The LiDAR is wired to the Pi, not behind the HAL: this bridge stands in
@@ -520,7 +598,10 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         executable='actuators',
         name='sim_actuators',
         output='screen',
-        parameters=[config.actuator_parameters(), config.load_parameters(), use_sim_time],
+        parameters=[
+            config.actuator_parameters(), config.load_parameters(),
+            _measured_joints(config), use_sim_time,
+        ],
     )
     match = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
@@ -543,7 +624,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         executable='game',
         name='game',
         output='screen',
-        parameters=[config.game_parameters(), use_sim_time],
+        parameters=[
+            config.game_parameters(), {'grail_placed': grail_value != 'false'}, use_sim_time,
+        ],
     )
     perception = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
@@ -566,27 +649,16 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         if os.path.isfile(os.path.join(themes_dir, name, 'tree.xml'))
     )
     theme = LaunchConfiguration('strategy_theme').perform(context)
-    if theme not in themes:
-        raise RuntimeError(f'unknown strategy theme {theme!r}, offered: {themes}')
     # Every installed theme, each with both colours' places mirrored by
     # galileo_config: the operator picks one on the screen (ADR-030).
-    strategy_themes: dict = {'themes.names': themes, 'theme': theme}
-    for name in themes:
-        folder = os.path.join(themes_dir, name)
-        strategy_themes[f'themes.{name}.tree_file'] = os.path.join(folder, 'tree.xml')
-        # Reusable subtrees of the theme (ADR-031); an empty list is left out,
-        # since a ROS parameter cannot be declared from one.
-        sequences = os.path.join(folder, 'sequences')
-        sequence_files = [
-            os.path.join(sequences, file) for file in sorted(os.listdir(sequences))
-            if file.endswith('.xml')
-        ] if os.path.isdir(sequences) else []
-        if sequence_files:
-            strategy_themes[f'themes.{name}.sequence_files'] = sequence_files
-        strategy_themes.update({
-            f'themes.{name}.{key}': value for key, value in
-            config.strategy_parameters(os.path.join(folder, 'points.yaml')).items()
-        })
+    try:
+        strategy_themes = config.strategy_themes_parameters(
+            {name: os.path.join(themes_dir, name) for name in themes}, theme)
+    except ValueError as error:
+        raise RuntimeError(str(error)) from error
+    strategy_value = LaunchConfiguration('strategy').perform(context).lower()
+    if strategy_value not in ('true', 'false'):
+        raise RuntimeError("strategy must be exactly 'true' or 'false'")
     strategy = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_strategy',
@@ -596,8 +668,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         parameters=[
             os.path.join(strategy_share, 'config', 'strategy.yaml'),
             strategy_themes,
-            # The actuators and positions trees may name, checked at startup.
-            config.actuator_parameters(),
+            # The actuators, positions and paces trees may name, checked at startup.
+            config.actuator_parameters(), config.pace_parameters(),
             use_sim_time,
         ],
     )
@@ -672,7 +744,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (game, 'game exited'),
         (opponents, 'simulated opponents exited'),
         (entity_bridge, 'simulation entity bridge exited'),
-        (strategy, 'strategy exited'),
         (start_cord, 'simulation start cord exited'),
         (actuators, 'simulation actuators exited'),
     ]
@@ -704,8 +775,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         readiness,
         navigation,
         start_calibration,
-        strategy,
     ]
+    if strategy_value == 'true':
+        critical.append((strategy, 'strategy exited'))
+        robot_stack.append(strategy)
+    # Otherwise the strategy editor runs the engine on its source themes, and
+    # starts it again on each save (galileo_strategy_editor --sim).
     if gazebo_gui is not None:
         critical.append((gazebo_gui, 'Gazebo GUI exited'))
         simulator.append(gazebo_gui)
@@ -721,6 +796,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'model': model_name,
             'seed': seed,
             'stones': stone_placements,
+            'grail': grail_sdf,
+            'grail_placements': grail_placements,
+            'start_side': start_side,
             'envelope.position_bound': position_bound,
             'envelope.heading_bound': heading_bound,
             **{f'{side}.placement.{axis}': getattr(
@@ -816,9 +894,10 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument(
                 'placement',
-                default_value='start',
+                default_value='auto',
                 description='spawn at the start pose, or at a random hand placement '
-                'near the table corner, before the start sequence',
+                'near the table corner, before the start sequence; auto: corner '
+                'with the operator screen, start otherwise',
             ),
             DeclareLaunchArgument(
                 'hmi',
@@ -829,6 +908,12 @@ def generate_launch_description() -> LaunchDescription:
                 'strategy_theme',
                 default_value='walls',
                 description='galileo_strategy theme played until the operator picks another',
+            ),
+            DeclareLaunchArgument(
+                'strategy',
+                default_value='true',
+                description='run the strategy engine; false leaves it to the strategy '
+                'editor, which plays its source themes and restarts it on each save',
             ),
             DeclareLaunchArgument(
                 'odometry_stress',
@@ -848,6 +933,14 @@ def generate_launch_description() -> LaunchDescription:
                 description='computed: the scan sees the simulated opponents only, '
                 'without rendering; rendered: Gazebo renders it, seeing every model '
                 'but pausing physics at times, see docs/project/status.md',
+            ),
+            DeclareLaunchArgument(
+                'grail',
+                default_value='auto',
+                description="stand the team's Graal on its pallet in the throne room, "
+                'where field.yaml puts it (ADR-060): true from the start, match once '
+                'the match is armed, auto: true with the operator screen and a robot '
+                'that carries a Graal lift, false otherwise (ADR-067)',
             ),
             DeclareLaunchArgument(
                 'stones',

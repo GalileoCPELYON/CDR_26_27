@@ -54,6 +54,7 @@ def test_preparation_grants_motion_and_arming_freezes_it() -> None:
     (replace(READY, pose_valid=False), 'pose périmée'),
     (replace(READY, position_bound=0.04), 'robot non recalé (± 4.0 cm > 3.0 cm)'),
     (replace(READY, position_bound=None), 'robot non recalé (± ? cm > 3.0 cm)'),
+    (replace(READY, misplaced=('lift',)), 'actionneur pas en place : lift'),
 ])
 def test_each_missing_condition_blocks_arming(seen: Observations, blocker: str) -> None:
     cycle = _cycle()

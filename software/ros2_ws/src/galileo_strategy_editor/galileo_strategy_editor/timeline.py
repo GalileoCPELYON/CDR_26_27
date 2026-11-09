@@ -24,8 +24,13 @@ from python_qt_binding.QtWidgets import QWidget
 
 
 STEP_COLOURS = (QColor('#42a5f5'), QColor('#1e88e5'))
-WAIT_COLOUR = QColor('#bdbdbd')
+WAIT_COLOUR = QColor('#b0bec5')
 HOME_COLOURS = {'ok': QColor('#43a047'), 'tight': QColor('#fb8c00'), 'late': QColor('#e53935')}
+TRACK = QColor('#edf1f5')
+MARGIN_TINT = QColor(106, 27, 154, 28)
+MARGIN_LINE = QColor('#6a1b9a')
+SELECTED = QColor('#1f2933')
+TICKS = QColor('#66788a')
 
 
 PAD = 16.0
@@ -93,33 +98,43 @@ class TimelineBar(QWidget):
         width, height = self.width() - 2.0 * pad, self.height() - 26.0
         scale = width / max(self._duration, 1e-6)
         rect = self._rect
-        painter.fillRect(QRectF(pad, top, width, height), QColor('#f5f5f5'))
+        track = QRectF(pad, top, width, height)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(TRACK)
+        painter.drawRoundedRect(track, 6.0, 6.0)
+        # Past the margin the tree heads home: that end of the track is tinted.
+        cut = pad + (self._duration - self._margin) * scale
+        painter.setBrush(MARGIN_TINT)
+        painter.drawRect(QRectF(cut, top, pad + width - cut, height))
         for index, (label, start, end, is_wait) in enumerate(self._segments):
-            area = rect(start, end)
-            painter.fillRect(area, WAIT_COLOUR if is_wait else STEP_COLOURS[index % 2])
+            area = rect(start, end).adjusted(0.5, 0.0, -0.5, 0.0)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(WAIT_COLOUR if is_wait else STEP_COLOURS[index % 2])
+            painter.drawRoundedRect(area, 3.0, 3.0)
             painter.setPen(QPen(QColor('white')))
             if area.width() > 18.0:
                 painter.drawText(area, Qt.AlignmentFlag.AlignCenter, str(index + 1))
             if index == self._selected and end > start:
-                painter.setPen(QPen(QColor('#212121'), 3.0))
-                painter.drawRect(area.adjusted(1.5, 1.5, -1.5, -1.5))
+                painter.setPen(QPen(SELECTED, 3.0))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRoundedRect(area.adjusted(1.5, 1.5, -1.5, -1.5), 3.0, 3.0)
         if self._home is not None:
             label, start, end, verdict = self._home
-            area = rect(start, end)
-            painter.fillRect(area, HOME_COLOURS[verdict])
+            area = rect(start, end).adjusted(0.5, 0.0, -0.5, 0.0)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(HOME_COLOURS[verdict])
+            painter.drawRoundedRect(area, 3.0, 3.0)
             painter.setPen(QPen(QColor('white')))
             if area.width() > 30.0:
                 painter.drawText(area, Qt.AlignmentFlag.AlignCenter, '⌂')
         # Where the tree stops touring and heads home.
-        cut = pad + (self._duration - self._margin) * scale
-        painter.setPen(QPen(QColor('#6a1b9a'), 2.0, Qt.PenStyle.DashLine))
+        painter.setPen(QPen(MARGIN_LINE, 2.0, Qt.PenStyle.DashLine))
         painter.drawLine(int(cut), int(top - 4), int(cut), int(top + height + 4))
-        painter.setPen(QPen(QColor('#424242'), 1.0))
+        painter.setPen(QPen(TICKS, 1.0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(QRectF(pad, top, width, height))
         for second in range(0, int(self._duration) + 1, 10):
             x = pad + second * scale
-            painter.drawLine(int(x), int(top + height), int(x), int(top + height + 4))
+            painter.drawLine(int(x), int(top + height + 1), int(x), int(top + height + 4))
             painter.drawText(
                 QRectF(x - 15.0, top + height + 4.0, 30.0, 14.0),
                 Qt.AlignmentFlag.AlignCenter, f'{second}')

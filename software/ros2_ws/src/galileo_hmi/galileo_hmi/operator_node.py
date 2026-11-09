@@ -70,6 +70,10 @@ from std_srvs.srv import Trigger
 # sequence itself bounds each delegated step, then settles within a few
 # seconds.
 RESET_TIMEOUT = 10.0
+# One answer of the match, or one actuator's whole travel, while preparing
+# the table again.
+CALL_TIMEOUT = 5.0
+MOVE_TIMEOUT = 15.0
 # A scan older than a few revolutions no longer shows what is around.
 SCAN_MAX_AGE = 0.5
 # The HAL publishes its actuators at 10 Hz: older, the board or HAL is gone.
@@ -97,6 +101,8 @@ class OperatorNode(Node):
         self._cancel_pending = False
         # One reset at a time: repeated presses join the one under way.
         self._resetting = False
+        # The robot's load as the HAL last said it: the hands lift an empty robot only.
+        self._load_state: int = LoadState.UNKNOWN
         self._scan: Optional[ScanSnapshot] = None
         self._match: Optional[MatchState] = None
         self._strategy: Optional[StrategyState] = None
@@ -135,6 +141,7 @@ class OperatorNode(Node):
         )
         self._arm = self.create_client(Trigger, 'match/arm')
         self._new_match = self.create_client(Trigger, 'match/reset')
+        self._disarm = self.create_client(Trigger, 'match/disarm')
         # Simulation only, like sim/place_robot: the hand on the start cord.
         self._start_cord = self.create_client(SimSetStartCord, 'sim/start_cord')
         self._calibrate = ActionClient(self, CalibrateStart, 'localization/calibrate_start')
@@ -274,6 +281,7 @@ class OperatorNode(Node):
             )
 
     def _on_load(self, message: LoadState) -> None:
+        self._load_state = int(message.state)
         if message.state not in (LoadState.EMPTY, LoadState.CARRYING):
             return
         footprint = tuple((float(point.x), float(point.y)) for point in message.footprint.points)
@@ -311,18 +319,8 @@ class OperatorNode(Node):
         future.add_done_callback(self._on_goal_response)
 
     def select_side(self, side: Side) -> None:
-        """Change team: the previous sequence no longer describes the robot."""
-        with self._lock:
-            if self._sequence.phase in (Phase.SENDING, Phase.RUNNING):
-                return
-            self._sequence = SequenceState()
-        if self._set_side.service_is_ready():
-            request = SetMatchSide.Request()
-            request.side = int(side)
-            self._set_side.call_async(request).add_done_callback(
-                lambda future: self._report(future, 'Couleur refusée'),
-            )
-        self._place_robot(side)
+        """Change team: the whole table is prepared again for that colour."""
+        self.reset(side)
 
     def match_action(self, action: MatchAction) -> None:
         """Forward the contextual match button; the match decides."""
@@ -404,10 +402,91 @@ class OperatorNode(Node):
                 return
             with self._lock:
                 self._sequence = SequenceState()
-            self._place_robot(side)
+            self._prepare_table(side)
         finally:
             with self._lock:
                 self._resetting = False
+
+    def _prepare_table(self, side: Side) -> None:
+        """
+        Prepare the table for a match of ``side``, as the team does by hand.
+
+        A finished match gives way to a new one, an armed one is disarmed;
+        the colour is set; every actuator goes back to its initial position,
+        the pumps first; in simulation, the operator's hands then put the
+        robot near its corner, the stones and the Graal back for that colour.
+        """
+        state = self._match.state if self._match is not None else MatchState.UNKNOWN
+        if state == MatchState.FINISHED:
+            if not self._call(self._new_match, Trigger.Request(), 'Nouveau match refusé'):
+                return
+            self._set_cord(inserted=True)
+        elif state == MatchState.ARMED:
+            if not self._call(self._disarm, Trigger.Request(), 'Désarmement refusé'):
+                return
+        request = SetMatchSide.Request()
+        request.side = int(side)
+        if not self._call(self._set_side, request, 'Couleur refusée'):
+            return
+        if not self._actuators_home():
+            return
+        # A pump just released still counts as holding: the hands wait for it.
+        deadline = time.monotonic() + CALL_TIMEOUT
+        while self._load_state != LoadState.EMPTY and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self._place_robot(side)
+
+    def _call(self, client: Any, request: Any, refusal: str) -> bool:
+        """Call a service and wait for it; say on the screen why it refused."""
+        if not client.service_is_ready():
+            self._notify(f'{refusal} : service {client.srv_name} indisponible')
+            return False
+        future = client.call_async(request)
+        done = threading.Event()
+        future.add_done_callback(lambda _: done.set())
+        if not done.wait(CALL_TIMEOUT):
+            self._notify(f'{refusal} : pas de réponse')
+            return False
+        return self._on_match_reply(future, refusal)
+
+    def _actuators_home(self) -> bool:
+        """Put every actuator back at its initial position of robot.yaml, the pumps first."""
+        robot = self.project_config().robot
+        pumps = robot.gripper.vacuums if robot.gripper is not None else ()
+        if robot.actuators and not self._move.wait_for_server(timeout_sec=CALL_TIMEOUT):
+            self._notify('Actionneurs : le HAL ne les sert pas')
+            return False
+        for name in sorted(robot.actuators, key=lambda name: name not in pumps):
+            goal = MoveActuator.Goal()
+            goal.actuator, goal.position = name, robot.actuators[name].initial
+            result = self._move_and_wait(goal)
+            if result is None or result.code not in (
+                    MoveActuator.Result.REACHED, MoveActuator.Result.COMMANDED):
+                detail = '' if result is None else f' : {result.detail}'
+                self._notify(f'{name} pas remis à {goal.position}{detail}')
+                return False
+        return True
+
+    def _move_and_wait(self, goal: Any) -> Any:
+        """Move one actuator and wait for its result; None when refused or too long."""
+        outcome: list = []
+        done = threading.Event()
+
+        def finished(future: Any) -> None:
+            response = future.result()
+            outcome.append(None if response is None else response.result)
+            done.set()
+
+        def accepted(future: Any) -> None:
+            handle = future.result()
+            if handle is None or not handle.accepted:
+                outcome.append(None)
+                done.set()
+                return
+            handle.get_result_async().add_done_callback(finished)
+
+        self._move.send_goal_async(goal).add_done_callback(accepted)
+        return outcome[0] if done.wait(MOVE_TIMEOUT) and outcome else None
 
     def _place_robot(self, side: Side) -> None:
         if not self._place.service_is_ready():

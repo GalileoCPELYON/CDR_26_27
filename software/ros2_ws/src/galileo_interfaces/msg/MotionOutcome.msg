@@ -26,6 +26,7 @@ uint8 TRANSPORT_LOST=12
 uint8 CONTACT_UNCONFIRMED=13
 uint8 POSE_CHANGED=14
 # Successful sensorless docking inference; never a confirmed contact measurement.
+# Also the fallback when the rear switches stay silent at the wall (ADR-065).
 uint8 CONTACT_INFERRED=15
 # CalibrateStart seulement : un contact accepté par le HAL contredit la pose
 # déclarée ou le contact précédent au-delà des tolérances configurées. La pose
@@ -36,6 +37,10 @@ uint8 CALIBRATION_INCONSISTENT=16
 # ApproachWall, aucun bord ne s'accoste, ou le robot porte (ADR-055).
 # Rien n'a bougé ; la stratégie choisit un autre lieu.
 uint8 NO_ROUTE=17
+# Recalibrate seulement : les deux fins de course arrière appuyés, là où le bord
+# doit être ; la normale et le cap sont mesurés et l'enveloppe resserrée
+# d'autant (ADR-065).
+uint8 CONTACT_CONFIRMED=18
 
 uint8 code
 string detail

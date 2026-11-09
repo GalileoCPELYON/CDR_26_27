@@ -95,12 +95,48 @@ class MotionStatus:
 
 @dataclass(frozen=True)
 class DockResult:
-    """The verdict of one docking: the contact is in the correction of revision if inferred."""
+    """The verdict of one docking: the contact is in the correction of revision if believed."""
 
     verdict: str
     revision: int
     normal_residual: float
     heading_residual: float
+
+
+@dataclass(frozen=True)
+class ApproachResult:
+    """The verdict of one approach on the ToF sensors (ADR-066)."""
+
+    verdict: str
+    revision: int
+    residual: float
+    rows: frozenset[str]
+
+
+def approach_command(motion: TranslateMotion, heading: Optional[float]) -> Dict[str, object]:
+    """
+    Return the motion_approach fields of a sensed translation (ADR-066).
+
+    Its stack face, when it has one, is the landmark: where the reference
+    point stands with the plate face on it. Without one, the direction is
+    the table axis the heading is nearest, which only a landmark reads.
+    """
+    face = motion.face
+    if face is not None:
+        axis, sign = face.axis, face.direction
+    else:
+        quarter = round((heading or 0.0) / (math.pi / 2.0)) % 4
+        axis = ContactAxis.X if quarter % 2 == 0 else ContactAxis.Y
+        sign = 1.0 if quarter in (0, 1) else -1.0
+    names = {(ContactAxis.X, 1.0): 'x_positive', (ContactAxis.X, -1.0): 'x_negative',
+             (ContactAxis.Y, 1.0): 'y_positive', (ContactAxis.Y, -1.0): 'y_negative'}
+    return {
+        'distance': motion.distance,
+        'direction': names[(axis, sign)],
+        'landmark': face is not None,
+        'coordinate': 0.0 if face is None else face.coordinate - face.direction * motion.reach,
+        'tolerance': motion.tolerance,
+    }
 
 
 @dataclass(frozen=True)
@@ -179,12 +215,15 @@ class MotorBoard:
         self._outbox: Dict[int, List[Tuple[str, Dict[str, object]]]] = {}
         self._statuses: Dict[int, MotionStatus] = {}
         self._results: Dict[int, DockResult] = {}
+        self._approaches: Dict[int, ApproachResult] = {}
         # The edge each docking pushes, and the last contact the board
-        # inferred: its correction revision, edge, and the time of the first
-        # estimate that carried it. A later revision forgets it (ADR-020).
+        # believed: its correction revision, edge, whether the rear switches
+        # measured it (ADR-065), and the time of the first estimate that
+        # carried it. A later revision forgets it (ADR-020).
         self._walls: Dict[int, int] = {}
-        self._contact: Optional[Tuple[int, int, Optional[Time]]] = None
+        self._contact: Optional[Tuple[int, int, bool, Optional[Time]]] = None
         self._declared: Dict[int, Tuple[str, int]] = {}
+        self._ranges: Dict[str, Value] = {}
         self._handlers: Dict[str, Callable[[Values, float], None]] = {
             'link_ack': self._on_link_ack,
             'motors_identity': self._on_identity,
@@ -195,6 +234,8 @@ class MotorBoard:
             'motors_health': self._on_health,
             'motion_status': self._on_motion_status,
             'dock_result': self._on_dock_result,
+            'approach_result': self._on_approach_result,
+            'gripper_ranges': self._on_gripper_ranges,
             'pose_declared': self._on_declared,
             'correction': self._on_correction,
             **{part: self._on_estimate_part(part) for part in ESTIMATE_PARTS},
@@ -309,11 +350,27 @@ class MotorBoard:
         )
         # Read before the first estimate of the contact's revision, which the
         # board sends after it: that estimate already carries the contact.
-        if result.verdict == 'inferred' and txn in self._walls and txn not in self._results:
-            self._contact = (result.revision, self._walls[txn], None)
+        if (result.verdict in ('inferred', 'confirmed') and txn in self._walls
+                and txn not in self._results):
+            self._contact = (
+                result.revision, self._walls[txn], result.verdict == 'confirmed', None)
         self._results[txn] = result
         while len(self._results) > KEPT_MOTIONS:
             del self._results[next(iter(self._results))]
+
+    def _on_approach_result(self, values: Values, now: float) -> None:
+        rows = values['rows']
+        assert isinstance(rows, frozenset)
+        self._approaches[_integer(values, 'txn')] = ApproachResult(
+            _label(values, 'verdict'), _integer(values, 'revision'),
+            _number(values, 'residual'), rows,
+        )
+        while len(self._approaches) > KEPT_MOTIONS:
+            del self._approaches[next(iter(self._approaches))]
+
+    def _on_gripper_ranges(self, values: Values, now: float) -> None:
+        # Diagnostics only: what the gripper sees ahead.
+        self._ranges = dict(values)
 
     def _on_declared(self, values: Values, now: float) -> None:
         self._declared[_integer(values, 'req')] = (
@@ -361,10 +418,11 @@ class MotorBoard:
             for index in (14, 21, 28):
                 covariance[index] = UNOBSERVED_VARIANCE
             stamp_time = _ros_time(seconds)
-            wall, contact_stamp = -1, None
+            wall, confirmed, contact_stamp = -1, False, None
             if self._contact is not None and self._contact[0] == revision:
-                wall, contact_stamp = self._contact[1], self._contact[2] or stamp_time
-                self._contact = (revision, wall, contact_stamp)
+                _, wall, confirmed, contact_stamp = self._contact
+                contact_stamp = contact_stamp or stamp_time
+                self._contact = (revision, wall, confirmed, contact_stamp)
             self._estimate = Estimate(
                 stamp=stamp_time,
                 received=now,
@@ -377,6 +435,7 @@ class MotorBoard:
                 covariance=tuple(covariance),
                 last_contact_wall=wall,
                 last_contact_stamp=contact_stamp,
+                last_contact_confirmed=confirmed,
             )
             self._last_stamp = stamp
             self._rejected = False
@@ -481,12 +540,14 @@ class MotorBoard:
 
     def begin(self, motion: Motion, limits: MotionLimits) -> int:
         """Send a motion with its caps under a new transaction; return the transaction."""
-        command = self._command(motion)
+        estimate = self.estimate()
+        command = self._command(motion, None if estimate is None else estimate.pose.theta)
         with self._lock:
             self._txn = self._txn % 255 + 1
             txn = self._txn
             self._statuses.pop(txn, None)
             self._results.pop(txn, None)
+            self._approaches.pop(txn, None)
             self._walls = {txn: int(motion.wall)} if isinstance(motion, RecalibrateMotion) else {}
             self._outbox = {txn: [
                 ('motion_caps', {
@@ -518,6 +579,17 @@ class MotorBoard:
         with self._lock:
             return self._results.get(txn)
 
+    def approach_result(self, txn: int) -> Optional[ApproachResult]:
+        """Return the verdict of an approach transaction, None before the board sent it."""
+        with self._lock:
+            return self._approaches.get(txn)
+
+    @property
+    def gripper_ranges(self) -> Dict[str, Value]:
+        """Return the latest ranges the gripper's ToF sensors reported."""
+        with self._lock:
+            return dict(self._ranges)
+
     def grant(self, allowed: bool, duration: float) -> None:
         """Renew or withdraw the right to drive the current transaction."""
         with self._lock:
@@ -532,22 +604,24 @@ class MotorBoard:
         })
 
     @staticmethod
-    def _command(motion: Motion) -> Tuple[str, Dict[str, object]]:
+    def _command(motion: Motion, heading: Optional[float]) -> Tuple[str, Dict[str, object]]:
         if isinstance(motion, GoToMotion):
             target = motion.target
             return 'motion_goto', {
                 'x': target.x, 'y': target.y, 'theta': normalize_angle(target.theta)}
         if isinstance(motion, RotateMotion):
             return 'motion_rotate', {'angle': normalize_angle(motion.angle)}
+        if isinstance(motion, TranslateMotion) and motion.sensed:
+            return 'motion_approach', approach_command(motion, heading)
         if isinstance(motion, TranslateMotion):
             return 'motion_translate', {'distance': motion.distance}
         if isinstance(motion, RecalibrateMotion):
             contact = motion.contact
-            # The way the robot pushes, which is its heading at contact.
+            # The way the robot pushes, its rear first (ADR-065).
             if contact.axis is ContactAxis.X:
-                direction = 'x_positive' if math.cos(contact.heading) > 0.0 else 'x_negative'
+                direction = 'x_positive' if math.cos(contact.push) > 0.0 else 'x_negative'
             else:
-                direction = 'y_positive' if math.sin(contact.heading) > 0.0 else 'y_negative'
+                direction = 'y_positive' if math.sin(contact.push) > 0.0 else 'y_negative'
             return 'motion_dock', {
                 'direction': direction, 'coordinate': contact.coordinate,
                 'span_min': motion.span[0], 'span_max': motion.span[1],

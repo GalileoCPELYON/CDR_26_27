@@ -29,7 +29,7 @@ from galileo_hal_can.backend import CanBackend
 from galileo_hal_can.board import LinkError
 from galileo_hal_core.hal_node import HalNode
 from galileo_interfaces.action import GoToPose, Recalibrate, Translate
-from galileo_interfaces.msg import HalStatus, MotionOutcome
+from galileo_interfaces.msg import HalStatus, LocalizationState, MotionOutcome
 from galileo_interfaces.srv import InitializePose, MotionLease
 from hal_harness import arguments, Harness, START
 import pytest
@@ -94,7 +94,34 @@ def test_a_translation_runs_on_the_board_under_its_caps(harness: FakeBoardHarnes
     result = _send(harness, harness.translate, goal)
     assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
     assert list(harness.board.executed.values()) == [1]
-    assert harness.board.table_pose.x == pytest.approx(START[0] - 0.15, abs=2e-3)
+    assert harness.board.table_pose.x == pytest.approx(START[0] + 0.15, abs=2e-3)
+
+
+def test_a_sensed_approach_names_the_stack_ahead(harness: FakeBoardHarness) -> None:
+    """Forward into a stack: the board stops on its ToF sensors, the face is a landmark."""
+    harness.ready()
+    goal = Translate.Goal()
+    goal.distance, goal.sensed = 0.3, True
+    result = _send(harness, harness.translate, goal)
+    assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
+    sent = harness.bus.sent(harness.board.catalog, 'pi', 'motion_approach')[-1]
+    assert sent['direction'] == 'x_positive' and sent['landmark']
+    # The plate face 0.1 m ahead of the reference point on the face.
+    assert sent['coordinate'] == pytest.approx(0.645, abs=1e-4)
+    assert sent['distance'] == pytest.approx(0.3, abs=1e-3)
+    assert sent['tolerance'] == pytest.approx(0.007, abs=1e-3)
+    # The sensors look ahead only.
+    goal.distance = -0.1
+    assert not harness.result(harness.translate.send_goal_async(goal)).accepted
+
+
+def test_an_approach_nothing_saw_is_a_stall(harness: FakeBoardHarness) -> None:
+    harness.ready()
+    harness.board.approach_verdict = 'stalled'
+    goal = Translate.Goal()
+    goal.distance, goal.sensed = 0.1, True
+    result = _send(harness, harness.translate, goal)
+    assert result.outcome.code == MotionOutcome.BLOCKED, result.outcome.detail
 
 
 def test_a_goto_reaches_its_target_in_three_phases(harness: FakeBoardHarness) -> None:
@@ -132,7 +159,7 @@ def test_an_emergency_stop_stops_the_board_at_once(harness: FakeBoardHarness) ->
     """The withdrawn grant reaches the board, which stops and forgets the motion."""
     harness.ready()
     goal = Translate.Goal()
-    goal.distance = -1.0
+    goal.distance = 1.0
     handle = harness.result(harness.translate.send_goal_async(goal))
     assert handle.accepted
     harness.wait_for(lambda: harness.board.state == 'running', 'the board driving')
@@ -162,7 +189,7 @@ def test_a_right_to_drive_bounded_by_the_lease_ends_with_the_lease() -> None:
         grant = harness.result(lease.call_async(request))
         assert grant.accepted, grant.detail
         goal = Translate.Goal()
-        goal.distance, goal.lease_id = -1.0, grant.lease_id
+        goal.distance, goal.lease_id = 1.0, grant.lease_id
         result = _send(harness, harness.translate, goal)
         assert result.outcome.code == MotionOutcome.AUTHORITY_LOST, result.outcome
         assert harness.board.cause == 'expired'
@@ -177,19 +204,26 @@ def _dock(harness: FakeBoardHarness, wall: int = Recalibrate.Goal.WALL_WEST) -> 
     return _send(harness, harness.recalibrate, goal)
 
 
+@pytest.mark.parametrize('verdict, code, evidence', [
+    ('confirmed', MotionOutcome.CONTACT_CONFIRMED, LocalizationState.CONTACT_CONFIRMED),
+    ('inferred', MotionOutcome.CONTACT_INFERRED, LocalizationState.CONTACT_INFERRED),
+])
 def test_a_docking_lands_the_boards_contact_in_the_public_pose(
-    harness: FakeBoardHarness,
+    harness: FakeBoardHarness, verdict: str, code: int, evidence: int,
 ) -> None:
-    """The board infers the contact; the HAL answers once it published its revision."""
+    """The board judges the contact; the HAL answers once it published its revision."""
     harness.ready()
+    harness.board.dock_verdict = verdict
     result = _dock(harness)
-    assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, result.outcome.detail
+    assert result.outcome.code == code, result.outcome.detail
     contact = harness.backend.estimate()
     assert contact is not None and contact.revision == 2
     assert contact.last_contact_wall == Recalibrate.Goal.WALL_WEST
     assert harness.states[-1].correction_revision == 2
     assert harness.states[-1].last_contact_wall == Recalibrate.Goal.WALL_WEST
-    # Across the edge and heading pinned (PARAMETERS: bumper 0.1 m), along kept.
+    # Measured by the rear switches, or inferred when they stay silent (ADR-065).
+    assert harness.states[-1].contact_evidence == evidence
+    # Across the edge and heading pinned (PARAMETERS: rear face 0.1 m), along kept.
     pose = harness.states[-1].pose
     assert (pose.x, pose.y) == pytest.approx((0.1, START[1]), abs=2e-3)
     sent = harness.bus.sent(harness.board.catalog, 'pi', 'motion_dock')
@@ -213,7 +247,7 @@ def test_a_docking_lands_the_boards_contact_in_the_public_pose(
 def test_a_docking_that_proves_nothing_corrects_nothing(
     harness: FakeBoardHarness, verdict: str, code: int,
 ) -> None:
-    """Only an inferred contact moves the correction."""
+    """Only a contact the board believes moves the correction."""
     harness.ready()
     harness.board.dock_verdict = verdict
     result = _dock(harness)

@@ -17,6 +17,7 @@
 from dataclasses import replace
 import math
 from pathlib import Path
+import re
 from typing import Optional
 
 from galileo_config import installed_config_paths, load_project_config
@@ -60,12 +61,14 @@ def test_the_walls_theme_is_editable() -> None:
     }
     config = load_project_config(*installed_config_paths())
     roles = {
-        name: config.field.game_map.element(element, 'yellow').role  # type: ignore[union-attr]
+        name: config.element_role(element) or ''
         for name, element in load_anchors(
             (WALLS_THEME / 'points.yaml').read_text(encoding='utf-8')).items()
     }
+    walls = load_walls((WALLS_THEME / 'points.yaml').read_text(encoding='utf-8'))
     assert problems(
-        plan, points, sequences, roles=roles, actuators=config.robot.actuators) == []
+        plan, points, sequences, walls=walls, roles=roles,
+        actuators=config.robot.actuators) == []
 
 
 def test_render_then_parse_gives_the_same_plan() -> None:
@@ -74,6 +77,15 @@ def test_render_then_parse_gives_the_same_plan() -> None:
     assert parse_tree(render_tree(Plan())) == Plan()
     raised = Plan([Step(target='a')], 'a', 30.0, before_home=('lift', 'carry'))
     assert parse_tree(render_tree(raised)) == raised
+    # Home by a sequence when its flags allow, else to each place in turn.
+    by = replace(raised, home_by=Step(sequence='Fetch', when=(('held', False),)),
+                 home_otherwise='b')
+    assert parse_tree(render_tree(by)) == by
+    assert '<Fallback name="home">' in render_tree(by)
+    timed = replace(by, home_by=Step(sequence='Fetch', time_above=18.0, when=(('held', False),)))
+    assert parse_tree(render_tree(timed)) == timed
+    unguarded = replace(raised, home_by=Step(sequence='Fetch'))
+    assert parse_tree(render_tree(unguarded)) == unguarded
 
 
 def test_the_return_first_moves_its_actuator_whatever_ended_the_tour() -> None:
@@ -196,29 +208,38 @@ def test_a_decided_step_is_written_as_the_engine_plays_it() -> None:
     text = render_tree(Plan([DECIDED]))
     lines = [line.strip() for line in text.splitlines()]
     start = lines.index('<ForceSuccess>')
-    assert lines[start:start + 21] == [
+    # Each retry and the alternative check the flags again: the first
+    # attempt may have changed them before it failed, a stack taken say.
+    guards = ['<FlagIs flag="holding" value="false"/>', '<FlagIs flag="seen"/>']
+    retry = ['<Sequence>', '<FailedBecause reason="blocked"/>', *guards,
+             '<Wait seconds="1.5"/>', '<NavigateTo target="a"/>', '</Sequence>']
+    expected = [
         '<ForceSuccess>',
         '<Sequence>',
         '<TimeRemainingAbove seconds="30"/>',
-        '<FlagIs flag="holding" value="false"/>',
-        '<FlagIs flag="seen"/>',
+        *guards,
         '<Fallback>',
         '<NavigateTo target="a"/>',
-        '<Sequence>',
-        '<FailedBecause reason="blocked"/>',
-        '<Wait seconds="1.5"/>',
-        '<NavigateTo target="a"/>',
-        '</Sequence>',
-        '<Sequence>',
-        '<FailedBecause reason="blocked"/>',
-        '<Wait seconds="1.5"/>',
-        '<NavigateTo target="a"/>',
-        '</Sequence>',
-        '<NavigateTo target="b"/>',
+        *retry,
+        *retry,
+        '<Sequence>', *guards, '<NavigateTo target="b"/>', '</Sequence>',
         '</Fallback>',
         '<SetFlag flag="holding"/>',
         '</Sequence>',
     ]
+    assert lines[start:start + len(expected)] == expected
+
+
+def test_retries_that_do_not_check_the_flags_again_leave_the_tree_alone() -> None:
+    # Written before the retries checked the step's flags: read-only, so
+    # that saving never changes what an older tree plays without a word.
+    text = render_tree(Plan([DECIDED]))
+    retry_guards = re.compile(
+        r'(<FailedBecause reason="blocked"/>)\s*<FlagIs flag="holding" value="false"/>'
+        r'\s*<FlagIs flag="seen"/>')
+    unguarded, count = retry_guards.subn(r'\1', text)
+    assert count == 2
+    assert parse_tree(unguarded) is None
 
 
 def test_a_decision_the_editor_did_not_write_leaves_the_tree_alone() -> None:
@@ -325,14 +346,21 @@ def test_a_leg_through_a_quarry_is_timed_around_it() -> None:
 def test_carrying_drives_slower_and_turns_wider() -> None:
     """ADR-047: a pump on caps the pace and widens the room routes keep."""
     config = load_project_config(*installed_config_paths())
-    motion = MOTION.on(config)
+    profile = config.robot.motion
+    drive = Motion(v_max=profile['v_max'], w_max=profile['w_max'],
+                   linear_accel=profile['linear_accel_max'],
+                   angular_accel=profile['angular_accel_max'])
+    motion = drive.on(config)
     gripper = config.robot.gripper
     assert gripper is not None and motion.carrying is not None
     assert motion.pumps == gripper.vacuums
     assert motion.under({'vacuum_low': 0.0}) is motion
     loaded = motion.under({'vacuum_high': 1.0})
-    assert (loaded.v_max, loaded.w_max, loaded.linear_accel, loaded.angular_accel) == (
-        gripper.carrying.values)
+    # The caps only lower the drive profile, never raise it.
+    assert (loaded.v_max, loaded.w_max, loaded.linear_accel, loaded.angular_accel) == tuple(
+        min(drive, cap) for drive, cap in zip(
+            (drive.v_max, drive.w_max, drive.linear_accel, drive.angular_accel),
+            gripper.carrying.values))
     assert motion.roads is not None and loaded.roads is not None
     assert loaded.roads.turning == pytest.approx(config.loaded_footprint.radius)
     assert motion.roads.turning == pytest.approx(config.robot.footprint_radius)

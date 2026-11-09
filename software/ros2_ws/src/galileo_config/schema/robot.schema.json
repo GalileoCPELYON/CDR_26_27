@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://galileo.local/schema/robot-v3.json",
+  "$id": "https://galileo.local/schema/robot-v5.json",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 3
+      "const": 5
     },
     "robot": {
       "type": "object",
@@ -22,7 +22,7 @@
         "motion",
         "docking",
         "mass",
-        "caster",
+        "skids",
         "sensors",
         "mast",
         "emergency_stop",
@@ -44,11 +44,20 @@
         "docking": {
           "$ref": "#/definitions/docking"
         },
+        "paces": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/pace"
+          }
+        },
         "mass": {
           "$ref": "#/definitions/mass"
         },
-        "caster": {
-          "$ref": "#/definitions/caster"
+        "skids": {
+          "$ref": "#/definitions/skids"
         },
         "sensors": {
           "type": "object",
@@ -79,6 +88,12 @@
         },
         "emergency_stop": {
           "$ref": "#/definitions/emergency_stop"
+        },
+        "grail_lift": {
+          "$ref": "#/definitions/grail_lift"
+        },
+        "grail": {
+          "$ref": "#/definitions/grail"
         }
       }
     },
@@ -300,7 +315,11 @@
         "contact_margin",
         "max_approach",
         "max_contact_error",
-        "max_heading_error"
+        "max_heading_error",
+        "switch_y",
+        "switch_z",
+        "trigger_reach",
+        "switch_tolerance"
       ],
       "properties": {
         "approach_speed": {
@@ -323,6 +342,37 @@
         },
         "max_heading_error": {
           "$ref": "#/definitions/positive"
+        },
+        "switch_y": {
+          "$ref": "#/definitions/positive"
+        },
+        "switch_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "trigger_reach": {
+          "$ref": "#/definitions/positive"
+        },
+        "switch_tolerance": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "pace": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "linear_speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "angular_speed": {
+          "$ref": "#/definitions/positive"
+        },
+        "linear_acceleration": {
+          "$ref": "#/definitions/positive"
+        },
+        "angular_acceleration": {
+          "$ref": "#/definitions/positive"
         }
       }
     },
@@ -332,7 +382,6 @@
       "required": [
         "base",
         "drive_wheel",
-        "caster",
         "lidar",
         "gripper"
       ],
@@ -343,9 +392,6 @@
         "drive_wheel": {
           "$ref": "#/definitions/positive"
         },
-        "caster": {
-          "$ref": "#/definitions/positive"
-        },
         "lidar": {
           "$ref": "#/definitions/positive"
         },
@@ -354,19 +400,40 @@
         }
       }
     },
-    "caster": {
+    "skids": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "x_offset",
-        "radius"
+        "front_x",
+        "rear_x",
+        "y",
+        "length_x",
+        "width_y",
+        "height_z",
+        "clearance"
       ],
       "properties": {
-        "x_offset": {
+        "front_x": {
           "$ref": "#/definitions/positive"
         },
-        "radius": {
+        "rear_x": {
           "$ref": "#/definitions/positive"
+        },
+        "y": {
+          "$ref": "#/definitions/positive"
+        },
+        "length_x": {
+          "$ref": "#/definitions/positive"
+        },
+        "width_y": {
+          "$ref": "#/definitions/positive"
+        },
+        "height_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "clearance": {
+          "type": "number",
+          "minimum": 0
         }
       }
     },
@@ -375,22 +442,31 @@
       "additionalProperties": false,
       "required": [
         "depth_x",
+        "width_y",
         "bottom_z",
+        "floor_clearance",
         "height_z",
         "cup_spacing",
         "cup_diameter",
         "cup_reach",
         "lift",
         "carrying",
-        "rows"
+        "rows",
+        "tof"
       ],
       "properties": {
         "depth_x": {
           "$ref": "#/definitions/positive"
         },
+        "width_y": {
+          "$ref": "#/definitions/positive"
+        },
         "bottom_z": {
           "type": "number",
           "minimum": 0
+        },
+        "floor_clearance": {
+          "$ref": "#/definitions/positive"
         },
         "height_z": {
           "$ref": "#/definitions/positive"
@@ -448,6 +524,26 @@
               "vacuum": {
                 "$ref": "#/definitions/name"
               }
+            }
+          }
+        },
+        "tof": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "recess",
+            "accuracy",
+            "stop_distance"
+          ],
+          "properties": {
+            "recess": {
+              "$ref": "#/definitions/positive"
+            },
+            "accuracy": {
+              "$ref": "#/definitions/positive"
+            },
+            "stop_distance": {
+              "$ref": "#/definitions/positive"
             }
           }
         }
@@ -577,7 +673,12 @@
         "mast_min_width",
         "mast_max_width",
         "mast_max_offset",
-        "mast_max_opening"
+        "mast_max_opening",
+        "min_grail_roof",
+        "grail_min_size",
+        "grail_max_perimeter",
+        "grail_max_mass",
+        "grail_max_height"
       ],
       "properties": {
         "max_start_perimeter": {
@@ -608,6 +709,105 @@
           "$ref": "#/definitions/positive"
         },
         "mast_max_opening": {
+          "$ref": "#/definitions/positive"
+        },
+        "min_grail_roof": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_min_size": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_max_perimeter": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_max_mass": {
+          "$ref": "#/definitions/positive"
+        },
+        "grail_max_height": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "grail_lift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actuator",
+        "bay_depth",
+        "bay_half_width",
+        "pawl_z",
+        "pawl_thickness",
+        "pawl_reach",
+        "tine_y",
+        "tine_width",
+        "tine_thickness",
+        "pawl_clearance",
+        "carriage_height"
+      ],
+      "properties": {
+        "actuator": {
+          "$ref": "#/definitions/name"
+        },
+        "bay_depth": {
+          "$ref": "#/definitions/positive"
+        },
+        "bay_half_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_z": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_reach": {
+          "$ref": "#/definitions/positive"
+        },
+        "tine_y": {
+          "$ref": "#/definitions/positive"
+        },
+        "tine_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "tine_thickness": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_clearance": {
+          "$ref": "#/definitions/positive"
+        },
+        "carriage_height": {
+          "$ref": "#/definitions/positive"
+        },
+        "pawl_thickness": {
+          "$ref": "#/definitions/positive"
+        }
+      }
+    },
+    "grail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "feet",
+        "foot_width",
+        "deck",
+        "height",
+        "mass"
+      ],
+      "properties": {
+        "side": {
+          "$ref": "#/definitions/positive"
+        },
+        "feet": {
+          "$ref": "#/definitions/positive"
+        },
+        "foot_width": {
+          "$ref": "#/definitions/positive"
+        },
+        "deck": {
+          "$ref": "#/definitions/positive"
+        },
+        "height": {
+          "$ref": "#/definitions/positive"
+        },
+        "mass": {
           "$ref": "#/definitions/positive"
         }
       }

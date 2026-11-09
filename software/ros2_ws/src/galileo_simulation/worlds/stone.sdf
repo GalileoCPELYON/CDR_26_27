@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!--
-  Une pierre du thème 2027 (règlement bêta 0.4, D.4 : boîte en carton de
+  Une pierre du thème 2027 (règlement officiel 1.0, D.4 : boîte en carton de
   320 x 110 x 110 mm), couchée à sa place initiale nominale de field.yaml
   (game_map), à son étage de la pile de sa carrière. Le launch instancie ce
   modèle une fois par pierre.

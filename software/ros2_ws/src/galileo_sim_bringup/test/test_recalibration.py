@@ -37,14 +37,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 from simulation_probe import believed_pose, SimulationProbe, true_pose  # noqa: E402
 
 
-# The walls theme's courtyard_recalibration place, facing the west wall.
-APPROACH = (0.40, 1.40, 3.141592653589793)
-# A post standing in for a PAMI 2 cm off the west wall: the robot stops about
-# 10 cm early, which the HAL still takes for the wall (its window is 0.18 m)
-# but which lies far outside the published envelope.
-MAST_RADIUS = 0.04
-MAST_HEIGHT = 0.40
-MAST = (0.06, 1.40)
+# A place like the walls theme's courtyard_recalibration, its back to the
+# west wall, north enough that the panel clears the robot docked at the start.
+APPROACH = (0.40, 1.45, 0.0)
+# A flat panel standing in for an opponent's flank 6 cm off the west wall:
+# both rear switches press on it about 10 cm early, which the board still
+# takes for the wall (its window is 0.18 m) but which lies far outside the
+# published envelope (ADR-065).
+PANEL_SIZE = (0.04, 0.30, 0.40)
+PANEL = (0.08, 1.45)
 # Whatever the restored envelope, a kept false contact would be ~10 cm off.
 RESTORED_ERROR = 0.05
 
@@ -59,9 +60,9 @@ def generate_test_description() -> LaunchDescription:
     return LaunchDescription([bringup, launch_testing.actions.ReadyToTest()])
 
 
-def _spawn_mast() -> None:
-    geometry = f'<cylinder><radius>{MAST_RADIUS}</radius><length>{MAST_HEIGHT}</length></cylinder>'
-    mast = (
+def _spawn_panel() -> None:
+    geometry = '<box><size>{} {} {}</size></box>'.format(*PANEL_SIZE)
+    panel = (
         '<sdf version="1.10"><model name="false_wall"><static>true</static>'
         f'<link name="link"><collision name="collision"><geometry>{geometry}</geometry>'
         f'</collision><visual name="visual"><geometry>{geometry}</geometry></visual>'
@@ -69,9 +70,9 @@ def _spawn_mast() -> None:
     )
     subprocess.run(
         [
-            'ros2', 'run', 'ros_gz_sim', 'create', '-world', 'table', '-string', mast,
-            '-name', 'false_wall', '-x', str(MAST[0]), '-y', str(MAST[1]),
-            '-z', str(MAST_HEIGHT / 2.0),
+            'ros2', 'run', 'ros_gz_sim', 'create', '-world', 'table', '-string', panel,
+            '-name', 'false_wall', '-x', str(PANEL[0]), '-y', str(PANEL[1]),
+            '-z', str(PANEL_SIZE[2] / 2.0),
         ],
         check=True, capture_output=True, text=True, timeout=10.0,
     )
@@ -118,7 +119,7 @@ def run_recalibrations() -> None:
             10.0, 'the estimate and the truth',
         )
         dock_the_nearest_edge(probe, recalibrate)
-        _spawn_mast()
+        _spawn_panel()
         goal = RecalibrateAt.Goal()
         goal.mode = RecalibrateAt.Goal.MODE_AT_PLACE
         goal.approach.x, goal.approach.y, goal.approach.theta = APPROACH
@@ -136,7 +137,7 @@ def run_recalibrations() -> None:
             5.0, 'the restored estimate',
         )
         # The false correction was undone: the estimate still matches the
-        # truth within its envelope, far from the ~10 cm the post implied.
+        # truth within its envelope, far from the ~10 cm the panel implied.
         state = probe.localization
         assert state is not None and state.valid
         believed, truth = believed_pose(probe), true_pose(probe)
@@ -150,7 +151,7 @@ def run_recalibrations() -> None:
 
 
 class TestRecalibration(unittest.TestCase):
-    """Dock the edge the robot chooses, then west with a post in the way."""
+    """Dock the edge the robot chooses, then west with a panel in the way."""
 
     def test_the_nearest_edge_then_a_false_contact_undone(self) -> None:
         run_recalibrations()

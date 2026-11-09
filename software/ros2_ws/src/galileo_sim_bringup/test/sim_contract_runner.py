@@ -29,7 +29,7 @@ from galileo_hal_contract_tests import (
     run_hal_contract,
     wait_goal,
 )
-from galileo_interfaces.action import Translate
+from galileo_interfaces.action import Rotate, Translate
 from galileo_interfaces.msg import HalStatus, MotionOutcome
 import rclpy
 from simulation_probe import (
@@ -291,6 +291,28 @@ def _run_simulation_safety(probe: SimulationProbe, config: ProjectConfig) -> Non
     assert travelled(settled_pose, probe.true_pose) <= 0.01
 
 
+def _turn_around_twice(probe: SimulationProbe) -> None:
+    """
+    Turn a whole circle in two halves before the contract docks.
+
+    The rear face docks the nearest edge from the start without turning
+    (ADR-065): the drift the contact must remove comes from rotations
+    (gyro scale, ADR-019), so the robot makes some first.
+    """
+    probe.wait_for(
+        lambda: probe.status is not None and probe.status.state == HalStatus.READY,
+        40.0, 'READY status',
+    )
+    assert probe.rotate.wait_for_server(timeout_sec=5.0)
+    for _ in range(4):
+        goal = Rotate.Goal()
+        goal.angle = math.pi / 2.0
+        handle = wait_goal(probe, probe.rotate.send_goal_async(goal))
+        assert handle.accepted
+        result = wait_goal(probe, handle.get_result_async(), timeout=15.0).result
+        assert result.outcome.code == MotionOutcome.SUCCEEDED, result.outcome.detail
+
+
 def run_simulation_contract(start_side: str) -> None:
     """Run backend-neutral and simulation-only acceptance checks."""
     config = load_project_config(*installed_config_paths())
@@ -305,13 +327,15 @@ def run_simulation_contract(start_side: str) -> None:
             'simulator ground truth',
         )
         assert_gazebo_spawn(start)
+        _turn_around_twice(probe)
         measurement = run_hal_contract(
             probe,
             {'x': start.x, 'y': start.y, 'theta': start.theta},
             {
                 'length_x': config.field.length_x,
                 'width_y': config.field.width_y,
-                'bumper_offset': config.robot.bumper_offset,
+                'dock_offset': config.robot.dock_offset,
+                'trigger_reach': config.robot.docking['trigger_reach'],
             },
         )
         _check_recalibration_removed_real_drift(measurement)

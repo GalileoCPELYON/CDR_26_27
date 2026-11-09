@@ -57,11 +57,14 @@ def plan_wall_departure(
     config: RouteConfig,
 ) -> float | None:
     """
-    Return a bounded reverse distance only when it clears the contacted wall.
+    Return a bounded straight distance only when it clears the contacted wall.
 
-    The remembered wall is a hint, never a latched state: the current pose must
-    still be inside that wall's turning envelope. No rotation is attempted here.
-    A missing safe straight retreat leaves admission to the HAL unchanged.
+    Signed along the heading: the robot drives off the wall whichever way it
+    faces it, forward after docking with its rear face (ADR-065), backward
+    after touching it with its front. The remembered wall is a hint, never a
+    latched state: the current pose must still be inside that wall's turning
+    envelope. No rotation is attempted here. A missing safe straight
+    departure leaves admission to the HAL unchanged.
     """
     if is_pose_within_field(start, field_length, field_width, footprint_radius):
         return None
@@ -71,28 +74,27 @@ def plan_wall_departure(
         wall = Wall(last_contact_wall)
     except ValueError:
         return None
-    reverse_x = -math.cos(start.theta)
-    reverse_y = -math.sin(start.theta)
+    # The wall's normal into the table, and whether it is close.
     if wall is Wall.WEST:
-        contact_is_close = start.x < footprint_radius
-        away_from_contact = reverse_x
+        contact_is_close, normal = start.x < footprint_radius, (1.0, 0.0)
     elif wall is Wall.EAST:
-        contact_is_close = start.x > field_length - footprint_radius
-        away_from_contact = -reverse_x
+        contact_is_close, normal = start.x > field_length - footprint_radius, (-1.0, 0.0)
     elif wall is Wall.SOUTH:
-        contact_is_close = start.y < footprint_radius
-        away_from_contact = reverse_y
+        contact_is_close, normal = start.y < footprint_radius, (0.0, 1.0)
     else:
-        contact_is_close = start.y > field_width - footprint_radius
-        away_from_contact = -reverse_y
-    if not contact_is_close or away_from_contact <= 0.0:
+        contact_is_close, normal = start.y > field_width - footprint_radius, (0.0, -1.0)
+    along = math.cos(start.theta) * normal[0] + math.sin(start.theta) * normal[1]
+    if not contact_is_close or along == 0.0:
         return None
+    sign = 1.0 if along > 0.0 else -1.0
+    away_x = sign * math.cos(start.theta)
+    away_y = sign * math.sin(start.theta)
 
     clearance = footprint_radius + config.departure_clearance
     required = 0.0
     for position, direction, upper in (
-        (start.x, reverse_x, field_length),
-        (start.y, reverse_y, field_width),
+        (start.x, away_x, field_length),
+        (start.y, away_y, field_width),
     ):
         if position < clearance and direction > 0.0:
             required = max(required, (clearance - position) / direction)
@@ -102,7 +104,7 @@ def plan_wall_departure(
             return None
     if required <= 0.0 or required > config.max_departure_length:
         return None
-    end = Pose(start.x + required * reverse_x, start.y + required * reverse_y, start.theta)
+    end = Pose(start.x + required * away_x, start.y + required * away_y, start.theta)
     if not is_pose_within_field(end, field_length, field_width, clearance):
         return None
-    return -required
+    return sign * required

@@ -50,15 +50,10 @@ def validate_theme(
                     (sequence_dir / (sequence.file or file_name(sequence.name))).write_text(
                         render_sequence(sequence), encoding='utf-8')
             parameters = {
-                'themes.names': ['candidate'], 'theme': 'candidate',
-                'themes.candidate.tree_file': str(folder / 'tree.xml'),
-                **{f'themes.candidate.{key}': value for key, value in
-                   config.strategy_parameters(str(folder / 'points.yaml')).items()},
+                **config.strategy_themes_parameters({'candidate': str(folder)}, 'candidate'),
                 **config.actuator_parameters(),
+                **config.pace_parameters(),
             }
-            files = sorted(str(path) for path in sequence_dir.glob('*.xml'))
-            if files:
-                parameters['themes.candidate.sequence_files'] = files
             path = Path(temporary) / 'parameters.yaml'
             path.write_text(yaml.safe_dump({'/**': {'ros__parameters': parameters}}),
                             encoding='utf-8')

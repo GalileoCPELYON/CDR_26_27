@@ -13,6 +13,7 @@
 
 #include "fake_mks.h"
 #include "fake_mpu6050.h"
+#include "fake_vl53l4cd.h"
 
 extern "C" {
 #include "core/app.h"
@@ -57,9 +58,20 @@ public:
     int left_counter_sign = 1;
     int right_counter_sign = 1;
     uint16_t boot_id = 0x5A17;       // what the hardware RNG drew at this boot
+    // The rear limit switches (ADR-065): fitted or not, then what touches
+    // them, set by whatever moves the robot before each millisecond, and
+    // their wiring faults: a cut wire reads pressed, a dead lever released.
+    bool dock_switches = true;
+    bool dock_switch_touched[2] = {false, false};   // left, right
+    enum class SwitchFault { None, Cut, Dead };
+    SwitchFault dock_switch_fault[2] = {SwitchFault::None, SwitchFault::None};
+    // The gripper's ToF sensors (ADR-066): fitted or not; what each sees is
+    // set on tofs.sensors[row].range_m by whatever moves the robot.
+    bool tof_sensors = true;
 
     FakeMksBus mks;
     FakeMpu6050 mpu;
+    FakeTofBus tofs;
 
     void boot();                              // app_init + self-test
     void command(const std::string &line);    // type on the bench console
@@ -92,6 +104,8 @@ private:
     static bool check_hse(void *ctx);
     static bool check_loop(void *ctx, unsigned bus);
     static bool check_supply(void *ctx, float *vdda, float *vbat);
+    static bool read_dock_switch(void *ctx, unsigned side);
+    static void enable_tof(void *ctx, unsigned row, bool on);
     WheelSpeeds wheel_speeds(double left_rpm, double right_rpm) const;
 
     double caster_pos_[2] = {0, 0};          // left, right ticks (fractional)

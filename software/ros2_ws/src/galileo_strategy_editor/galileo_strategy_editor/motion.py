@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import List, Mapping, Optional, Tuple
 
 from ament_index_python.packages import get_package_share_directory
-from galileo_config.body import MotionLimits
+from galileo_config.body import MotionLimits, Pace
 from galileo_config.configuration import ProjectConfig
 from galileo_config.docking import choose_wall, DockingTable
 from galileo_config.field_map import Rectangle
@@ -62,7 +62,7 @@ class Roads:
         return cls(config.field.game_map.stone_groups, footprint.radius,
                    min(footprint.half_width + passing_margin(), footprint.radius),
                    config.field.length_x, config.field.width_y,
-                   config.field.docking_table(config.robot.bumper_offset),
+                   config.field.docking_table(config.robot.dock_offset),
                    footprint.half_width)
 
     def waypoints(self, start: Pose, target: Pose) -> List[Pose]:
@@ -111,18 +111,33 @@ class Motion:
     # (ADR-047); none without a gripper.
     carrying: Optional['Motion'] = None
     pumps: Tuple[str, ...] = ()
+    # The paces of robot.yaml a motion may ask for (ADR-062).
+    paces: Mapping[str, Pace] = field(default_factory=dict)
 
     def on(self, config: ProjectConfig) -> 'Motion':
         """Return this drive among the stones of ``config``, slower and wider carrying."""
-        empty = replace(self, roads=Roads.of(config))
+        paces = dict(config.robot.paces)
+        empty = replace(self, roads=Roads.of(config), paces=paces)
         gripper = config.robot.gripper
         if gripper is None:
             return empty
-        caps = MotionLimits(
-            self.v_max, self.w_max, self.linear_accel, self.angular_accel,
-        ).capped(gripper.carrying)
-        carrying = Motion(*caps.values, roads=Roads.of(config, carrying=True))
+        caps = self.limits.capped(gripper.carrying)
+        carrying = Motion(*caps.values, roads=Roads.of(config, carrying=True), paces=paces)
         return replace(empty, carrying=carrying, pumps=gripper.vacuums)
+
+    @property
+    def limits(self) -> MotionLimits:
+        """Return the four caps this drive assumes."""
+        return MotionLimits(self.v_max, self.w_max, self.linear_accel, self.angular_accel)
+
+    def paced(self, pace: str) -> 'Motion':
+        """Return this drive at ``pace``, unchanged without one or for an unknown one."""
+        if pace not in self.paces:
+            return self
+        caps = self.paces[pace].limits(self.limits)
+        return replace(self, v_max=caps.linear_speed, w_max=caps.angular_speed,
+                       linear_accel=caps.linear_acceleration,
+                       angular_accel=caps.angular_acceleration)
 
     def under(self, actuators: Mapping[str, float]) -> 'Motion':
         """Return how the robot drives with its actuators where they are."""

@@ -88,15 +88,16 @@ def _wall_contact(
     wall: int,
     geometry: Mapping[str, float],
 ) -> WallContactTuple:
-    offset = geometry['bumper_offset']
+    # The robot docks with its rear face, its back to the wall (ADR-065).
+    offset = geometry['dock_offset']
     if wall == Recalibrate.Goal.WALL_WEST:
-        return 0, offset, math.pi
+        return 0, offset, 0.0
     if wall == Recalibrate.Goal.WALL_EAST:
-        return 0, geometry['length_x'] - offset, 0.0
+        return 0, geometry['length_x'] - offset, math.pi
     if wall == Recalibrate.Goal.WALL_SOUTH:
-        return 1, offset, -math.pi / 2.0
+        return 1, offset, math.pi / 2.0
     if wall == Recalibrate.Goal.WALL_NORTH:
-        return 1, geometry['width_y'] - offset, math.pi / 2.0
+        return 1, geometry['width_y'] - offset, -math.pi / 2.0
     raise AssertionError(f'unknown wall constant: {wall}')
 
 
@@ -105,7 +106,8 @@ def _remaining_approach(
     contact: WallContactTuple,
 ) -> float:
     axis, coordinate, heading = contact
-    direction = math.cos(heading) if axis == 0 else math.sin(heading)
+    # Backing towards the wall: opposite the heading in contact.
+    direction = -math.cos(heading) if axis == 0 else -math.sin(heading)
     return max(0.0, (coordinate - pose[axis]) * direction)
 
 
@@ -649,7 +651,21 @@ def _run_recalibration_contract(
     handle = wait_goal(probe, probe.recalibrate.send_goal_async(goal))
     assert handle.accepted
     result = wait_goal(probe, handle.get_result_async(), timeout=30.0).result
-    assert result.outcome.code == MotionOutcome.CONTACT_INFERRED, result.outcome.detail
+    # Measured by the rear switches, or inferred when they stay silent
+    # (ADR-065); the published evidence says which.
+    assert result.outcome.code in (
+        MotionOutcome.CONTACT_CONFIRMED, MotionOutcome.CONTACT_INFERRED,
+    ), result.outcome.detail
+    evidence = (
+        LocalizationState.CONTACT_CONFIRMED
+        if result.outcome.code == MotionOutcome.CONTACT_CONFIRMED
+        else LocalizationState.CONTACT_INFERRED
+    )
+    if evidence == LocalizationState.CONTACT_CONFIRMED:
+        # The switches trigger before the rear face is flush: the robot
+        # stands that much further into the table, its heading's way.
+        reach = geometry['trigger_reach']
+        coordinate += reach * (math.cos(heading) if axis == 0 else math.sin(heading))
 
     probe.wait_for(
         lambda: probe.localization is not None
@@ -659,6 +675,7 @@ def _run_recalibration_contract(
     )
     state_after = probe.localization
     assert state_after is not None
+    assert state_after.contact_evidence == evidence, state_after
     correction_after = (
         state_after.map_from_odom.x,
         state_after.map_from_odom.y,
@@ -695,9 +712,10 @@ def _leave_the_wall(
     probe: ContractProbe,
     configured_start: Mapping[str, float],
 ) -> None:
-    """Back off the edge and restore the configured heading."""
+    """Drive off the edge and restore the configured heading."""
+    # The rear face docked (ADR-065): leaving the edge is driving forward.
     backoff = Translate.Goal()
-    backoff.distance = -RECALIBRATION_BACKOFF
+    backoff.distance = RECALIBRATION_BACKOFF
     backoff_handle = wait_goal(probe, probe.translate.send_goal_async(backoff))
     assert backoff_handle.accepted
     backoff_result = wait_goal(

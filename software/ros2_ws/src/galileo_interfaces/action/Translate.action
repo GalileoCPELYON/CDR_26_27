@@ -2,6 +2,14 @@
 # Goal
 float32 distance                # m, signé (+ avant / - arrière), cap initial conservé
 string lease_id             # empty only for unowned diagnostic motion
+string pace                 # allure nommée de robot.yaml (ADR-062) ; vide = profil entier
+# Approche d'une pile, en avant seulement (ADR-066) : la carte s'arrête dès
+# que les ToF du préhenseur voient la face à la distance où les ventouses
+# scellent, sans pousser ; rien vu, un blocage l'arrête (BLOCKED). Une pile de
+# carrière droit devant, d'aplomb, sert de repère : si les trois ToF
+# concordent et que l'écart tient dans l'enveloppe, la coordonnée face à la
+# pile est corrigée, un seul axe, jamais le cap.
+bool sensed
 ---
 # Result
 galileo_interfaces/MotionOutcome outcome

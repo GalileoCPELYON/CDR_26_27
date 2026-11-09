@@ -21,6 +21,7 @@ from typing import Any, List
 
 from galileo_hmi.operator_node import OperatorNode
 from galileo_hmi.screen_model import Phase, SequenceState, Side
+from galileo_interfaces.msg import LoadState, MatchState
 
 
 class Handle:
@@ -107,3 +108,33 @@ def test_repeated_resets_start_a_single_one() -> None:
     release.set()
     assert node._cancel_pending
     assert started == [Side.YELLOW]
+
+
+def test_a_colour_prepares_the_whole_table_again() -> None:
+    node = _node(Phase.IDLE)
+    done: List[str] = []
+    node._new_match, node._disarm, node._set_side = 'new_match', 'disarm', 'set_side'
+
+    def record(what: str, answer: bool = True) -> bool:
+        done.append(what)
+        return answer
+
+    node._call = lambda client, request, refusal: record(client)
+    node._set_cord = lambda inserted: done.append(f'cord {inserted}')
+    node._actuators_home = lambda: record('actuators')
+    node._place_robot = lambda side: done.append(f'place {side.name}')
+    node._load_state = LoadState.EMPTY
+    # After a match: a new one, the colour, the actuators, then the hands.
+    node._match = SimpleNamespace(state=MatchState.FINISHED)
+    node._prepare_table(Side.BLUE)
+    assert done == ['new_match', 'cord True', 'set_side', 'actuators', 'place BLUE']
+    done.clear()
+    node._match = SimpleNamespace(state=MatchState.ARMED)
+    node._prepare_table(Side.YELLOW)
+    assert done == ['disarm', 'set_side', 'actuators', 'place YELLOW']
+    # A refused colour stops there: nothing moves.
+    done.clear()
+    node._match = SimpleNamespace(state=MatchState.PREPARING)
+    node._call = lambda client, request, refusal: record(client, False)
+    node._prepare_table(Side.YELLOW)
+    assert done == ['set_side']

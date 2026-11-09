@@ -56,10 +56,11 @@ bool bsp_clock_init(void)
     }
 
     RCC_PeriphCLKInitTypeDef per = {0};
-    per.PeriphClockSelection = RCC_PERIPHCLK_FDCAN | RCC_PERIPHCLK_I2C3 | RCC_PERIPHCLK_USART1 |
+    per.PeriphClockSelection = RCC_PERIPHCLK_FDCAN | RCC_PERIPHCLK_I2C3 | RCC_PERIPHCLK_I2C4 | RCC_PERIPHCLK_USART1 |
                                RCC_PERIPHCLK_ADC12;
     per.FdcanClockSelection = RCC_FDCANCLKSOURCE_PCLK1;
     per.I2c3ClockSelection = RCC_I2C3CLKSOURCE_PCLK1;
+    per.I2c4ClockSelection = RCC_I2C4CLKSOURCE_PCLK1;
     per.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK2;
     per.Adc12ClockSelection = RCC_ADC12CLKSOURCE_SYSCLK;
     if (HAL_RCCEx_PeriphCLKConfig(&per) != HAL_OK) {

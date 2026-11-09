@@ -94,7 +94,7 @@ Approche **sim-first, incrémentale**. Objectif : un robot qui « joue » entiè
   (ADR-042). Reste à définir la prise, la dépose et la
   libération du Graal ou des pierres. Adapter navigation et BT au terrain, au
   retour en salle du trône et, si retenue, à l'attaque entre 85 et 100 s.
-  Voir les [exigences et critères de sortie](../reference/reglement-2027.md).
+  Voir le barème officiel, les [exigences et critères de sortie](../reference/reglement-2027.md).
 - *Jalon* : le robot marque des points selon le thème.
 
 ## À récupérer de l'ancien repo

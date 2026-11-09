@@ -7,6 +7,7 @@
     "schema_version",
     "field",
     "start_pose",
+    "grail_pose",
     "start_zone",
     "start_calibration",
     "docking",
@@ -344,7 +345,8 @@
           "additionalProperties": false,
           "required": [
             "size",
-            "source"
+            "source",
+            "placement_tolerance"
           ],
           "properties": {
             "size": {
@@ -359,6 +361,10 @@
             "source": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "placement_tolerance": {
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           }
         },
@@ -403,6 +409,18 @@
               }
             }
           }
+        }
+      }
+    },
+    "grail_pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "yellow"
+      ],
+      "properties": {
+        "yellow": {
+          "$ref": "#/definitions/pose"
         }
       }
     }

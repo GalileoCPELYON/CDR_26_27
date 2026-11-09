@@ -114,12 +114,12 @@ def test_authoritative_config_generates_valid_models() -> None:
             )
 
 
-def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -> None:
+def test_offset_contact_face_and_skids_match_the_geometry_contract() -> None:
     config = load_project_config(*installed_config_paths())
     robot = replace(
         config.robot,
-        footprint={**config.robot.footprint, 'front_contact_offset': 0.13},
-        caster={**config.robot.caster, 'radius': 0.02},
+        footprint={**config.robot.footprint, 'front_contact_offset': 0.15},
+        skids={**config.robot.skids, 'clearance': 0.001},
     )
     config = replace(config, robot=robot)
     model = xacro.process_file(
@@ -129,13 +129,14 @@ def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -
     )
     base = next(link for link in model.getElementsByTagName('link')
                 if link.getAttribute('name') == 'base_link')
-    collision = base.getElementsByTagName('collision')[0]
-    origin = collision.getElementsByTagName('origin')[0]
-    center = [float(v) for v in origin.getAttribute('xyz').split()]
+    (collision,) = base.getElementsByTagName('collision')
+    center = [float(v) for v in
+              collision.getElementsByTagName('origin')[0].getAttribute('xyz').split()]
     size = [float(v) for v in collision.getElementsByTagName('box')[0]
             .getAttribute('size').split()]
     # The gripper plate is the front of the footprint, the chassis the rest:
-    # the plate's collision face is the contact face (ADR-044).
+    # the plate's collision face is the contact face (ADR-044). The robot of
+    # the CAD has no Graal bay (ADR-067): one block.
     gripper = robot.gripper
     assert gripper is not None
     assert math.isclose(center[0] + size[0] / 2.0, robot.bumper_offset - gripper.depth_x)
@@ -148,18 +149,39 @@ def test_offset_contact_face_and_smaller_casters_match_the_geometry_contract() -
     plate_size = [float(v) for v in plate.getElementsByTagName('collision')[0]
                   .getElementsByTagName('box')[0].getAttribute('size').split()]
     assert math.isclose(plate_x + plate_size[0] / 2.0, robot.bumper_offset)
+    assert math.isclose(plate_size[1], gripper.width_y)
     assert math.isclose(center[2] + robot.drive['wheel_radius']
                         - robot.footprint['height_z'] / 2.0,
                         robot.footprint['ground_clearance'])
     assert robot.footprint_radius >= math.hypot(
         robot.bumper_offset, robot.footprint['width_y'] / 2.0,
     )
-    caster_joints = [joint for joint in model.getElementsByTagName('joint')
-                     if 'caster' in joint.getAttribute('name')]
-    assert len(caster_joints) == 2
-    for joint in caster_joints:
+    # Four skids, their undersides the clearance above the table.
+    skid_joints = [joint for joint in model.getElementsByTagName('joint')
+                   if joint.getAttribute('name').endswith('_skid_joint')]
+    assert len(skid_joints) == 4
+    for joint in skid_joints:
         z = float(joint.getElementsByTagName('origin')[0].getAttribute('xyz').split()[2])
-        assert math.isclose(z + robot.drive['wheel_radius'], robot.caster['radius'])
+        bottom = z + robot.drive['wheel_radius'] - robot.skids['height_z'] / 2.0
+        assert math.isclose(bottom, robot.skids['clearance'])
+    assert not [joint for joint in model.getElementsByTagName('joint')
+                if 'grail' in joint.getAttribute('name')]
+
+
+def test_every_cad_mesh_of_the_model_is_installed() -> None:
+    """The visuals come from the CAD: each mesh the model names must exist."""
+    config = load_project_config(*installed_config_paths())
+    meshes = os.path.join(get_package_share_directory('galileo_description'), 'meshes')
+    model = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={**config.robot_xacro_mappings(), 'mesh_root': 'file://' + meshes},
+    )
+    names = [mesh.getAttribute('filename') for mesh in model.getElementsByTagName('mesh')]
+    assert names
+    for name in names:
+        assert name.startswith('file://' + meshes)
+        assert os.path.isfile(name[len('file://'):]), name
 
 
 def test_generated_lidar_matches_robot_yaml() -> None:

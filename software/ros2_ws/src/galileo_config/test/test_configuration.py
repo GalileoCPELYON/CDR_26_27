@@ -20,11 +20,37 @@ from pathlib import Path
 import subprocess
 import sys
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Dict
 
 from galileo_config import installed_config_paths, load_project_config, Wall
 import pytest
 import yaml  # type: ignore[import-untyped]
+
+
+GRAIL_ROBOT = Path(__file__).with_name('grail_robot.yaml')
+
+
+def _with_grail(document: Any) -> Any:
+    """Make robot.yaml the robot of ADR-060, with its Graal lift (ADR-067)."""
+    grail = yaml.safe_load(GRAIL_ROBOT.read_text(encoding='utf-8'))
+    robot = document['robot']
+    robot['grail_lift'], robot['grail'] = grail['grail_lift'], grail['grail']
+    for section in ('actuators', 'footprint', 'skids', 'docking'):
+        robot[section].update(grail[section])
+    return document
+
+
+def _grail(edit: Any) -> Any:
+    """Apply ``edit`` to a robot.yaml that has the Graal lift."""
+    return lambda document: edit(_with_grail(document))
+
+
+def _grail_robot_path(tmp_path: Path) -> str:
+    _, robot_path = installed_config_paths()
+    document = _with_grail(yaml.safe_load(Path(robot_path).read_text(encoding='utf-8')))
+    path = tmp_path / 'grail_robot.yaml'
+    path.write_text(yaml.safe_dump(document), encoding='utf-8')
+    return str(path)
 
 
 def test_planar_geometry_imports_without_the_configuration_stack() -> None:
@@ -89,11 +115,13 @@ def test_a_held_stack_lies_across_the_plate_and_widens_the_turn() -> None:
     assert gripper is not None
     length, width, _ = config.field.game_map.initial_objects[0].size
     assert loaded.front == pytest.approx(robot.bumper_offset + gripper.cup_reach + width)
-    assert loaded.half_width == pytest.approx(length / 2.0)
+    # The 330 mm chassis is wider than a stone is long (320 mm).
+    assert loaded.half_width == pytest.approx(
+        max(length, robot.footprint['width_y']) / 2.0)
     assert loaded.rear == pytest.approx(robot.rear_reach)
     assert loaded.contains(robot.empty_footprint)
-    assert robot.footprint_radius == pytest.approx(0.195, abs=1e-3)
-    assert loaded.radius == pytest.approx(math.hypot(0.245, 0.16))
+    assert robot.footprint_radius == pytest.approx(math.hypot(0.1464, 0.165), abs=1e-3)
+    assert loaded.radius == pytest.approx(math.hypot(0.1464 + 0.01 + 0.11, 0.16))
     assert config.turning_radius(True) == loaded.radius
 
 
@@ -107,6 +135,38 @@ def test_carrying_caps_lower_the_drive() -> None:
     )] == list(gripper.carrying.values)
     assert parameters['footprint.loaded.x'] == [
         x for x, _ in config.loaded_footprint.vertices]
+
+
+def test_paces_reach_the_hal_and_the_trees_as_columns() -> None:
+    config = load_project_config(*installed_config_paths())
+    parameters = config.pace_parameters()
+    names = list(config.robot.paces)
+    assert parameters['paces.names'] == names and 'approach' in names
+    approach = config.robot.paces['approach']
+    index = names.index('approach')
+    # 0 where the pace keeps the profile's value.
+    assert [parameters[f'paces.{cap}'][index] for cap in (
+        'linear_speed', 'angular_speed', 'linear_acceleration', 'angular_acceleration',
+    )] == [cap or 0.0 for cap in approach.caps]
+    assert config.hal_parameters('yellow')['paces.names'] == names
+
+
+@pytest.mark.parametrize('pace, problem', [
+    ({'linear_speed': 5.0}, 'exceeds the motion profile'),
+    ({'angular_acceleration': 50.0}, 'exceeds the motion profile'),
+    ({'linear_speed': 0.01}, 'least motion speed'),
+    ({}, 'paces'),
+])
+def test_a_pace_that_would_not_apply_is_refused(
+    tmp_path: Path, pace: Dict[str, float], problem: str,
+) -> None:
+    field_path, _ = installed_config_paths()
+
+    def edit(robot: Any) -> None:
+        robot['paces'] = {'odd': pace}
+
+    with pytest.raises(ValueError, match=problem):
+        load_project_config(field_path, _write_robot(tmp_path, edit))
 
 
 def test_a_wall_place_must_hold_the_carried_stack(tmp_path: Path) -> None:
@@ -233,8 +293,8 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     assert gripper.cup_spacing + gripper.cup_diameter <= length
     lift = robot.actuators[gripper.lift]
     assert gripper.bottom_z + gripper.height_z + lift.maximum <= robot.rules['max_height']
-    # A carried stack stays under 350 mm too.
-    assert 3 * height + lift.positions['carry'] <= robot.rules['max_height']
+    # A stack stays under 350 mm wherever the lift takes it.
+    assert 3 * height + lift.maximum + lift.tolerance <= robot.rules['max_height'] + 1e-9
     assert not any(robot.actuators[row.vacuum].feedback for row in gripper.rows)
     mappings = config.robot_xacro_mappings()
     assert mappings['gripper_rows_vacuum'] == repr([row.vacuum for row in gripper.rows])
@@ -242,22 +302,58 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
 
 @pytest.mark.parametrize('edit,problem', [
     (lambda r: r['robot']['footprint'].update(length_x=0.40), 'perimeter'),
-    (lambda r: r['robot']['footprint'].update(height_z=0.34), 'chassis top'),
+    (lambda r: r['robot']['footprint'].update(height_z=0.36), 'chassis top'),
     (lambda r: r['robot']['emergency_stop'].update(height=0.05), 'too high'),
     (lambda r: r['robot']['emergency_stop'].update(diameter=0.015), 'too small'),
     (lambda r: r['robot']['mast'].update(top_z=0.44), '430'),
     (lambda r: r['robot']['mast'].update(side=0.12), 'section'),
-    (lambda r: r['robot']['mast'].update(x=-0.095), 'on the chassis'),
+    (lambda r: r['robot']['mast'].update(x=-0.08), 'on the chassis'),
     (lambda r: r['robot']['sensors']['lidar'].update(visual_length=0.03), 'opening'),
     (lambda r: r['robot']['sensors']['lidar'].update(z=0.40), 'below the beacon'),
-    (lambda r: r['robot']['actuators']['lift'].update(max=0.06), 'raised plate top'),
+    (lambda r: r['robot']['actuators']['lift'].update(max=0.07), 'raised plate top'),
+    (lambda r: r['robot']['actuators']['lift'].update(max=0.02), 'stack raised'),
     (lambda r: r['robot']['gripper']['rows'][0].update(z=0.12), 'stone 1'),
     (lambda r: r['robot']['gripper']['rows'].pop(), 'rows for stacks'),
     (lambda r: r['robot']['gripper'].update(cup_spacing=0.32), 'across the plate'),
+    (lambda r: r['robot']['gripper'].update(floor_clearance=0.05), 'off the table'),
+    (lambda r: r['robot']['gripper'].update(floor_clearance=0.0), 'floor_clearance'),
     (lambda r: r['robot']['gripper']['rows'][1].update(vacuum='vacuum_low'), 'own vacuum'),
     (lambda r: r['robot']['gripper'].update(lift='vacuum_low'), 'measured'),
     (lambda r: r['robot']['gripper'].update(bottom_z=0.08), 'table borders'),
-    (lambda r: r['robot']['gripper'].update(depth_x=0.05), 'front caster'),
+    (lambda r: r['robot']['gripper'].update(depth_x=0.05), 'front skids'),
+    (lambda r: r['robot']['gripper'].update(width_y=0.34), 'wider than the footprint'),
+    (lambda r: r['robot']['emergency_stop'].update(y=0.0), 'stands on the mast'),
+    (lambda r: r['robot']['skids'].update(front_x=0.04, y=0.09), 'skid lies on a drive wheel'),
+    (lambda r: r['robot']['skids'].update(y=0.16), 'skids extend beyond the side faces'),
+    (lambda r: r['robot']['skids'].update(rear_x=0.11), 'rear skids extend beyond the rear'),
+    (_grail(lambda r: (r['robot']['mast'].update(x=-0.06),
+                       r['robot']['sensors']['lidar'].update(x=-0.06))),
+     'mast stands in the Graal bay'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(pawl_z=0.29)), 'over 0.3 m'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(carriage_height=0.04)), 'carriage rises'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(tine_thickness=0.012)),
+     'fit under the pallet'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(bay_half_width=0.17, pawl_reach=0.13)),
+     'sides of the chassis'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(pawl_reach=0.005)),
+     'reach under the pallet'),
+    (lambda r: r['robot']['docking'].update(switch_y=0.17), 'beyond the side faces'),
+    (_grail(lambda r: r['robot']['docking'].update(switch_y=0.05)), 'in the Graal bay'),
+    (lambda r: r['robot']['docking'].update(switch_z=0.08), 'over the table borders'),
+    (lambda r: r['robot']['docking'].update(trigger_reach=0.25), 'beyond the docking margin'),
+    (lambda r: r['robot']['docking'].update(switch_tolerance=0.025), 'no tighter than'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(pawl_clearance=0.005)),
+     'fall back under it'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(tine_y=0.03)), 'between the pallet'),
+    (_grail(lambda r: r['robot']['grail'].update(side=0.13)), 'fit in the bay'),
+    (_grail(lambda r: r['robot']['grail'].update(height=0.2)), 'stands over'),
+    (_grail(lambda r: r['robot']['grail'].update(mass=2.0)), 'weighs over'),
+    (_grail(lambda r: r['robot']['grail'].update(side=0.05)), 'bigger than'),
+    (_grail(lambda r: r['robot']['actuators']['grail_lift']['positions'].update(up=0.32)),
+     'over the pawls'),
+    (_grail(lambda r: r['robot']['actuators']['grail_lift']['positions'].update(down=0.02)),
+     'under the deck'),
+    (_grail(lambda r: r['robot']['grail_lift'].update(bay_depth=0.24)), 'behind the gripper slab'),
 ])
 def test_a_robot_outside_the_rules_is_refused(
     tmp_path: Path, edit: Any, problem: str,
@@ -271,19 +367,53 @@ def test_a_robot_outside_the_rules_is_refused(
         load_project_config(field_path, str(path))
 
 
-def test_smaller_caster_uses_its_own_mounting_height(tmp_path: Path) -> None:
-    """Different wheel radii are valid when mounting heights are derived."""
-    field_path, robot_path = installed_config_paths()
-    with open(robot_path, encoding='utf-8') as stream:
-        document = yaml.safe_load(stream)
-    document['robot']['caster']['radius'] = (
-        document['robot']['drive']['wheel_radius'] - 0.005
-    )
-    invalid_path = tmp_path / 'invalid_robot.yaml'
-    invalid_path.write_text(yaml.safe_dump(document), encoding='utf-8')
+def test_without_its_lift_the_robot_has_no_graal_to_take() -> None:
+    """The robot of the CAD carries no Graal (ADR-067): no element, no actuator."""
+    config = load_project_config(*installed_config_paths())
+    assert config.robot.grail is None and config.robot.grail_lift is None
+    assert 'grail_lift' not in config.robot.actuators
+    assert 'grail' not in config.game_parameters()['elements.roles']
 
-    config = load_project_config(field_path, str(invalid_path))
-    assert config.robot.caster['radius'] < config.robot.drive['wheel_radius']
+
+def test_the_graal_is_an_element_of_each_colour_and_bounds_backing_into_contact(
+    tmp_path: Path,
+) -> None:
+    config = load_project_config(installed_config_paths()[0], _grail_robot_path(tmp_path))
+    values = config.game_parameters()
+    names = values['elements.names']
+    for side in ('yellow', 'blue'):
+        index = names.index(f'{side}_grail')
+        pose, grail = config.field.grail_pose(side), config.robot.grail
+        assert grail is not None
+        assert (values['elements.roles'][index], values['elements.teams'][index]) == (
+            'grail', side)
+        assert (values['elements.x'][index], values['elements.y'][index]) == (pose.x, pose.y)
+        assert values['elements.length'][index] == grail.side
+    assert config.element_role('grail') == 'grail' and 'grail' in config.element_names
+    # From a Graal just clear of the turning circle to its pallet in the bay.
+    reach = config.navigation_parameters()['route.back_contact_reach']
+    start, pose = config.field.start_pose('yellow'), config.field.grail_pose('yellow')
+    lift = config.robot.grail_lift
+    assert lift is not None
+    backing = math.dist((start.x, start.y), (pose.x, pose.y)) - (
+        config.robot.rear_reach - lift.bay_depth / 2.0)
+    assert backing <= reach
+
+
+@pytest.mark.parametrize('grail,problem', [
+    ({'x': 0.25, 'y': 0.70, 'theta': 1.5708}, 'leaves the throne room'),
+    ({'x': 0.25, 'y': 0.86, 'theta': 1.5708}, 'turning circle'),
+    ({'x': 0.25, 'y': 0.81, 'theta': 0.0}, 'cannot back onto the Graal'),
+])
+def test_a_grail_the_robot_cannot_leave_or_fetch_is_refused(
+    tmp_path: Path, grail: Dict[str, float], problem: str,
+) -> None:
+    """The Graal shares the throne room with the robot's start and its return (ADR-060)."""
+    def edit(document: Any) -> None:
+        document['grail_pose']['yellow'] = grail
+
+    with pytest.raises(ValueError, match=problem):
+        load_project_config(_write_field(tmp_path, edit), _grail_robot_path(tmp_path))
 
 
 def test_lidar_must_look_over_the_table_borders(tmp_path: Path) -> None:
@@ -420,6 +550,22 @@ def test_staging_pose_must_lie_in_its_docking_span(tmp_path: Path) -> None:
         load_project_config(_write_field(tmp_path, edit), installed_config_paths()[1])
 
 
+@pytest.mark.parametrize('staging, message', [
+    # Level with the Graal's north edge, the robot would turn into it.
+    ({'x': 0.40, 'y': 1.0}, 'turns into the Graal'),
+    # Clear to turn, but the slide to the west edge crosses the pallet.
+    ({'x': 0.50, 'y': 0.83}, 'docks WEST through the Graal'),
+])
+def test_start_sequence_docks_clear_of_a_graal_stood_early(
+    tmp_path: Path, staging: Dict[str, float], message: str,
+) -> None:
+    def edit(document: Any) -> None:
+        document['start_calibration']['contacts'][1]['staging'].update(staging)
+
+    with pytest.raises(ValueError, match=message):
+        load_project_config(_write_field(tmp_path, edit), _grail_robot_path(tmp_path))
+
+
 def _points(tmp_path: Path, body: str) -> str:
     path = tmp_path / 'points.yaml'
     path.write_text('schema_version: 2\npoints:\n' + body, encoding='utf-8')
@@ -439,6 +585,29 @@ def test_strategy_points_are_mirrored_for_blue(tmp_path: Path) -> None:
     assert values['points.yellow.y'] == values['points.blue.y']
 
 
+def test_every_theme_reaches_the_engine_with_its_files_and_places(tmp_path: Path) -> None:
+    config = load_project_config(*installed_config_paths())
+    for name in ('alpha', 'beta'):
+        folder = tmp_path / name
+        (folder / 'sequences').mkdir(parents=True)
+        (folder / 'points.yaml').write_text(
+            'schema_version: 2\npoints:\n  tour_a: {x: 0.9, y: 1.4, theta: 0.0}\n',
+            encoding='utf-8')
+    (tmp_path / 'alpha' / 'sequences' / 'pick.xml').write_text('<root/>', encoding='utf-8')
+    (tmp_path / 'alpha' / 'sequences' / 'notes.txt').write_text('', encoding='utf-8')
+    themes = {name: str(tmp_path / name) for name in ('alpha', 'beta')}
+    values = config.strategy_themes_parameters(themes, 'beta')
+    assert values['themes.names'] == ['alpha', 'beta'] and values['theme'] == 'beta'
+    assert values['themes.alpha.tree_file'] == str(tmp_path / 'alpha' / 'tree.xml')
+    assert values['themes.alpha.sequence_files'] == [
+        str(tmp_path / 'alpha' / 'sequences' / 'pick.xml')]
+    # An empty list has no ROS parameter type: a theme without sequences names none.
+    assert 'themes.beta.sequence_files' not in values
+    assert values['themes.beta.points.names'] == ['start', 'tour_a']
+    with pytest.raises(ValueError, match='unknown strategy theme'):
+        config.strategy_themes_parameters(themes, 'gamma')
+
+
 def test_a_place_carries_its_edge_mirrored_for_blue(tmp_path: Path) -> None:
     config = load_project_config(*installed_config_paths())
     values = config.strategy_parameters(_points(
@@ -455,7 +624,7 @@ def test_a_place_is_named_after_the_map_element_it_serves(tmp_path: Path) -> Non
     values = config.strategy_parameters(_points(
         tmp_path,
         '  tower_south_front: {x: 1.1, y: 0.75, theta: 3.1416, at: tower_south_front}\n'
-        '  quarry_center_south_west: {x: 1.245, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
+        '  quarry_center_south_west: {x: 1.2236, y: 0.5, theta: 0.0, at: quarry_center_south}\n',
     ))
     # The link names the element; it is no parameter of the running robot.
     assert values['points.names'] == ['start', 'tower_south_front', 'quarry_center_south_west']
