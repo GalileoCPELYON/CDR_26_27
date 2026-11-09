@@ -46,6 +46,27 @@ def _grail(edit: Any) -> Any:
     return lambda document: edit(_with_grail(document))
 
 
+def _grail_layout(document: Any) -> None:
+    """
+    Lay field.yaml out for the robot of ADR-060 and its Graal (ADR-067).
+
+    Its start pose sat 85 mm north of the throne room's middle, the west
+    contact level with it, so that the robot turned clear of the Graal.
+    """
+    document['start_pose']['yellow']['y'] = 1.085
+    document['start_calibration']['contacts'][1]['staging']['y'] = 1.085
+
+
+def _grail_field_path(tmp_path: Path, edit: Any = None) -> str:
+    """Return field.yaml laid out for the Graal robot, then ``edit``-ed."""
+    def layout(document: Any) -> None:
+        _grail_layout(document)
+        if edit is not None:
+            edit(document)
+
+    return _write_field(tmp_path, layout)
+
+
 def _grail_robot_path(tmp_path: Path) -> str:
     _, robot_path = installed_config_paths()
     document = _with_grail(yaml.safe_load(Path(robot_path).read_text(encoding='utf-8')))
@@ -395,7 +416,7 @@ def test_without_its_lift_the_robot_has_no_graal_to_take() -> None:
 def test_the_graal_is_an_element_of_each_colour_and_bounds_backing_into_contact(
     tmp_path: Path,
 ) -> None:
-    config = load_project_config(installed_config_paths()[0], _grail_robot_path(tmp_path))
+    config = load_project_config(_grail_field_path(tmp_path), _grail_robot_path(tmp_path))
     values = config.game_parameters()
     names = values['elements.names']
     for side in ('yellow', 'blue'):
@@ -430,7 +451,7 @@ def test_a_grail_the_robot_cannot_leave_or_fetch_is_refused(
         document['grail_pose']['yellow'] = grail
 
     with pytest.raises(ValueError, match=problem):
-        load_project_config(_write_field(tmp_path, edit), _grail_robot_path(tmp_path))
+        load_project_config(_grail_field_path(tmp_path, edit), _grail_robot_path(tmp_path))
 
 
 def test_lidar_must_look_over_the_table_borders(tmp_path: Path) -> None:
@@ -580,7 +601,7 @@ def test_start_sequence_docks_clear_of_a_graal_stood_early(
         document['start_calibration']['contacts'][1]['staging'].update(staging)
 
     with pytest.raises(ValueError, match=message):
-        load_project_config(_write_field(tmp_path, edit), _grail_robot_path(tmp_path))
+        load_project_config(_grail_field_path(tmp_path, edit), _grail_robot_path(tmp_path))
 
 
 def _points(tmp_path: Path, body: str) -> str:
