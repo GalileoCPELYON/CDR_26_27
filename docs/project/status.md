@@ -208,8 +208,15 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   (Lyrical) : plaque, groupes, circuit par circuit, refus des quatre verrous,
   pile de carrière prise (`TakeStack`) puis posée sur le mur avant
   (`BuildWall`) sous les plafonds en charge. Elle prouve l'enchaînement et la
-  prise simulée, pas la tenue sur le carton ; firmware, catalogue CAN et
-  carte actionneurs ne portent pas encore la plaque ni les six circuits.
+  prise simulée, pas la tenue sur le carton.
+- **Carte actionneurs** (ADR-069) : catalogue CAN (nœud `actuators`),
+  firmware G0B1 (`software/firmware/actuators_g0b1` : ascenseur référencé
+  sur son fin de course, plaque AX-12, six circuits aux pompes échelonnées,
+  vie du Pi par `vacuum_set`) et nœud `can_actuators` de `galileo_hal_can`
+  (`CanMechanisms` sous `MoveActuator`). Testés sur PC : 37 tests du
+  firmware, 12 du Pi contre une fausse carte, et `lib/core` du firmware face
+  au Pi de bout en bout (`test_actuators_vcan.py` sur `vcan`, hors CI) ;
+  jamais sur la carte ni sur un vrai bus. Gazebo garde `sim_actuators`.
 - **Châssis pour l'ascenseur du Graal** (ADR-060) : `robot.yaml` v4 avance le
   mât et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et
   remplace la roulette arrière par une paire de part et d'autre de la baie ;
@@ -503,11 +510,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Capacité | État courant | Phase prévue |
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
-| Actionneurs réels | `MoveActuator` servi en simulation seulement ; pince de la CAO simulée dans Gazebo (ADR-068) ; firmware et catalogue CAN de la carte actionneurs (ascenseur, AX-12, 6 pompes et vannes) à écrire ; vitesses, effort de l'ascenseur, `cup_reach` et masses à mesurer | Phase 4–5, avec la carte G0B1 |
+| Actionneurs réels | Pince de la CAO simulée dans Gazebo (ADR-068) ; firmware, catalogue CAN et nœud `can_actuators` de la carte actionneurs écrits et testés sur PC (ADR-069), jamais sur la carte ; le firmware ne tourne pas encore dans Gazebo ; vitesses, effort de l'ascenseur, poulie, zéro de l'AX-12, `cup_reach` et masses à mesurer | Phase 4–5, avec la carte G0B1 |
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte, face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) et face au firmware dans Gazebo (ADR-054, en CI) ; ni `Mechanisms`, ni tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte, face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) et face au firmware dans Gazebo (ADR-054, en CI) ; `Mechanisms` de la carte actionneurs (ADR-069) testé contre une fausse carte et face à son firmware compilé pour le PC ; pas de tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |

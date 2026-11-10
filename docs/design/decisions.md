@@ -4027,3 +4027,113 @@ Un troisième défaut arrêtait le client Gazebo (`gui:=true`) : Ogre 1
 plusieurs parties (chariots MGN, assertion de boîte englobante) ; `export_ros.py`
 fusionne les parties de chaque maillage (10 maillages, couleur de la plus
 grande pièce).
+
+## ADR-069 — La carte actionneurs sur le catalogue : consignes répétées jusqu'à leur écho, firmware G0B1, `galileo_hal_can` sous `MoveActuator`
+
+**Contexte.** ADR-068 laissait la pince de la CAO à la simulation : ni
+catalogue CAN, ni firmware, ni backend réel pour l'ascenseur, la plaque et
+les six circuits. La carte actionneurs existe
+(`electronics/Carte_Actionneurs`, STM32G0B1RBT6) : pas-à-pas de l'ascenseur
+sur un module TMC2209 enfiché (UART par PDN_UART, fin de course bas NF),
+AX-12A sur un bus série demi-duplex, six pompes et six vannes en 12 V
+derrière un régulateur de 3,67 A au moins, mesures de la batterie et du
+12 V. La frontière est celle d'ADR-034 : `Mechanisms` (`command`,
+`measure`, `update`) sous l'`ActuatorNode` de `galileo_hal_core`, qui garde
+la permission, les verrous de la pince et les verdicts.
+
+**Décision.**
+- **Catalogue : nœud `actuators` (2).** Pi → carte : `actuators_link_open`
+  (même sens que `link_open`), `lift_target` (m au-dessus du fin de course),
+  `plate_target` (rad), `vacuum_set` (le mode des six circuits,
+  `circuit_mode` : `release`, `hold`, `suction`). Carte → Pi :
+  `actuators_link_ack`, `lift_state` et `plate_state` à 20 Hz (mesure,
+  consigne tenue, drapeaux), `vacuum_state` à 2 Hz, `actuators_heartbeat`
+  à 10 Hz, `actuators_identity`, `actuators_health` (autotest, batterie,
+  12 V). Une empreinte pour tout le catalogue : les deux cartes se
+  recompilent ensemble.
+- **Consignes, pas de transactions.** Une consigne répétée ne change rien
+  sur la carte. Le Pi la renvoie (au plus toutes les 100 ms) tant que les
+  trames d'état n'en renvoient pas l'écho, comparé au pas du fil ; il ne
+  renvoie pas pendant un homing, ni sur un ascenseur en défaut : seul un
+  nouveau goal réessaie. Aucun `txn`, aucune réponse à attendre.
+- **`vacuum_set` toutes les 100 ms est la vie du Pi.** Sans elle 500 ms, la
+  carte ferme le lien : pompes arrêtées (`suction` → `hold`, rien n'est
+  lâché), ascenseur et plaque arrêtés où ils sont. `actuators_link_open`
+  arrête ascenseur et plaque et met tous les circuits à l'air, ce que croit
+  un Pi qui démarre (positions initiales de `robot.yaml`).
+- **Ascenseur mesuré depuis son fin de course.** Le premier `lift_target`
+  le descend au fin de course (zéro), en s'en dégageant d'abord s'il est
+  déjà appuyé ; un fil coupé (lu appuyé) ou un fin de course muet finit en
+  défaut. Appuyé au-dessus de 3 mm, des pas sont perdus : il se re-référence
+  au goal suivant. Profil trapézoïdal (`sqrt(2 a d)`, ADR-052) sur un
+  générateur de pas qui ne dépasse jamais sa limite. Non référencé, le Pi le
+  lit **en haut de sa course** : pire cas pour les verrous, jamais en place,
+  le match n'arme pas sur un ascenseur que personne n'a référencé (ADR-063).
+  Rien ne bouge tant que le TMC2209 n'a pas pris sa configuration (16
+  micropas par UART, prouvée par son compteur d'écritures).
+- **Plaque.** AX-12A, protocole 1.0 à 1 Mbit/s, mou jusqu'à sa première
+  consigne, vitesse de `robot.yaml`, alarmes du servo dans `plate_state`.
+- **Circuits.** Pompe et vanne par circuit ; les pompes démarrent une à une,
+  40 ms d'écart (le régulateur 12 V), la vanne d'un `release` s'ouvre 500 ms
+  puis se ferme. Une valeur d'actionneur devient un mode aux seuils de
+  `Suction` en simulation (< 0,25 lâche, ≥ 0,75 aspire).
+- **Firmware `software/firmware/actuators_g0b1`**, organisé comme
+  `motors_g473` : `lib/core` en C11 sans matériel, `lib/bsp` sur la HAL ST
+  G0, `host/` (`actuators_host` sur SocketCAN, mécanismes simulés),
+  GoogleTest. Course et vitesse de l'ascenseur et de la plaque générées
+  depuis `robot.yaml` ; ce que seule la carte connaît (pas par mètre, zéro
+  de l'AX-12, écarts des pompes) dans `board_config.h`. Ce que les deux
+  firmwares partagent (trame CAN, file d'émission, calcul du bit timing,
+  anneau, génération du codec, bus SocketCAN du PC, appels système) passe
+  dans `software/firmware/common`.
+- **`galileo_hal_can`** : `actuator_board.py` (protocole, sans ROS),
+  `mechanisms.py` (`CanMechanisms`), exécutable `actuators` (nœud
+  `can_actuators`, paramètres `can.*` dans `hal_can.yaml`). Comme le HAL
+  (ADR-049), il refuse de démarrer si la carte ne répond pas ou tourne un
+  autre catalogue ; une carte muette, redémarrée ou qui a fermé le lien
+  arrête le nœud : rien de ce qu'elle tient n'est plus connu.
+
+**Conséquences.**
+- La charge périodique du bus passe de 7,3 % à 9,3 % ; le test la garde
+  sous 10 %, la carte match I/O devra y tenir ou rouvrir le budget.
+- Le bringup robot reste en échec explicite : la chaîne n'a pas tourné sur
+  un vrai bus. Gazebo garde `sim_actuators` (`galileo_hal_sim`) ; y faire
+  tourner ce firmware, comme la carte moteurs (ADR-054, ADR-057), est à
+  faire.
+- Une carte actionneurs perdue n'a pas de défaut dans `HalStatus` : le nœud
+  s'arrête, et le bringup doit le traiter comme un nœud de sûreté perdu.
+- Le G0B1 n'a pas de RNG : le `boot_id` vient de l'identifiant unique, du
+  bruit de l'ADC et de la phase du SysTick ; distinct d'un démarrage à
+  l'autre, pas imprévisible.
+- `HYPOTHESIS` : poulie GT2 20 dents (40 mm/tour), accélération de
+  l'ascenseur (0,5 m/s²), sens de DIR, zéro et sens de l'AX-12, durée de la
+  mise à l'air, courants du TMC2209 (le potentiomètre du module les règle).
+
+**Alternatives écartées.**
+- *Transactions par commande, comme les mouvements* : l'ascenseur et la
+  plaque ne demandent pas de droit de rouler, et une consigne idempotente
+  répétée jusqu'à son écho couvre perte et doublon sans état à corréler.
+- *Référencer l'ascenseur à la mise sous tension* : il bougerait sans la
+  permission du HAL ; le premier goal, permis, le fait.
+- *Trame de vie dédiée* : `vacuum_set` doit de toute façon être répété (une
+  pompe commandée perdue resterait arrêtée) ; il porte la vie sans trame de
+  plus.
+- *Une trame `gripper_state` unique* : sans écho des consignes, la reprise
+  d'une trame perdue demanderait un renvoi périodique de tout.
+
+**Vérification.** Firmware : 37 tests PC (GoogleTest, aussi sous ASan et
+UBSan) : homing, profil sans dépassement, fil coupé, fin de course muet,
+pas perdus, driver absent ou réinitialisé, écho UART du TMC2209, paquets de
+l'AX-12, démarrage échelonné des pompes, lien, refus hors lien, vie du Pi,
+console. `galileo_hal_can` : 12 tests contre une fausse carte (lien, renvoi
+d'une consigne perdue, défaut non répété, circuits, carte redémarrée,
+muette, lien fermé) ; de bout en bout (bus de datagrammes, faute de `vcan`
+sur la machine de développement), `lib/core` du firmware face à
+`ActuatorBoard` et `ActuatorBank` : ascenseur référencé puis `REACHED`,
+plaque `REACHED`, six circuits `COMMANDED`, lien fermé par la carte quand
+le Pi se tait. `test_actuators_vcan.py` rejoue cela sur `vcan` (sauté
+sans). `lib/core` compile pour le Cortex-M0+ sous les options du firmware ;
+le binaire complet, avec la HAL G0, n'a pas été compilé à l'écriture (pas
+d'accès à GitHub) ; le job firmware de la CI doit encore l'ajouter (tests
+PC sous ASan et compilation croisée, comme `motors_g473`), et les sommes de
+contrôle des archives G0 restent à figer dans `cmake/stm32cube.cmake`.

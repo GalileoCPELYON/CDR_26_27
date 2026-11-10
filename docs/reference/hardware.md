@@ -36,7 +36,7 @@
 | Carte | MCU | Rôle | Embarque |
 |---|---|---|---|
 | Moteurs | **STM32G473RCT6** (LQFP-64) | Esclave CAN « intelligent » | 2 encodeurs E6B2-CWZ1X, maître du bus CAN privé des 2 MKS SERVO42D, IMU/gyro (module MPU6050 GY-521 sur J14, I2C3 natif : SCL PC8, SDA PC11, INT PB5), **PID 3 temps + EKF local**, 22 GPIO libres sur connecteurs (J10 : 14 broches ADC + PC15/PB10 numériques ; J11 : PB14/PB15 ADC, PC6/PC7/PC10/PC9 numériques — I2C4, PWM TIM3/TIM8). Bus robot sur FDCAN3, bus privé MKS sur FDCAN2. Programmation par USB-C (DFU, boutons BOOT0/RESET), SWD (ST-LINK) ou UART |
-| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-068) : pas-à-pas de l'ascenseur avec fin de course, AX-12A de la plaque, 6 pompes + 6 électrovannes ; à venir, ascenseur du Graal |
+| Actionneurs | **STM32G0B1** | Esclave CAN simple | préhenseur (ADR-068, ADR-069) : pas-à-pas de l'ascenseur avec fin de course, AX-12A de la plaque, 6 pompes + 6 électrovannes ; à venir, ascenseur du Graal |
 | Match I/O | **STM32G0B1** | Esclave CAN simple | tirette (départ), LEDs d'état |
 
 ### Préhenseur (ADR-044, ADR-060, ADR-068)
@@ -75,8 +75,12 @@ chargement et par `test_sim_assets`. Aucun capteur de pression n'est posé : la
 prise n'est pas mesurée, et le maintien fuit lentement sur le robot (pas en
 simulation). La tenue sur le carton et sur le tag ArUco reste à mesurer au
 banc. Six pompes et six vannes en 12 V, l'AX-12 (bus série TTL) et le
-pas-à-pas de l'ascenseur restent à câbler sur la carte actionneurs : ni son
-firmware ni le catalogue CAN ne les portent encore.
+pas-à-pas de l'ascenseur (module TMC2209 enfiché, fin de course bas NF) se
+branchent sur la carte actionneurs (`electronics/Carte_Actionneurs`) ; son
+firmware (`software/firmware/actuators_g0b1`) et le catalogue CAN les portent
+(ADR-069), sans avoir encore tourné sur la carte. À régler au banc : poulie
+et sens de l'ascenseur, zéro et sens de l'AX-12, courant du TMC2209 par son
+potentiomètre, position de son UART (JP2).
 
 ### Ascenseur du Graal (ADR-060, à réaliser)
 
