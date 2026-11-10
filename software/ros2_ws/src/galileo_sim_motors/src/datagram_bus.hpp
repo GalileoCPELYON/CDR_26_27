@@ -25,7 +25,7 @@
 #include <string>
 
 extern "C" {
-#include "core/can_frame.h"
+#include "common/can_frame.h"
 }
 
 namespace galileo_sim_motors

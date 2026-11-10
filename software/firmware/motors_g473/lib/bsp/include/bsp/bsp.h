@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "core/can_frame.h"
+#include "common/can_frame.h"
 #include "core/i2c_bus.h"
 
 /* Clock tree: HSE 8 MHz -> PLL 170 MHz (boost mode). Falls back to HSI16 if

@@ -3,7 +3,7 @@
 #include <vector>
 
 extern "C" {
-#include "core/can_queue.h"
+#include "common/can_queue.h"
 }
 
 namespace {

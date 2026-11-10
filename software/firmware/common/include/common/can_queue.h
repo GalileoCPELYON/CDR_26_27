@@ -5,13 +5,13 @@
  * application queues them here and the main loop hands them over, in order,
  * as the hardware frees its slots. Main loop only, no interrupt.
  */
-#ifndef CORE_CAN_QUEUE_H
-#define CORE_CAN_QUEUE_H
+#ifndef COMMON_CAN_QUEUE_H
+#define COMMON_CAN_QUEUE_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "core/can_frame.h"
+#include "common/can_frame.h"
 
 #define CAN_QUEUE_CAPACITY 32u
 

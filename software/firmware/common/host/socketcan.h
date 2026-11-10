@@ -1,6 +1,6 @@
-// The robot bus of the host board: a raw SocketCAN socket (vcan0 or a real
-// interface). Kept apart from lib/core, whose can_frame.h and <linux/can.h>
-// both define CAN_MAX_DLC.
+// The robot bus of a board on the host: a raw SocketCAN socket (vcan0 or a
+// real interface). Kept apart from the boards' logic, as common/can_frame.h
+// and <linux/can.h> both define CAN_MAX_DLC.
 #pragma once
 
 #include <cstdint>

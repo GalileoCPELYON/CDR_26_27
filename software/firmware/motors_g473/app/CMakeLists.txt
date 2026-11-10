@@ -17,7 +17,7 @@ if(GIT_FOUND)
     endif()
 endif()
 
-add_executable(motors_g473 main.c syscalls.c ${STM32_STARTUP})
+add_executable(motors_g473 main.c ${FIRMWARE_COMMON_ROOT}/src/syscalls.c ${STM32_STARTUP})
 target_link_libraries(motors_g473 PRIVATE bsp core stm32g4_hal)
 target_compile_definitions(motors_g473 PRIVATE FW_VERSION="${FW_VERSION}" FW_BUILD=${FW_BUILD}u)
 target_compile_options(motors_g473 PRIVATE $<$<COMPILE_LANGUAGE:C>:${MOTORS_WARNINGS}>)

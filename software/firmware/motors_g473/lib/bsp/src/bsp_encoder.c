@@ -1,6 +1,6 @@
 #include "bsp/board.h"
 #include "bsp/bsp.h"
-#include "core/ring.h"
+#include "common/ring.h"
 
 /* E6B2-CWZ1X, 2000 pulses/rev, x4 quadrature = 8000 ticks. At 1.5 m/s on a
  * 60 mm caster: 8 rev/s, an edge every ~15 us. The input filter (fDTS/4,

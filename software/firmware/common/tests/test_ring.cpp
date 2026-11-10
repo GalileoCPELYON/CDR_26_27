@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 
 extern "C" {
-#include "core/can_frame.h"
-#include "core/ring.h"
+#include "common/can_frame.h"
+#include "common/ring.h"
 }
 
 RING_DEFINE(frames, can_frame_t, 4);

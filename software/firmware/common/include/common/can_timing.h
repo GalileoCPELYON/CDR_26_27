@@ -3,8 +3,8 @@
  * gives the most time quanta per bit within the FDCAN limits while hitting
  * the bit rate exactly and the requested sample point as closely as possible.
  */
-#ifndef CORE_CAN_TIMING_H
-#define CORE_CAN_TIMING_H
+#ifndef COMMON_CAN_TIMING_H
+#define COMMON_CAN_TIMING_H
 
 #include <stdbool.h>
 #include <stdint.h>

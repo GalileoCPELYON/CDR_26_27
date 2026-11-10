@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
 extern "C" {
-#include "core/can_timing.h"
+#include "common/can_timing.h"
 }
 
 namespace {

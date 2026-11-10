@@ -8,7 +8,7 @@
 #include <vector>
 
 extern "C" {
-#include "core/can_frame.h"
+#include "common/can_frame.h"
 }
 
 struct FakeServo {

@@ -3,8 +3,8 @@
  * pure logic. The logic never touches FDCAN registers: it builds frames and
  * hands them to a port, which lets host tests replace the bus with a fake.
  */
-#ifndef CORE_CAN_FRAME_H
-#define CORE_CAN_FRAME_H
+#ifndef COMMON_CAN_FRAME_H
+#define COMMON_CAN_FRAME_H
 
 #include <stdbool.h>
 #include <stdint.h>

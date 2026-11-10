@@ -3,8 +3,8 @@
  * interrupt (producer) and the main loop (consumer) on a Cortex-M without
  * disabling interrupts: each index is written by one side only.
  */
-#ifndef CORE_RING_H
-#define CORE_RING_H
+#ifndef COMMON_RING_H
+#define COMMON_RING_H
 
 #include <stdbool.h>
 #include <stdint.h>

@@ -1,6 +1,6 @@
 #include "bsp/board.h"
 #include "bsp/bsp.h"
-#include "core/ring.h"
+#include "common/ring.h"
 
 static UART_HandleTypeDef huart1;
 RING_DEFINE(rx_ring, char, 128);

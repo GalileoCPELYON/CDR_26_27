@@ -1,4 +1,4 @@
-#include "core/can_timing.h"
+#include "common/can_timing.h"
 
 #define TQ_MIN 8u
 #define TQ_MAX 25u /* beyond 25 the gain in resolution is not needed */

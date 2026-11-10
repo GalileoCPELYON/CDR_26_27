@@ -15,8 +15,8 @@
 
 #include "can_catalog.h"
 #include "core/approach.h"
-#include "core/can_frame.h"
-#include "core/can_queue.h"
+#include "common/can_frame.h"
+#include "common/can_queue.h"
 #include "core/cli.h"
 #include "core/dock.h"
 #include "core/drive.h"
