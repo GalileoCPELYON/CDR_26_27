@@ -18,12 +18,16 @@ setup(
     zip_safe=True,
     maintainer='Équipe Galileo',
     maintainer_email='maxime.barthomeuf@gmail.com',
-    description='Backend CAN du HAL : la carte moteurs à travers le catalogue CAN.',
+    description=(
+        'Backend CAN du HAL : la carte moteurs et la carte actionneurs '
+        'à travers le catalogue CAN.'
+    ),
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
     entry_points={
         'console_scripts': [
             'hal_can = galileo_hal_can.hal_can_node:main',
+            'actuators = galileo_hal_can.actuators_node:main',
         ],
     },
 )

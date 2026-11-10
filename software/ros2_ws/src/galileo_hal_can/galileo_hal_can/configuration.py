@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Startup parameters of the link to the motor board, and nothing of the contract."""
+"""Startup parameters of the links to the boards, and nothing of the contract."""
 
 from __future__ import annotations
 
@@ -78,4 +78,45 @@ def load_settings(value: Callable[[str], Any]) -> CanSettings:
         raise ValueError('can.attempts must be at least 1')
     if not math.isfinite(settings.grant_margin) or settings.grant_margin < 0.0:
         raise ValueError('can.grant_margin must not be negative')
+    return settings
+
+
+LINK_FLOAT_PARAMETERS = ('can.link_timeout', 'can.reply_timeout', 'can.heartbeat_timeout')
+
+
+@dataclass(frozen=True)
+class LinkSettings:
+    """How the Pi talks to the actuator board (ADR-069): its set-points need no retries."""
+
+    channel: str
+    # Time for the board to answer actuators_link_open and send its identity.
+    link_timeout: float
+    # Wait for the answer before actuators_link_open is sent again.
+    reply_timeout: float
+    # Silence after which the board counts as lost.
+    heartbeat_timeout: float
+
+
+def declare_link_parameters(node: Any) -> None:
+    """Declare the actuator board's link inputs read-only, with neutral fallbacks."""
+    descriptor = read_only_descriptor()
+    node.declare_parameter('can.channel', '', descriptor)
+    for name in LINK_FLOAT_PARAMETERS:
+        node.declare_parameter(name, 0.0, descriptor)
+
+
+def load_link_settings(value: Callable[[str], Any]) -> LinkSettings:
+    """Assemble and validate the actuator board's link settings."""
+    settings = LinkSettings(
+        channel=str(value('can.channel')),
+        link_timeout=float(value('can.link_timeout')),
+        reply_timeout=float(value('can.reply_timeout')),
+        heartbeat_timeout=float(value('can.heartbeat_timeout')),
+    )
+    if not settings.channel:
+        raise ValueError('can.channel must name the SocketCAN interface')
+    invalid = [name for name in LINK_FLOAT_PARAMETERS
+               if not math.isfinite(float(value(name))) or float(value(name)) <= 0.0]
+    if invalid:
+        raise ValueError(f"parameters must be positive: {', '.join(invalid)}")
     return settings

@@ -3,7 +3,7 @@
 <package format="3">
   <name>galileo_hal_can</name>
   <version>0.1.0</version>
-  <description>Backend CAN du HAL : la carte moteurs sur SocketCAN, à travers le catalogue CAN.</description>
+  <description>Backend CAN du HAL : la carte moteurs et la carte actionneurs sur SocketCAN, à travers le catalogue CAN.</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
 
