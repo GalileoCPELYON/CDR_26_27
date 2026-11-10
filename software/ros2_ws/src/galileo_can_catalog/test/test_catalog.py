@@ -29,7 +29,7 @@ import pytest
 
 
 def test_shipped_catalogue_leaves_room_on_the_bus(catalog: Catalog) -> None:
-    """The motor board alone must leave most of the bus to the two other boards."""
+    """The motor and actuator boards must leave room on the bus to the match I/O board."""
     assert all(message.size <= 8 for message in catalog.messages.values())
     assert catalog.bus_load() < 0.10
     assert frame_bits(8) == 135
@@ -64,6 +64,23 @@ def test_split_commands_name_their_first_frame(catalog: Catalog) -> None:
     completes = catalog.message('pose_declare').completes
     assert completes is not None
     assert (completes.message, completes.key) == ('pose_bounds', 'req')
+
+
+def test_actuator_board_speaks_on_its_own_node(catalog: Catalog) -> None:
+    """Each board reads only its node: the actuator frames never reach the motor board."""
+    actuators = [message for message in catalog.messages.values() if message.node == 'actuators']
+    assert {message.name for message in actuators} >= {
+        'actuators_link_open', 'actuators_link_ack', 'lift_target', 'plate_target',
+        'vacuum_set', 'lift_state', 'plate_state', 'vacuum_state', 'actuators_heartbeat',
+        'actuators_identity', 'actuators_health'}
+    node = catalog.nodes['actuators']
+    assert all(message.identifier >> 4 & 0xF == node for message in actuators)
+    # The six circuits, set and echoed in the same order (ADR-069).
+    circuits = [field.name for field in catalog.message('vacuum_set').fields]
+    assert circuits == [field.name for field in catalog.message('vacuum_state').fields]
+    assert len(circuits) == 6
+    # Its liveness is the Pi's periodic vacuum_set (ADR-069).
+    assert catalog.message('vacuum_set').period is not None
 
 
 def test_limits_round_down_and_error_bounds_round_up(catalog: Catalog) -> None:
