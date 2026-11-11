@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Carte_Actionneurs")(type "KiCad")(uri "${KIPRJMOD}/footprint")(options "")(descr "Empreintes de la carte actionneurs"))
+)
