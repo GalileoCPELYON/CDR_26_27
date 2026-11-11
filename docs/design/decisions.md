@@ -4132,8 +4132,8 @@ sur la machine de développement), `lib/core` du firmware face à
 `ActuatorBoard` et `ActuatorBank` : ascenseur référencé puis `REACHED`,
 plaque `REACHED`, six circuits `COMMANDED`, lien fermé par la carte quand
 le Pi se tait. `test_actuators_vcan.py` rejoue cela sur `vcan` (sauté
-sans). `lib/core` compile pour le Cortex-M0+ sous les options du firmware ;
-le binaire complet, avec la HAL G0, n'a pas été compilé à l'écriture (pas
-d'accès à GitHub) ; le job firmware de la CI doit encore l'ajouter (tests
-PC sous ASan et compilation croisée, comme `motors_g473`), et les sommes de
-contrôle des archives G0 restent à figer dans `cmake/stm32cube.cmake`.
+sans). Le binaire ARM (HAL G0 v1.4.6, CMSIS G0 v1.4.4, sommes de contrôle
+figées) compile en Debug et en MinSizeRel sans un avertissement : 68 et
+65 Ko de flash sur 128, 13 Ko de RAM ; chaque interruption utilisée est
+liée à son vecteur. Le job firmware de la CI doit encore l'ajouter (tests
+PC sous ASan et compilation croisée, comme `motors_g473`).

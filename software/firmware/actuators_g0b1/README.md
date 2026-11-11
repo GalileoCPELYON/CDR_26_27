@@ -65,15 +65,15 @@ mesurées marquées `HYPOTHESIS`.
 
 ```sh
 cmake --preset fw-debug && cmake --build --preset fw-debug        # build/fw/app/actuators_g0b1.elf/.hex/.bin
+                                                                  # ~68 Ko de flash sur 128, 13 Ko de RAM sur 144
 cmake --preset host && cmake --build --preset host && ctest --preset host
 cmake --preset host-asan && cmake --build --preset host-asan && ctest --preset host-asan
 ```
 
 Outils, devcontainer et HAL ST : comme `motors_g473` (CMake ≥ 3.25, Ninja,
-Python 3 + PyYAML, `arm-none-eabi-gcc`) ; la HAL G0 et le CMSIS sont
-téléchargés à des versions figées (les sommes de contrôle des deux archives
-G0 restent à figer dans `cmake/stm32cube.cmake`, la configuration le
-rappelle), ou pris d'un dossier local : `-DSTM32CUBE_G0_DIR=<dossier contenant cmsis_core,
+Python 3 + PyYAML, `arm-none-eabi-gcc`) ; la HAL G0 (v1.4.6) et le CMSIS
+(G0 v1.4.4, cœur comme `motors_g473`) sont téléchargés à des versions figées
+par leur somme de contrôle, ou pris d'un dossier local : `-DSTM32CUBE_G0_DIR=<dossier contenant cmsis_core,
 cmsis_device_g0 et stm32g0xx_hal_driver>`.
 
 Flasher par SWD (ST-LINK sur J2 : 3V3, SWCLK, GND, SWDIO, NRST) :

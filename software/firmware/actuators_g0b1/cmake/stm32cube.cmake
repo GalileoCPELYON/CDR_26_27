@@ -14,30 +14,12 @@ else()
     FetchContent_Declare(cmsis_core
         URL https://github.com/STMicroelectronics/cmsis_core/archive/refs/tags/v5.9.0_20250520.tar.gz
         URL_HASH SHA256=da3e50301da157f322dba1d63bab3851c7ac8d793e3b13d7f621270d130aebd3)
-    # The G0 archives' checksums are to pin from the first download of these
-    # tags; until then the build says so.
-    set(CMSIS_DEVICE_G0_TAG v1.4.4)
-    set(CMSIS_DEVICE_G0_SHA256 "")
-    set(HAL_G0_TAG v1.4.6)
-    set(HAL_G0_SHA256 "")
-    set(G0_DEVICE_HASH)
-    set(G0_HAL_HASH)
-    if(CMSIS_DEVICE_G0_SHA256)
-        set(G0_DEVICE_HASH URL_HASH SHA256=${CMSIS_DEVICE_G0_SHA256})
-    endif()
-    if(HAL_G0_SHA256)
-        set(G0_HAL_HASH URL_HASH SHA256=${HAL_G0_SHA256})
-    endif()
-    if(NOT CMSIS_DEVICE_G0_SHA256 OR NOT HAL_G0_SHA256)
-        message(WARNING "cmsis_device_g0 ${CMSIS_DEVICE_G0_TAG} and stm32g0xx_hal_driver ${HAL_G0_TAG} "
-                        "are fetched without a pinned checksum: pin them in cmake/stm32cube.cmake")
-    endif()
     FetchContent_Declare(cmsis_device_g0
-        URL https://github.com/STMicroelectronics/cmsis_device_g0/archive/refs/tags/${CMSIS_DEVICE_G0_TAG}.tar.gz
-        ${G0_DEVICE_HASH})
+        URL https://github.com/STMicroelectronics/cmsis_device_g0/archive/refs/tags/v1.4.4.tar.gz
+        URL_HASH SHA256=f0b23d0c90220b43894105d7f58e15d4b7a0bd99fa7d19b9086582b7a4d256df)
     FetchContent_Declare(stm32g0xx_hal_driver
-        URL https://github.com/STMicroelectronics/stm32g0xx_hal_driver/archive/refs/tags/${HAL_G0_TAG}.tar.gz
-        ${G0_HAL_HASH})
+        URL https://github.com/STMicroelectronics/stm32g0xx_hal_driver/archive/refs/tags/v1.4.6.tar.gz
+        URL_HASH SHA256=d55c2c782e9aea7a8d8c9d43d09f38a2c82e4bc7f63e041170dfa0d1f57074bc)
     FetchContent_MakeAvailable(cmsis_core cmsis_device_g0 stm32g0xx_hal_driver)
 endif()
 
