@@ -4028,6 +4028,22 @@ plusieurs parties (chariots MGN, assertion de boîte englobante) ; `export_ros.p
 fusionne les parties de chaque maillage (10 maillages, couleur de la plus
 grande pièce).
 
+*Amendement (12 novembre 2026) : la pince de la porte.* La CAO passe à une
+course de **104 mm** (axe de l'AX-12 de 123 à 227 mm du sol), une plaque de
+240 mm et des ventouses D20 en haut et en bas ; le bloc pompes est sur le
+châssis. L'URDF est réextrait par sw2robot (toujours sans Graal) ;
+`export_ros.py` ramène le zéro de l'ascenseur sur sa butée basse quand la CAO
+est extraite au-dessus. `robot.yaml` suit : plaque à 3,1 mm du sol (ADR-063),
+rangées à 13 / 123 / 233 mm ascenseur en bas (13 mm au-dessus du pied de
+chaque pierre, `HYPOTHESIS` d'étanchéité à valider au banc), `lift` 0–0,104
+(`down` 0, `carry` 0,015, `rotate` 0,052, `up` 0,104), `turning_lift`
+46–58 mm (même bande d'axe, 169–181 mm). `loaded_lift_max` reste à 18 mm :
+le verrou est absolu, et une pile peut être prise ascenseur en bas ; la
+monter plus haut la sortirait des 350 mm. Conséquence : la plaque ne tourne
+plus en charge (la bande commence à 46 mm), et le linteau à 104 mm ne se sert
+qu'à vide ; un verrou relatif à la hauteur de prise serait à concevoir pour
+lever l'une ou l'autre limite.
+
 ## ADR-069 — La carte actionneurs sur le catalogue : consignes répétées jusqu'à leur écho, firmware G0B1, `galileo_hal_can` sous `MoveActuator`
 
 **Contexte.** ADR-068 laissait la pince de la CAO à la simulation : ni

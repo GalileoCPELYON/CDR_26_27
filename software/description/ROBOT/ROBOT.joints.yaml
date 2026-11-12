@@ -9,9 +9,8 @@ root_rpy: [3.141593, 0.0, 1.570796]
 root_xyz: [-0.0007, 0.0, 0.029]
 coordinate_system_links: off
 expand: [enveloppe, plaque_ventouses, pompes_pince, ax12, encodeur_mobile, servo42d]
-# ascenseur du Graal masqué (pas encore figé dans la CAO) ; volumes réservés aux
-# tubes (README mécanique), qui ne sont pas des pièces
-exclude: [ascenseur_graal, ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_droite_pince_1, ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__zone_tuyaux_gauche_pince_1]
+# ascenseur du Graal masqué (pas encore figé dans la CAO)
+exclude: [ascenseur_graal]
 # Masses (kg). Pièces sans matériau dans SolidWorks (1000 kg/m3 par défaut) :
 # masse SolidWorks x densité réelle / densité SolidWorks, l'inertie suit.
 #   PETG imprimé plein 1270, plexi PMMA 1190, alu 2700, acier 7850, POM 1410,
@@ -41,10 +40,10 @@ masses:
   chassis_2__patins_switch_2__support_patin_reglable_1: 0.01299
   chassis_2__patins_switch_oppose_1__support_patin_reglable_1: 0.01299
   chassis_2__patins_switch_oppose_2__support_patin_reglable_1: 0.01299
-  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1: 0.21458
-  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1: 0.02047
-  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1: 0.01434
-  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1: 0.03646
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1: 0.20333
+  pompes_pince_1__capot_avant_pompes_1: 0.02047
+  pompes_pince_1__capot_arriere_pompes_1: 0.01434
+  ascenseur_module_ventouse_1__ventouse_ascenseur_3__support_tuyaux_pince_1: 0.03646
   ascenseur_module_ventouse_1__support_dynamixel_1: 0.03195
   ascenseur_module_ventouse_1__soutien_profile_horizontal_1: 0.01467
   ascenseur_module_ventouse_1__soutien_profile_horizontal_2: 0.01467
@@ -87,6 +86,7 @@ masses:
   enveloppe_4__enveloppe_joue_avant_2: 0.047
   enveloppe_4__enveloppe_toit_1: 0.19977
   ascenseur_module_ventouse_1__profile_2020_1: 0.07937
+  profile_2020_1: 0.07672
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_1: 0.00316
   ascenseur_module_ventouse_1__ascenseur_transmission_1__poulie_bas_2: 0.00164
   ascenseur_module_ventouse_1__mgn9_rail_1: 0.09726
@@ -142,12 +142,12 @@ ports:
   - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_2, name: gripper_tof_middle_right, joint_name: gripper_tof_middle_right_joint, xyz: [0.0, 0.0, 0.0022], rpy: [0.0, -1.570796, 0.0]}
   - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_3, name: gripper_tof_bottom_right, joint_name: gripper_tof_bottom_right_joint, xyz: [0.0, 0.0, 0.0022], rpy: [0.0, -1.570796, 0.0]}
   - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_4, name: gripper_tof_bottom_left, joint_name: gripper_tof_bottom_left_joint, xyz: [0.0, 0.0, 0.0022], rpy: [3.141593, -1.570796, 0.0]}
-  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1, name: suction_cup_top_right, joint_name: suction_cup_top_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
-  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2, name: suction_cup_top_left, joint_name: suction_cup_top_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_1, name: suction_cup_top_right, joint_name: suction_cup_top_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_2, name: suction_cup_top_left, joint_name: suction_cup_top_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
   - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3, name: suction_cup_middle_right, joint_name: suction_cup_middle_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
   - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4, name: suction_cup_middle_left, joint_name: suction_cup_middle_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
-  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5, name: suction_cup_bottom_right, joint_name: suction_cup_bottom_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
-  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6, name: suction_cup_bottom_left, joint_name: suction_cup_bottom_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_5, name: suction_cup_bottom_right, joint_name: suction_cup_bottom_right_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
+  - {parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_6, name: suction_cup_bottom_left, joint_name: suction_cup_bottom_left_joint, xyz: [0.0, 0.0, 0.019], rpy: [0.0, -1.570796, 0.0]}
 joints:
   - parent: moteur_1__stepper_42_1__stepper_42_corps_1
     child:  moteur_1__stepper_42_1__stepper_42_arbre_1
@@ -211,19 +211,21 @@ joints:
   - parent: encodeur_9__encodeur_mobile_1__roue_odometrie_1
     child:  encodeur_9__encodeur_mobile_1__joint_odometrie_1
     type:   fixed
-  # Ascenseur des ventouses : contrainte limite 'Course ascenseur' (110,77 à 160,77 mm).
-  # Extrait au point bas : rangées à 55 / 165 / 275 mm du sol, axe de l'AX-12 à 165 mm,
-  # haut du bloc pompes à 295,9 mm (345,9 en haut de course, README mécanique).
+  # Ascenseur des ventouses : contrainte limite 'Course ascenseur' (68,77 à 172,77 mm,
+  # novembre 2026). Extrait dans la position enregistrée de ROBOT : axe de l'AX-12 à
+  # 175 mm du sol, d'où -52 / +52 mm (axe de 123 à 227 mm). export_ros.py ramène le
+  # zéro à la butée basse (axe à 123 mm, plaque à 3 mm du sol).
+  # Bloc pompes fixe sur le châssis : il n'est plus dans l'équipage mobile.
   # Plaque : 0 à +90 °, sens trigonométrique vu de face.
   - parent: ascenseur_module_ventouse_1__mgn9_rail_1
     child:  ascenseur_module_ventouse_1__mgn9h_chariot_1
     type:   prismatic
     axis_dir: [0, 1, 0]
-    lower: 0.0
-    upper: 0.05
+    lower: -0.052
+    upper: 0.052
     # HYPOTHESIS : effort de maintien du pas-à-pas ST4118M1206 (0,40 N·m en
     # bipolaire série, famille Nanotec) sur la poulie GT2 (rayon 5,09 mm) :
-    # 78 N, arrondi en dessous. L'équipage pèse 0,89 kg (8,7 N). À confirmer
+    # 78 N, arrondi en dessous. L'équipage pèse ≈ 0,6 kg sans le bloc pompes. À confirmer
     # avec le câblage et le courant réels.
     effort: 75
   - parent: ascenseur_module_ventouse_1__mgn9h_chariot_1
@@ -251,55 +253,7 @@ joints:
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__bloc_pompes_1
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_arriere_pompes_1
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__capot_avant_pompes_1
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__carte_pince_2
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__support_tuyaux_pince_1
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_7
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_8
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_9
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_10
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_11
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__electrovanne_5v_generique_12
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_7
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_8
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_9
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_10
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_11
-    type:   fixed
-  - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__pompes_pince_1__pompe_12v_generique_12
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__support_tuyaux_pince_1
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_corps_1
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__ax12_1__ax12_roue_1
@@ -313,10 +267,10 @@ joints:
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_1
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_1
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_2
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_2
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_3
@@ -325,10 +279,10 @@ joints:
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_4
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_5
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_5
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
-    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__jxd_b20_2_6
+    child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_soufflet_d20_6
     type:   fixed
   - parent: ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__ventouse_ascenseur_structure_1
     child:  ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__pololu_3692_1

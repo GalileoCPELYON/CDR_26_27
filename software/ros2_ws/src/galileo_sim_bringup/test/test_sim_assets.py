@@ -227,8 +227,8 @@ def test_the_plate_of_the_cad_is_the_gripper_of_robot_yaml() -> None:
     assert abs(bottom - gripper.bottom_z) <= 5e-4, bottom
     # Turning, the plate never strikes the table: no corner of its collision
     # reaches farther from the AX-12 axis than the axis stands above the
-    # table with the lift down.
-    axis_height = frame[2, 3] + robot.drive['wheel_radius']
+    # table with the lift at the bottom of its turning band.
+    axis_height = frame[2, 3] + robot.drive['wheel_radius'] + gripper.turning_lift[0]
     for collision in _link(model, 'suction_plate_frame').getElementsByTagName('collision'):
         size = [float(v) for v in collision.getElementsByTagName('box')[0]
                 .getAttribute('size').split()]

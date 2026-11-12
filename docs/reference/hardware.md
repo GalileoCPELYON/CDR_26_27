@@ -46,10 +46,11 @@ ventouses v2 ») : une plaque pleine à l'avant, face de contact de l'empreinte,
 portée par un **AX-12A** qui la tourne de 0 (rangées en travers) à 90°
 (sens trigonométrique vu de face, les tuyaux interdisent l'autre), sur un
 ascenseur à **deux rails MGN9** et courroie GT2, moteur pas-à-pas avec fin de
-course en bas, de **50 mm** de course (axe de l'AX-12 de 165 à 215 mm du sol).
-La plaque ne tourne qu'avec l'ascenseur entre 4 et 16 mm, où l'AX-12 dégage le
+course en bas, de **104 mm** de course (axe de l'AX-12 de 123 à 227 mm du sol,
+plaque de 240 mm, haut à 350 mm pour le linteau de la porte).
+La plaque ne tourne qu'avec l'ascenseur entre 46 et 58 mm, où l'AX-12 dégage le
 cadre ; une pile tenue reste sous 350 mm tant que l'ascenseur ne dépasse pas
-18 mm. Ces verrous sont dans le HAL (ADR-068).
+18 mm. Ces verrous sont dans le HAL (ADR-068, amendement du 12 novembre 2026).
 
 Six ventouses **B20-2** (lèvre Ø24) en trois rangées de deux, espacées de
 200 mm, une rangée au milieu de chaque pierre d'une pile de carrière (55, 165

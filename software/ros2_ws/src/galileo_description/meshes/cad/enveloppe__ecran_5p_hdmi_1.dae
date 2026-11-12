@@ -1,11 +1,11 @@
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
   <asset>
-    <created>2026-11-09T15:44:59.465471</created>
-    <modified>2026-11-09T15:44:59.465473</modified>
+    <created>2026-11-12T10:21:54.062069</created>
+    <modified>2026-11-12T10:21:54.062072</modified>
     <up_axis>Y_UP</up_axis>
   </asset>
   <library_effects>
-    <effect id="cffd792a759b4804abbe8b801bdb5183" name="cffd792a759b4804abbe8b801bdb5183">
+    <effect id="a118b0ab5ebf448380f2ad0acee053c9" name="a118b0ab5ebf448380f2ad0acee053c9">
       <profile_COMMON>
         <technique sid="common">
           <phong>
@@ -47,7 +47,7 @@
     </effect>
   </library_effects>
   <library_geometries>
-    <geometry id="4f782073cbea4aec917e9d028f7fef45" name="a8d225378b15463096cab670df318892">
+    <geometry id="a12e1204ddc648f1babad911f275e025" name="6e0e254b5c874b039bc29006a00c0c3d">
       <mesh>
         <source id="verts-array">
           <float_array count="144" id="verts-array-array">-0.0605 -0.0385 0.0007893671 -0.0605 0.0385 0.0007893671 -0.0605 -0.0385 -0.004210633 -0.0605 0.0385 -0.004210633 0.0605 -0.0385 0.0007893671 -0.0605 -0.0385 0.0007893671 0.0605 -0.0385 -0.004210633 -0.0605 -0.0385 -0.004210633 0.0605 0.0385 0.0007893671 0.0605 -0.0385 0.0007893671 0.0605 0.0385 -0.004210633 0.0605 -0.0385 -0.004210633 0.05 0.03 0.005789367 -0.05 0.03 0.005789367 0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 -0.05 0.03 0.005789367 -0.05 -0.03 0.0007893671 -0.05 0.03 0.0007893671 -0.05 0.03 0.005789367 0.05 0.03 0.005789367 -0.05 0.03 0.0007893671 0.05 0.03 0.0007893671 -0.05 0.03 0.0007893671 -0.0605 0.0385 0.0007893671 -0.05 -0.03 0.0007893671 -0.0605 -0.0385 0.0007893671 0.05 -0.03 0.0007893671 0.0605 -0.0385 0.0007893671 0.05 0.03 0.0007893671 0.0605 0.0385 0.0007893671 0.05 0.03 0.005789367 0.05 -0.03 0.005789367 0.05 0.03 0.0007893671 0.05 -0.03 0.0007893671 0.0605 0.0385 -0.004210633 0.0605 -0.0385 -0.004210633 -0.0605 0.0385 -0.004210633 -0.0605 -0.0385 -0.004210633 0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 0.05 -0.03 0.0007893671 -0.05 -0.03 0.0007893671 -0.0605 0.0385 0.0007893671 0.0605 0.0385 0.0007893671 -0.0605 0.0385 -0.004210633 0.0605 0.0385 -0.004210633</float_array>
@@ -81,17 +81,17 @@
     </geometry>
   </library_geometries>
   <library_materials>
-    <material id="3e5af50a2b32490197693ee36def533c" name="defaultmaterial">
-      <instance_effect url="#cffd792a759b4804abbe8b801bdb5183"/>
+    <material id="590e207c324141d094f116ec90f5184f" name="defaultmaterial">
+      <instance_effect url="#a118b0ab5ebf448380f2ad0acee053c9"/>
     </material>
   </library_materials>
   <library_visual_scenes>
     <visual_scene id="scene">
       <node id="node0" name="node0">
-        <instance_geometry url="#4f782073cbea4aec917e9d028f7fef45">
+        <instance_geometry url="#a12e1204ddc648f1babad911f275e025">
           <bind_material>
             <technique_common>
-              <instance_material symbol="material0" target="#3e5af50a2b32490197693ee36def533c"/>
+              <instance_material symbol="material0" target="#590e207c324141d094f116ec90f5184f"/>
             </technique_common>
           </bind_material>
         </instance_geometry>

@@ -174,6 +174,14 @@ def main() -> None:
             limit = joint.find('limit')
             if name in STOP_MARGIN:
                 lower, upper = float(limit.get('lower')), float(limit.get('upper'))
+                if joint.get('type') == 'prismatic' and abs(lower) > 1e-9:
+                    # Extracted above its lower stop: move the joint's zero
+                    # onto that stop, the child frames riding along.
+                    pose = origin(joint.find('origin'))
+                    axis = np.array(list(map(float, joint.find('axis').get('xyz').split())))
+                    pose[:3, 3] += pose[:3, :3] @ axis * lower
+                    joint.find('origin').set('xyz', fmt(pose[:3, 3]))
+                    lower, upper = 0.0, upper - lower
                 stops[name] = {'lower': lower, 'upper': upper}
                 limit.set('lower', f'{lower - STOP_MARGIN[name]:.6g}')
                 limit.set('upper', f'{upper + STOP_MARGIN[name]:.6g}')

@@ -182,18 +182,20 @@ robot:
     # Plate width across the robot.
     width_y: 0.244
     # Plate bottom above the table with the lift down, and plate height: the
-    # middle row of cups is on the AX-12 axis, the plate centre (CAD).
-    bottom_z: 0.0381
+    # middle row of cups is on the AX-12 axis, the plate centre (CAD), 123 mm
+    # above the table with the lift down.
+    bottom_z: 0.0031
     # Never closer to the floor: the lift's lowest command is its mechanical
     # stop in the CAD ('Course ascenseur'), so that the plate never rubs the
     # table (ADR-063). Gazebo puts the joint's stop 5 mm under it.
-    floor_clearance: 0.0381
-    height_z: 0.254
+    floor_clearance: 0.0031
+    height_z: 0.24
     # Across the plate, between the two cups of a row, as in the CAD: each
     # cup lies on its stone while the robot stands up to
     # 160 - 100 - 17.5 = 42.5 mm off the stack's middle.
     cup_spacing: 0.2
-    # Lip of the B20-2 bellows cups of the CAD (mechanical/achats.md).
+    # Lip of the cups of the CAD (mechanical/achats.md): B20-2 bellows on the
+    # middle row, the widest, D20 bellows on the bottom and top rows.
     # HYPOTHESIS: their hold, to confirm on the bench, on cardboard and on
     # the ArUco tag.
     cup_diameter: 0.024
@@ -207,10 +209,12 @@ robot:
     # 181 mm above the table, anywhere else it hits the frame (README
     # mechanical). The HAL refuses a turn outside, and a lift leaving this
     # band while the plate is not at 0 (ADR-068).
-    turning_lift: {min: 0.004, max: 0.016}
+    turning_lift: {min: 0.046, max: 0.058}
     # Highest lift while a circuit sucks or holds: a stack of three stones,
-    # raised with the lift's tolerance, stays under the rules' 350 mm (F.3).
-    # The HAL refuses a higher lift then, and suction above it (ADR-068).
+    # taken as low as the rows reach (lift down) and raised with the lift's
+    # tolerance, stays under the rules' 350 mm (F.3). The HAL refuses a
+    # higher lift then, and suction above it (ADR-068): the plate turns, and
+    # the lift rises to the door's lintel, empty-handed only.
     loaded_lift_max: 0.018
     # Caps on the base while a row sucks, or still vents (ADR-047): each stone
     # hangs on its two cups, which a hard start, stop or turn shears off; the
@@ -235,14 +239,16 @@ robot:
       recess: 0.018
       accuracy: 0.005
       stop_distance: 0.004
-    # Cup centres above the table with the lift down, bottom to top: the
-    # middle of each stone of a stack. Each cup has its own circuit, a pump
+    # Cup centres above the table with the lift down, bottom to top: 13 mm
+    # above the foot of each stone of a stack (the CAD's rows, 110 mm apart
+    # around the AX-12 axis). HYPOTHESIS: a cup that close to a stone's edge
+    # seals, to confirm on the bench. Each cup has its own circuit, a pump
     # and its vent valve (left and right, seen from behind the robot); the
     # row's vacuum names both, an actuator group moved as one (ADR-068).
     rows:
-      - {z: 0.055, vacuum: vacuum_low, left: vacuum_low_left, right: vacuum_low_right}
-      - {z: 0.165, vacuum: vacuum_middle, left: vacuum_middle_left, right: vacuum_middle_right}
-      - {z: 0.275, vacuum: vacuum_high, left: vacuum_high_left, right: vacuum_high_right}
+      - {z: 0.013, vacuum: vacuum_low, left: vacuum_low_left, right: vacuum_low_right}
+      - {z: 0.123, vacuum: vacuum_middle, left: vacuum_middle_left, right: vacuum_middle_right}
+      - {z: 0.233, vacuum: vacuum_high, left: vacuum_high_left, right: vacuum_high_right}
   # Actuators (ADR-033), each in its own unit: m for the lift, rad for the
   # plate, 0 to 1 for a suction circuit.
   actuators:
@@ -250,19 +256,20 @@ robot:
       # A stepper and a GT2 belt on two MGN9 rails (ascenseur_transmission),
       # with an end switch at the bottom: the board counts steps from it, a
       # measured position. Its stroke is the CAD's (ADR-068): the AX-12 axis
-      # from 165 mm (rows on the stones of a stack) to 215 mm above the table.
+      # from 123 mm (rows on the stones of a stack) to 227 mm above the table,
+      # the plate's top then at the rules' 350 mm (the door's lintel).
       # HYPOTHESIS: speed, to measure on the mechanism.
       feedback: true
       min: 0.0
-      max: 0.05
+      max: 0.104
       speed: 0.05
       tolerance: 0.002
       initial: down
       positions:
         down: 0.0
-        rotate: 0.01
+        rotate: 0.052
         carry: 0.015
-        up: 0.05
+        up: 0.104
     plate:
       # Dynamixel AX-12A, position read back: 0 to 90 deg counterclockwise
       # seen from the front (README mechanical, the tubes forbid the other way).
