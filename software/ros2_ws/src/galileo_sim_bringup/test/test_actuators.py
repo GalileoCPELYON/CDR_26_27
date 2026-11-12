@@ -156,6 +156,7 @@ def run_actuators() -> None:
         assert not published('vacuum_low_left').measured
         # ADR-068: the plate turns with the lift in its band, and the lift
         # stays in it until the plate is back at 0.
+        assert _move(probe, actuators, 'lift', 'rotate').code == Result.REACHED
         turned = _move(probe, actuators, 'plate', 'vertical')
         assert turned.code == Result.REACHED, turned.detail
         assert abs(turned.value - plate.positions['vertical']) <= plate.tolerance

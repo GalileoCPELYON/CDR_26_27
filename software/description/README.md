@@ -13,21 +13,21 @@ Tout le reste (`urdf/`, `*.glb`…) est régénéré et ignoré par git.
 ## Ce que modélise l'URDF
 
 `base_link` sur l'axe des roues motrices, à 36,5 mm du sol, axes REP-103 (x avant,
-y gauche, z haut). 166 liens, une pièce par lien ; 15 articulations mobiles :
+y gauche, z haut). 178 liens, une pièce par lien ; 15 articulations mobiles :
 
 | Articulation | Type | Débattement |
 |---|---|---|
 | `left_wheel_joint`, `right_wheel_joint` | continue, axe +y | — |
 | `left/right_odometry_suspension_joint` | prismatique, +z | −10,5 à +9,9 mm autour du repos |
 | `left/right_odometry_wheel_joint` | continue, axe +y | — |
-| `suction_lift_joint` | prismatique, +z | 0 à 50 mm (axe de l'AX-12 de 165 à 215 mm du sol) |
+| `suction_lift_joint` | prismatique, +z | 0 à 104 mm (axe de l'AX-12 de 123 à 227 mm du sol) ; −52 à +52 mm dans `ROBOT.urdf` (extrait à l'axe 175 mm), zéro ramené à la butée basse par `export_ros.py` |
 | `suction_plate_joint` | rotoïde, +x | 0 à 90° (AX-12A : 1,5 N·m, 6,18 rad/s) |
 | poulies de l'ascenseur des ventouses (×2) | continue, **mimic** de `suction_lift_joint` | 196,35 rad/m |
 | leviers des 5 microswitchs | rotoïde | 0 à 30° |
 
 Repères sans géométrie : `laser` (plan du RPLIDAR C1, 379,8 mm du sol),
 `gripper_tof_*` (4 VL53L4CD) et `suction_cup_*` (lèvre des 6 ventouses), x selon l'axe
-de mesure ou de prise. Masse totale : 6,73 kg.
+de mesure ou de prise. Masse totale : 6,79 kg.
 
 L'ascenseur du Graal est **masqué** (`exclude: [ascenseur_graal, …]`) : ni géométrie ni
 masse, tant qu'il n'est pas figé dans la CAO.
@@ -62,6 +62,9 @@ s'éditent jamais à la main. Le script :
 - **fige** toutes les articulations sauf `left/right_wheel_joint`,
   `suction_lift_joint` et `suction_plate_joint` (ADR-068) : poulies, leviers et
   suspensions d'odométrie que rien ne pilote ne sont pas simulés ;
+- ramène le **zéro** d'une articulation prismatique commandée sur sa butée basse quand
+  la CAO a été extraite plus haut (l'ascenseur est enregistré à l'axe 175 mm) : la
+  valeur 0 de l'actionneur reste la butée basse ;
 - élargit les **butées Gazebo** de l'ascenseur (5 mm) et de la plaque (0,1 rad)
   hors de la course commandable (ADR-063) ; la course commandable reste celle de
   `robot.yaml` ;
