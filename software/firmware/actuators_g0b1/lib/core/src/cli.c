@@ -7,7 +7,7 @@
 const char cli_help_text[] =
     "commands (only while no Pi link is open, except help, status, selftest):\r\n"
     "  help | status | selftest\r\n"
-    "  home                     run the lift down to its switch\r\n"
+    "  home                     home the lift again on its switch\r\n"
     "  lift <mm>                lift set-point above the switch (homes first)\r\n"
     "  plate <deg>              plate set-point, 0 = rows across\r\n"
     "  vac <1-6|all> <release|hold|suction>\r\n"

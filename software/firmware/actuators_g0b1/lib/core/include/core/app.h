@@ -69,6 +69,7 @@ typedef struct {
     uint32_t last_pi_ms;         /* last vacuum_set or link_open */
     /* The set-points as the Pi sent them, echoed in the state frames. */
     float lift_target;
+    uint8_t lift_home;           /* the Pi's homing count of the last lift_target */
     float plate_target;
     bool plate_targeted;
     can_queue_t tx;

@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, Tuple
+from typing import Callable, FrozenSet, Tuple
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,9 @@ class GripperGuard:
     clears the frame; the lift leaves that band only with the plate at 0. A
     circuit that sucks or holds keeps the lift at or under loaded_lift_max,
     so that a held stack of three stones stays under 350 mm (rules F.3), and
-    no circuit starts sucking above it.
+    no circuit starts sucking above it. Only the construction positions,
+    named by the goal, take held stones higher: the strategy names them over
+    a construction zone, where the rules allow it (ADR-072).
     """
 
     lift: str
@@ -48,9 +50,15 @@ class GripperGuard:
     circuits: Tuple[str, ...]
     lift_tolerance: float
     plate_tolerance: float
+    construction: FrozenSet[str] = frozenset()
 
-    def refusal(self, actuator: str, target: float, state: Callable[[str], Actuated]) -> str:
-        """Return why ``actuator`` may not go to ``target`` now, or an empty string."""
+    def refusal(self, actuator: str, target: float, state: Callable[[str], Actuated],
+                position: str = '') -> str:
+        """
+        Return why ``actuator`` may not go to ``target`` now, or an empty string.
+
+        ``position`` is the name the goal gave, empty for a bare value.
+        """
         low, high = self.turning
         if actuator == self.plate:
             plate = state(self.plate)
@@ -70,10 +78,11 @@ class GripperGuard:
             if turned and not low <= target <= high:
                 return (f'{self.lift}: leaves {low:g} to {high:g} m only with '
                         f'{self.plate} back at 0')
-            if target > self.loaded_lift_max and any(
-                    self._on(state(circuit)) for circuit in self.circuits):
+            if (target > self.loaded_lift_max and position not in self.construction
+                    and any(self._on(state(circuit)) for circuit in self.circuits)):
                 return (f'{self.lift}: no higher than {self.loaded_lift_max:g} m while a '
-                        'circuit sucks or holds: a held stack would pass 350 mm')
+                        'circuit sucks or holds, but to a construction position: '
+                        'a held stack would pass 350 mm')
             return ''
         if actuator in self.circuits and target > 0.0:
             lift = state(self.lift)

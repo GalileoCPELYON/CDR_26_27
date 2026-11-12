@@ -63,6 +63,15 @@ bool lift_set_target(lift_t *l, int32_t steps, int32_t position, bool pressed)
     return true;
 }
 
+void lift_forget(lift_t *l)
+{
+    if (l->state == LIFT_READY || l->state == LIFT_FAULT) {
+        l->state = LIFT_UNHOMED;
+        l->has_target = false;
+        l->rate = 0.0f;
+    }
+}
+
 void lift_hold(lift_t *l, int32_t position)
 {
     l->rate = 0.0f;

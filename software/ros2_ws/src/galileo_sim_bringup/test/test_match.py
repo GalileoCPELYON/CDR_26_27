@@ -15,10 +15,13 @@
 """Gazebo acceptance of the match cycle: armed is frozen, the end freezes too."""
 
 import os
+from pathlib import Path
+import sys
 from typing import Any, Optional
 import unittest
 
 from ament_index_python.packages import get_package_share_directory
+from galileo_config import installed_config_paths, load_project_config
 from galileo_hal_contract_tests import ContractProbe, wait_goal
 from galileo_interfaces.action import CalibrateStart, Translate
 from galileo_interfaces.msg import MatchState, MotionOutcome
@@ -31,7 +34,11 @@ import rclpy
 from rclpy.action import ActionClient
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from std_srvs.srv import Trigger
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from simulation_probe import home_actuators  # noqa: E402
+from std_srvs.srv import Trigger  # noqa: E402
 
 # Grant renewal period plus a status publication, with margin.
 PERMIT_SETTLE = 2.0
@@ -127,6 +134,8 @@ def run_match() -> None:
     rclpy.init()
     probe = MatchProbe()
     try:
+        # The lift homed, as the screen does before a match (ADR-069).
+        home_actuators(probe, load_project_config(*installed_config_paths()))
         probe.wait_for(probe.armable, 40.0, 'an armable match')
         assert _side(probe, BLUE)
         probe.wait_for(lambda: probe.match.side == BLUE, 2.0, 'blue side')

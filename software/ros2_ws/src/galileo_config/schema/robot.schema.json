@@ -453,6 +453,7 @@
         "plate",
         "turning_lift",
         "loaded_lift_max",
+        "construction_lift",
         "carrying",
         "rows",
         "tof"
@@ -509,6 +510,13 @@
         "loaded_lift_max": {
           "type": "number",
           "minimum": 0
+        },
+        "construction_lift": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/name"
+          }
         },
         "carrying": {
           "type": "object",

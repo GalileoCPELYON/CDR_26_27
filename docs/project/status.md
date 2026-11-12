@@ -187,22 +187,25 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Actionneurs** (ADR-033) : déclarés et nommés dans `robot.yaml` avec
   leurs positions, en boucle fermée (`feedback: true`, mesure dans une
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
-  par `sim_actuators`, sur la permission de mouvement du HAL ; feuille
+  par `can_actuators` sur le firmware de la carte (ADR-070), sur la
+  permission de mouvement du HAL ; feuille
   `MoveActuator` vérifiée au démarrage.
 - **Préhenseur** (ADR-044, ADR-060, ADR-068) : la pince de la CAO, en
-  simulation seulement. Ascenseur `lift` (0–50 mm, mesuré ; `down`, `rotate`,
-  `carry`, `up`), plaque `plate` tournée par l'AX-12 (0–90°, mesurée ;
+  simulation seulement. Ascenseur `lift` (0–104 mm, mesuré ; `down`, `carry`,
+  `stand`, `rotate`, `lintel`, `up`), plaque `plate` tournée par l'AX-12 (0–90°, mesurée ;
   `horizontal`, `vertical`) et six circuits de ventouse
   `vacuum_{low,middle,high}_{left,right}` (`release`, `hold`, `suction`,
   boucle ouverte), commandés un par un ou par rangée (groupes `vacuum_low`,
   `vacuum_middle`, `vacuum_high`, `gripper.rows`). Verrous dans
   `galileo_hal_core` (`gripper_guard.py`) : la plaque ne tourne qu'avec
-  l'ascenseur entre 4 et 16 mm, l'ascenseur n'en sort que plaque à 0, et ni
+  l'ascenseur entre 46 et 58 mm, l'ascenseur n'en sort que plaque à 0, et ni
   ascenseur au-dessus de 18 mm ni aspiration là-haut tant qu'un circuit
-  aspire ou maintient (pile sous 350 mm). Modèle et visuels exportés de la
+  aspire ou maintient (pile sous 350 mm), sauf vers une position de
+  construction nommée (`gripper.construction_lift`, ADR-072). Modèle et visuels exportés de la
   CAO (`software/description/export_ros.py`) ; dans Gazebo, ascenseur et
-  plaque suivent la carte simulée et sont mesurés sur `sim/joint_states`,
-  republiés sur `joint_states` pour le TF ; `galileo_simulation::Suction`
+  plaque suivent le firmware de la carte actionneurs, qui les mesure (ses
+  pas, l'AX-12A), mesures publiées sur `joint_states` pour le TF ;
+  `galileo_simulation::Suction`
   prend une pierre par circuit qui aspire, la garde en maintien, la lâche à
   la mise à l'air. Acceptation Gazebo `test_actuators` passée sur la VM
   (Lyrical) : plaque, groupes, circuit par circuit, refus des quatre verrous,
@@ -216,7 +219,22 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   (`CanMechanisms` sous `MoveActuator`). Testés sur PC : 37 tests du
   firmware, 12 du Pi contre une fausse carte, et `lib/core` du firmware face
   au Pi de bout en bout (`test_actuators_vcan.py` sur `vcan`, hors CI) ;
-  jamais sur la carte ni sur un vrai bus. Gazebo garde `sim_actuators`.
+  jamais sur la carte ni sur un vrai bus.
+- **Carte actionneurs dans Gazebo** (ADR-070) : `galileo_sim_actuators`
+  héberge `lib/core` du G0B1 au pas de la simulation, sous `can_actuators`
+  (`galileo_hal_can`), sur son propre bus simulé ; `sim_actuators` est
+  retiré. Ascenseur référencé au premier goal (l'écran, l'éditeur et les
+  acceptations remettent la pince au départ avant d'armer), pompes
+  échelonnées, mise à l'air de 500 ms, vie du Pi. Le 11 novembre 2026,
+  `test_actuators`, `test_strategy`, `test_wall_south`, `test_sim_contract`
+  et les autres passent sur le firmware ; `test_lidar`,
+  `test_start_calibration` et `test_match` (contact nord non confirmé après le
+  match) échouent comme sur le commit d'avant.
+- **Réarmer l'ascenseur** (ADR-071) : bouton de la page Recalage de l'écran,
+  goal `MoveActuator` avec `home` ; compteur `home` de `lift_target`, écho
+  dans `lift_state`. Firmware (39 tests), Pi et écran testés ; acceptation
+  `test_actuators` dans Gazebo : refusé plaque tournée, référencé depuis le
+  bas puis `REACHED`, refusé pour la plaque et les circuits.
 - **Châssis pour l'ascenseur du Graal** (ADR-060) : `robot.yaml` v4 avance le
   mât et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et
   remplace la roulette arrière par une paire de part et d'autre de la baie ;
@@ -353,6 +371,22 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
   la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.
+  Thème `door` (ADR-072) : la porte en deux voyages, au plus court. Les deux
+  pierres du haut de la carrière extérieure nord (`TakePillars`, la pierre
+  du bas reste) dressées en piliers sur le mur avant (`BuildPillars`, lieu
+  par couleur : la plaque ne tourne que dans un sens), puis la pierre du
+  haut de la carrière extérieure sud (`TakeLintel`) posée dessus
+  (`PlaceLintel`). Positions d'ascenseur de construction acceptées chargé
+  par leur nom seulement, et seulement dans une séquence qui pose des
+  pierres. Acceptation Gazebo `test_door` passée en jaune (linteau à 42 s,
+  retour à 49 s) ; bleu jamais joué. Physique réelle non prouvée.
+  Thème `door_and_walls` (ADR-073) : le plan de match de la pince à tiroir. La porte est
+  remplacée par `DoorStandIn` (la pile posée en mur à la place des piliers, puis 9 s
+  d'attente, le temps estimé de la porte), en attendant le tiroir : étapes d'intégration
+  dans l'ADR. Suivent `wall_south` et `wall_north`, posés depuis la cour, et
+  `wall_south_diagonal` depuis l'extérieur s'il reste le temps, puis le retour.
+  Acceptation Gazebo `test_door_and_walls`, passée deux fois de suite : porte à 15 s,
+  murs vers 50 et 70 s, retour à 77 s.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
   (`strategy/select`), jamais une fois armé.

@@ -584,16 +584,19 @@ class OperatorNode(Node):
         if run is not None:
             run.cancel_goal_async()
 
-    def move_actuator(self, actuator: str, position: str, value: float) -> None:
-        """Move one actuator to a named position, or to a value when none."""
+    def move_actuator(
+        self, actuator: str, position: str, value: float, home: bool = False,
+    ) -> None:
+        """Move one actuator to a named position, or to a value when none; homed first if asked."""
         goal = MoveActuator.Goal()
         goal.actuator, goal.position, goal.value = actuator, position, float(value)
+        goal.home = home
         with self._lock:
             self._move_serial += 1
             serial = self._move_serial
             self._tools = replace(
                 self._tools, move_phase=Phase.SENDING, move_actuator=actuator,
-                move_code=None, move_detail='',
+                move_code=None, move_detail='', move_home=home,
             )
         if not self._move.server_is_ready():
             self._end_move(serial, None, 'le HAL ne sert pas les actionneurs', value)
@@ -615,6 +618,20 @@ class OperatorNode(Node):
             handle.get_result_async().add_done_callback(finished)
 
         self._move.send_goal_async(goal).add_done_callback(accepted)
+
+    def home_lift(self) -> None:
+        """
+        Home the lift again on its bottom switch, then back to its initial position.
+
+        Before the start sequence (ADR-071): from the bottom it rises off the
+        switch and comes down onto it again; from higher, it comes down.
+        """
+        robot = self.project_config().robot
+        if robot.gripper is None:
+            self._notify('Pas d’ascenseur dans robot.yaml')
+            return
+        lift = robot.gripper.lift
+        self.move_actuator(lift, robot.actuators[lift].initial, 0.0, home=True)
 
     def _end_move(self, serial: int, code: Optional[int], detail: str, value: float) -> None:
         with self._lock:

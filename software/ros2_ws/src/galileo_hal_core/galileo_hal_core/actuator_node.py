@@ -185,6 +185,11 @@ class ActuatorNode(Node):
         lift, plate = values['lift'], values['plate']
         if lift not in actuators or plate not in actuators:
             raise ValueError('gripper.lift and gripper.plate must name actuators')
+        construction: Any = self.declare_parameter(
+            'gripper.construction_lift', Parameter.Type.STRING_ARRAY).value or []
+        unknown = [name for name in construction if name not in actuators[lift].positions]
+        if unknown:
+            raise ValueError(f'gripper.construction_lift names unknown lift positions: {unknown}')
         return GripperGuard(
             lift=lift, plate=plate,
             turning=(values['turning_lift_min'], values['turning_lift_max']),
@@ -192,6 +197,7 @@ class ActuatorNode(Node):
             circuits=self._vacuums,
             lift_tolerance=actuators[lift].tolerance,
             plate_tolerance=actuators[plate].tolerance,
+            construction=frozenset(construction),
         )
 
     def _load_joints(self, actuators: Mapping[str, ActuatorConfig]) -> Dict[str, str]:
@@ -241,8 +247,14 @@ class ActuatorNode(Node):
                 refusal = what
                 break
             targets[member] = target
-            if self._guard is not None:
-                refusal = self._guard.refusal(member, target, self._actuated)
+            if request.home:
+                refusal = self._bank.home_refusal(member)
+            if self._guard is not None and not refusal:
+                refusal = self._guard.refusal(member, target, self._actuated, request.position)
+            if self._guard is not None and not refusal and request.home:
+                # A homing runs down to the reference, the bottom of the stroke.
+                refusal = self._guard.refusal(
+                    member, self._bank.lowest(member), self._actuated)
         engaging = False
         for member, target in targets.items():
             if refusal:
@@ -257,14 +269,15 @@ class ActuatorNode(Node):
         now = self._mechanism_time()
         verdicts: List[Future[Ending]] = []
         for member, target in targets.items():
-            move, replaced = self._bank.start(member, target, now)
+            move, replaced = self._bank.start(member, target, now, home=request.home)
             if replaced is not None:
                 self._conclude(replaced)
             verdict: Future[Ending] = Future()
             self._pending[move.ident] = (goal_handle, verdict, member)
             verdicts.append(verdict)
         self._publish_state()
-        self.get_logger().info(f'{request.actuator} -> {what}')
+        self.get_logger().info(
+            f'{request.actuator} -> {what}' + (', homed again first' if request.home else ''))
         endings: List[Ending] = []
         for verdict in verdicts:
             ended = await verdict

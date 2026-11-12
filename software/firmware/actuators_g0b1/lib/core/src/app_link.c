@@ -75,6 +75,7 @@ static void send_lift_state(app_t *app)
         .position = homed ? saturate(app_lift_metres(position), CC_LIFT_STATE_POSITION_MIN, CC_LIFT_STATE_POSITION_MAX)
                           : 0.0f,
         .target = homed ? saturate(app->link.lift_target, CC_LIFT_STATE_TARGET_MIN, CC_LIFT_STATE_TARGET_MAX) : 0.0f,
+        .home = app->link.lift_home,
         .status =
             {
                 .homed = homed,
@@ -202,6 +203,8 @@ static void on_link_open(app_t *app, const cc_actuators_link_open_t *m)
         app_circuit(app, i, VACUUM_RELEASE);
     }
     echo_hold(app);
+    /* A starting Pi has asked for no homing yet. */
+    l->lift_home = 0;
     l->open = m->fingerprint == CC_FINGERPRINT;
     l->last_pi_ms = app->now_ms;
     const cc_actuators_link_ack_t ack = {
@@ -250,7 +253,12 @@ void app_link_on_frame(app_t *app, const can_frame_t *f)
         cc_lift_target_t m;
         if ((ok = cc_lift_target_decode(f->data, f->len, &m)) && (linked = l->open)) {
             l->lift_target = m.position;
-            app_lift_target(app, m.position);
+            if (m.home != l->lift_home) {
+                l->lift_home = m.home;
+                app_lift_home(app, m.position);
+            } else {
+                app_lift_target(app, m.position);
+            }
         }
         break;
     }

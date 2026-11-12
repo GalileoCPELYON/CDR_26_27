@@ -70,6 +70,7 @@ class FakeActuatorBoard:
         self.homing_until: Optional[float] = None
         self.lift = 0.0
         self.lift_target: Optional[float] = None
+        self.homings = 0
         self.plate = 0.4
         self.plate_target: Optional[float] = None
         self.modes = dict.fromkeys(CIRCUITS, 'release')
@@ -105,6 +106,7 @@ class FakeActuatorBoard:
         self.link_open = values['fingerprint'] == self.fingerprint
         self.last_pi = time.monotonic()
         self.lift_target = self.lift if self.homed else None
+        self.homings = 0
         self.modes = dict.fromkeys(CIRCUITS, 'release')
         self._send('actuators_link_ack', {
             'nonce': values['nonce'], 'boot_id': self.boot_id,
@@ -119,6 +121,13 @@ class FakeActuatorBoard:
         position = values['position']
         assert isinstance(position, float)
         self.lift_target = position
+        home = values['home']
+        assert isinstance(home, int)
+        if home != self.homings:
+            # Asked to forget its zero: it homes again.
+            self.homings = home
+            if self.homing_until is None:
+                self.homed = False
         if not self.homed and self.homing_until is None and not self.switch_fault:
             self.homing_until = time.monotonic() + HOMING
 
@@ -171,7 +180,7 @@ class FakeActuatorBoard:
         self._send('lift_state', {
             'position': self.lift if self.homed else 0.0,
             'target': (self.lift_target or 0.0) if self.homed else 0.0,
-            'status': frozenset(lift_status)})
+            'status': frozenset(lift_status), 'home': self.homings})
         target = self.plate if self.plate_target is None else self.plate_target
         plate_status = {'online'} | ({'torque'} if self.plate_target is not None else set())
         self._send('plate_state', {

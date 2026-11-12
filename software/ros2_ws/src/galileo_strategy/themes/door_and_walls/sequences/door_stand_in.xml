@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<!--
+  Stand-in for the door until the drawer gripper exists (ADR-073): the
+  stack the door will be built from is laid as a whole wall where the
+  door's pillars will stand, then the robot waits as long as the door's
+  own moves would take, so that the match plan keeps its real timing.
+  The wall is real and the believed table records it (ADR-042); only
+  the wait stands for something not built. The wait, 9 s: from reaching
+  the door's place to the lintel let go, the drawer sequence takes about
+  9.4 s in the time model of mechanical/pince_tiroir.md (drawer out,
+  lift 15 to 87 mm, plate turned, lift to 37 mm, rows vented, drawer
+  back, plate across, lift up, 0.146 m into contact, lift to 100 mm, top
+  row vented), of which laying a wall already takes about 1.3 s; the
+  remaining 8 s are rounded up, the model being faster than the
+  measured walls. Replace this sequence by BuildDoor (ADR-073, its
+  integration list). Parameter: `place`, on wall_front, where the plate
+  stands for the lintel.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="DoorStandIn">
+    <Sequence>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <Parallel success_count="3" failure_count="1">
+        <MoveActuator actuator="vacuum_low" position="release"/>
+        <MoveActuator actuator="vacuum_middle" position="release"/>
+        <MoveActuator actuator="vacuum_high" position="release"/>
+      </Parallel>
+      <SetFlag flag="stack_held" value="false"/>
+      <Wait seconds="0.3"/>
+      <PutStones place="{place}" count="3"/>
+      <Wait seconds="9"/>
+      <Translate distance="-0.12"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="DoorStandIn">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -38,7 +38,9 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from simulation_probe import gazebo_positions, SimulationProbe, within  # noqa: E402
+from simulation_probe import (  # noqa: E402
+    gazebo_positions, home_actuators, SimulationProbe, within,
+)
 from std_srvs.srv import Trigger  # noqa: E402
 
 Result = MoveActuator.Result
@@ -58,17 +60,17 @@ def generate_test_description() -> LaunchDescription:
 
 def _send(
     probe: SimulationProbe, client: ActionClient, actuator: str,
-    position: str = '', value: float = 0.0,
+    position: str = '', value: float = 0.0, home: bool = False,
 ) -> Any:
     goal = MoveActuator.Goal()
-    goal.actuator, goal.position, goal.value = actuator, position, value
+    goal.actuator, goal.position, goal.value, goal.home = actuator, position, value, home
     handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
     assert handle.accepted, 'refusals are answered in the result'
     return handle.get_result_async()
 
 
-def _move(probe: SimulationProbe, client: ActionClient, *args: Any) -> Any:
-    return wait_goal(probe, _send(probe, client, *args), timeout=10.0).result
+def _move(probe: SimulationProbe, client: ActionClient, *args: Any, **kwargs: Any) -> Any:
+    return wait_goal(probe, _send(probe, client, *args, **kwargs), timeout=10.0).result
 
 
 def _trigger(probe: SimulationProbe, name: str) -> Any:
@@ -138,10 +140,17 @@ def run_actuators() -> None:
         actuators = ActionClient(probe, MoveActuator, 'actuators/move')
         assert actuators.wait_for_server(timeout_sec=40.0)
         probe.wait_for(
-            lambda: probe.status is not None and probe.status.motion_permitted
-            and match[0] is not None and not match[0].arm_blockers,
-            40.0, 'an armable match whose permission lets things move',
+            lambda: probe.status is not None and probe.status.motion_permitted,
+            40.0, 'a permission that lets things move',
         )
+        # The lift unhomed reads at the top of its stroke: the match does not
+        # arm until a first goal homes it (ADR-069).
+        probe.wait_for(
+            lambda: match[0] is not None and any('lift' in b for b in match[0].arm_blockers),
+            10.0, 'the unhomed lift holding the arming back',
+        )
+        home_actuators(probe, config)
+        probe.wait_for(lambda: not match[0].arm_blockers, 5.0, 'an armable match')
         # Closed loop: measured at the named position, within tolerance.
         reached = _move(probe, actuators, 'lift', 'carry')
         assert reached.code == Result.REACHED, reached.detail
@@ -163,10 +172,20 @@ def run_actuators() -> None:
         for position in ('up', 'down'):
             held = _move(probe, actuators, 'lift', position)
             assert held.code == Result.REFUSED and 'plate' in held.detail, held.detail
+        # ADR-071: a homing runs down to the switch, out of the band.
+        held = _move(probe, actuators, 'lift', 'rotate', home=True)
+        assert held.code == Result.REFUSED and 'plate' in held.detail, held.detail
         assert _move(probe, actuators, 'lift', 'rotate').code == Result.REACHED
         back = _move(probe, actuators, 'plate', 'horizontal')
         assert back.code == Result.REACHED, back.detail
         assert _move(probe, actuators, 'lift', 'down').code == Result.REACHED
+        # Homed again from the bottom: off its switch, back onto it, reached.
+        rehomed = _move(probe, actuators, 'lift', 'down', home=True)
+        assert rehomed.code == Result.REACHED, rehomed.detail
+        assert abs(rehomed.value - lift.positions['down']) <= lift.tolerance
+        for refused in ('plate', 'vacuum_low'):
+            cannot = _move(probe, actuators, refused, '', 0.0, home=True)
+            assert cannot.code == Result.REFUSED and 'does not home' in cannot.detail
         stuck = _move(probe, actuators, 'plate', 'vertical')
         assert stuck.code == Result.REFUSED and 'turns only' in stuck.detail, stuck.detail
         # Above loaded_lift_max no circuit sucks: a held stack would pass 350 mm.

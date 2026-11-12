@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<!--
+  The door (rules E.1, 23 points), in two trips (ADR-072): the top two
+  stones of the north outer quarry stood up into pillars on wall_front,
+  the bottom one left in the quarry, then the top stone of the south outer
+  quarry laid across them. The plate turns one way only: the pillars take
+  their own place on each colour. Each step plays only if the one before
+  left the robot ready for it, while more than 17 s remain; then, however
+  the door ended, the plate back across and home, the lift lowering to
+  "carry" on the way: "start", or "home_loaded" if a stone is still held
+  (rules E.3).
+-->
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Fallback name="door_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="17"/>
+          <Sequence name="door">
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakePillars" place="quarry_north_outer"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held"/>
+                <IfThenElse>
+                  <IsSide side="yellow"/>
+                  <SubTree ID="BuildPillars" place="wall_front_pillars"/>
+                  <SubTree ID="BuildPillars" place="wall_front_pillars_mirrored"/>
+                </IfThenElse>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="pillars_standing"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeLintel" place="quarry_south_outer"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="pillars_standing"/>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="PlaceLintel" place="wall_front_lintel"/>
+              </Sequence>
+            </ForceSuccess>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_door"/>
+      </Fallback>
+      <ForceSuccess>
+        <MoveActuator actuator="plate" position="horizontal"/>
+      </ForceSuccess>
+      <Fallback name="home">
+        <Parallel success_count="2" failure_count="1">
+          <ForceSuccess>
+            <MoveActuator actuator="lift" position="carry"/>
+          </ForceSuccess>
+          <RetryUntilSuccessful num_attempts="3">
+            <NavigateTo target="start"/>
+          </RetryUntilSuccessful>
+        </Parallel>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavigateTo target="home_loaded"/>
+        </RetryUntilSuccessful>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+</root>

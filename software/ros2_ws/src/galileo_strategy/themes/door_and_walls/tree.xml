@@ -1,0 +1,103 @@
+<?xml version="1.0"?>
+<!--
+  The match plan of the drawer gripper (ADR-072, mechanical/pince_tiroir.md):
+  the door, then three walls in the order that keeps a way in
+  (points.yaml), then home (rules E.3). Each step
+  plays only while its measured duration and the way home still fit,
+  plus 4 to 5 s (Gazebo, 12 November 2026: a take 7.6 to 12.1 s, a wall
+  7.1 to 10.8 s, home 5 to 10 s; three walls and home in 64 s), so that
+  the three walls still fit after a 20 s door; a step that fails being
+  skipped; a stack is taken only empty-handed and
+  laid only while held (flag stack_held, ADR-036). However the tour ended,
+  the lift goes to "carry" and the robot goes home: "start", or
+  "home_loaded" if a stack is still held.
+
+  THE DOOR is a stand-in until the drawer exists (DoorStandIn): its stack
+  is laid as a wall where the pillars will stand, then the robot waits
+  the door's own time, so that the plan keeps its real timing. Replace
+  DoorStandIn by BuildDoor, on a place wall_front_door at x 0.501 (the
+  drawer lays the pillars 0.15 m ahead, then the robot drives 0.146 m
+  in), following the integration list of ADR-073.
+-->
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Fallback name="tour_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="17"/>
+          <Sequence name="tour">
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="60"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_north_outer"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="45"/>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="DoorStandIn" place="wall_front_door"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="30"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_south_inner"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="20"/>
+                <FlagIs flag="stack_held"/>
+                <NavigateTo target="wall_south_court_approach"/>
+                <SubTree ID="BuildWall" place="wall_south_court"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="32"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_center_north"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="19"/>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildWall" place="wall_north"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="34"/>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_south_outer"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <TimeRemainingAbove seconds="21"/>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildWall" place="wall_south_diagonal_outside"/>
+              </Sequence>
+            </ForceSuccess>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_tour"/>
+      </Fallback>
+      <ForceSuccess>
+        <MoveActuator actuator="lift" position="carry"/>
+      </ForceSuccess>
+      <Fallback name="home">
+        <RetryUntilSuccessful num_attempts="3">
+          <NavigateTo target="start"/>
+        </RetryUntilSuccessful>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavigateTo target="home_loaded"/>
+        </RetryUntilSuccessful>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+</root>

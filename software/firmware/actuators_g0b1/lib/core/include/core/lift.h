@@ -11,7 +11,8 @@
  * first if the switch is already pressed). The switch is wired normally
  * closed: a cut wire reads pressed, which the backing off then finds stuck.
  * Pressed well above zero, the lift lost steps: it stops, homes again at the
- * next target. Targets beyond the stroke drive to its end.
+ * next target. Asked to, it forgets its zero and homes again at the next
+ * target too. Targets beyond the stroke drive to its end.
  */
 #ifndef CORE_LIFT_H
 #define CORE_LIFT_H
@@ -61,6 +62,9 @@ void lift_init(lift_t *l, const lift_config_t *cfg);
  * homing, or after a fault, it starts a homing. Refused (false) while the
  * driver is not configured. */
 bool lift_set_target(lift_t *l, int32_t steps, int32_t position, bool pressed);
+
+/* Forget the zero: the next target homes again. A homing under way goes on. */
+void lift_forget(lift_t *l);
 
 /* Stop where it is: the target becomes the position; a homing is abandoned. */
 void lift_hold(lift_t *l, int32_t position);

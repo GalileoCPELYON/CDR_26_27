@@ -16,7 +16,7 @@ setup(
     zip_safe=True,
     maintainer='Équipe Galileo',
     maintainer_email='maxime.barthomeuf@gmail.com',
-    description='Cartes sans firmware émulées en simulation : actionneurs et tirette.',
+    description='Cartes sans firmware émulées en simulation : la tirette.',
     license='Apache-2.0',
     extras_require={
         'test': [
@@ -26,7 +26,6 @@ setup(
     entry_points={
         'console_scripts': [
             'start_cord = galileo_hal_sim.start_cord_node:main',
-            'actuators = galileo_hal_sim.actuators_node:main',
         ],
     },
 )

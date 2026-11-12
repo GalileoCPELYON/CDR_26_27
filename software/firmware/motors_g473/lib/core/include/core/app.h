@@ -171,6 +171,7 @@ typedef struct {
     struct {
         bool active;             /* an approach runs: the sensors may stop it */
         approach_target_t target;
+        approach_rows_t rows;    /* rows a held stone blinds (ADR-072) */
     } approach;
     drive_t drive;
     motion_step_t last_step;

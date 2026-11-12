@@ -133,6 +133,10 @@ class ActuatorBoard:
         self._applied: Dict[str, str] = {}
         # Set-points: what the Pi commanded, and when it last sent each.
         self._lift: Optional[float] = None
+        # Homings asked for since the link opened, as lift_target counts them,
+        # and the count the board last echoed.
+        self._homings = 0
+        self._homings_echoed = 0
         self._plate: Optional[float] = None
         self._circuits: Dict[str, str] = dict.fromkeys(CIRCUITS, 'release')
         self._sent: Dict[str, float] = {}
@@ -141,7 +145,7 @@ class ActuatorBoard:
             'actuators_identity': self._on_identity,
             'actuators_heartbeat': self._on_heartbeat,
             'actuators_health': self._on_health,
-            'lift_state': self._on_axis('lift', 'position'),
+            'lift_state': self._on_lift_state,
             'plate_state': self._on_axis('plate', 'angle'),
             'vacuum_state': self._on_vacuum_state,
         }
@@ -202,6 +206,10 @@ class ActuatorBoard:
                 _number(values, field), _number(values, 'target'), _flags(values, 'status'), now,
             )
         return take
+
+    def _on_lift_state(self, values: Values, now: float) -> None:
+        self._on_axis('lift', 'position')(values, now)
+        self._homings_echoed = _integer(values, 'home')
 
     def _on_vacuum_state(self, values: Values, now: float) -> None:
         for name in CIRCUITS:
@@ -265,11 +273,20 @@ class ActuatorBoard:
 
     # Set-points -------------------------------------------------------------
 
-    def lift_to(self, position: float) -> None:
-        """Send the lift toward ``position``, metres above its bottom switch."""
+    def lift_to(self, position: float, home: bool = False) -> None:
+        """
+        Send the lift toward ``position``, metres above its bottom switch.
+
+        With ``home``, the board forgets its zero and homes again on its
+        switch on the way, whether or not it was homed.
+        """
         with self._lock:
             self._lift = position
-        self._send('lift_target', {'position': position})
+            if home:
+                # Zero is the count of a Pi that asked for none.
+                self._homings = self._homings % 255 + 1
+            values = {'position': position, 'home': self._homings}
+        self._send('lift_target', values)
         with self._lock:
             self._sent['lift'] = time.monotonic()
 
@@ -288,6 +305,14 @@ class ActuatorBoard:
         with self._lock:
             self._circuits[name] = mode
         self._send_vacuum(time.monotonic())
+
+    def lift_homing(self) -> bool:
+        """Return whether a homing the Pi asked for is not over: not taken yet, or running."""
+        with self._lock:
+            lift = self._axes.get('lift')
+            if self._homings != self._homings_echoed:
+                return True
+            return lift is not None and 'homing' in lift.status
 
     def lift(self) -> Optional[Axis]:
         """Return the lift's last state, or None before the first."""
@@ -314,7 +339,7 @@ class ActuatorBoard:
             lift, plate = self._axes.get('lift'), self._axes.get('plate')
             if (self._lift is not None and now - self._sent.get('lift', -1e9) >= RESEND_PERIOD
                     and self._lift_unechoed(lift)):
-                resend.append(('lift_target', {'position': self._lift}))
+                resend.append(('lift_target', {'position': self._lift, 'home': self._homings}))
                 self._sent['lift'] = now
             if (self._plate is not None and now - self._sent.get('plate', -1e9) >= RESEND_PERIOD
                     and (plate is None or not self._echoes('plate_state', 'target',
@@ -329,7 +354,7 @@ class ActuatorBoard:
     def _lift_unechoed(self, lift: Optional[Axis]) -> bool:
         # Homing, the board does not echo yet; at fault, only a new set-point
         # from the HAL tries again, not this repetition.
-        if lift is None:
+        if lift is None or self._homings != self._homings_echoed:
             return True
         if lift.status & {'homing', 'fault'}:
             return False

@@ -26,7 +26,8 @@ include("${MOTORS_FIRMWARE_DIR}/cmake/motors_core.cmake")
 
 # The board in Gazebo, a system found through GZ_SIM_SYSTEM_PLUGIN_PATH,
 # which the environment hook sets.
-add_library(galileo_motor_board_system SHARED src/motor_board.cpp src/datagram_bus.cpp)
+add_library(galileo_motor_board_system SHARED src/motor_board.cpp ${FIRMWARE_COMMON_DATAGRAM})
+target_include_directories(galileo_motor_board_system PRIVATE ${FIRMWARE_COMMON_HOST_INCLUDE})
 target_link_libraries(galileo_motor_board_system
   board_model
   gz-msgs::gz-msgs

@@ -41,10 +41,12 @@ flowchart TB
     subgraph SIM["Simulation — actuel"]
         HALCANSIM["galileo_hal_can<br/>bus simulé sim:&lt;bus&gt;"]
         BOARD["galileo_sim_motors::MotorBoard<br/>firmware lib/core au pas de Gazebo"]
-        HALSIM["galileo_hal_sim<br/>actionneurs · tirette émulés"]
+        ACTBOARD["galileo_sim_actuators::ActuatorBoard<br/>firmware G0B1 au pas de Gazebo"]
+        HALSIM["galileo_hal_sim<br/>tirette émulée"]
         GAZEBO["Gazebo"]
 
         HALCANSIM <--> BOARD --> GAZEBO
+        HALCANSIM <--> ACTBOARD --> GAZEBO
         HALSIM --> GAZEBO
         OPPONENTS["galileo_sim_opponents<br/>adversaires · scan calculé"]
         GAZEBO -.->|"gpu_lidar (rendered)"| SCAN
@@ -102,10 +104,11 @@ Couches métier
 Gazebo ou matériel réel
 ```
 
-En simulation comme sur le robot, `galileo_hal_can` parle au firmware de la
-carte moteurs ; dans Gazebo, `galileo_sim_motors` l'héberge (ADR-054, ADR-057),
-et `galileo_hal_sim` n'émule que les cartes qui n'ont pas encore de firmware
-(actionneurs, tirette).
+En simulation comme sur le robot, `galileo_hal_can` parle au firmware des
+cartes moteurs et actionneurs ; dans Gazebo, `galileo_sim_motors` et
+`galileo_sim_actuators` les hébergent (ADR-054, ADR-057, ADR-070), chacune sur
+son bus simulé, et `galileo_hal_sim` n'émule que la carte qui n'a pas encore de
+firmware (la tirette de la carte match I/O).
 
 Le contrat (propriété, permissions, admission, e-stop, échéances, pose publique,
 statut, verdicts des actionneurs) est servi **une seule fois** par
@@ -213,11 +216,11 @@ teste sans simulateur.
 
 ### `galileo_hal_sim`
 
-Les cartes sans firmware, émulées en simulation (ADR-057) : les mécanismes de
-la carte actionneurs (`Mechanisms`) et la tirette tenue par l'opérateur. La
-carte moteurs, elle, est son firmware dans Gazebo (`galileo_sim_motors`, sous
-`galileo_hal_can`). Ce qui reste ici part à son tour quand les cartes G0B1
-auront leur firmware.
+Les cartes sans firmware, émulées en simulation (ADR-057) : la tirette tenue
+par l'opérateur. Les cartes moteurs et actionneurs, elles, sont leur firmware
+dans Gazebo (`galileo_sim_motors`, `galileo_sim_actuators`, sous
+`galileo_hal_can`, ADR-070). Ce qui reste ici part à son tour quand la carte
+match I/O aura son firmware.
 
 ### `galileo_can_catalog`
 
@@ -228,13 +231,15 @@ dépend d'aucun autre paquet Galileo.
 
 ### `galileo_hal_can`
 
-Le backend de la carte moteurs (ADR-049), sur le robot comme dans Gazebo
-(ADR-057) : SocketCAN, ou le bus simulé de `galileo_sim_motors`, à travers le
-catalogue. Il ouvre le lien au démarrage, ou refuse de démarrer ; assemble
+Le backend de la carte moteurs (ADR-049) et le nœud `can_actuators` de la
+carte actionneurs (ADR-069), sur le robot comme dans Gazebo (ADR-057,
+ADR-070) : SocketCAN, ou le bus simulé de chaque carte (`sim:<bus>`), à
+travers le catalogue. Il ouvre le lien au démarrage, ou refuse de démarrer ; assemble
 l'estimation à partir de ses cinq trames ; suit chaque mouvement par sa
 transaction ; transmet le droit de rouler comme une durée. Ses tests font
-tourner `HalNode` face à une fausse carte qui parle le catalogue. Pas encore de
-`Mechanisms` ni de tirette : les cartes G0B1 n'existent pas.
+tourner `HalNode` face à une fausse carte qui parle le catalogue.
+`CanMechanisms` sert `MoveActuator` sur la carte actionneurs ; pas encore de
+tirette : la carte match I/O n'a pas de firmware.
 
 ### `galileo_navigation`
 

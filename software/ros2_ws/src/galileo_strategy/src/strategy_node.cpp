@@ -124,7 +124,15 @@ ActuatorTable load_actuators(rclcpp::Node & node)
     positions[group] = node.declare_parameter<std::vector<std::string>>(
       "actuator_groups." + group + ".position_names", std::vector<std::string>{});
   }
-  return ActuatorTable(positions);
+  // The lift positions that take held stones past 350 mm (ADR-072).
+  std::map<std::string, std::vector<std::string>> construction;
+  const auto lift = node.declare_parameter<std::string>("gripper.lift", "");
+  const auto lift_positions = node.declare_parameter<std::vector<std::string>>(
+    "gripper.construction_lift", std::vector<std::string>{});
+  if (!lift.empty() && !lift_positions.empty()) {
+    construction[lift] = lift_positions;
+  }
+  return ActuatorTable(positions, construction);
 }
 
 // The paces of robot.yaml (ADR-062), as galileo_config lists them; a robot

@@ -19,8 +19,9 @@ import time
 from types import SimpleNamespace
 from typing import Any, List
 
+from galileo_config import installed_config_paths, load_project_config
 from galileo_hmi.operator_node import OperatorNode
-from galileo_hmi.screen_model import Phase, SequenceState, Side
+from galileo_hmi.screen_model import Phase, SequenceState, Side, ToolState
 from galileo_interfaces.msg import LoadState, MatchState
 
 
@@ -138,3 +139,25 @@ def test_a_colour_prepares_the_whole_table_again() -> None:
     node._call = lambda client, request, refusal: record(client, False)
     node._prepare_table(Side.YELLOW)
     assert done == ['set_side']
+
+
+def test_the_lift_homes_again_back_to_its_initial_position() -> None:
+    node = _node(Phase.IDLE)
+    node._move_serial = 0
+    node._tools = ToolState()
+    sent: List[Any] = []
+
+    def send_goal_async(goal: Any) -> Any:
+        sent.append(goal)
+        return SimpleNamespace(add_done_callback=lambda _: None)
+
+    node._move = SimpleNamespace(server_is_ready=lambda: True, send_goal_async=send_goal_async)
+    config = load_project_config(*installed_config_paths())
+    node.project_config = lambda: config
+    node.home_lift()
+    assert config.robot.gripper is not None
+    lift = config.robot.gripper.lift
+    (goal,) = sent
+    assert (goal.actuator, goal.position, goal.home) == (
+        lift, config.robot.actuators[lift].initial, True)
+    assert node._tools.move_home and node._tools.move_phase is Phase.SENDING

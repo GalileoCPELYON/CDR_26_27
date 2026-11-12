@@ -231,6 +231,13 @@ std::vector<std::string> targets_without_wall(
 // "actuator.position". Both are literals: a sequence parameter is a place.
 std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorTable & actuators);
 
+// Sequences of a tree, the main tree included, that move an actuator to a
+// construction position without putting stones anywhere, written by their
+// ID: such a position belongs over the tower or the wall the same sequence
+// puts its stones on (ADR-072).
+std::vector<std::string> construction_moves_without_put(
+  BT::Tree & tree, const ActuatorTable & actuators);
+
 // Paces the motion leaves of a tree name that robot.yaml does not describe
 // (ADR-062). A literal too: a sequence parameter is a place.
 std::vector<std::string> unknown_paces(BT::Tree & tree, const std::vector<std::string> & paces);

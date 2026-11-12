@@ -76,10 +76,11 @@ inline void open_link(SimBoard &b, uint16_t nonce = 0x0B0B, uint32_t fingerprint
     b.pi_send(frame(CC_ACTUATORS_LINK_OPEN_ID, CC_ACTUATORS_LINK_OPEN_SIZE, cc_actuators_link_open_encode, m));
 }
 
-inline void lift(SimBoard &b, float metres)
+inline void lift(SimBoard &b, float metres, uint8_t home = 0)
 {
     cc_lift_target_t m{};
     m.position = metres;
+    m.home = home;
     b.pi_send(frame(CC_LIFT_TARGET_ID, CC_LIFT_TARGET_SIZE, cc_lift_target_encode, m));
 }
 

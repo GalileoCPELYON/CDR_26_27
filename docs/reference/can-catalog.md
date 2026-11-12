@@ -110,6 +110,7 @@ La carte actionneurs (ADR-069) est sous `Mechanisms`, servi par le nœud
 |---|---|
 | démarrage du nœud | `actuators_link_open` → `actuators_link_ack`, puis `actuators_identity` ; la carte arrête ascenseur et plaque et met les six circuits à l'air |
 | `command(lift, z)` | `lift_target`, renvoyé toutes les 100 ms tant que `lift_state` n'en renvoie pas l'écho (pas pendant un homing ni sur un défaut) |
+| `home(lift, z)` | `lift_target` avec le compteur `home` incrémenté (1 à 255, 0 : aucun demandé depuis l'ouverture du lien) : la carte oublie son zéro et se référence avant d'aller à `z` ; renvoyé tant que `lift_state.home` n'en renvoie pas l'écho ; `homing(lift)` tant que l'écho manque ou que la carte se référence (ADR-071) |
 | `command(plate, a)` | `plate_target`, renvoyé de même tant que `plate_state` ne le renvoie pas |
 | `command(circuit, v)` | `vacuum_set`, les six modes à la fois (`v` < 0,25 `release`, ≥ 0,75 `suction`, `hold` entre les deux) |
 | `measure(lift)`, `measure(plate)` | `lift_state` (référencé depuis le fin de course ; sinon le haut de la course), `plate_state` (sinon le bout du débattement) |

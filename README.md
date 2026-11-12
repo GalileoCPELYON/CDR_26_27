@@ -481,6 +481,10 @@ soit celui du bureau.
    (`match/state`).
 2. **Stratégie** : le thème joué, avec son parcours tracé sur la table.
 3. **Recalage** : poser le robot près du coin, puis **Lancer le recalage**.
+   Avant, **Réarmer l’ascenseur** le référence à nouveau sur son fin de
+   course (en bas, il remonte de quelques millimètres et redescend dessus ;
+   plus haut, il descend), puis le laisse à sa position initiale. Refusé
+   plaque tournée, armé ou sous arrêt d'urgence, comme tout actionneur.
    Pendant la séquence, l'écran affiche l'étape et propose **Annuler** ; à la
    fin, il affiche le succès, ou le code d'échec et la consigne. **Relancer
    ici** n'apparaît qu'après une séquence qui a laissé la pose digne de
@@ -619,10 +623,12 @@ circuits d'une rangée en un seul goal. `hold` arrête la pompe et garde la
 vanne fermée : la ventouse tient sans aspirer. Le HAL refuse ce que la
 mécanique interdit : tourner la plaque hors de 4–16 mm d'ascenseur, sortir
 l'ascenseur de cette bande plaque tournée, monter au-dessus de 18 mm ou
-aspirer là-haut tant qu'un circuit aspire ou maintient. En simulation, la
-carte simulée publie chaque mécanisme sur `sim/actuators/<nom>` : Gazebo monte
-et tourne la plaque, et chaque circuit qui aspire prend la pierre sur laquelle
-sa ventouse est posée. On les règle depuis la page **Actionneurs** de
+aspirer là-haut tant qu'un circuit aspire ou maintient. En simulation, le
+firmware de la carte actionneurs tourne dans Gazebo (ADR-070) : Gazebo monte
+et tourne la plaque comme ses mécanismes, et chaque circuit qui aspire prend
+la pierre sur laquelle sa ventouse est posée. L'ascenseur se référence sur son
+fin de course au premier goal : tant qu'il ne l'est pas, le match n'arme pas
+(choisir une couleur à l'écran remet la pince au départ). On les règle depuis la page **Actionneurs** de
 l'écran ; en ligne de commande, par nom de position ou par valeur :
 
 ```bash

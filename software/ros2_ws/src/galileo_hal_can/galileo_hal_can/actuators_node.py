@@ -26,7 +26,7 @@ from galileo_hal_can.configuration import (
     declare_link_parameters, LinkSettings, load_link_settings,
 )
 from galileo_hal_can.mechanisms import CanMechanisms
-from galileo_hal_can.transport import SocketCanTransport, Transport
+from galileo_hal_can.transport import open_bus, Transport
 from galileo_hal_core.actuator_node import ActuatorNode
 from galileo_hal_core.runtime import spin
 
@@ -34,9 +34,13 @@ from galileo_hal_core.runtime import spin
 TransportFactory = Callable[[LinkSettings, Catalog], Transport]
 
 
-def socketcan(settings: LinkSettings, catalog: Catalog) -> Transport:
-    """Open the SocketCAN interface, receiving only what the actuator board sends."""
-    return SocketCanTransport(settings.channel, board_frames(catalog, NODE))
+def bus(settings: LinkSettings, catalog: Catalog) -> Transport:
+    """
+    Open the bus ``can.channel`` names, receiving only what the actuator board sends.
+
+    ``sim:<bus>`` is the board's simulated bus in Gazebo (ADR-070), else SocketCAN.
+    """
+    return open_bus(settings.channel, board_frames(catalog, NODE))
 
 
 class CanActuatorNode(ActuatorNode):
@@ -47,7 +51,7 @@ class CanActuatorNode(ActuatorNode):
     the board does not answer or runs another catalogue.
     """
 
-    def __init__(self, transport: TransportFactory = socketcan) -> None:
+    def __init__(self, transport: TransportFactory = bus) -> None:
         self._transport_factory = transport
         self._transport: Optional[Transport] = None
         super().__init__('can_actuators', self._attach)

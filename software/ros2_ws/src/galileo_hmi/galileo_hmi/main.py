@@ -62,6 +62,7 @@ def main() -> None:
         stop_sequence=node.stop_sequence,
         move_actuator=node.move_actuator,
         recover_navigation=node.recover_navigation,
+        home_lift=node.home_lift,
     )
 
     def refresh() -> None:

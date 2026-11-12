@@ -80,6 +80,20 @@ class CanMechanisms(Mechanisms):
         else:
             self._board.circuit(self._circuits[actuator], circuit_mode(target))
 
+    def homes(self, actuator: str) -> bool:
+        """Return whether the board homes ``actuator`` again: the lift, on its bottom switch."""
+        return actuator == self._lift
+
+    def home(self, actuator: str, target: float) -> None:
+        """Home the lift again on its bottom switch, then send it to ``target``."""
+        if actuator != self._lift:
+            raise ValueError(f'the actuator board homes only {self._lift}, not {actuator}')
+        self._board.lift_to(target, home=True)
+
+    def homing(self, actuator: str) -> bool:
+        """Return whether the lift's homing asked for is not over yet."""
+        return actuator == self._lift and self._board.lift_homing()
+
     def measure(self, actuator: str) -> float:
         """Return where the board measures ``actuator``."""
         if actuator == self._lift:

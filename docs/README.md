@@ -30,6 +30,7 @@ les commandes de lancement.
 - [Matériel](reference/hardware.md) — calcul, base, capteurs, cartes et bus.
 - [Catalogue CAN](reference/can-catalog.md) — protocole filaire entre le Pi et les cartes : règles, trames, exigences.
 - [Règlement 2027 et impact](reference/reglement-2027.md) — règlement officiel (thème 1.0, général 1.4) et FAQ, barème, exigences du thème et travaux à prévoir pour le robot principal.
+- [FAQ 2027](reglement/faq-2027.md) — copie datée de toutes les questions et réponses de la FAQ officielle ; le site fait foi.
 - [Runner de CI](reference/ci-runner.md) — machine auto-hébergée, provisionnement
   et exploitation de la CI.
 - [Tests de la séquence de départ](reference/tests-sequence-depart.md) — commandes

@@ -18,6 +18,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
 | `enveloppe/` | capot plexi, mât lidar/balise, écran, BAU, interrupteur (voir « Enveloppe extérieure ») ; `dxf/` découpe laser, `stl/` impression, `source/` script CadQuery qui génère tout |
+| `pince_tiroir.md` | cahier des charges CAO de la pince à tiroir (porte en un voyage) : exigences, états à contrôler, livrables |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
 
 ## Couleurs
@@ -816,6 +817,10 @@ sur une plaque de 800 × 600 (joues dans la chute).
   sans forcer, pas de serrage fort.
 
 ## À faire
+
+- **Pince à tiroir** (porte en un seul voyage, proposition de novembre 2026) : concevoir
+  selon `pince_tiroir.md`, puis ajouter ici la section « Pince à tiroir » avec le rapport
+  de contrôle.
 
 - Pince v2 : mettre à jour `robot.yaml` (`robot.gripper` : 6 circuits de vide au lieu
   de 3, `cup_reach` = 9,5 mm de course, rotation, ToF ; `robot.mass`) et l'ADR-044, qui

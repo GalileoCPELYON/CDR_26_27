@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  Take the top stone of a full quarry stack, the door's lintel (ADR-072):
+  only the top row, 233 mm over the table with the lift down, reaches a
+  stone's foot high enough to set it on 320 mm pillars. The approach is
+  TakeStack's: plate down, the last centimetres at the approach pace, the
+  ToF sensors stopping the robot where the cups seal, blind into contact
+  otherwise. The top row alone sucks, the base at rest, stack_held rising
+  first; the lift raises the stone off the two below it, which stay, the
+  believed table records one stone taken (ADR-042), and the robot backs
+  away: 0.2 m, as the two stones left in the quarry stay an obstacle that
+  the loaded turning circle (0.313 m) must clear before it turns. Parameter: `place`, the approach of a quarry of game_map, 75 mm
+  from its stack.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TakeLintel">
+    <Sequence>
+      <Parallel success_count="2" failure_count="1">
+        <NavigateTo target="{place}"/>
+        <MoveActuator actuator="lift" position="down"/>
+      </Parallel>
+      <Fallback>
+        <Translate distance="0.11" contact="true" pace="approach"/>
+        <FailedBecause reason="blocked"/>
+      </Fallback>
+      <SetFlag flag="stack_held"/>
+      <MoveActuator actuator="vacuum_high" position="suction"/>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="lift" position="carry"/>
+      <TakeStones place="{place}" count="1"/>
+      <Translate distance="-0.2"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="TakeLintel">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

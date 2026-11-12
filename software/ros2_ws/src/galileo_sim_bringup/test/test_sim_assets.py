@@ -339,6 +339,7 @@ def test_the_motor_board_turns_the_wheels() -> None:
         mappings={
             **config.robot_xacro_mappings(),
             'motor_board_bus': 'galileo-motors-test',
+            'actuator_board_bus': 'galileo-actuators-test',
             **{name: str(value) for name, value in profile.items()},
         },
     )
@@ -358,6 +359,51 @@ def test_the_motor_board_turns_the_wheels() -> None:
         robot_path.write_text(robot.toxml(), encoding='utf-8')
         subprocess.run(['gz', 'sdf', '-k', str(robot_path)], check=True,
                        capture_output=True, text=True, timeout=10.0)
+
+
+def test_the_actuator_board_drives_the_gripper() -> None:
+    """The firmware moves lift and plate and runs each circuit the cups follow (ADR-070)."""
+    config = load_project_config(*installed_config_paths())
+    gripper = config.robot.gripper
+    assert gripper is not None
+    robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={**config.robot_xacro_mappings(), 'actuator_board_bus': 'galileo-act-test'},
+    )
+    plugins = {plugin.getAttribute('name'): plugin
+               for plugin in robot.getElementsByTagName('plugin')}
+    board = plugins['galileo_sim_actuators::ActuatorBoard']
+
+    def values(tag: str) -> list[str]:
+        return [element.firstChild.nodeValue for element in board.getElementsByTagName(tag)]
+
+    assert values('bus') == ['galileo-act-test']
+    assert values('lift_joint') == ['suction_lift_joint']
+    assert values('plate_joint') == ['suction_plate_joint']
+    # Each joint follows what the board publishes of its mechanism, at most
+    # at the actuator's speed.
+    controllers = {
+        plugin.getElementsByTagName('joint_name')[0].firstChild.nodeValue: plugin
+        for plugin in robot.getElementsByTagName('plugin')
+        if plugin.getAttribute('name') == 'gz::sim::systems::JointPositionController'
+    }
+    assert set(controllers) == {'suction_lift_joint', 'suction_plate_joint'}
+    for joint, actuator, tag in (('suction_lift_joint', gripper.lift, 'lift_topic'),
+                                 ('suction_plate_joint', gripper.plate, 'plate_topic')):
+        controller = controllers[joint]
+        assert controller.getElementsByTagName('topic')[0].firstChild.nodeValue == values(tag)[0]
+        assert values(tag) == [f'/sim/actuators/{actuator}']
+        speed = float(controller.getElementsByTagName('cmd_max')[0].firstChild.nodeValue)
+        assert speed == config.robot.actuators[actuator].speed
+    # V1 to V6 of the board, bottom row first, left then right: the very
+    # topics the cups of each circuit listen to.
+    circuits = [circuit for row in gripper.rows for circuit in row.circuits]
+    assert values('circuit') == [f'/sim/actuators/{name}' for name in circuits]
+    suction = plugins['galileo_simulation::Suction']
+    rows = [row.getElementsByTagName('topic')[0].firstChild.nodeValue
+            for row in suction.getElementsByTagName('row')]
+    assert rows == values('circuit')
 
 
 def test_the_robot_stack_waits_for_the_motor_board() -> None:

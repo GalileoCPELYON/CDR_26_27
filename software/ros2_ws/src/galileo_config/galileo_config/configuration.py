@@ -237,6 +237,8 @@ class GripperConfig:
     turning_lift: Tuple[float, float]
     # Highest lift while a circuit sucks or holds (ADR-068).
     loaded_lift_max: float
+    # Lift positions reached loaded over a construction zone only (ADR-072).
+    construction_lift: Tuple[str, ...]
     rows: Tuple[GripperRow, ...]
     # Caps on the base while a row holds, or may hold, a stone (ADR-047).
     carrying: MotionLimits
@@ -833,6 +835,9 @@ class ProjectConfig:
                 'gripper.turning_lift_max': gripper.turning_lift[1],
                 'gripper.loaded_lift_max': gripper.loaded_lift_max,
             })
+            # An empty list has no ROS parameter type: left out, read as none.
+            if gripper.construction_lift:
+                values['gripper.construction_lift'] = list(gripper.construction_lift)
         return values
 
     def perception_parameters(self) -> Dict[str, float]:
@@ -915,10 +920,8 @@ class ProjectConfig:
                 'gripper_cup_diameter': gripper.cup_diameter,
                 'gripper_cup_reach': gripper.cup_reach,
                 'gripper_lift': gripper.lift,
-                'gripper_lift_initial': lift.positions[lift.initial],
                 'gripper_lift_speed': lift.speed,
                 'gripper_plate': gripper.plate,
-                'gripper_plate_initial': plate.positions[plate.initial],
                 'gripper_plate_speed': plate.speed,
                 # Xacro reads the list as a Python literal, bottom row first.
                 'gripper_circuits': repr([list(row.circuits) for row in gripper.rows]),
@@ -1159,6 +1162,7 @@ def _gripper(values: Mapping[str, Any]) -> GripperConfig:
             _finite_float(values['turning_lift']['min'], 'gripper.turning_lift.min'),
             _finite_float(values['turning_lift']['max'], 'gripper.turning_lift.max')),
         loaded_lift_max=_finite_float(values['loaded_lift_max'], 'gripper.loaded_lift_max'),
+        construction_lift=tuple(str(name) for name in values['construction_lift']),
         carrying=MotionLimits(*(
             _finite_float(values['carrying'][key], f'gripper.carrying.{key}') for key in (
                 'linear_speed', 'angular_speed', 'linear_acceleration',
@@ -1218,6 +1222,12 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError('gripper: turning_lift must be a band within the lift stroke')
     if not lift.minimum <= gripper.loaded_lift_max <= lift.maximum:
         raise ValueError('gripper: loaded_lift_max must lie within the lift stroke')
+    for name in gripper.construction_lift:
+        if name not in lift.positions:
+            raise ValueError(f'gripper: construction_lift {name!r} is not a lift position')
+        if lift.positions[name] <= gripper.loaded_lift_max:
+            raise ValueError(f'gripper: construction_lift {name!r} is reached loaded anywhere: '
+                             'it needs no construction zone')
     plate_top = gripper.bottom_z + gripper.height_z + lift.maximum
     if plate_top > robot.rules['max_height']:
         raise ValueError(f'gripper: the raised plate top {plate_top:.3f} m exceeds '

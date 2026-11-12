@@ -241,20 +241,15 @@ def _measured_joints(config: Any) -> Dict[str, List[str]]:
     """
     Name the URDF joint each measured actuator drives.
 
-    The board measures each one where Gazebo reports it (joints.*) and
-    publishes it on joint_states (joint_states.*), so that the robot model
-    in RViz and the TF follow the gripper.
+    The HAL publishes the board's measure of each one on joint_states, so that
+    the robot model in RViz and the TF follow the gripper.
     """
     pairs = []
     if config.robot.gripper is not None:
         pairs.append((config.robot.gripper.lift, 'suction_lift_joint'))
         pairs.append((config.robot.gripper.plate, 'suction_plate_joint'))
-    if config.robot.grail_lift is not None:
-        pairs.append((config.robot.grail_lift.actuator, 'grail_lift_joint'))
-    actuators = [actuator for actuator, _ in pairs]
-    joints = [joint for _, joint in pairs]
-    return {'joints.actuators': actuators, 'joints.names': joints,
-            'joint_states.actuators': actuators, 'joint_states.joints': joints}
+    return {'joint_states.actuators': [actuator for actuator, _ in pairs],
+            'joint_states.joints': [joint for _, joint in pairs]}
 
 
 def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> list:
@@ -361,9 +356,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{_grail_model(config, start_side, simulation_share).toxml()}</sdf>'
         )
     # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
-    # serves the contract over its bus (ADR-054, ADR-057). Unique to this
-    # launch: a simulator still shutting down keeps its name.
-    motor_bus = f'galileo-motors-{uuid.uuid4().hex[:12]}'
+    # serves the contract over its bus (ADR-054, ADR-057); the actuator
+    # board's moves the gripper, on a bus of its own (ADR-070). Unique to this
+    # launch: a simulator still shutting down keeps its names.
+    launch_id = uuid.uuid4().hex[:12]
+    motor_bus = f'galileo-motors-{launch_id}'
+    actuator_bus = f'galileo-actuators-{launch_id}'
     robot_document = xacro.process_file(
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings={
@@ -374,6 +372,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'frame_prefix': frame_prefix,
             'lidar_sensor': str(lidar).lower(),
             'motor_board_bus': motor_bus,
+            'actuator_board_bus': actuator_bus,
             **{name: str(value) for name, value in
                _sensor_profile(odometry_stress == 'true').items()},
         },
@@ -492,21 +491,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist[gz.msgs.Twist',
         ],
     )
-    # The simulated actuator board drives its mechanisms in Gazebo: the lift
-    # joint follows its position, each suction row its pump.
-    mechanism_bridge = Node(
-        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
-        package='ros_gz_bridge',
-        executable='parameter_bridge',
-        name='simulation_mechanism_bridge',
-        output='screen',
-        parameters=[use_sim_time],
-        arguments=[
-            *(f'{topic_prefix}/actuators/{name}@std_msgs/msg/Float64]gz.msgs.Double'
-              for name in config.robot.actuators),
-            f'{topic_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
-        ],
-    )
     # The LiDAR is wired to the Pi, not behind the HAL: this bridge stands in
     # for the real driver and publishes the public scan directly.
     scan_bridge = Node(
@@ -597,19 +581,24 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
     )
-    # The actuator board of the HAL (ADR-033), whose outputs Gazebo follows:
-    # it moves on the HAL's own permission, so it needs nothing from the match
-    # directly. It switches the pumps only at rest, and a pump on succeeds
-    # once the HAL applies the carrying footprint and caps (ADR-047).
+    # The robot's actuators node, unchanged, on the simulated bus of the
+    # actuator board's firmware in Gazebo (ADR-069, ADR-070): it moves on the
+    # HAL's own permission, so it needs nothing from the match directly. It
+    # switches the pumps only at rest, and a pump on succeeds once the HAL
+    # applies the carrying footprint and caps (ADR-047).
     actuators = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
-        package='galileo_hal_sim',
+        package='galileo_hal_can',
         executable='actuators',
-        name='sim_actuators',
+        name='can_actuators',
         output='screen',
         parameters=[
+            os.path.join(get_package_share_directory('galileo_hal_can'),
+                         'config', 'hal_can.yaml'),
             config.actuator_parameters(), config.load_parameters(),
-            _measured_joints(config), use_sim_time,
+            _measured_joints(config),
+            {'can.channel': 'sim:' + actuator_bus},
+            use_sim_time,
         ],
     )
     match = Node(
@@ -740,7 +729,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (clock_bridge, 'simulation clock bridge exited'),
         (odometry_bridge, 'simulation odometry bridge exited'),
         (command_bridge, 'simulation command bridge exited'),
-        (mechanism_bridge, 'simulation mechanism bridge exited'),
         (navigation, 'navigation exited'),
         (start_calibration, 'start calibration exited'),
         # Its grant is what lets anything move: a silent match must not leave
@@ -754,7 +742,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (opponents, 'simulated opponents exited'),
         (entity_bridge, 'simulation entity bridge exited'),
         (start_cord, 'simulation start cord exited'),
-        (actuators, 'simulation actuators exited'),
+        # A lost actuator board ends its node (ADR-069): nothing it holds is
+        # known any more.
+        (actuators, 'actuator board lost'),
     ]
     # The HAL owns motion, the e-stop and the public pose: losing it must take
     # the bringup down rather than leave a half-up simulation. Only the contract
@@ -769,7 +759,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         clock_bridge,
         odometry_bridge,
         command_bridge,
-        mechanism_bridge,
         entity_bridge,
         opponents,
     ]

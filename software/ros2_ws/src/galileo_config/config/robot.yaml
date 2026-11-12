@@ -213,9 +213,16 @@ robot:
     # Highest lift while a circuit sucks or holds: a stack of three stones,
     # taken as low as the rows reach (lift down) and raised with the lift's
     # tolerance, stays under the rules' 350 mm (F.3). The HAL refuses a
-    # higher lift then, and suction above it (ADR-068): the plate turns, and
-    # the lift rises to the door's lintel, empty-handed only.
+    # higher lift then, and suction above it (ADR-068), but for the
+    # construction_lift positions below.
     loaded_lift_max: 0.018
+    # Lift positions a loaded gripper may still reach, over a construction
+    # zone only, where the rules let stones pass 350 mm (E.1.b, FAQ 281):
+    # the band where the plate turns two stones up into the door's pillars,
+    # and the lintel's height (ADR-072). The HAL accepts them by name only,
+    # never a value; the strategy names them only in a sequence that puts
+    # stones on a tower or a wall, which galileo_strategy checks at startup.
+    construction_lift: [rotate, stand, lintel, up]
     # Caps on the base while a row sucks, or still vents (ADR-047): each stone
     # hangs on its two cups, which a hard start, stop or turn shears off; the
     # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
@@ -265,10 +272,17 @@ robot:
       speed: 0.05
       tolerance: 0.002
       initial: down
+      # 'stand' lays two stones turned up by the plate as pillars: the
+      # lowest of the turning band, plus its tolerance, so that they drop
+      # 10 mm (AX-12 axis at 170 mm, the stones 160 mm on either side of
+      # it). 'lintel' sets the top stone of a quarry, held by the top row
+      # 13 mm above its foot, down on 320 mm pillars (233 - 13 + 100 mm).
       positions:
         down: 0.0
         rotate: 0.052
+        stand: 0.047
         carry: 0.015
+        lintel: 0.1
         up: 0.104
     plate:
       # Dynamixel AX-12A, position read back: 0 to 90 deg counterclockwise

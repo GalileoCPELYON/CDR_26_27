@@ -27,9 +27,7 @@ from galileo_hal_can.board import (
     ApproachResult, DockResult, LinkError, MotionStatus, MotorBoard, NODE,
 )
 from galileo_hal_can.configuration import CanSettings, declare_parameters, load_settings
-from galileo_hal_can.transport import (
-    DATAGRAM_PREFIX, DatagramTransport, SocketCanTransport, Transport,
-)
+from galileo_hal_can.transport import open_bus, SocketCanTransport, Transport
 from galileo_hal_core.backend import (
     BackendEvents,
     Estimate,
@@ -83,9 +81,7 @@ def socketcan(settings: CanSettings, catalog: Catalog) -> Transport:
 
 def bus(settings: CanSettings, catalog: Catalog) -> Transport:
     """Open the bus ``can.channel`` names: ``sim:<bus>`` in simulation, else SocketCAN."""
-    if settings.channel.startswith(DATAGRAM_PREFIX):
-        return DatagramTransport(settings.channel[len(DATAGRAM_PREFIX):], board_frames(catalog))
-    return socketcan(settings, catalog)
+    return open_bus(settings.channel, board_frames(catalog))
 
 
 def outcome(status: MotionStatus) -> Outcome:

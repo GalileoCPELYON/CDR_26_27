@@ -7,6 +7,9 @@
 string actuator             # nom dans robot.yaml
 string position             # position nommée ; vide : value, dans les bornes de robot.yaml
 float32 value               # unité de l'actionneur (rad pour un servo, 0/1 pour une pompe)
+bool home                   # se référencer d'abord sur sa butée (fin de course), puis aller
+                            # à la position ; refusé pour un actionneur que sa carte ne
+                            # référence pas (ADR-071)
 ---
 # Result
 # Zéro est réservé (ADR-023) : un résultat non renseigné n'est jamais un succès.

@@ -1,6 +1,7 @@
 // The board face to the Pi, as galileo_hal_can drives it (ADR-069).
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 
 #include "fake_pi.h"
@@ -69,6 +70,57 @@ TEST(PiLink, LiftHomesThenReachesTheSetPointAndEchoesIt)
     EXPECT_FLOAT_EQ(s.target, 0.03f);
     EXPECT_NEAR(b.lift_mm(), 30.0, 0.05);
     EXPECT_TRUE(pi::last_heartbeat(b).status.lift_homed);
+}
+
+TEST(PiLink, ANewHomingCountHomesTheLiftAgainOnce)
+{
+    SimBoard b(12.0);
+    linked(b);
+    pi::lift(b, 0.01f);
+    pi::alive(b, 2500, pi::all(CC_CIRCUIT_MODE_RELEASE));
+    ASSERT_TRUE(pi::last_lift(b).status.homed);
+    EXPECT_EQ(pi::last_lift(b).home, 0u);
+    // Too small a slip for the switch to tell: the count still says 10 mm.
+    b.lift_lost_mm = 2.0;
+    pi::alive(b, 10, pi::all(CC_CIRCUIT_MODE_RELEASE));
+    EXPECT_NEAR(b.lift_mm(), 8.0, 0.05);
+    pi::lift(b, 0.01f, 1);
+    pi::alive(b, 100, pi::all(CC_CIRCUIT_MODE_RELEASE));
+    auto s = pi::last_lift(b);
+    EXPECT_TRUE(s.status.homing);
+    EXPECT_FALSE(s.status.homed);
+    EXPECT_EQ(s.home, 1u);
+    pi::alive(b, 3000, pi::all(CC_CIRCUIT_MODE_RELEASE));
+    s = pi::last_lift(b);
+    EXPECT_TRUE(s.status.homed);
+    EXPECT_NEAR(s.position, 0.01f, 0.0001f);
+    EXPECT_NEAR(b.lift_mm(), 10.0, 0.05);
+    // The same count again is the same set-point: nothing homes.
+    pi::lift(b, 0.01f, 1);
+    pi::alive(b, 100, pi::all(CC_CIRCUIT_MODE_RELEASE));
+    EXPECT_TRUE(pi::last_lift(b).status.homed);
+    EXPECT_FALSE(pi::last_lift(b).status.homing);
+}
+
+TEST(PiLink, AtTheBottomAHomingBacksOffThenPressesTheSwitchAgain)
+{
+    SimBoard b(12.0);
+    linked(b);
+    pi::lift(b, 0.0f);
+    pi::alive(b, 2500, pi::all(CC_CIRCUIT_MODE_RELEASE));
+    ASSERT_TRUE(pi::last_lift(b).status.homed);
+    ASSERT_TRUE(b.switch_pressed());
+    pi::lift(b, 0.0f, 1);
+    double highest = 0.0;
+    for (int ms = 0; ms < 2000; ms += 10) {
+        pi::alive(b, 10, pi::all(CC_CIRCUIT_MODE_RELEASE));
+        highest = std::max(highest, b.lift_mm());
+    }
+    // Up off the switch, then down onto it.
+    EXPECT_GE(highest, LIFT_BACKOFF * 1000.0 - 0.05);
+    EXPECT_TRUE(pi::last_lift(b).status.homed);
+    EXPECT_TRUE(b.switch_pressed());
+    EXPECT_NEAR(b.lift_mm(), 0.0, 0.05);
 }
 
 TEST(PiLink, PlateTurnsToItsSetPoint)

@@ -343,6 +343,8 @@ def test_the_gripper_serves_a_quarry_stack_within_the_rules() -> None:
     (lambda r: r['robot']['actuators']['lift'].update(max=0.12), 'raised plate top'),
     (lambda r: r['robot']['gripper'].update(loaded_lift_max=0.03), 'stack raised'),
     (lambda r: r['robot']['gripper'].update(loaded_lift_max=0.11), 'within the lift'),
+    (lambda r: r['robot']['gripper'].update(construction_lift=['top']), 'not a lift position'),
+    (lambda r: r['robot']['gripper'].update(construction_lift=['carry']), 'loaded anywhere'),
     (lambda r: r['robot']['gripper'].update(turning_lift={'min': 0.05, 'max': 0.11}), 'band'),
     (lambda r: r['robot']['gripper'].update(plate='vacuum_low_left'), 'plate must be measured'),
     (lambda r: r['robot']['gripper'].update(plate='lift'), 'of its own'),

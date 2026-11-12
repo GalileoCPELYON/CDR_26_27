@@ -16,11 +16,12 @@ lib/bsp/            seul code qui touche la HAL ST (horloge, GPIO, USART, TIM15,
 lib/core/           logique pure C11, compilée à l'identique sur PC et sur cible
                     (app_link.c : le protocole Pi du catalogue CAN)
 host/               la carte sur PC : model/ (ascenseur et son fin de course,
-                    TMC2209 et AX-12A simulés) et actuators_host, lib/core sur SocketCAN
+                    TMC2209 et AX-12A simulés), aussi compilé dans Gazebo par
+                    galileo_sim_actuators (ADR-070), et actuators_host, lib/core sur SocketCAN
 tests/              GoogleTest : modules et scénarios carte complète face à un faux Pi
 tools/              génération de robot_params.h depuis robot.yaml
 ../common/          ce que les firmwares partagent : trame CAN, file d'émission, bit
-                    timing, anneau, codec généré, bus SocketCAN du PC
+                    timing, anneau, codec généré, bus SocketCAN et bus simulé du PC
 ```
 
 `robot_params.h` (course et vitesse de l'ascenseur et de la plaque, depuis
@@ -55,7 +56,9 @@ mesurées marquées `HYPOTHESIS`.
   la consigne : profil trapézoïdal, 0,05 m/s, 0,5 m/s². Fin de course qui ne
   se relâche pas (fil coupé) ou ne s'appuie jamais : défaut, une nouvelle
   consigne réessaie. Appuyé au-dessus de 3 mm : pas perdus, il se
-  re-référence à la consigne suivante. Rien ne bouge tant que le TMC2209 n'a
+  re-référence à la consigne suivante ; un nouveau compteur `home` de
+  `lift_target` (ADR-071), ou `home` sur la console, le re-référence aussi
+  (en bas, il remonte de 3 mm puis redescend sur le fin de course). Rien ne bouge tant que le TMC2209 n'a
   pas pris sa configuration, relue à chaque réinitialisation du driver.
 - **Plaque.** Molle jusqu'à sa première consigne, bornée à 0–90°.
 - **Circuits.** Les pompes démarrent une à une, 40 ms d'écart, jamais
@@ -94,6 +97,17 @@ build/host/host/actuators_host --channel vcan0      # --boot-id 0x1234, --rate 2
 `galileo_hal_can/test/test_actuators_vcan.py` le pilote comme la carte (sauté
 sans `vcan`). `host truth` sur sa console donne la position vraie de
 l'ascenseur et de la plaque.
+
+## Dans Gazebo : la carte sous `can_actuators`
+
+Le paquet ROS `galileo_sim_actuators` compile `lib/core` et `host/model` dans colcon (par
+`cmake/actuators_core.cmake`) en un système Gazebo, `galileo_sim_actuators::ActuatorBoard`,
+que l'URDF pose sur le robot (ADR-070) : c'est la pince de la simulation. Après chaque pas
+physique, il fait un `app_tick` par milliseconde simulée, et publie le chariot, le palonnier de
+l'AX-12A et l'état de chaque circuit, que suivent les liaisons de l'ascenseur et de la plaque et
+les ventouses (`galileo_simulation::Suction`). Son bus robot est un bus de datagrammes Unix à
+lui (`common/host/datagram_bus.h`), que `can_actuators` ouvre avec `can.channel: sim:<bus>` ; la
+console sort sur la sortie du serveur Gazebo, préfixée `[actuators]`.
 
 ## Mise en service sur la carte
 

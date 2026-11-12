@@ -135,6 +135,44 @@ def test_lift_homes_then_reaches_its_set_point(link: Link) -> None:
     assert subject.measure('lift') == pytest.approx(0.01, abs=1e-4)
 
 
+def test_a_homed_lift_homes_again_when_asked_and_only_then(link: Link) -> None:
+    subject = mechanisms(link)
+    bank = ActuatorBank(ACTUATORS, subject)
+    endings = []
+
+    def step(now: float) -> None:
+        subject.update(now)
+        endings.extend(bank.settle(now))
+
+    bank.start('lift', 0.0, time.monotonic())
+    link.run(HOMING + 0.4, step)
+    assert [ending.code for ending in endings] == [Code.REACHED]
+    # Already where the goal sends it: measured there, yet not reached until
+    # the board has homed again.
+    started = time.monotonic()
+    assert bank.home_refusal('lift') == ''
+    bank.start('lift', 0.0, started, home=True)
+    assert subject.homing('lift')
+    link.run(HOMING + 0.4, step)
+    assert [ending.code for ending in endings] == [Code.REACHED, Code.REACHED]
+    assert link.fake.homings == 1
+    assert not subject.homing('lift')
+    # The homing took its time: the verdict waited for it.
+    assert len(link.bus.sent(link.catalog, 'pi', 'lift_target')) >= 2
+    # Repeated afterwards, the set-point carries the same count: nothing homes.
+    homed_at = link.fake.received['lift_target']
+    bank.start('lift', 0.01, time.monotonic())
+    link.run(0.6, step)
+    assert link.fake.homings == 1 and link.fake.homed
+    assert link.fake.received['lift_target'] > homed_at
+
+
+def test_only_the_lift_homes(link: Link) -> None:
+    bank = ActuatorBank(ACTUATORS, mechanisms(link))
+    assert 'does not home' in bank.home_refusal('plate')
+    assert 'does not home' in bank.home_refusal('vacuum_low_left')
+
+
 def test_a_lost_set_point_is_sent_again(link: Link) -> None:
     link.fake.deaf_once['plate_target'] = 1
     link.board.plate_to(1.0)

@@ -50,7 +50,9 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from simulation_probe import gazebo_positions, SimulationProbe, true_pose, within  # noqa: E402
+from simulation_probe import (  # noqa: E402
+    gazebo_positions, home_actuators, SimulationProbe, true_pose, within,
+)
 from std_srvs.srv import Trigger  # noqa: E402
 
 # The walls tour reaches well past this from the start pose.
@@ -119,6 +121,8 @@ def run_strategy() -> None:
     )
 
     try:
+        # The lift homed, as the screen does before a match (ADR-069).
+        home_actuators(probe, config)
         probe.wait_for(
             lambda: state() == MatchState.PREPARING and not match[0].arm_blockers
             and probe.true_pose is not None,

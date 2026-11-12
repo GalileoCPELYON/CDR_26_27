@@ -102,6 +102,12 @@ void app_lift_target(app_t *app, float metres)
     }
 }
 
+void app_lift_home(app_t *app, float metres)
+{
+    lift_forget(&app->lift);
+    app_lift_target(app, metres);
+}
+
 void app_plate_target(app_t *app, float radians)
 {
     ax12_set_goal(&app->ax12, app_plate_ticks(radians));
@@ -308,7 +314,7 @@ void app_execute(app_t *app, const char *line)
     }
     switch (c.kind) {
     case CLI_HOME:
-        app_lift_target(app, 0.0f);
+        app_lift_home(app, 0.0f);
         break;
     case CLI_LIFT:
         app_lift_target(app, c.value / 1000.0f);

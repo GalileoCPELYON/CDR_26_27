@@ -117,6 +117,60 @@ def test_a_closed_loop_move_not_measured_there_in_time_is_blocked_and_held() -> 
     assert board.sent[-1] == ('arm', 1.0), 'no more pushing on the obstruction'
 
 
+class HomingBoard(Board):
+    """A board that homes the arm again on its reference, as long as the test says."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.homings: List[Tuple[str, float]] = []
+        self.busy = False
+
+    def homes(self, actuator: str) -> bool:
+        return actuator == 'arm'
+
+    def home(self, actuator: str, target: float) -> None:
+        self.homings.append((actuator, target))
+        self.busy = True
+
+    def homing(self, actuator: str) -> bool:
+        return actuator == 'arm' and self.busy
+
+
+def test_a_homing_move_is_judged_only_once_the_homing_is_over() -> None:
+    board = HomingBoard()
+    bank = ActuatorBank({'arm': ARM, 'vacuum': PUMP}, board)
+    board.measures['arm'] = 0.2
+    move, _ = bank.start('arm', 0.2, now=0.0, home=True)
+    assert board.homings == [('arm', 0.2)] and board.sent == []
+    # Measured at its target already, but homing: no verdict, however long.
+    assert bank.settle(0.1) == []
+    assert bank.settle(30.0) == []
+    board.busy = False
+    (ending,) = bank.settle(30.1)
+    assert ending.code is Code.REACHED and ending.move.ident == move.ident
+
+
+def test_the_deadline_of_a_homing_move_counts_from_the_end_of_the_homing() -> None:
+    board = HomingBoard()
+    bank = ActuatorBank({'arm': ARM, 'vacuum': PUMP}, board)
+    board.measures['arm'] = 1.0
+    bank.start('arm', 0.2, now=0.0, home=True)
+    assert bank.settle(10.0) == []
+    board.busy = False
+    # 0.8 of travel left at 2 per second, with slack and settling time.
+    assert bank.settle(10.0 + 0.4 * 1.5 + 0.49) == []
+    (ending,) = bank.settle(10.0 + 0.4 * 1.5 + 0.51)
+    assert ending.code is Code.BLOCKED
+
+
+def test_only_what_its_board_homes_may_be_homed() -> None:
+    bank, _ = _bank()
+    assert 'does not home' in bank.home_refusal('arm')
+    homing = ActuatorBank({'arm': ARM, 'vacuum': PUMP}, HomingBoard())
+    assert homing.home_refusal('arm') == ''
+    assert 'does not home' in homing.home_refusal('vacuum')
+
+
 def test_an_open_loop_move_counts_as_commanded_after_its_travel() -> None:
     bank, _ = _bank()
     bank.start('vacuum', 1.0, now=0.0)

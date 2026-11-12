@@ -792,6 +792,36 @@ TEST(Playbook, AnActuatorMoveRobotYamlDoesNotDescribeStopsTheStartup)
       demo_points()));
 }
 
+TEST(Playbook, AConstructionPositionOnlyServesASequenceThatPutsStones)
+{
+  Files files;
+  FakeRobot robot;
+  robot.actuator_table = ActuatorTable(
+    {{"arm", {"up", "down"}}, {"vacuum", {"idle", "suction"}}}, {{"arm", {"up"}}});
+  const auto build = [&](const std::string & body, const std::vector<std::string> & sequences) {
+      Playbook(&robot, files.write("tree.xml", main_tree(body)), sequences, stone_points());
+    };
+  EXPECT_NO_THROW(build("<MoveActuator actuator=\"arm\" position=\"down\"/>", {}));
+  EXPECT_NO_THROW(
+    build(
+      "<Sequence><MoveActuator actuator=\"arm\" position=\"up\"/>"
+      "<PutStones place=\"tower_south\"/></Sequence>", {}));
+  EXPECT_THROW(
+    build("<MoveActuator actuator=\"arm\" position=\"up\"/>", {}), std::invalid_argument);
+  // The stones are put by the same sequence, not by whoever calls it.
+  const auto raise = files.write(
+    "raise.xml",
+    "<BehaviorTree ID=\"Raise\"><MoveActuator actuator=\"arm\" position=\"up\"/>"
+    "</BehaviorTree>");
+  EXPECT_THROW(
+    build(
+      "<Sequence><SubTree ID=\"Raise\"/><PutStones place=\"tower_south\"/></Sequence>",
+      {raise}),
+    std::invalid_argument);
+  EXPECT_THROW(
+    ActuatorTable({{"arm", {"up"}}}, {{"arm", {"top"}}}), std::invalid_argument);
+}
+
 TEST(Playbook, APaceRobotYamlDoesNotDescribeStopsTheStartup)
 {
   Files files;

@@ -470,3 +470,33 @@ def test_initial_layout_is_optional_and_never_shown_as_live_match_state(
     window.go_to(Page.MAP)
     assert window.table.initial_layout_visible
     window.close()
+
+
+def test_the_calibration_page_homes_the_lift_again(application: QApplication) -> None:
+    config = load_project_config(*installed_config_paths())
+    homed: List[bool] = []
+    window = OperatorWindow(
+        lambda *_: None, lambda: None, lambda _: None, lambda _: None, lambda _: None,
+        config=config, home_lift=lambda: homed.append(True),
+    )
+    lift = config.robot.actuators['lift']
+    reading = ActuatorReading('lift', lift.positions['down'], measured=True, moving=False)
+    robot = replace(PREPARING_READY, actuators=(reading,))
+    window.render(present(robot, SequenceState(), window.side))
+    assert not window.home_lift.isHidden() and window.home_lift.isEnabled()
+    window.home_lift.click()
+    assert homed == [True]
+    homing = ToolState(move_phase=Phase.RUNNING, move_actuator='lift', move_home=True)
+    window.render(present(robot, SequenceState(), window.side, homing))
+    assert not window.home_lift.isEnabled()
+    assert 'Réarmement' in window.home_status.text()
+    window.home_lift.click()
+    assert homed == [True]
+
+
+def test_without_a_gripper_no_lift_to_home(
+    screen: Tuple[OperatorWindow, List[object]],
+) -> None:
+    window, _ = screen
+    window.render(present(READY, SequenceState(), window.side))
+    assert window.home_lift.isHidden()

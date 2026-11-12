@@ -8,7 +8,9 @@
 #  - firmware_common: the CAN frame, its transmit queue and bit timing, and
 #    the interrupt-safe ring (include/common/);
 #  - src/syscalls.c, the newlib stubs of a firmware executable;
-#  - FIRMWARE_COMMON_SOCKETCAN, the host's SocketCAN bus (host/), and
+#  - FIRMWARE_COMMON_SOCKETCAN, the host's SocketCAN bus, and
+#    FIRMWARE_COMMON_DATAGRAM, the simulated robot bus of a board in Gazebo
+#    (ADR-054), both in FIRMWARE_COMMON_HOST_INCLUDE (host/), and
 #    FIRMWARE_COMMON_TESTS, the tests of this library, for a board's host
 #    build to compile.
 include_guard(GLOBAL)
@@ -56,7 +58,9 @@ target_compile_features(firmware_common PUBLIC c_std_11)
 target_compile_options(firmware_common PRIVATE ${FIRMWARE_WARNINGS})
 
 set(FIRMWARE_COMMON_SOCKETCAN "${FIRMWARE_COMMON_ROOT}/host/socketcan.cpp")
-set(FIRMWARE_COMMON_SOCKETCAN_INCLUDE "${FIRMWARE_COMMON_ROOT}/host")
+set(FIRMWARE_COMMON_HOST_INCLUDE "${FIRMWARE_COMMON_ROOT}/host")
+set(FIRMWARE_COMMON_SOCKETCAN_INCLUDE "${FIRMWARE_COMMON_HOST_INCLUDE}")
+set(FIRMWARE_COMMON_DATAGRAM "${FIRMWARE_COMMON_ROOT}/host/datagram_bus.cpp")
 set(FIRMWARE_COMMON_TESTS
     "${FIRMWARE_COMMON_ROOT}/tests/test_can_queue.cpp"
     "${FIRMWARE_COMMON_ROOT}/tests/test_can_timing.cpp"

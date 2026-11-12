@@ -23,7 +23,7 @@ import pytest
 GUARD = GripperGuard(
     lift='lift', plate='plate', turning=(0.004, 0.016), loaded_lift_max=0.018,
     circuits=('vacuum_low_left', 'vacuum_low_right'), lift_tolerance=0.002,
-    plate_tolerance=0.03,
+    plate_tolerance=0.03, construction=frozenset({'lintel'}),
 )
 
 
@@ -68,3 +68,14 @@ def test_no_circuit_sucks_above_the_loaded_lift() -> None:
     assert '350 mm' in GUARD.refusal('vacuum_low_left', 1.0, high.__getitem__)
     assert GUARD.refusal('vacuum_low_left', 0.0, high.__getitem__) == ''
     assert GUARD.refusal('vacuum_low_left', 1.0, _state(lift=0.015).__getitem__) == ''
+
+
+def test_a_construction_position_takes_held_stones_higher() -> None:
+    holding = _state(vacuum_low_left=1.0)
+    # By its name only: the same height as a bare value stays refused.
+    assert GUARD.refusal('lift', 0.05, holding.__getitem__, 'lintel') == ''
+    assert '350 mm' in GUARD.refusal('lift', 0.05, holding.__getitem__, 'up')
+    assert '350 mm' in GUARD.refusal('lift', 0.05, holding.__getitem__)
+    # It lifts nothing else: no circuit starts sucking up there.
+    high = _state(lift=0.05)
+    assert '350 mm' in GUARD.refusal('vacuum_low_left', 1.0, high.__getitem__, 'suction')

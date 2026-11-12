@@ -582,11 +582,15 @@ messages:
       Set-point of the lift, above its bottom end switch. The board drives
       the stepper there at its own profile (robot.yaml, robot.actuators) and
       holds it; a new set-point replaces the one it is driving to. Before the
-      lift is homed, the board first runs down to the switch, which is zero.
-      Beyond the stroke, the board drives to its end. Sent again while
-      lift_state does not echo it.
+      lift is homed, the board first runs down to the switch, which is zero
+      (backing off it first if it is pressed). home counts the homings the Pi
+      asked for since the link opened, 0 for none: when it changes, the board
+      forgets its zero and homes again before driving to position. Beyond the
+      stroke, the board drives to its end. Sent again while lift_state does
+      not echo both.
     fields:
       - {name: position, type: u16, scale: 0.0001, unit: m}
+      - {name: home, type: u8}
 
   plate_target:
     node: actuators
@@ -643,11 +647,13 @@ messages:
       the set-point it drives to. Until it is homed, the board does not know
       where it is and sends zero for both, homed clear. fault: the switch
       did not answer the homing, or the stepper driver does not; a new
-      set-point tries again.
+      set-point tries again. home echoes the homing count of the last
+      lift_target the board took.
     fields:
       - {name: position, type: i16, scale: 0.0001, unit: m}
       - {name: target, type: i16, scale: 0.0001, unit: m}
       - {name: status, type: flags8, bits: [homed, moving, homing, bottom_switch, fault]}
+      - {name: home, type: u8}
 
   plate_state:
     node: actuators
