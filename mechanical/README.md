@@ -643,6 +643,156 @@ Points ouverts :
   961,51 mm du `Front Plane`, position inchangée). Plus aucune erreur de contrainte à l'ouverture.
 - La pince graal n'a pas de contrainte de course : rien ne l'arrête quand on la glisse.
 
+## Pince à tiroir (en cours, novembre 2026)
+
+Conception selon `pince_tiroir.md`. État : la **zone réservée** est dans `ROBOT` (par
+`ascenseur_module_ventouse`) ; le **berceau**, le patin, le rail et le **chariot** sont
+assemblés dans `ascenseur/tiroir.SLDASM`, qui n'est **pas encore inséré** dans `ROBOT`.
+Restent à dessiner : dents de la crémaillère, pignon, butée, plaque basse, tête du linteau.
+`ventouse_ascenseur` et `support_dynamixel` sont toujours en place.
+
+Trois écarts par rapport à `pince_tiroir.md`, retenus pour le dessin (ils ne sont pas encore
+reportés dans le cahier des charges) :
+
+| Exigence | Cahier des charges | Proposé | Raison |
+|---|---|---|---|
+| D1, D3 | 2 rails MGN12 fixes, à \|X\| ≤ 36 | **1 rail MGN12 mobile** à X +66 à +78, 1 patin MGN12H fixe sur le profilé mobile | Dans l'axe, la courroie de `ascenseur_graal` (X −7,5 à −1,5, Z −66,6 à −53,9, toute la hauteur) ne laisse que 172 mm derrière la plaque, pour 180 à 200 nécessaires. À gauche, rien du Graal ne dépasse X +42 sous Y 280. Un rail profilé seul est déjà une glissière complète : deux rails seraient hyperstatiques. |
+| D1, R3 | course 150 mm ; périmètre contrôlé à 0° et 90° | **course 140 mm** ; périmètre à contrôler tous les 5° **pendant la rotation** | Le pire cas est vers 40° (diagonale de la plaque en travers). Modèle en plan, recalé sur 1111 mm au repos : 1419 mm à 150 mm de course, 1399 mm à 140 mm avec la plaque du cahier des charges. |
+| P1 | plaque basse 244 × 208 mm, ventouses à X ±100 | plaque coupée au-dessus de la rangée du milieu (**204 × 136 mm**), ventouses à X ±85 | Le haut de la plaque ne porte aucune ventouse. 1362 mm de périmètre au pire angle, et la plaque ne monte plus qu'à 102 mm au-dessus de l'axe. À vérifier : position des tags ArUco sur les pierres. |
+
+### Zone réservée du tiroir
+
+`ascenseur/zone_tiroir` (dans `ascenseur_module_ventouse`, monte avec le chariot ; orange
+translucide, **exclue de la nomenclature**) : le volume où logeront le guidage et
+l'entraînement du tiroir, **toute la course comprise**, et où aucune autre pièce ne doit
+entrer. Ce n'est pas le tiroir : c'est sa place, réservée avant que le Pi et la batterie
+ne soient dessinés. Même principe que les anciennes zones des tubes.
+
+Repère de la pièce : celui de `support_dynamixel`. Origine à X 0, sur le **dessus** du
+profilé mobile, au milieu de sa profondeur (Z 97,67 dans `ROBOT`) ; axes de `ROBOT`.
+Sept corps nommés, un plan, une esquisse entièrement cotée et une extrusion par corps.
+Cotes dans `ROBOT`, ascenseur en bas (axe de l'AX-12 à 123 mm) :
+
+| Corps | X | Y | Z | Ce qu'il réserve |
+|---|---|---|---|---|
+| `Rail course complete` | 66 à 78 | 114,2 à 122,2 | −79 à 261 | rail MGN12 de 200 mm, rentré (−79 à 121) puis sorti de 140 mm |
+| `Patin et berceau` | 56 à 97 | 106,2 à 119,2 | 75 à 120,4 | patin MGN12H fixe, centré sur le profilé, et la semelle du berceau |
+| `Cremaillere course complete` | 66 à 78 | 122,2 à 130,6 | −59 à 232 | crémaillère de module 1,5 vissée sur le rail |
+| `Equerre course complete` | 17 à 55 | 107,2 à 127,2 | 108,7 à 261 | bras qui relie le bout du rail à l'AX-12 de la plaque, **devant** le profilé |
+| `Pignon` | 66 à 78 | 127,6 à 190,6 | 55 à 118 | pignon de 40 dents (Ø primitif 60), axe suivant X, à Y 159,1 et Z 86,5 |
+| `AX-12 du tiroir` | 20,8 à 66,5 | 106,2 à 172,9 | 68,2 à 105,2 | 2ᵉ AX-12 **debout** sur le profilé (corps vers le bas) et la paroi qui le porte |
+| `Butee d'indexage` | −70 à −50 | 106,2 à 131,2 | 87,7 à 121 | appui de la plaque à droite, tiroir rentré |
+
+Variables de la pièce (*Équations*) : `course` = 140, `rail_longueur` = 200, `rail_avant` =
+23,33 (bout avant du rail rentré, depuis le milieu du profilé). Les longueurs du rail, de la
+crémaillère et de l'équerre en dépendent : changer `course` suffit (essayé à 150 mm).
+
+Contraintes dans `ascenseur_module_ventouse`, toutes **coïncidentes**, sur des plans :
+`Zone tiroir avant-arriere` (`Front Plane` de la zone sur `Top Plane` du profilé),
+`Zone tiroir hauteur` (`Plan milieu du profile`, 10 mm sous l'origine, sur `Right Plane` du
+profilé) et `Zone tiroir lateral` (`Plan bout droit du profile`, à X −90, sur `Front Plane`
+du profilé). Pas de contrainte de distance : une distance a deux solutions, et la zone
+passait de l'autre côté du profilé quand on déplaçait l'ascenseur.
+
+Contrôlé dans `ROBOT` (détection d'interférences de tout l'assemblage, ascenseur du Graal
+compris), course de l'ascenseur à 0,3 / 52,06 / 103,7 mm : la zone ne rencontre que
+
+- `support_dynamixel` (2349 mm³), qu'elle remplacera ;
+- `ventouse_ascenseur_structure` (quatre volumes, 494 à 2818 mm³), la plaque actuelle : la
+  zone couvre la course du tiroir, et la plaque avancera avec lui.
+
+Aucune interférence avec `ascenseur_graal`, `pompes_pince`, `ascenseur_transmission`, les
+moteurs ni l'enveloppe. Jeux contre les pièces fixes, calculés sur les boîtes englobantes
+(donc par défaut) sur toute la course :
+
+| Corps | Pièce | Jeu |
+|---|---|---|
+| `Pignon` | traverse haute de l'ascenseur (Z 32,9 à 52,9) | **2,1 mm**, à partir de 92 mm de course |
+| `Patin et berceau` | rail MGN9 gauche | 15,5 mm |
+| tous les autres | — | ≥ 18 mm |
+
+La zone a ensuite été affinée (équerre passée devant le profilé, 2ᵉ AX-12 debout au lieu de
+couché, semelle du berceau jusqu'à X 97) et **le contrôle refait** aux trois mêmes courses :
+mêmes rencontres (`support_dynamixel` 2179 mm³, plaque actuelle), plus 0,1 mm³ avec un
+raccord coudé de la plaque actuelle (`raccord_coude_m5_cannele-4`, X 88 à 104), qui
+disparaît avec elle. Le 2ᵉ AX-12 n'est plus sous la traverse haute (15 mm devant elle) et
+la semelle passe à 3 mm du chariot MGN9 gauche (X 100).
+
+### Berceau et guidage (`ascenseur/tiroir.SLDASM`)
+
+`tiroir_berceau` (PETG, 19,7 cm³, ≈ 25 g) : la pièce fixe du tiroir, sur le dessus du
+profilé mobile, à la place de `support_dynamixel`. Même repère que la zone réservée.
+
+| Fonction | Cotes (repère de la pièce : X, Y au-dessus du profilé, Z depuis son milieu) | Rôle |
+|---|---|---|
+| `Semelle` | X 20,8 à 97, Z ±10, 3 mm | appui sur le profilé |
+| `Tenon rainure` | 5,8 × 1,5 mm, toute la longueur | alignement dans la rainure du dessus |
+| `Trous M5 profile` | Ø 5,5 à X 52 et X 91,5 | 2 × M5 + écrous marteaux, de part et d'autre du patin |
+| `Assise du patin` | X 56 à 88, Z ±22,7 | sous tout le patin MGN12H (45,4 mm), centré sur le profilé |
+| `Trous M3 patin`, `Fraisures M3 patin` | Ø 3,4 à X 62 et 82, Z ±10 ; fraisures Ø 6,3 à 90° par-dessous | 4 × M3 × 6 à tête fraisée (DIN 7991), vissées **avant** de poser le berceau |
+| `Paroi du servo` | X 20,8 à 25,8, Y 3 à 66,74, Z −29,5 à 7,5 | dos du 2ᵉ AX-12, à 4,8 mm de l'AX-12 de la plaque |
+| `Trous M2 servo` | 10 × Ø 2,4, motif du dos de l'AX-12 (celui de `support_dynamixel`) | axe du servo à Y 52,9, Z −11,17 |
+| `Gousset arriere`, `Gousset avant` | triangles de 24,2 × 10, épaisseur 3,5 | paroi sur semelle, hors de la tête de la M5 et sous le corps du servo |
+
+Les rangées de vis du patin tombent sur les bords du profilé : l'effort du porte-à-faux
+passe directement dans le profilé. La semelle de 3 mm est le point faible (elle est tirée
+vers le haut entre les deux M5) : **raideur à vérifier** par calcul ou au banc avec la vraie
+masse des pierres (exigence D7). Montage : visser le patin sous le berceau, poser le berceau,
+puis monter le 2ᵉ AX-12 par l'arrière de la paroi, tiroir sorti (l'AX-12 de la plaque libère
+alors l'accès). Impression : dos de la paroi sur le plateau, sans support.
+
+`tiroir.SLDASM` : `tiroir_berceau`, `encodeurs/mgn12h_chariot` (retourné, face d'appui sur
+l'assise) et `encodeurs/mgn12_rail` (configuration `200 mm`, face de fixation vers le haut,
+Y 8 à 16). Aucune pièce fixée : le berceau est posé sur les trois plans de l'assemblage, le
+patin et le rail sur les plans `Plan axe du rail` (X 72) et `Plan milieu du patin` (Y 10,5)
+du berceau. **`Course tiroir`** : distance limite entre le bout arrière du rail et le plan
+de face du berceau, de 176,67 mm (tiroir rentré, rail de Z −176,67 à 23,33) à 36,67 mm
+(sorti de 140 mm). Elle est prise sur le bout du rail, et non sur son milieu, pour ne
+jamais passer par zéro. Détection d'interférences dans `tiroir` : rien, hors le contact
+patin-rail du modèle (0,00 mm³).
+
+`tiroir_chariot` (PETG, 44,6 cm³, ≈ 57 g) : la pièce **mobile**, vissée sur le rail, qui
+porte l'AX-12 de la plaque. Même repère, tiroir rentré. Sept volumes fusionnés
+(`Fusion des volumes`), puis les perçages :
+
+| Volume | X | Y | Z | Rôle |
+|---|---|---|---|---|
+| `Bande sur rail` | 66 à 78 | 16 à 21 | −156,67 à 23,33 | sur la face de fixation du rail ; recevra les dents de la crémaillère |
+| `Pont sur patin` | 55 à 66 | 14 à 21 | 11 à 23,33 | passe 1 mm au-dessus du patin |
+| `Poutre haute`, `Poutre basse` | 17 à 55 ; −18,5 à 55 | 5,4 à 21 ; −7 à 5,4 | 11 à 23,33 | bras **devant** le profilé (1 mm de sa face avant), jusque sous l'AX-12 |
+| `Semelle sous AX-12` | −18,5 à 17 | 1 à 5,4 | −15 à 11 | glisse 1 mm au-dessus du profilé |
+| `Dos AX-12` | ±18,5 | 5,4 à 57,4 | −15 à −10 | 10 × Ø 2,4 au motif de `support_dynamixel` : l'axe de l'AX-12 reste à X 0, 16,84 mm au-dessus du profilé |
+| `Joue droite` | −18,5 à −16,5 | 5,4 à 30 | −10 à 11 | relie le dos, la semelle et la poutre |
+
+`Trous M3 rail` : 7 avant-trous Ø 2,5 à X 72, tous les 25 mm depuis Z 13,33 (premier trou
+du rail à 10 mm de son bout avant), pour des M3 × 8 auto-formeuses passées **par-dessous**
+le rail, têtes dans ses lamages. **À vérifier sur le rail acheté** : le modèle n'a que ses
+deux trous d'extrémité, et la cote du premier trou varie selon le fabricant.
+
+Dans `tiroir.SLDASM`, le chariot est lié au **rail** (pas au berceau) par trois coïncidences
+sur ses plans `Plan axe du rail`, `Plan origine du rail` et `Plan milieu du rail`. Détection
+d'interférences à 0, 70 et 139,7 mm de course : rien, hors le contact patin-rail du modèle.
+
+Limites du chariot : 57 g en bout de porte-à-faux, non ajouré ; l'AX-12 n'est tenu que par
+son dos, et la liaison entre le dos et la poutre (semelle de 4,4 mm et joue de 2 mm) est le
+point faible : **raideur à vérifier** (D7). À droite du dos, 2,3 mm de jeu avec la paroi du
+berceau. Impression : dessus sur le plateau, supports sous la semelle de l'AX-12. Pas encore
+contrôlé dans `ROBOT` (l'assemblage n'y est pas inséré).
+
+`encodeurs/mgn12_rail` : la configuration `200 mm` donnait un rail de 50 mm ; corrigée
+(`D1@RAIL PROFILE` = 200 dans cette seule configuration, les 40 autres vérifiées inchangées).
+
+Limites :
+
+- Les 2,1 mm du pignon sont au minimum exigé par `pince_tiroir.md` (2 mm). Le pignon ne
+  peut avancer que si le dos de la future plaque basse lui laisse la place (4 mm aujourd'hui).
+- Le tracé des tubes et des câbles du tiroir (boucle de service de 140 mm) n'est pas réservé.
+- Le périmètre déployé n'est pas mesuré en CAO : il le sera quand la plaque basse existera.
+- Le Pi et la batterie ne sont pas dans la CAO.
+- `ROBOT.SLDASM` n'a pas été réenregistré : il reçoit la zone par le module.
+- Pour placer l'ascenseur par une contrainte temporaire dans `ROBOT`, rester à 0,3 mm des
+  butées de `Course ascenseur` : pile sur la butée, le solveur décroche des pièces.
+
 ## Transmission de l'ascenseur
 
 `ascenseur/ascenseur_transmission.SLDASM` (dans `ascenseur_module_ventouse`) : pas-à-pas
@@ -818,9 +968,11 @@ sur une plaque de 800 × 600 (joues dans la chute).
 
 ## À faire
 
-- **Pince à tiroir** (porte en un seul voyage, proposition de novembre 2026) : concevoir
-  selon `pince_tiroir.md`, puis ajouter ici la section « Pince à tiroir » avec le rapport
-  de contrôle.
+- **Pince à tiroir** (porte en un seul voyage, proposition de novembre 2026) : zone réservée,
+  berceau et guidage faits (voir « Pince à tiroir »). Reste à refaire le contrôle de la zone
+  dans `ROBOT`, à reporter les trois écarts dans `pince_tiroir.md`, à dessiner l'équerre, la
+  crémaillère et le pignon, la butée, la plaque basse et la tête du linteau, à insérer
+  `tiroir` dans `ROBOT` et à compléter le rapport de contrôle.
 
 - Pince v2 : mettre à jour `robot.yaml` (`robot.gripper` : 6 circuits de vide au lieu
   de 3, `cup_reach` = 9,5 mm de course, rotation, ToF ; `robot.mass`) et l'ADR-044, qui
@@ -876,8 +1028,8 @@ sur une plaque de 800 × 600 (joues dans la chute).
   et `ascenseur/ventouse_ascenseur` (ventouse verte, AX-12) : trancher.
 - Portique en arche : recalcul Simulation (30 N en butée, 20 N latéral et 20 N
   avant/arrière sur le rail), à comparer aux valeurs de l'ancien portique.
-- `mgn12_rail` : la config `200 mm` de la table de famille donne en fait un
-  rail de 50 mm (les autres sont justes).
+- `encodeurs/mgn12h_chariot` sert de nouveau (patin du tiroir, dans `ascenseur/tiroir`) :
+  ne pas le supprimer.
 - `encodeurs/` : `encodeur_guidage` (MGN15, figé), `mgn12_guidage` et
   `mgn12h_chariot` et `encodeur_support` (support de Maxime, remplacé par
   `encodeur_support_mgn12`) et `encodeur_cadre` (remplacé par `encodeur_portique`) ne
