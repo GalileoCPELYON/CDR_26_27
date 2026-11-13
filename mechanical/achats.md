@@ -71,6 +71,30 @@ ventouse et raccord et corriger `ascenseur/pompe_12v_generique`, `actionneurs/el
 CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.yaml`
 (`gripper`, 3 circuits et ventouses Ø 20 aujourd'hui) reste à reprendre.
 
+## Pince à tiroir (`ascenseur/pince_tiroir`, voir README « Pince à tiroir »)
+
+En plus de la pince ventouses v2 ci-dessus, dont elle reprend les 6 ventouses (2 B20-2 et
+4 ventouses Ø 20), les 6 raccords coudés, les 6 tés, les 4 ToF et l'AX-12 de la plaque. Le
+support de l'AX-12, le peigne et la vis M5 × 12 du peigne ne servent plus.
+
+| Pièce | Spécification | Qté | Où chercher |
+|---|---|---|---|
+| Servomoteur Dynamixel AX-12A | 2ᵉ AX-12 (entraînement du tiroir), ID 2, même bus ; limites EEPROM à régler pour s = 0 et 140 mm (267,4° de pignon) | 1 | Robotis, distributeurs |
+| Rail MGN12 | **200 mm**, trous au pas de 25 ; le chariot imprimé suppose le **premier trou à 10 mm** du bout : à vérifier sur le rail reçu (sinon décaler `Trous M3 rail` de `tiroir_chariot`) | 1 | vendeur qui coupe à la longueur |
+| Patin MGN12H | patin long (45,4 mm), 4 × M3 en 20 × 20 | 1 | souvent vendu avec le rail |
+| Vis M3 × 6 tête fraisée | DIN 7991, patin → berceau, par-dessous | 4 | — |
+| Vis M3 × 8 auto-formeuse | rail → chariot imprimé, par-dessous le rail (têtes dans ses lamages) | 7 | — |
+| Vis M2 × 8 + écrou M2 | dos des deux AX-12 (10 chacun) ; souvent fournies avec l'AX-12A | 20 + 20 | — |
+| Vis M2 × 6 | pignon → palonnier (4), plaque basse → palonnier (4) | 8 | — |
+| Vis M2 × 6 autotaraudeuse | ToF → plaque basse (6) et bandeau (2) | 8 | — |
+| Vis M5 × 10 + écrou marteau 2020 | berceau → profilé (2), butée d'indexage (1), montant droit (1), patte arrière du berceau → rainure arrière (1) | 5 + 5 | — |
+| Vis M5 × 16 | vis du berceau à X +91,5, qui serre aussi le pied du montant gauche (5 + 3 mm) | 1 | — |
+| Vis M3 × 12 + insert M3 à chaud | montants → bandeau de la tête (Ø ext. 4, L ≤ 5,7) | 4 + 4 | — |
+| Tube PU 4 × 2,5 | ≈ 0,6 à 0,8 m par ventouse de la plaque basse, ≈ 0,45 à 0,6 m par ventouse de la tête (boucle du tiroir 218 mm, boucle de l'ascenseur ≈ 180 mm), soit ≈ 4 m : couvert par les 10 m de la pince v2 | — | — |
+| Câble AX-12 (3 conducteurs, Molex 50-37-5033) | AX-12 de la plaque : ≈ 0,7 m (boucles du tiroir et de l'ascenseur) ; AX-12 du tiroir : ≈ 0,5 m ; à sertir ou rallonges Robotis | 2 | Robotis, ou connecteurs Molex 5264 3 broches |
+| Câble 4 conducteurs souple | ToF de la plaque basse (3) et de la tête (1), même tracé que les tubes | ≈ 3 m | — |
+| Collier nylon 2,5 mm | tenue des faisceaux aux deux bouts de chaque boucle de service | 1 lot | — |
+
 ## Transmission de l'ascenseur (`ascenseur/ascenseur_transmission`)
 
 | Pièce | Spécification | Qté | Où chercher |

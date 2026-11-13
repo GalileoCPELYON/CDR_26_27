@@ -6,9 +6,26 @@ dessiner, **où**, avec **quelles cotes**, et **comment prouver** que c'est just
 remplace pas `README.md` : lire d'abord ses sections *Conventions*, *Repère du robot*,
 *Pince ventouses v2*, *Mouvements et contrôles* et *Transmission de l'ascenseur*.
 
-Statut : **proposition** (novembre 2026), non validée au banc. Elle remplace la porte en deux
+Statut : **dessinée** (novembre 2026), non validée au banc. Elle remplace la porte en deux
 voyages (`README.md`, « Porte en deux voyages » ; ADR-072 côté logiciel). Rendu 3D et
-séquence animée : page « Pince à tiroir Galileo » (artifact claude.ai de l'équipe).
+séquence animée : page « Pince à tiroir Galileo » (artifact claude.ai de l'équipe). La CAO
+réelle et le rapport de contrôle sont dans `README.md`, section « Pince à tiroir ».
+
+### Écarts retenus par rapport à ce cahier des charges
+
+Le dessin s'écarte des exigences ci-dessous ; chaque écart est justifié dans `README.md`.
+Les valeurs des tableaux suivants restent celles de la proposition d'origine.
+
+| Exigence | Ici | Retenu |
+|---|---|---|
+| D1, D3 | 2 rails MGN12 fixes, \|X\| ≤ 36 | **1 rail MGN12 mobile** de 200 mm à X 66–78, 1 patin MGN12H fixe (la courroie du Graal ne laisse que 172 mm derrière la plaque dans l'axe) |
+| D1, R3 | course 150 mm | **course 140 mm** (périmètre pendant la rotation) |
+| P1 | plaque 244 × 208, ventouses à X ±100, coins R35 | plaque **204 × 136** (y −120 à +16 autour de l'axe), ventouses à **X ±85**, **coins R20** : avec R35 le lamage des ventouses du bas sortait du contour ; la plaque ne monte qu'à 102 mm au-dessus de l'axe, R1 ne dépend plus des coins |
+| P5 | rien de ce qui tourne derrière Z 123 | tenu par la structure ; les raccords coudés (comme sur la plaque actuelle) et les tubes descendent à Z 120, mais seulement à moins de 89 mm au-dessus de l'axe : 8 mm sous S3 pendant toute la rotation |
+| P6 | *Enregistrer sous* depuis `ventouse_ascenseur_structure` | plaque **redessinée** : les 20 esquisses de la source n'ont aucune cote |
+| T3 | montants à X ±95 à ±105 | **X −80** (rainure du profilé) et **X +91,5** (sur la semelle du berceau, serré par sa vis M5) : le profilé s'arrête à X ±90, ses bouts sont pris dans les soutiens, la semelle du berceau occupe le dessus jusqu'à X 97 et les chariots MGN9 commencent à \|X\| 100,3 |
+| D5 | pignon module 1, 60 dents | **module 1,5, 40 dents** (Ø primitif 60) : 140 mm en 267,4° |
+| D6 | butées à s = 0 et 150 | rentré : la plaque basse sur la butée d'indexage à s = −0,5 (secours : chariot sur la paroi du berceau à s = −3,5) ; sorti : talon du chariot sur le poteau du berceau à s = 140,5 ; limites EEPROM à s = 0 et 140 |
 
 ## 1. Principe
 
