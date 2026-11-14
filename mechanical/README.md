@@ -1150,8 +1150,8 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | `cadre_ecran` | 1 | PETG | à l'intérieur du flanc gauche (x 155 à 162, écran x 152 à 162), serre l'écran contre le flanc, 4 × M3 traversantes |
 | `puits_bau` | 1 | PETG | sous le toit, BAU encastré de 10 mm |
 | `mat_base`, `mat_chapeau` | 1 + 1 | PETG | chapeau : 15 % de remplissage suffit |
-| `vinyle_orange` | 1 | vinyle orange, plotter | 26 corps de 0,1 mm : bandes et GALILEO des flancs, GALILEO du dos, bandeaux des joues, bague du mât ; voir « Livrée » |
-| `vinyle_jaune` | 1 | vinyle jaune, plotter | 5 corps : liserés des flancs et des joues, anneau du BAU |
+| `vinyle_orange` | 1 | vinyle orange, plotter | 21 corps de 0,1 mm : GALILEO verticaux des flancs, bague (flancs, joues, dos), bague du mât ; voir « Livrée » |
+| `vinyle_jaune` | 1 | vinyle jaune, plotter | 7 corps : liseré de la bague, anneau du BAU |
 
 Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur, un seul calque
 `DECOUPE` (diamètres de perçage), sans gravure. Les six panneaux tiennent sur une plaque de
@@ -1162,33 +1162,41 @@ une fois (`export.py`) et comparer les DXF avant la découpe.
 
 ### Livrée
 
-`enveloppe/vinyle/` : fichiers de découpe du vinyle à l'échelle 1 (mm), une couleur par
-fichier. `vinyle_orange.svg` : les deux bandes diagonales des flancs, trois « GALILEO » de
-150 mm (flancs et dos), la bague du mât et les bandeaux des joues avant ; `vinyle_jaune.svg` :
-les liserés sous les bandes et l'anneau du BAU (vu de dessus). Le mot GALILEO y est en **contours** (police Nasalization, licence
-bureau Typodermic : la police n'est pas dans le dépôt).
+Piste **« Lanceur »** (novembre 2026, retenue parmi cinq maquettes) : le nom écrit à la
+verticale comme sur le corps d'une fusée, une seule bague horizontale qui fait le tour du robot,
+rien d'autre. Deux éléments seulement, pour que le robot noir reste sobre.
+
+`enveloppe/vinyle/` : fichiers de découpe à l'échelle 1 (mm), une couleur par fichier.
+`vinyle_orange.svg` : les deux GALILEO verticaux, les six morceaux de la bague (flancs 200,
+joues 43, dos 114 et 112 de part et d'autre de la fente du Graal) et la bague du mât ;
+`vinyle_jaune.svg` : les six morceaux du liseré et l'anneau du BAU (vu de dessus). Le mot
+GALILEO y est en **contours** (police Nasalization, licence bureau Typodermic : la police n'est
+pas dans le dépôt). L'ordre des éléments dans les SVG est lu par la reconstruction.
 
 Dans la CAO, deux pièces, une par rouleau : `enveloppe/vinyle_orange` et `vinyle_jaune`, dans
 `enveloppe.SLDASM` à l'origine et fixes. Elles sont dessinées **dans le repère `ROBOT`** (pas
 de repère propre : elles n'existent que collées sur l'enveloppe), un corps de **0,1 mm** par
 morceau, posé sur la face extérieure de son panneau. Leur géométrie est **lue dans les SVG**
 (contours, courbes de Bézier exactes du mot, esquisses entièrement contraintes par des
-relations fixes) : une forme qui change se change dans le SVG, puis on reconstruit les deux
-pièces. Placement (repère `ROBOT`, mm) :
+relations fixes) : une forme qui change se change dans le SVG, puis on reconstruit le contenu
+des deux pièces (mêmes documents, pour garder les références de l'assemblage). Placement
+(repère `ROBOT`, mm) :
 
 | Morceau | Face | Position |
 |---|---|---|
-| Bande orange (200 × 25, monte de 50 vers l'arrière) | flancs, x ±165 | toute la longueur (z −99,3 à 100,7) ; y 112 à 137 à l'avant, 162 à 187 à l'arrière (26,8 mm sous la fenêtre de l'écran, à son bord arrière z −54) |
-| Liseré jaune (5,6 de large) | flancs | 5,6 mm sous la bande : y 100,8 à 106,4 à l'avant, 150,8 à 156,4 à l'arrière |
-| GALILEO, 150 × 23,6 | flancs | centré z 0, ligne de base y 290 (22,5 mm au-dessus de la fenêtre de l'écran, 23,9 sous le toit) ; se lit de l'avant vers l'arrière à gauche, de l'arrière vers l'avant à droite (de gauche à droite vu de dehors) |
-| GALILEO, 150 × 23,6 | dos, z −109,35 | centré x 0, ligne de base y 300 (8 mm au-dessus de la fente du Graal) |
-| Bandeaux des joues, 230 de long | joues, z 110,7 | y 60 à 290 ; orange x ±125 à ±133 (côté extérieur), jaune x ±119 à ±122 |
+| Bague orange, 10 de haut | flancs (x ±165), joues (z 110,7), dos (z −109,35) | y 280 à 290, toute la largeur de chaque panneau ; au dos, coupée sur la baie du Graal (x −41 et +43, fente x −40 à +42) ; interrompue aux angles par les coins noirs. Seule hauteur libre tout autour : 7 mm sous les vis M3 des flancs (y 300), 5,2 sous les M5 du dos (y 300), 1,9 sous le trou de la tirette, 25 sous les M5 des joues (y 320), 7,5 au-dessus de la fenêtre de l'écran |
+| Liseré jaune, 2,5 de haut | mêmes faces | y 275 à 277,5, 2,5 mm sous la bague |
+| GALILEO vertical, 165,3 × 26 | flancs | y 95 à 260,3, côté arrière (z −88 à −62) ; se lit de bas en haut, le haut des lettres vers l'avant à gauche et vers l'arrière à droite (non inversé vu de dehors) ; 8 mm de la fenêtre de l'écran (z −54), 12 au-dessus des vis basses |
 | Bague du mât, 302 × 8 | chapeau, R48 | y 407 à 415, au milieu du chapeau (392,5 à 430) |
 | Anneau du BAU, jaune, Ø44 à Ø75 | toit, y 340,5 | centré sur le BAU (x −115, z −50) : rouge sur fond jaune, la convention des arrêts d'urgence (ISO 13850 ; le règlement n'impose que le rouge, F.4.c) ; 3 trous Ø8 au droit des vis fraisées du puits (R28 à 45, 165 et 285°) pour démonter sans décoller ; 2 mm de jeu radial au champignon Ø40, 3,8 mm à la vis M5 du toit la plus proche |
 
+**Zone d'autocollant** (règlement général, « Visibilité » : 100 × 70 mm laissés libres sur une
+face verticale, pour l'autocollant de l'organisation) : flanc droit, z −50 à 50, y 190 à 260,
+entre le nom (z ≤ −62) et la bague (y ≥ 275). Rien ne s'y colle.
+
 Le vinyle ajoute 0,1 mm par face : 0,4 mm au plus sur le périmètre, rien en hauteur.
 Contrôle dans `ROBOT` (boîtes englobantes, novembre 2026) : chaque corps ne touche que le
-panneau qui le porte, et les coins au bout des bandes (contact à x ±165) ; aucun mécanisme à
+panneau qui le porte, et les coins au bout des morceaux de bague (contact aux arêtes) ; aucun mécanisme à
 moins de 0,5 mm. Détection d'interférences de SolidWorks sur `enveloppe.SLDASM` (géométrie
 réelle) : aucune pour le vinyle, BAU compris.
 
