@@ -3,7 +3,7 @@
 # base_footprint, on the table under the middle of the drive wheel axis. Masses,
 # motion profiles, sensors and actuators remain hypotheses until measured.
 # The robot of the CAD carries no Graal: no grail_lift, no grail (ADR-067).
-schema_version: 6
+schema_version: 7
 
 robot:
   footprint:
@@ -175,11 +175,11 @@ robot:
   # plate (CAD: pompes_pince), so a cup off the stone leaks alone. The two
   # circuits of a row move together as the groups vacuum_<row>. No circuit
   # has a pressure sensor yet.
-  # In the CAD the gripper is the drawer gripper (mechanical/pince_tiroir.md):
-  # the lintel head, fixed on the lift, carries the top row; the lower plate,
-  # on the AX-12 of a drawer, the bottom and middle rows. The drawer (0 to
-  # 140 mm, galileo_description) has no actuator here yet: the values below
-  # are the gripper drawer in, plate at 0, as the HAL still drives it.
+  # In the CAD the gripper is the drawer gripper (mechanical/pince_tiroir.md,
+  # ADR-075): the lintel head, fixed on the lift, carries the top row; the
+  # lower plate, on the AX-12 of a drawer, the bottom and middle rows. The
+  # values below are the gripper drawer in, plate at 0: the robot drives only
+  # so, the HAL refusing any motion with the drawer out.
   gripper:
     # Front slab of the footprint the gripper takes: the back face of the
     # lower plate and of the head (x = 0.123, the AX-12 horn) to the cup lips.
@@ -211,13 +211,21 @@ robot:
     # the play of a bellows cup. To read on the B20-2 datasheet and measure.
     cup_reach: 0.01
     lift: lift
-    # The AX-12 turning the plate in its own plane, rad: 0 = rows lying across.
+    # The AX-12 turning the lower plate in its own plane, rad: 0 = rows lying
+    # across.
     plate: plate
-    # Lift heights where the plate may turn: the AX-12 axis between 169 and
-    # 181 mm above the table, anywhere else it hits the frame (README
-    # mechanical). The HAL refuses a turn outside, and a lift leaving this
-    # band while the plate is not at 0 (ADR-068).
-    turning_lift: {min: 0.046, max: 0.058}
+    # The second AX-12 sliding the lower plate forward on its drawer, m from
+    # in. The plate turns only with the drawer at the end of its stroke, out
+    # of the lintel head's plane and clear of the frame; the drawer leaves
+    # that end only with the plate back at 0 (ADR-075).
+    drawer: drawer
+    # Lift heights where the lower plate may turn, drawer out, from
+    # mechanical/pince_tiroir.md (section 6): empty, its corner at 45 deg
+    # stays 3 mm off the table from 38 mm; holding the pair, its lowest
+    # corner from 82 mm, and under 350 mm up to 93 mm. The HAL refuses a turn
+    # outside the band that applies (ADR-075).
+    turning_lift: {min: 0.038, max: 0.093}
+    turning_lift_loaded: {min: 0.082, max: 0.093}
     # Highest lift while a circuit sucks or holds: a stack of three stones,
     # taken as low as the rows reach (lift down) and raised with the lift's
     # tolerance, stays under the rules' 350 mm (F.3). The HAL refuses a
@@ -227,10 +235,12 @@ robot:
     # Lift positions a loaded gripper may still reach, over a construction
     # zone only, where the rules let stones pass 350 mm (E.1.b, FAQ 281):
     # the band where the plate turns two stones up into the door's pillars,
-    # and the lintel's height (ADR-072). The HAL accepts them by name only,
-    # never a value; the strategy names them only in a sequence that puts
-    # stones on a tower or a wall, which galileo_strategy checks at startup.
-    construction_lift: [rotate, stand, lintel, up]
+    # and the lintel's height (ADR-072); for the drawer gripper, the pair
+    # turned up into pillars and set down on the floor (ADR-075). The HAL
+    # accepts them by name only, never a value; the strategy names them only
+    # in a sequence that puts stones on a tower or a wall, which
+    # galileo_strategy checks at startup.
+    construction_lift: [rotate, stand, lintel, up, turn_pair, pillars]
     # Caps on the base while a row sucks, or still vents (ADR-047): each stone
     # hangs on its two cups, which a hard start, stop or turn shears off; the
     # stack overhangs the wheel axis by 0.25 m, so a turn swings it too.
@@ -260,10 +270,15 @@ robot:
     # seals, to confirm on the bench. Each cup has its own circuit, a pump
     # and its vent valve (left and right, seen from behind the robot); the
     # row's vacuum names both, an actuator group moved as one (ADR-068).
+    # on_plate: the row rides the lower plate and its drawer (the pair); the
+    # top row is on the lintel head, fixed on the lift (ADR-075).
     rows:
-      - {z: 0.013, vacuum: vacuum_low, left: vacuum_low_left, right: vacuum_low_right}
-      - {z: 0.123, vacuum: vacuum_middle, left: vacuum_middle_left, right: vacuum_middle_right}
-      - {z: 0.233, vacuum: vacuum_high, left: vacuum_high_left, right: vacuum_high_right}
+      - {z: 0.013, vacuum: vacuum_low, left: vacuum_low_left, right: vacuum_low_right,
+         on_plate: true}
+      - {z: 0.123, vacuum: vacuum_middle, left: vacuum_middle_left,
+         right: vacuum_middle_right, on_plate: true}
+      - {z: 0.233, vacuum: vacuum_high, left: vacuum_high_left, right: vacuum_high_right,
+         on_plate: false}
   # Actuators (ADR-033), each in its own unit: m for the lift, rad for the
   # plate, 0 to 1 for a suction circuit.
   actuators:
@@ -292,6 +307,11 @@ robot:
         carry: 0.015
         lintel: 0.1
         up: 0.104
+        # The drawer gripper's door (mechanical/pince_tiroir.md, E4 to E6):
+        # the pair turned up 5 to 6 mm inside its band, then its pillars'
+        # feet on the floor (123 + 37 - 160 mm).
+        turn_pair: 0.087
+        pillars: 0.037
     plate:
       # Dynamixel AX-12A, position read back: 0 to 90 deg counterclockwise
       # seen from the front (README mechanical, the tubes forbid the other way).
@@ -306,6 +326,23 @@ robot:
       positions:
         horizontal: 0.0
         vertical: 1.5708
+    drawer:
+      # Second Dynamixel AX-12A (ID 2), a 40-tooth module 1.5 pinion on a
+      # rack under the drawer: 140 mm in 267.4 deg ('Course tiroir' of the
+      # CAD, its EEPROM limits), position read back. Out takes the pair from
+      # under the lintel stone, clear of its plane (ADR-075).
+      # HYPOTHESIS: speed under load, under the 0.19 m/s of the AX-12A's
+      # 6.18 rad/s on a 30 mm pitch radius; tolerance of its position reading
+      # (one AX-12 step is 0.15 mm here).
+      feedback: true
+      min: 0.0
+      max: 0.14
+      speed: 0.1
+      tolerance: 0.002
+      initial: in
+      positions:
+        in: 0.0
+        out: 0.14
     # One circuit per cup: suction runs the pump with the valve shut, hold
     # stops the pump and keeps the valve shut, release vents it. Commanded,
     # not measured: nothing proves a stone is held.

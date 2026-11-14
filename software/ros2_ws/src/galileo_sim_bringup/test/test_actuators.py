@@ -25,8 +25,8 @@ from ament_index_python.packages import get_package_share_directory
 from galileo_config import installed_config_paths, load_project_config
 from galileo_config.field_map import Rectangle
 from galileo_hal_contract_tests import wait_goal
-from galileo_interfaces.action import MoveActuator, NavigateTo, RunSequence
-from galileo_interfaces.msg import ActuatorStates, LoadState, MatchState
+from galileo_interfaces.action import MoveActuator, NavigateTo, RunSequence, Translate
+from galileo_interfaces.msg import ActuatorStates, LoadState, MatchState, MotionOutcome
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -92,6 +92,7 @@ def run_actuators() -> None:
     plate = config.robot.actuators['plate']
     gripper = config.robot.gripper
     assert gripper is not None
+    drawer = config.robot.actuators[gripper.drawer]
     rows = {f'vacuum_{row}': [f'vacuum_{row}_{side}' for side in ('left', 'right')]
             for row in ('low', 'middle', 'high')}
     stack = [stone for stone in config.field.game_map.initial_objects
@@ -143,12 +144,9 @@ def run_actuators() -> None:
             lambda: probe.status is not None and probe.status.motion_permitted,
             40.0, 'a permission that lets things move',
         )
-        # The lift unhomed reads at the top of its stroke: the match does not
-        # arm until a first goal homes it (ADR-069).
-        probe.wait_for(
-            lambda: match[0] is not None and any('lift' in b for b in match[0].arm_blockers),
-            10.0, 'the unhomed lift holding the arming back',
-        )
+        # The board emulated by galileo_hal_sim (firmware:=false, ADR-075)
+        # starts at robot.yaml's initial positions, its lift known: once the
+        # gripper is back there, the match arms.
         home_actuators(probe, config)
         probe.wait_for(lambda: not match[0].arm_blockers, 5.0, 'an armable match')
         # Closed loop: measured at the named position, within tolerance.
@@ -162,32 +160,44 @@ def run_actuators() -> None:
             2.0, 'the lift published where it stopped',
         )
         assert published('lift').measured and published('plate').measured
+        assert published('drawer').measured
         assert not published('vacuum_low_left').measured
-        # ADR-068: the plate turns with the lift in its band, and the lift
-        # stays in it until the plate is back at 0.
+        # ADR-075: the plate turns only with the drawer out, and the lift in
+        # the band where the plate clears the table.
+        stuck = _move(probe, actuators, 'plate', 'vertical')
+        assert stuck.code == Result.REFUSED and 'drawer out' in stuck.detail, stuck.detail
+        out = _move(probe, actuators, 'drawer', 'out')
+        assert out.code == Result.REACHED, out.detail
+        assert abs(out.value - drawer.positions['out']) <= drawer.tolerance
+        # Out, the drawer reaches past the footprint: the robot does not drive.
+        assert probe.translate.wait_for_server(timeout_sec=10.0)
+        step = Translate.Goal()
+        step.distance = 0.05
+        handle = wait_goal(probe, probe.translate.send_goal_async(step), timeout=5.0)
+        assert not handle.accepted, 'a motion with the drawer out'
+        low = _move(probe, actuators, 'plate', 'vertical')
+        assert low.code == Result.REFUSED and 'between' in low.detail, low.detail
         assert _move(probe, actuators, 'lift', 'rotate').code == Result.REACHED
         turned = _move(probe, actuators, 'plate', 'vertical')
         assert turned.code == Result.REACHED, turned.detail
         assert abs(turned.value - plate.positions['vertical']) <= plate.tolerance
-        for position in ('up', 'down'):
-            held = _move(probe, actuators, 'lift', position)
-            assert held.code == Result.REFUSED and 'plate' in held.detail, held.detail
-        # ADR-071: a homing runs down to the switch, out of the band.
-        held = _move(probe, actuators, 'lift', 'rotate', home=True)
-        assert held.code == Result.REFUSED and 'plate' in held.detail, held.detail
-        assert _move(probe, actuators, 'lift', 'rotate').code == Result.REACHED
+        held = _move(probe, actuators, 'drawer', 'in')
+        assert held.code == Result.REFUSED and 'back at 0' in held.detail, held.detail
         back = _move(probe, actuators, 'plate', 'horizontal')
         assert back.code == Result.REACHED, back.detail
+        home = _move(probe, actuators, 'drawer', 'in')
+        assert home.code == Result.REACHED, home.detail
+        assert abs(home.value - drawer.positions['in']) <= drawer.tolerance
         assert _move(probe, actuators, 'lift', 'down').code == Result.REACHED
-        # Homed again from the bottom: off its switch, back onto it, reached.
-        rehomed = _move(probe, actuators, 'lift', 'down', home=True)
-        assert rehomed.code == Result.REACHED, rehomed.detail
-        assert abs(rehomed.value - lift.positions['down']) <= lift.tolerance
-        for refused in ('plate', 'vacuum_low'):
+        # In again, the drawer lets the robot drive.
+        handle = wait_goal(probe, probe.translate.send_goal_async(step), timeout=5.0)
+        assert handle.accepted, 'a motion with the drawer in'
+        assert wait_goal(probe, handle.get_result_async(), timeout=10.0).result.outcome.code \
+            == MotionOutcome.SUCCEEDED
+        # The emulated board homes nothing (ADR-071 is the firmware's).
+        for refused in ('lift', 'plate', 'vacuum_low'):
             cannot = _move(probe, actuators, refused, '', 0.0, home=True)
             assert cannot.code == Result.REFUSED and 'does not home' in cannot.detail
-        stuck = _move(probe, actuators, 'plate', 'vertical')
-        assert stuck.code == Result.REFUSED and 'turns only' in stuck.detail, stuck.detail
         # Above loaded_lift_max no circuit sucks: a held stack would pass 350 mm.
         assert _move(probe, actuators, 'lift', 'up').code == Result.REACHED
         high = _move(probe, actuators, 'vacuum_middle_left', 'suction')
@@ -212,8 +222,9 @@ def run_actuators() -> None:
         probe.wait_for(lambda: loads[-1].state == LoadState.CARRYING, 2.0, 'robot/load')
         assert front() > empty_front
         assert loads[-1].limits.linear_speed <= gripper.carrying.linear_speed
-        # A circuit sucking or holding keeps the lift at or under loaded_lift_max.
-        loaded = _move(probe, actuators, 'lift', 'up')
+        # A circuit sucking or holding keeps the lift at or under loaded_lift_max,
+        # but for a construction position named (ADR-072): a bare value is refused.
+        loaded = _move(probe, actuators, 'lift', '', 0.05)
         assert loaded.code == Result.REFUSED and '350 mm' in loaded.detail, loaded.detail
         # Each circuit on its own: one holds, its neighbour still sucks.
         held = _move(probe, actuators, 'vacuum_low_left', 'hold')
@@ -224,7 +235,7 @@ def run_actuators() -> None:
             2.0, 'one circuit holding, the other sucking',
         )
         assert loads[-1].state == LoadState.CARRYING
-        assert _move(probe, actuators, 'lift', 'up').code == Result.REFUSED
+        assert _move(probe, actuators, 'lift', '', 0.05).code == Result.REFUSED
         assert _move(probe, actuators, 'vacuum_low', 'release').code == Result.COMMANDED
         probe.wait_for(lambda: loads[-1].state == LoadState.EMPTY, 2.0, 'empty again')
         # A raw value within bounds, as the screen will jog; anything else is refused.

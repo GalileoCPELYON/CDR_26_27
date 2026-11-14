@@ -207,6 +207,7 @@ Arguments du bringup simulation :
 | `hmi` | `true` / `false` | `false` | Ouvre l'[écran opérateur](#écran-opérateur) dans une fenêtre. Hors processus critiques : le fermer n'arrête rien. |
 | `lidar` | `true` / `false` | `false` | Simule le LiDAR (RPLIDAR C1) sur `scan`. En rendu logiciel, il suspend parfois la physique assez longtemps pour que le HAL arrête un mouvement (voir l'[état](docs/project/status.md)). La pile robot ne démarre qu'après le premier scan. |
 | `grail` | `auto` / `true` / `match` / `false` | `auto` | Le Graal de l'équipe (un calice doré) sur sa palette dans la salle du trône, à `grail_pose` de `field.yaml` (ADR-060). `true` : posé dès le lancement. `match` : les mains de l'opérateur simulé le posent quand le match est armé, après la séquence de départ. `auto` : `match` avec l'écran (`hmi:=true`), `false` sinon. La séquence `GrailToRoof` du thème `walls` le monte sur les cliquets, et l'arbre `walls` la joue en rentrant, les mains vides. La table crue ne le croit posé qu'avec `true` ou `match`. |
+| `firmware` | `true` / `false` | `false` | La carte actionneurs dans Gazebo. `false` : la carte émulée de `galileo_hal_sim`, qui porte tous les actionneurs, tiroir compris (ADR-075). `true` : son firmware sous `galileo_hal_can` (ADR-070), refusé tant que le catalogue CAN ne porte pas le tiroir. La carte moteurs est toujours son firmware. |
 | `strategy_theme` | nom de dossier | `walls` | Thème de `galileo_strategy` proposé au départ ; l'écran opérateur peut en choisir un autre pendant la préparation. |
 | `namespace` | nom ROS | vide | Préfixe les interfaces (`team/robot` → `/team/robot/...`) et isole ce simulateur dans sa propre partition Gazebo. |
 | `hal_critical` | `true` / `false` | `true` | Arrête tout le bringup si le HAL meurt. `false` est réservé au test de contrat qui tue le HAL exprès. |
@@ -614,21 +615,23 @@ ceux de la **pince** de la CAO (ADR-068), décrite par `robot.gripper` :
 
 | Actionneur | Unité, course | Positions | Mesure |
 |---|---|---|---|
-| `lift` (ascenseur) | m, 0 à 0,05 | `down` 0, `rotate` 0,01, `carry` 0,015, `up` 0,05 | oui |
-| `plate` (plaque, AX-12) | rad, 0 à π/2 | `horizontal` 0, `vertical` π/2 | oui |
+| `lift` (ascenseur) | m, 0 à 0,104 | `down` 0, `carry` 0,015, `pillars` 0,037, `stand` 0,047, `rotate` 0,052, `turn_pair` 0,087, `lintel` 0,1, `up` 0,104 | oui |
+| `plate` (plaque basse, AX-12) | rad, 0 à π/2 | `horizontal` 0, `vertical` π/2 | oui |
+| `drawer` (tiroir, 2ᵉ AX-12) | m, 0 à 0,14 | `in` 0, `out` 0,14 | oui |
 | `vacuum_{low,middle,high}_{left,right}` (un circuit par ventouse) | 0 à 1 | `release` 0, `hold` 0,5, `suction` 1 | non |
 
 Les groupes `vacuum_low`, `vacuum_middle` et `vacuum_high` commandent les deux
 circuits d'une rangée en un seul goal. `hold` arrête la pompe et garde la
 vanne fermée : la ventouse tient sans aspirer. Le HAL refuse ce que la
-mécanique interdit : tourner la plaque hors de 4–16 mm d'ascenseur, sortir
-l'ascenseur de cette bande plaque tournée, monter au-dessus de 18 mm ou
-aspirer là-haut tant qu'un circuit aspire ou maintient. En simulation, le
-firmware de la carte actionneurs tourne dans Gazebo (ADR-070) : Gazebo monte
-et tourne la plaque comme ses mécanismes, et chaque circuit qui aspire prend
-la pierre sur laquelle sa ventouse est posée. L'ascenseur se référence sur son
-fin de course au premier goal : tant qu'il ne l'est pas, le match n'arme pas
-(choisir une couleur à l'écran remet la pince au départ). On les règle depuis la page **Actionneurs** de
+mécanique interdit (ADR-075) : tourner la plaque sans le tiroir sorti, ou avec
+l'ascenseur hors de 38–93 mm (82–93 mm quand la plaque tient la paire), rentrer
+le tiroir plaque tournée, monter au-dessus de 18 mm ou aspirer là-haut tant
+qu'un circuit aspire ou maintient. Le tiroir ne bouge qu'à l'arrêt, et le robot
+ne roule pas tiroir sorti. En simulation (`firmware:=false`, par défaut), la
+carte émulée de `galileo_hal_sim` mène les mécanismes de Gazebo et les mesure
+sur ses liaisons, et chaque circuit qui aspire prend la pierre sur laquelle sa
+ventouse est posée. Avec `firmware:=true`, le firmware de la carte (ADR-070) ;
+son ascenseur se référence au premier goal, mais il ne porte pas encore le tiroir. On les règle depuis la page **Actionneurs** de
 l'écran ; en ligne de commande, par nom de position ou par valeur :
 
 ```bash

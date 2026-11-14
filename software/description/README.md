@@ -84,8 +84,8 @@ s'éditent jamais à la main. Le script :
 - **fusionne** les pièces d'un maillage en une seule (couleur de la plus grande) : le
   client Gazebo, rendu par Ogre 1, s'arrête sur certains maillages en plusieurs parties
   (chariots MGN : boîte englobante inversée) ;
-- ajoute un **frottement** de maintien sur ces trois liaisons (le tiroir n'a pas
-  encore d'actionneur : il reste rentré), les **collisions des roues** (cylindres) et
+- ajoute un **frottement** de maintien sur ces trois liaisons, les **collisions des
+  roues** (cylindres) et
   deux repères sur l'axe de l'AX-12 de la plaque basse (x hors de la face, z en
   haut), confondus tiroir rentré et plaque à 0 : **`suction_plate_frame`**, qui suit
   la plaque basse (sa collision : deux boîtes en croix, sans les coins R20, et les
@@ -122,10 +122,9 @@ la position de chaque pièce avec une extraction sans renommage : écart nul.
 - `encodeur-8` est enregistré 2,8 mm sous le repos : à remettre à Y = 40 mm dans `ROBOT`.
 - Ascenseur du Graal masqué : sa pince n'a pas de contrainte de course et est enregistrée
   6,3 mm sous le sol. Le réintégrer quand il sera figé (articulation et mimics à recréer).
-- Tiroir : mobile dans l'URDF et dans Gazebo, mais sans actionneur dans `robot.yaml`, le
-  HAL, le catalogue CAN ni le firmware de la carte actionneurs : la simulation le garde
-  rentré, et le HAL pilote encore la pince comme une plaque unique (rotation dans la
-  bande `turning_lift`, tiroir rentré), que la CAO ne permet plus.
+- Tiroir : actionneur `drawer` de `robot.yaml`, verrous du HAL et carte émulée de
+  Gazebo (`firmware:=false`, ADR-075) ; pas encore dans le catalogue CAN ni dans le
+  firmware de la carte actionneurs.
 - Masses non corrigées (pas de valeur fiable) : pompes, électrovannes, écran, BAU,
   MKS SERVO42D, roues Banebots, carte de la pince, interrupteur, courroies. À peser.
 - Effort et vitesse des articulations : valeurs par défaut de sw2robot (10, 3,14), sauf

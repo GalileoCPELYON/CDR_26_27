@@ -259,8 +259,9 @@ def test_perception_stops_the_base_not_the_mechanisms() -> None:
     assert _refusal(motion_permitted=True, state=HalStatus.READY) == ''
 
 
-def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) -> str:
-    """Ask to switch the pump on while the HAL publishes statuses, one per control period."""
+def _rest_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch,
+                  drawer: bool = False) -> str:
+    """Ask to switch the pump on, or move the drawer, while the HAL publishes statuses."""
     bank, _ = _bank()
     clock = [0.0]
     monkeypatch.setattr(actuator_node.time, 'monotonic', lambda: clock[0])
@@ -273,7 +274,15 @@ def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) ->
         node._status = next_status()
 
     node: Any = SimpleNamespace(_bank=bank, _status=next_status(), _sleep=sleep)
+    node._at_rest = lambda: ActuatorNode._at_rest(node)
+    if drawer:
+        return asyncio.run(ActuatorNode._drawer_refusal(node, 'drawer'))
     return asyncio.run(ActuatorNode._pump_refusal(node, 'vacuum', True))
+
+
+def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) -> str:
+    """Ask to switch the pump on while the HAL publishes statuses, one per control period."""
+    return _rest_refusal(statuses, monkeypatch)
 
 
 def test_a_pump_switches_only_at_rest_and_outside_any_route(
@@ -288,3 +297,15 @@ def test_a_pump_switches_only_at_rest_and_outside_any_route(
     assert 'outside any route' in _pump_refusal([driving, between], monkeypatch)
     # A route that ends within the wait lets the pump switch.
     assert _pump_refusal([driving, between, idle], monkeypatch) == ''
+
+
+def test_the_drawer_moves_only_at_rest_and_outside_any_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    idle = HalStatus(motion_active=False, lease_id='')
+    driving = HalStatus(motion_active=True, lease_id='route')
+    between = HalStatus(motion_active=False, lease_id='route')
+    assert _rest_refusal([idle], monkeypatch, drawer=True) == ''
+    assert 'stands still' in _rest_refusal([driving], monkeypatch, drawer=True)
+    assert 'outside any route' in _rest_refusal([driving, between], monkeypatch, drawer=True)
+    assert _rest_refusal([driving, between, idle], monkeypatch, drawer=True) == ''

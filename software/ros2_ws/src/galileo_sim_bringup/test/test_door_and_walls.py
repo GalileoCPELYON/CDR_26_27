@@ -44,11 +44,17 @@ from std_srvs.srv import Trigger  # noqa: E402
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                      durability=DurabilityPolicy.TRANSIENT_LOCAL)
 THEME = 'door_and_walls'
-# Each wall: the quarry its stack comes from, the zone it is laid on.
-# The door's stack is laid as a wall where its pillars will stand until
-# the drawer exists (DoorStandIn, ADR-073); then two walls fit the match.
-WALLS = (('quarry_north_outer', 'wall_front'), ('quarry_south_inner', 'wall_south'),
-         ('quarry_center_north', 'wall_north'))
+# The door, built from one quarry's stack on its zone (BuildDoor, ADR-076).
+DOOR = ('quarry_north_outer', 'wall_front')
+# Each wall: the quarry its stack comes from, the zone it is laid on; two
+# walls fit the match after the door.
+WALLS = (('quarry_south_inner', 'wall_south'), ('quarry_center_north', 'wall_north'))
+# Centre heights of a stone standing, and of a lintel lying on two of them;
+# how far a lintel reaches either side of its middle, and a pillar.
+STANDING_Z = 0.16
+LINTEL_Z = 0.32 + 0.055
+LINTEL_HALF = 0.16
+PILLAR_HALF = 0.055
 # The wall the tree lays last, only while time remains: after the door it
 # does not fit, and its stack must then stay in its quarry.
 OPTIONAL = ('quarry_south_outer', 'wall_south_diagonal')
@@ -113,9 +119,22 @@ def run_door_and_walls() -> None:
                        4.0 * float(match[0].duration), 'the end of the match')
 
         truth = gazebo_positions(
-            [stone.name for quarry, _ in (*WALLS, OPTIONAL) for stone in _stack(field, quarry)])
+            [stone.name for quarry, _ in (DOOR, *WALLS, OPTIONAL)
+             for stone in _stack(field, quarry)])
         report = {name: tuple(round(value, 3) for value in where)
                   for name, where in truth.items()}
+        # The door: two stones standing on its zone, the third lying across both.
+        quarry, zone_name = DOOR
+        zone = field.game_map.element(zone_name, 'yellow')
+        assert zone is not None and isinstance(zone.shape, Rectangle)
+        *pillars, lintel = [stone.name for stone in _stack(field, quarry)]
+        for name in pillars:
+            x, y, z = truth[name]
+            assert within(zone.shape, x, y) and abs(z - STANDING_Z) <= 0.02, (name, report)
+        x, y, z = truth[lintel]
+        assert within(zone.shape, x, y) and abs(z - LINTEL_Z) <= 0.02, (lintel, report)
+        for name in pillars:
+            assert abs(truth[name][1] - y) <= LINTEL_HALF - PILLAR_HALF / 2.0, report
         # Each wall: its three stones lying on one another, on its zone.
         for quarry, zone_name in WALLS:
             zone = field.game_map.element(zone_name, 'yellow')

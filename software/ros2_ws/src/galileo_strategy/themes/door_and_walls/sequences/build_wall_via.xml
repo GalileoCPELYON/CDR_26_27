@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!--
+  Set the stack held down on a wall zone reached through a given place
+  first: the robot drives to `approach`, then to `place`, so that it
+  arrives there nearly aligned where it could not turn loaded (wall_south
+  from the court, ADR-073). From there, as BuildWall: the lift lowers the
+  stack onto the table, the three rows vent, the believed table records the
+  wall (ADR-042) and the robot backs away. Parameters: `approach`, the place
+  driven through; `place`, the approach of a wall of game_map.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="BuildWallVia">
+    <Sequence>
+      <NavigateTo target="{approach}"/>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="lift" position="down"/>
+      <Parallel success_count="3" failure_count="1">
+        <MoveActuator actuator="vacuum_low" position="release"/>
+        <MoveActuator actuator="vacuum_middle" position="release"/>
+        <MoveActuator actuator="vacuum_high" position="release"/>
+      </Parallel>
+      <SetFlag flag="stack_held" value="false"/>
+      <Wait seconds="0.3"/>
+      <PutStones place="{place}" count="3"/>
+      <Translate distance="-0.12"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="BuildWallVia">
+      <input_port name="approach"/>
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

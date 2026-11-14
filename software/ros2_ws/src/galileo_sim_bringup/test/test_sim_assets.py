@@ -423,6 +423,53 @@ def test_the_actuator_board_drives_the_gripper() -> None:
     assert carriers == 4 * ['suction_plate_frame'] + 2 * ['suction_head_frame']
 
 
+def test_the_emulated_board_drives_the_drawer_too() -> None:
+    """With firmware:=false, galileo_hal_sim drives every joint, the drawer's too (ADR-075)."""
+    config = load_project_config(*installed_config_paths())
+    gripper = config.robot.gripper
+    assert gripper is not None
+    robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={**config.robot_xacro_mappings(), 'actuator_firmware': 'false'},
+    )
+    plugins = {plugin.getAttribute('name'): plugin
+               for plugin in robot.getElementsByTagName('plugin')}
+    assert 'galileo_sim_actuators::ActuatorBoard' not in plugins
+    joints = {
+        'suction_lift_joint': gripper.lift,
+        'suction_plate_joint': gripper.plate,
+        'suction_drawer_joint': gripper.drawer,
+    }
+    published = plugins['gz::sim::systems::JointStatePublisher']
+    assert published.getElementsByTagName('topic')[0].firstChild.nodeValue == '/sim/joint_states'
+    assert {element.firstChild.nodeValue
+            for element in published.getElementsByTagName('joint_name')} == set(joints)
+    controllers = {
+        plugin.getElementsByTagName('joint_name')[0].firstChild.nodeValue: plugin
+        for plugin in robot.getElementsByTagName('plugin')
+        if plugin.getAttribute('name') == 'gz::sim::systems::JointPositionController'
+    }
+    assert set(controllers) == set(joints)
+    for joint, actuator in joints.items():
+        controller = controllers[joint]
+        topic = controller.getElementsByTagName('topic')[0].firstChild.nodeValue
+        assert topic == f'/sim/actuators/{actuator}'
+        speed = float(controller.getElementsByTagName('cmd_max')[0].firstChild.nodeValue)
+        assert speed == config.robot.actuators[actuator].speed
+    # The board measures each joint where Gazebo reports it, and publishes it
+    # for the TF.
+    measured = _launch_module()._measured_joints(config, emulated=True)
+    assert dict(zip(measured['joints.actuators'], measured['joints.names'])) == {
+        actuator: joint for joint, actuator in joints.items()}
+    assert measured['joint_states.joints'] == measured['joints.names']
+    with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
+        robot_path = Path(temp, 'galileo.urdf')
+        robot_path.write_text(robot.toxml(), encoding='utf-8')
+        subprocess.run(['gz', 'sdf', '-k', str(robot_path)], check=True,
+                       capture_output=True, text=True, timeout=10.0)
+
+
 def test_the_robot_stack_waits_for_the_motor_board() -> None:
     """The CAN HAL refuses to start without its board: it waits for the robot's spawn."""
     launch = _launch_module()

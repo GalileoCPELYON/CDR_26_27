@@ -189,6 +189,9 @@ class GripperRow:
     # The actuators running each cup's pump and vent valve, seen from behind.
     left: str
     right: str
+    # Whether the row rides the lower plate and its drawer, else the lintel
+    # head fixed on the lift (ADR-075).
+    on_plate: bool
 
     @property
     def circuits(self) -> Tuple[str, str]:
@@ -233,8 +236,12 @@ class GripperConfig:
     lift: str
     # The actuator turning the plate in its plane, in rad from rows across.
     plate: str
-    # Lift band, (min, max), where the plate may turn (ADR-068).
+    # The actuator sliding the plate forward, in metres from in (ADR-075).
+    drawer: str
+    # Lift bands, (min, max), where the plate may turn, drawer out: empty,
+    # and holding stones on its own rows (ADR-075).
     turning_lift: Tuple[float, float]
+    turning_lift_loaded: Tuple[float, float]
     # Highest lift while a circuit sucks or holds (ADR-068).
     loaded_lift_max: float
     # Lift positions reached loaded over a construction zone only (ADR-072).
@@ -248,6 +255,11 @@ class GripperConfig:
     def vacuums(self) -> Tuple[str, ...]:
         """Return the circuit actuators: one of them on means a stone may be held."""
         return tuple(circuit for row in self.rows for circuit in row.circuits)
+
+    @property
+    def plate_vacuums(self) -> Tuple[str, ...]:
+        """Return the circuits of the rows on the plate: on, the plate may hold stones."""
+        return tuple(circuit for row in self.rows if row.on_plate for circuit in row.circuits)
 
     @property
     def groups(self) -> Mapping[str, Tuple[str, ...]]:
@@ -473,6 +485,9 @@ class ProjectConfig:
         gripper = self.robot.gripper
         if gripper is not None:
             values['load.vacuums'] = list(gripper.vacuums)
+            # The robot drives only with the drawer in (ADR-075).
+            values['load.drawer'] = gripper.drawer
+            values['load.drawer_tolerance'] = self.robot.actuators[gripper.drawer].tolerance
             values.update({f'carrying.{name}': value for name, value in zip(
                 ('linear_speed', 'angular_speed', 'linear_acceleration',
                  'angular_acceleration'), gripper.carrying.values)})
@@ -831,10 +846,15 @@ class ProjectConfig:
             values.update({
                 'gripper.lift': gripper.lift,
                 'gripper.plate': gripper.plate,
+                'gripper.drawer': gripper.drawer,
                 'gripper.turning_lift_min': gripper.turning_lift[0],
                 'gripper.turning_lift_max': gripper.turning_lift[1],
+                'gripper.turning_lift_loaded_min': gripper.turning_lift_loaded[0],
+                'gripper.turning_lift_loaded_max': gripper.turning_lift_loaded[1],
                 'gripper.loaded_lift_max': gripper.loaded_lift_max,
             })
+            if gripper.plate_vacuums:
+                values['gripper.plate_vacuums'] = list(gripper.plate_vacuums)
             # An empty list has no ROS parameter type: left out, read as none.
             if gripper.construction_lift:
                 values['gripper.construction_lift'] = list(gripper.construction_lift)
@@ -915,6 +935,7 @@ class ProjectConfig:
         if gripper is not None:
             lift = robot.actuators[gripper.lift]
             plate = robot.actuators[gripper.plate]
+            drawer = robot.actuators[gripper.drawer]
             values.update({
                 'gripper_depth_x': gripper.depth_x,
                 'gripper_cup_diameter': gripper.cup_diameter,
@@ -923,6 +944,8 @@ class ProjectConfig:
                 'gripper_lift_speed': lift.speed,
                 'gripper_plate': gripper.plate,
                 'gripper_plate_speed': plate.speed,
+                'gripper_drawer': gripper.drawer,
+                'gripper_drawer_speed': drawer.speed,
                 # Xacro reads the list as a Python literal, bottom row first.
                 'gripper_circuits': repr([list(row.circuits) for row in gripper.rows]),
                 # What the ToF sensors see in Gazebo (ADR-066): the stones and
@@ -1151,6 +1174,11 @@ def _validate_paces(robot: RobotConfig) -> None:
                 raise ValueError(f'pace {name}: {cap_name} lies under the least motion speed')
 
 
+def _band(values: Mapping[str, Any], key: str) -> Tuple[float, float]:
+    return (_finite_float(values[key]['min'], f'gripper.{key}.min'),
+            _finite_float(values[key]['max'], f'gripper.{key}.max'))
+
+
 def _gripper(values: Mapping[str, Any]) -> GripperConfig:
     return GripperConfig(
         **{key: _finite_float(values[key], f'gripper.{key}') for key in (
@@ -1158,9 +1186,9 @@ def _gripper(values: Mapping[str, Any]) -> GripperConfig:
             'cup_diameter', 'cup_reach')},
         lift=str(values['lift']),
         plate=str(values['plate']),
-        turning_lift=(
-            _finite_float(values['turning_lift']['min'], 'gripper.turning_lift.min'),
-            _finite_float(values['turning_lift']['max'], 'gripper.turning_lift.max')),
+        drawer=str(values['drawer']),
+        turning_lift=_band(values, 'turning_lift'),
+        turning_lift_loaded=_band(values, 'turning_lift_loaded'),
         loaded_lift_max=_finite_float(values['loaded_lift_max'], 'gripper.loaded_lift_max'),
         construction_lift=tuple(str(name) for name in values['construction_lift']),
         carrying=MotionLimits(*(
@@ -1169,7 +1197,7 @@ def _gripper(values: Mapping[str, Any]) -> GripperConfig:
                 'angular_acceleration'))),
         rows=tuple(
             GripperRow(_finite_float(row['z'], f'gripper.rows[{index}].z'), str(row['vacuum']),
-                       str(row['left']), str(row['right']))
+                       str(row['left']), str(row['right']), bool(row['on_plate']))
             for index, row in enumerate(values['rows'])
         ),
         tof=GripperTof(**{key: _finite_float(values['tof'][key], f'gripper.tof.{key}')
@@ -1217,9 +1245,15 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
         raise ValueError(f'gripper: plate {gripper.plate!r} is not an actuator of its own')
     if not plate.feedback or plate.minimum != 0.0:
         raise ValueError('gripper: the plate must be measured and count from rows across')
-    low, high = gripper.turning_lift
-    if not lift.minimum <= low < high <= lift.maximum:
-        raise ValueError('gripper: turning_lift must be a band within the lift stroke')
+    drawer = robot.actuators.get(gripper.drawer)
+    if drawer is None or gripper.drawer in (gripper.lift, gripper.plate):
+        raise ValueError(f'gripper: drawer {gripper.drawer!r} is not an actuator of its own')
+    if not drawer.feedback or drawer.minimum != 0.0:
+        raise ValueError('gripper: the drawer must be measured and count from in')
+    for key in ('turning_lift', 'turning_lift_loaded'):
+        low, high = getattr(gripper, key)
+        if not lift.minimum <= low < high <= lift.maximum:
+            raise ValueError(f'gripper: {key} must be a band within the lift stroke')
     if not lift.minimum <= gripper.loaded_lift_max <= lift.maximum:
         raise ValueError('gripper: loaded_lift_max must lie within the lift stroke')
     for name in gripper.construction_lift:
@@ -1250,7 +1284,7 @@ def _validate_gripper(field: FieldConfig, robot: RobotConfig) -> None:
     groups = [row.vacuum for row in gripper.rows]
     circuits = list(gripper.vacuums)
     if (len(set(groups)) != len(groups) or len(set(circuits)) != len(circuits)
-            or {gripper.lift, gripper.plate} & set(circuits)):
+            or {gripper.lift, gripper.plate, gripper.drawer} & set(circuits)):
         raise ValueError('gripper: every cup needs its own vacuum circuit')
     clashing = sorted(set(groups) & (set(robot.actuators) | set(circuits)))
     if clashing:

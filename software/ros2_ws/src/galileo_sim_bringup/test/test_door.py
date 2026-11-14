@@ -13,7 +13,7 @@
 # limitations under the License.
 
 
-"""Gazebo acceptance of the door theme: two pillars stood up, a lintel laid across (ADR-072)."""
+"""Gazebo acceptance of the door theme: one stack, two pillars and their lintel (ADR-076)."""
 
 import os
 from pathlib import Path
@@ -111,19 +111,14 @@ def run_door() -> None:
         probe.wait_for(lambda: state() == MatchState.FINISHED,
                        4.0 * float(match[0].duration), 'the end of the match')
 
-        left, *pillars = _stack(field, 'quarry_north_outer')
-        lintel = _stack(field, 'quarry_south_outer')[-1]
-        truth: Dict[str, Tuple[float, float, float]] = gazebo_positions(
-            [left, *pillars, lintel])
+        # One visit (ADR-076): the pair of the north outer quarry stood up,
+        # its top stone laid across.
+        *pillars, lintel = _stack(field, 'quarry_north_outer')
+        truth: Dict[str, Tuple[float, float, float]] = gazebo_positions([*pillars, lintel])
         report = {name: tuple(round(value, 3) for value in where)
                   for name, where in truth.items()}
         door = field.game_map.element('wall_front', 'yellow')
-        quarry = field.game_map.element('quarry_north_outer', 'yellow')
         assert door is not None and isinstance(door.shape, Rectangle)
-        assert quarry is not None and isinstance(quarry.shape, Rectangle)
-        # The bottom stone, which the door does not need, left in its quarry.
-        x, y, z = truth[left]
-        assert within(quarry.shape, x, y) and abs(z - LYING_Z) <= 0.02, report
         # Two stones standing side by side on the door's zone...
         for name in pillars:
             x, y, z = truth[name]

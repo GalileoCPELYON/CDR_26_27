@@ -211,7 +211,9 @@ Le match n'arme pas tant qu'un actionneur n'est pas en place (ADR-063) :
 l'ascenseur, lu en haut de course tant qu'un premier goal ne l'a pas
 référencé, ne l'est pas au démarrage (ADR-069). Sur le robot comme dans
 Gazebo, `can_actuators` sert l'action depuis le firmware de la carte
-actionneurs (ADR-070).
+actionneurs (ADR-070) ; dans Gazebo, par défaut (`firmware:=false`, ADR-075),
+`sim_actuators` la sert depuis la carte émulée de `galileo_hal_sim`, qui porte
+aussi le tiroir et ne référence rien.
 
 Exception pour les pompes du préhenseur (`robot.gripper`, ADR-047 ; une par rangée, ADR-060) : elles ne
 basculent qu'**à l'arrêt**. Une pompe à allumer ou couper pendant qu'un
@@ -219,6 +221,12 @@ mouvement est actif attend au plus 0,5 s que la base s'arrête, puis finit
 `REFUSED`. Une pompe allumée ne répond `COMMANDED` qu'une fois que
 `hal/status.load` vaut `CARRYING` (au plus 1 s, sinon `INTERRUPTED`) : ce qui
 suit roule déjà avec l'encombrement et les plafonds de la charge.
+
+Le tiroir de la pince (`gripper.drawer`, ADR-075) ne bouge, lui aussi, qu'**à
+l'arrêt**, hors de toute route (même attente, puis `REFUSED`). Sorti, il dépasse
+l'empreinte : le HAL **rejette tout mouvement** (`GoToPose`, `Rotate`,
+`Translate`, `Recalibrate`) tant que `actuators/state` ne le rapporte pas rentré,
+à sa tolérance près, et immobile ; non rapporté, il compte comme sorti.
 
 ## Charge portée
 

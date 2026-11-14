@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!--
+  Take a whole quarry stack, three stones lying on one another (rules D.4),
+  with the gripper: the plate down, the robot drives the last few
+  centimetres at the approach pace (ADR-062) and its ToF sensors stop it
+  where the cups seal, without pushing, the stack's face measuring the axis
+  across it (ADR-066). Blind, it drives until the face meets the stack,
+  which a table border holds: the drive ends blocked, the contact sought.
+  Any other failure stops the take. Only then do the three suction rows run,
+  the base at rest: from there on the robot is carrying, wider and slower
+  (ADR-047), and the flag stack_held stands raised before the first pump
+  runs, whatever fails after: a pump started is a stack held, never one to
+  take again. The lift raises the stack off the table, the believed table
+  records the three stones (ADR-042), and the robot backs away before it
+  turns. No circuit has a pressure sensor: nothing proves the stones are
+  held. Parameter: `place`, the approach of a quarry of game_map, 75 mm from
+  its stack.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TakeStack">
+    <Sequence>
+      <Parallel success_count="2" failure_count="1">
+        <NavigateTo target="{place}"/>
+        <MoveActuator actuator="lift" position="down"/>
+      </Parallel>
+      <Fallback>
+        <Translate distance="0.11" contact="true" pace="approach"/>
+        <FailedBecause reason="blocked"/>
+      </Fallback>
+      <SetFlag flag="stack_held"/>
+      <Parallel success_count="3" failure_count="1">
+        <MoveActuator actuator="vacuum_low" position="suction"/>
+        <MoveActuator actuator="vacuum_middle" position="suction"/>
+        <MoveActuator actuator="vacuum_high" position="suction"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+      <MoveActuator actuator="lift" position="carry"/>
+      <TakeStones place="{place}" count="3"/>
+      <Translate distance="-0.12"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="TakeStack">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -3,12 +3,16 @@
 <package format="3">
   <name>galileo_hal_sim</name>
   <version>0.2.0</version>
-  <description>Cartes sans firmware émulées en simulation (ADR-057) : la tirette de la carte match I/O. Les cartes moteurs et actionneurs sont leur firmware, dans Gazebo (galileo_sim_motors, galileo_sim_actuators).</description>
+  <description>Cartes sans firmware émulées en simulation (ADR-057) : la tirette de la carte match I/O ; avec firmware:=false (ADR-075), la carte actionneurs (ascenseur, plaque, tiroir, ventouses), le temps que son firmware porte le tiroir. La carte moteurs est son firmware, dans Gazebo (galileo_sim_motors).</description>
   <maintainer email="maxime.barthomeuf@gmail.com">Équipe Galileo</maintainer>
   <license>Apache-2.0</license>
 
+  <depend>galileo_config</depend>
+  <depend>galileo_hal_core</depend>
   <depend>galileo_interfaces</depend>
   <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

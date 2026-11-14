@@ -109,6 +109,9 @@ class HalNode(Node):
         # The load an admitted motion was checked against, then the one it
         # started under: it must hold all along the motion.
         self._admitted_load = -1
+        # Whether the gripper's drawer may be out, past the footprint: unknown
+        # until reported, it refuses any motion meanwhile (ADR-075).
+        self._drawer_out = bool(self._config.drawer)
         # Latched by a backend fault no acknowledgement may clear, such as a
         # measurement clock that went backwards: only a restart recovers.
         self._source_reset = False
@@ -456,6 +459,9 @@ class HalNode(Node):
             reason = self._backend.admission_error(motion, estimate) or ''
         if not reason and pace and pace not in self._config.paces:
             reason = f'Motion rejected: robot.yaml names no pace {pace!r}'
+        if not reason and self._drawer_out:
+            reason = (f'Motion rejected: {self._config.drawer} is not in, '
+                      'past the footprint every route keeps clear')
         if reason:
             self.get_logger().warning(reason)
             return GoalResponse.REJECT
@@ -915,6 +921,11 @@ class HalNode(Node):
     def _on_actuators(self, message: ActuatorStates) -> None:
         reports = [(state.name, float(state.value), bool(state.moving))
                    for state in message.actuators]
+        drawer = self._config.drawer
+        if drawer:
+            seen = [(value, moving) for name, value, moving in reports if name == drawer]
+            self._drawer_out = not seen or seen[0][1] or (
+                abs(seen[0][0]) > self._config.drawer_tolerance)
         with self._state_lock:
             changed = self._load.observe(reports)
             state = self._load.state

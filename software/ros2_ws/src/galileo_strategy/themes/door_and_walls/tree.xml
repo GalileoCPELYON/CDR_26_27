@@ -7,17 +7,19 @@
   plus 4 to 5 s (Gazebo, 12 November 2026: a take 7.6 to 12.1 s, a wall
   7.1 to 10.8 s, home 5 to 10 s; three walls and home in 64 s), so that
   the three walls still fit after a 20 s door; a step that fails being
-  skipped; a stack is taken only empty-handed and
+  skipped; a take that fails before its pumps run (a refused or faulted
+  route, as a late odometry sample under load) is played once more
+  ("otherwise", the same take), never one that started sucking (flag
+  stack_held); a stack is taken only empty-handed and
   laid only while held (flag stack_held, ADR-036). However the tour ended,
   the lift goes to "carry" and the robot goes home: "start", or
   "home_loaded" if a stack is still held.
 
-  THE DOOR is a stand-in until the drawer exists (DoorStandIn): its stack
-  is laid as a wall where the pillars will stand, then the robot waits
-  the door's own time, so that the plan keeps its real timing. Replace
-  DoorStandIn by BuildDoor, on a place wall_front_door at x 0.501 (the
-  drawer lays the pillars 0.15 m ahead, then the robot drives 0.146 m
-  in), following the integration list of ADR-073.
+  THE DOOR is built in one visit by the drawer gripper (BuildDoor,
+  ADR-076): the stack of the north outer quarry stood on wall_front as two
+  pillars (BuildDoor) and their lintel (LayLintel); PutAway then puts the
+  plate across and the drawer in, if the door failed with them out, so
+  that the robot may drive again.
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -30,36 +32,62 @@
               <Sequence>
                 <TimeRemainingAbove seconds="60"/>
                 <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakeStack" place="quarry_north_outer"/>
+                <Fallback>
+                  <SubTree ID="TakeStack" place="quarry_north_outer"/>
+                  <Sequence>
+                    <FlagIs flag="stack_held" value="false"/>
+                    <SubTree ID="TakeStack" place="quarry_north_outer"/>
+                  </Sequence>
+                </Fallback>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
                 <TimeRemainingAbove seconds="45"/>
                 <FlagIs flag="stack_held"/>
-                <SubTree ID="DoorStandIn" place="wall_front_door"/>
+                <SubTree ID="BuildDoor" place="wall_front_door"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
+                <TimeRemainingAbove seconds="25"/>
+                <FlagIs flag="stack_held"/>
+                <FlagIs flag="pillars_standing"/>
+                <SubTree ID="LayLintel" place="wall_front_door"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess><SubTree ID="PutAway"/></ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
                 <TimeRemainingAbove seconds="30"/>
                 <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakeStack" place="quarry_south_inner"/>
+                <Fallback>
+                  <SubTree ID="TakeStack" place="quarry_south_inner"/>
+                  <Sequence>
+                    <FlagIs flag="stack_held" value="false"/>
+                    <SubTree ID="TakeStack" place="quarry_south_inner"/>
+                  </Sequence>
+                </Fallback>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
                 <TimeRemainingAbove seconds="20"/>
                 <FlagIs flag="stack_held"/>
-                <NavigateTo target="wall_south_court_approach"/>
-                <SubTree ID="BuildWall" place="wall_south_court"/>
+                <SubTree ID="BuildWallVia" approach="wall_south_court_approach" place="wall_south_court"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
                 <TimeRemainingAbove seconds="32"/>
                 <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakeStack" place="quarry_center_north"/>
+                <Fallback>
+                  <SubTree ID="TakeStack" place="quarry_center_north"/>
+                  <Sequence>
+                    <FlagIs flag="stack_held" value="false"/>
+                    <SubTree ID="TakeStack" place="quarry_center_north"/>
+                  </Sequence>
+                </Fallback>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
@@ -73,7 +101,13 @@
               <Sequence>
                 <TimeRemainingAbove seconds="34"/>
                 <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakeStack" place="quarry_south_outer"/>
+                <Fallback>
+                  <SubTree ID="TakeStack" place="quarry_south_outer"/>
+                  <Sequence>
+                    <FlagIs flag="stack_held" value="false"/>
+                    <SubTree ID="TakeStack" place="quarry_south_outer"/>
+                  </Sequence>
+                </Fallback>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>

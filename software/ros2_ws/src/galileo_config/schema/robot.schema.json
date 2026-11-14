@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://galileo.local/schema/robot-v5.json",
+  "$id": "https://galileo.local/schema/robot-v7.json",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 6
+      "const": 7
     },
     "robot": {
       "type": "object",
@@ -451,7 +451,9 @@
         "cup_reach",
         "lift",
         "plate",
+        "drawer",
         "turning_lift",
+        "turning_lift_loaded",
         "loaded_lift_max",
         "construction_lift",
         "carrying",
@@ -490,7 +492,27 @@
         "plate": {
           "$ref": "#/definitions/name"
         },
+        "drawer": {
+          "$ref": "#/definitions/name"
+        },
         "turning_lift": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0
+            },
+            "max": {
+              "$ref": "#/definitions/positive"
+            }
+          }
+        },
+        "turning_lift_loaded": {
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -552,7 +574,8 @@
               "z",
               "vacuum",
               "left",
-              "right"
+              "right",
+              "on_plate"
             ],
             "properties": {
               "z": {
@@ -566,6 +589,9 @@
               },
               "right": {
                 "$ref": "#/definitions/name"
+              },
+              "on_plate": {
+                "type": "boolean"
               }
             }
           }

@@ -4,10 +4,9 @@
 #
 # The match plan of the drawer gripper (mechanical/pince_tiroir.md): the
 # door on wall_front from quarry_north_outer, then three walls, then home.
-# Until the drawer exists, the door's stack is laid as a wall where its
-# pillars will stand, and the robot waits the door's time (DoorStandIn).
-# wall_front_door is where the plate stands to lay the lintel: lips at
-# 0.796 m, the pillars from 0.80 to 0.91 m. Each wall closes a gap of the castle around
+# The door is built in one visit (BuildDoor, ADR-076): at wall_front_door
+# the cup lips stand at 0.650 m, the drawer sets the pillars from 0.79 to
+# 0.90 m, and the robot drives into contact to lay the lintel on them. Each wall closes a gap of the castle around
 # the throne room, and navigation keeps a loaded robot the turning radius
 # (0.313 m) off a wall already laid: wall_south and wall_south_diagonal
 # touch, so the second of them cannot be laid from inside. Hence:
@@ -27,7 +26,7 @@
 schema_version: 2
 points:
   quarry_north_outer: {x: 0.7500, y: 1.6676, theta: 1.5708, at: quarry_north_outer}
-  wall_front_door: {x: 0.6470, y: 1.0000, theta: 0.0000, at: wall_front}
+  wall_front_door: {x: 0.5010, y: 1.0000, theta: 0.0000, at: wall_front}
   quarry_south_inner: {x: 1.2225, y: 0.3324, theta: -1.5708, at: quarry_south_inner}
   wall_south_court_approach: {x: 0.3200, y: 1.0800, theta: -1.7327}
   wall_south_court: {x: 0.2500, y: 0.6514, theta: -1.5708, at: wall_south}

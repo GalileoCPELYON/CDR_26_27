@@ -1,14 +1,12 @@
 <?xml version="1.0"?>
 <!--
-  The door (rules E.1, 23 points), in two trips (ADR-072): the top two
-  stones of the north outer quarry stood up into pillars on wall_front,
-  the bottom one left in the quarry, then the top stone of the south outer
-  quarry laid across them. The plate turns one way only: the pillars take
-  their own place on each colour. Each step plays only if the one before
-  left the robot ready for it, while more than 17 s remain; then, however
-  the door ended, the plate back across and home, the lift lowering to
-  "carry" on the way: "start", or "home_loaded" if a stone is still held
-  (rules E.3).
+  The door (rules E.1, 23 points) in one visit, with the drawer gripper
+  (ADR-076): the whole stack of the north outer quarry, stood on wall_front
+  as two pillars and the lintel laid across them. Each step plays only if
+  the one before left the robot ready for it, while more than 17 s remain;
+  then, however the door ended, the plate across and the drawer in, and
+  home, the lift lowering to "carry" on the way: "start", or "home_loaded"
+  if a stone is still held (rules E.3).
 -->
 <root BTCPP_format="4" main_tree_to_execute="Main">
   <BehaviorTree ID="Main">
@@ -20,31 +18,20 @@
             <ForceSuccess>
               <Sequence>
                 <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakePillars" place="quarry_north_outer"/>
+                <SubTree ID="TakeStack" place="quarry_north_outer"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
                 <FlagIs flag="stack_held"/>
-                <IfThenElse>
-                  <IsSide side="yellow"/>
-                  <SubTree ID="BuildPillars" place="wall_front_pillars"/>
-                  <SubTree ID="BuildPillars" place="wall_front_pillars_mirrored"/>
-                </IfThenElse>
+                <SubTree ID="BuildDoor" place="wall_front_door"/>
               </Sequence>
             </ForceSuccess>
             <ForceSuccess>
               <Sequence>
-                <FlagIs flag="pillars_standing"/>
-                <FlagIs flag="stack_held" value="false"/>
-                <SubTree ID="TakeLintel" place="quarry_south_outer"/>
-              </Sequence>
-            </ForceSuccess>
-            <ForceSuccess>
-              <Sequence>
-                <FlagIs flag="pillars_standing"/>
                 <FlagIs flag="stack_held"/>
-                <SubTree ID="PlaceLintel" place="wall_front_lintel"/>
+                <FlagIs flag="pillars_standing"/>
+                <SubTree ID="LayLintel" place="wall_front_door"/>
               </Sequence>
             </ForceSuccess>
           </Sequence>
@@ -53,6 +40,9 @@
       </Fallback>
       <ForceSuccess>
         <MoveActuator actuator="plate" position="horizontal"/>
+      </ForceSuccess>
+      <ForceSuccess>
+        <MoveActuator actuator="drawer" position="in"/>
       </ForceSuccess>
       <Fallback name="home">
         <Parallel success_count="2" failure_count="1">
