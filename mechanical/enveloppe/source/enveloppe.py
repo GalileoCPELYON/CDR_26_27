@@ -366,7 +366,10 @@ def build():
             a.add(coin(cote, avant).translate(tuple(-v for v in o)), name=nom, loc=cq.Location(o), color=PETG)
     a.add(anneau_led(), name="anneau_led", loc=cq.Location((MAT_X, Y_TOIT, MAT_Z)), color=cq.Color(0.85, 0.9, 1.0, 0.6))
     # cadre écran : plan local XY = face int. du flanc gauche (x = 162), z local -> -X
-    Lc = loc(((0, 0, -1), (0, 1, 0), (-1, 0, 0)), (X_FLANC, ECR_Y, ECR_Z))
+    # rotation propre (déterminant +1) : z local -> -X, vers l'intérieur ; l'ancienne matrice
+    # (x local -> -Z) était une symétrie, que le STEP ne porte pas : cadre et écran ressortaient
+    # dehors à l'import (X 162 à 169). Cadre et écran sont symétriques en x local.
+    Lc = loc(((0, 0, 1), (0, 1, 0), (-1, 0, 0)), (X_FLANC, ECR_Y, ECR_Z))
     a.add(cadre_ecran(), name="cadre_ecran", loc=Lc, color=PETG)
     a.add(ecran_5p(), name="ecran_5p_hdmi", loc=Lc, color=GRIS)
     pb = puits_bau()
