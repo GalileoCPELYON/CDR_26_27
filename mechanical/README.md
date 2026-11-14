@@ -1150,6 +1150,8 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | `cadre_ecran` | 1 | PETG | serre l'écran contre le flanc, 4 × M3 traversantes |
 | `puits_bau` | 1 | PETG | sous le toit, BAU encastré de 10 mm |
 | `mat_base`, `mat_chapeau` | 1 + 1 | PETG | chapeau : 15 % de remplissage suffit |
+| `vinyle_orange` | 1 | vinyle orange, plotter | 26 corps de 0,1 mm : bandes et GALILEO des flancs, GALILEO du dos, bandeaux des joues, bague du mât ; voir « Livrée » |
+| `vinyle_jaune` | 1 | vinyle jaune, plotter | 4 corps : liserés des flancs et des joues |
 
 Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur, un seul calque
 `DECOUPE` (diamètres de perçage), sans gravure. Les six panneaux tiennent sur une plaque de
@@ -1164,8 +1166,29 @@ une fois (`export.py`) et comparer les DXF avant la découpe.
 fichier. `vinyle_orange.svg` : les deux bandes diagonales des flancs, trois « GALILEO » de
 150 mm (flancs et dos), la bague du mât et les bandeaux des joues avant ; `vinyle_jaune.svg` :
 les liserés sous les bandes. Le mot GALILEO y est en **contours** (police Nasalization, licence
-bureau Typodermic : la police n'est pas dans le dépôt). La livrée n'est pas modélisée dans la
-CAO : elle est collée à plat et ne change ni le périmètre ni la hauteur.
+bureau Typodermic : la police n'est pas dans le dépôt).
+
+Dans la CAO, deux pièces, une par rouleau : `enveloppe/vinyle_orange` et `vinyle_jaune`, dans
+`enveloppe.SLDASM` à l'origine et fixes. Elles sont dessinées **dans le repère `ROBOT`** (pas
+de repère propre : elles n'existent que collées sur l'enveloppe), un corps de **0,1 mm** par
+morceau, posé sur la face extérieure de son panneau. Leur géométrie est **lue dans les SVG**
+(contours, courbes de Bézier exactes du mot, esquisses entièrement contraintes par des
+relations fixes) : une forme qui change se change dans le SVG, puis on reconstruit les deux
+pièces. Placement (repère `ROBOT`, mm) :
+
+| Morceau | Face | Position |
+|---|---|---|
+| Bande orange (200 × 25, monte de 50 vers l'arrière) | flancs, x ±165 | toute la longueur (z −99,3 à 100,7) ; y 112 à 137 à l'avant, 162 à 187 à l'arrière (10,7 mm sous le cadre de l'écran à z −70,5) |
+| Liseré jaune (5,6 de large) | flancs | 5,6 mm sous la bande : y 100,8 à 106,4 à l'avant, 150,8 à 156,4 à l'arrière |
+| GALILEO, 150 × 23,6 | flancs | centré z 0, ligne de base y 290 (10,5 mm au-dessus du cadre de l'écran, 23,9 sous le toit) ; se lit de l'avant vers l'arrière à gauche, de l'arrière vers l'avant à droite (de gauche à droite vu de dehors) |
+| GALILEO, 150 × 23,6 | dos, z −109,35 | centré x 0, ligne de base y 300 (8 mm au-dessus de la fente du Graal) |
+| Bandeaux des joues, 230 de long | joues, z 110,7 | y 60 à 290 ; orange x ±125 à ±133 (côté extérieur), jaune x ±119 à ±122 |
+| Bague du mât, 302 × 8 | chapeau, R48 | y 407 à 415, au milieu du chapeau (392,5 à 430) |
+
+Le vinyle ajoute 0,1 mm par face : 0,4 mm au plus sur le périmètre, rien en hauteur.
+Contrôle dans `ROBOT` (boîtes englobantes, novembre 2026) : chaque corps ne touche que le
+panneau qui le porte, et les coins au bout des bandes (contact à x ±165) ; aucun mécanisme à
+moins de 0,5 mm.
 
 ### Règlement (vérifié sur l'export de `ROBOT`, script `source/`)
 
