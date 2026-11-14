@@ -23,8 +23,16 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 
 ## Couleurs
 
-Pièces imprimées en blanc, au niveau de la pièce (pas de surcharge
-d'apparence dans les assemblages).
+Pièces imprimées en **noir** (PETG noir), au niveau de la pièce (pas de surcharge
+d'apparence dans les assemblages). Une seule couleur de filament pour tout le robot, pour
+n'acheter qu'une sorte de bobine et ne jamais changer de filament en cours d'impression ;
+seule exception, l'anneau LED en PETG naturel (translucide), imprimé à part. Toute la couleur
+de la livrée (orange du club, jaune en liseré, nom GALILEO en Nasalization vectorisé) est en
+**vinyle découpé** collé sur le plexi. Décidé en novembre 2026 (DA fusée / F1, à la place du
+thème château). Dans la CAO, chaque pièce imprimée porte **une seule apparence au niveau de la
+pièce** : plastique texturé (`white-pw-mt11050.p2m`, délié du fichier) teinté RGB (28, 28, 30),
+dans toutes les configurations, et la même couleur de pièce ; l'anneau LED garde la sienne. Une
+pièce imprimée nouvelle reçoit la même apparence.
 
 ## Conventions
 
@@ -130,7 +138,7 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
 ## Fabrication
 
 Le robot sort de l'imprimante 3D, sauf les pièces du commerce et la plaque. Pièces
-imprimées en PETG, blanc, 100 % de remplissage ou 6 périmètres pour celles qui portent.
+imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périmètres pour celles qui portent.
 
 | Pièce | Qté | Procédé | Note |
 |---|---|---|---|
@@ -409,8 +417,18 @@ dessus du profilé), X latéral, Y haut, Z avant. Dans `ROBOT`, le bloc est **fi
 −90° autour de Y (avant du bloc vers −X, largeur suivant Z) : origine en (−129 ; 136,84 ;
 −1,5), soit X −139,6 à −78,9 (carte comprise), Y 120,1 à 267,6, Z −83,5 à 80,5. Il pose sur
 `profile_2020-1` (configuration `174mm`, X −130 à −110, Y 100 à 120, Z −86,3 à 87,7), entre les
-faces intérieures des montants droits avant (`profile_2020_330-6`) et arrière (`-5`), à fixer
-par taraudage des bouts ou équerres (non dessinées). Jeux : 2,8 mm au montant arrière,
+faces intérieures des montants droits avant (`profile_2020_330-6`) et arrière (`-5`).
+**Fixation de la traverse : assemblage caché par les bouts taraudés** (décidé en novembre
+2026, rien à dessiner). Les équerres et les plaques de jonction ne passent pas : au-dessus, le
+bloc ne laisse que 2,8 et 7,2 mm ; à l'avant, la face intérieure du montant porte le rail
+MGN9 de l'ascenseur (X −110 à −103,5) sur toute sa hauteur ; dessous à l'arrière, le portique
+de l'encodeur arrive à 7 mm sous la traverse (vérifié sur les boîtes dans `ROBOT`). Montage :
+tarauder M5 l'alésage central (Ø 4,2) des deux bouts de la traverse ; visser dans chaque bout
+une vis M5 × 10 à tête bombée (ISO 7380), tête à 4 mm du bout ; percer Ø 6 chaque montant
+dans l'axe de la vis (X −120, Y 110), par sa face opposée à la traverse : face avant
+(Z 107,67) du montant avant, derrière la joue avant en plexi, et face arrière (Z −106,33) du
+montant arrière, derrière le dos ; glisser les têtes dans les rainures tournées vers la
+traverse, serrer par ces trous avec une clé de 3, joue et dos démontés. Jeux : 2,8 mm au montant arrière,
 7,2 mm au montant avant, ≈ 2,2 mm (calcul sur les boîtes) au soutien du profilé mobile qui
 passe à côté, 15 mm sous le BAU, 13 mm sous la traverse du Graal ; aucune interférence sur
 toute la course.
@@ -1106,11 +1124,13 @@ retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de
 ## Enveloppe extérieure
 
 `enveloppe/enveloppe.SLDASM` (dans `ROBOT`, fixe, origine sur `base_footprint`) : capot
-plexi **fumé** (gris transparent) 3 mm, pièces imprimées PETG blanc, mât lidar + support de balise, écran, BAU,
-interrupteur. Thème Kamelot : frise crénelée blanche sur le bord du toit (merlons de 6 mm,
-haut à 346,5), arêtes verticales blanches arrondies aux 4 coins, anneau LED translucide au pied
-du mât, meurtrières découpées dans les joues avant, écu et « GALILEO » gravés sur les flancs,
-écu sur le dos.
+plexi **fumé** (gris transparent) 3 mm, pièces imprimées PETG noir, mât lidar + support de balise, écran, BAU,
+interrupteur. DA fusée / F1 (novembre 2026, à la place du thème château) : panneaux lisses,
+**sans gravure ni découpe décorative**, arêtes verticales noires arrondies aux 4 coins, anneau
+LED translucide au pied du mât ; toute la couleur est en vinyle (voir « Livrée »). Créneaux,
+meurtrières, écus et lettrages gravés sont retirés : dans la CAO, gravures et meurtrières sont
+comblées par des extrusions cotées sur les imports (`Comblement des gravures`,
+`Comblement des meurtrieres`), les trois pièces des créneaux sont supprimées.
 
 Les pièces sont des **imports STEP sans historique**. La source paramétrique est
 `enveloppe/source/enveloppe.py` (CadQuery, mêmes cotes, repère `ROBOT`) ; `export.py`
@@ -1120,30 +1140,39 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | Pièce | Qté | Procédé | Note |
 |---|---|---|---|
 | `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; passage de roue R44 centré à y 50 (roue et joint en butée haute, +9,9 : ≈ 4 mm de jeu, calculé) ; fenêtre écran 108 × 65 |
-| `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | zone autocollant 100 × 70 laissée libre au-dessus de l'écu |
+| `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | même contour que le gauche sans fenêtre d'écran ; le bloc pompes se voit au travers |
 | `enveloppe_dos` | 1 | plexi fumé 3, laser | 310 × 330 ; fente de l'ascenseur graal x −40 à +42 jusqu'à y 292 ; trou Ø6,2 de la tirette ; encoches des patins |
-| `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; 3 meurtrières ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
-| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; découpe x ±88, z > 58 pour le bloc pompes (monte à 345,9) ; **sans objet depuis que le bloc est sur le châssis** (novembre 2026), à refermer si l'on veut, enveloppe non modifiée ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
+| `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
+| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
 | `entretoise_flanc` | 8 | PETG | 32 mm, tenon dans la rainure ; M5 noyée vers le profilé, insert M3 pour le flanc (12,7 mm en dedans de l'axe) ; angle extérieur R7 |
-| `coin_arriere_gauche`, `_droit`, `coin_avant_gauche`, `_droit` | 4 | PETG blanc | quart de tube R7-R10 sur l'arrondi de la plaque, toute la hauteur (330 mm : imprimé couché en diagonale du plateau), collé VHB |
-| `creneaux_flanc` | 2 | PETG blanc | 200 × 9 × 6, 7 merlons de 14 mm ; 2 inserts M3 courts (L 4), vis par-dessous le toit |
-| `creneaux_dos` | 2 | PETG blanc | 155 × 10 × 6 (moitié du dos, symétrique : la même pièce des deux côtés) ; 2 inserts M3 |
-| `creneau_angle` | 4 | PETG blanc | merlon d'angle R10, collé |
+| `coin_arriere_gauche`, `_droit`, `coin_avant_gauche`, `_droit` | 4 | PETG | quart de tube R7-R10 sur l'arrondi de la plaque, toute la hauteur (330 mm : imprimé couché en diagonale du plateau), collé VHB |
 | `anneau_led` | 1 | PETG naturel (translucide) | Ø112 × 6,5 ; lèvre prise sous le pied du mât ; ruban WS2812 5 mm (≈ 33 cm) collé sur la paroi intérieure, fils par le trou Ø4 du toit |
 | `cadre_ecran` | 1 | PETG | serre l'écran contre le flanc, 4 × M3 traversantes |
 | `puits_bau` | 1 | PETG | sous le toit, BAU encastré de 10 mm |
 | `mat_base`, `mat_chapeau` | 1 + 1 | PETG | chapeau : 15 % de remplissage suffit |
 
-Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur : calque `DECOUPE`
-(diamètres de perçage) et `GRAVURE` (≈ 0,4 mm, gravure laser). Les six panneaux tiennent
-sur une plaque de 800 × 600 (joues dans la chute).
+Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur, un seul calque
+`DECOUPE` (diamètres de perçage), sans gravure. Les six panneaux tiennent sur une plaque de
+800 × 600 (joues dans la chute). Ils ont été retouchés directement (calque de gravure, meurtrières
+et découpe du toit retirés, contours vérifiés fermés), comme le script : CadQuery n'étant pas
+installé sur le poste qui a fait la retouche, **le script n'a pas été réexécuté** ; le relancer
+une fois (`export.py`) et comparer les DXF avant la découpe.
+
+### Livrée
+
+`enveloppe/vinyle/` : fichiers de découpe du vinyle à l'échelle 1 (mm), une couleur par
+fichier. `vinyle_orange.svg` : les deux bandes diagonales des flancs, trois « GALILEO » de
+150 mm (flancs et dos), la bague du mât et les bandeaux des joues avant ; `vinyle_jaune.svg` :
+les liserés sous les bandes. Le mot GALILEO y est en **contours** (police Nasalization, licence
+bureau Typodermic : la police n'est pas dans le dépôt). La livrée n'est pas modélisée dans la
+CAO : elle est collée à plat et ne change ni le périmètre ni la hauteur.
 
 ### Règlement (vérifié sur l'export de `ROBOT`, script `source/`)
 
 - **Périmètre** : l'enveloppe reste dans le contour de la plaque (coins R10 suivis par le toit
   et les coins arrière, flancs arrêtés à z −99,3 / +100,7, dos à x ±155) : 1165 mm pince graal
   sortie, 1111 rentrée, **inchangé** ; le déployé (pile aux ventouses) l'est aussi.
-- **Hauteur** : toit 340,5 ; créneaux 346,5 ; anneau LED 347,0 ; interrupteur **347,5** (point le plus
+- **Hauteur** : toit 340,5 ; anneau LED 347,0 ; interrupteur **347,5** (point le plus
   haut sous 350 : 2,5 mm de marge, à mesurer, le plexi coulé 3 mm fait ± 0,3) ; BAU **360,5** (≤ 375).
 - **Plexi fumé et détection** : le PMMA laisse passer une partie de l'infrarouge (lidars, ToF
   adverses). Le règlement ne fait que *recommander* de fermer les espaces vides ; le mât (PETG
@@ -1155,19 +1184,25 @@ sur une plaque de 800 × 600 (joues dans la chute).
   au-dessus du BAU et de tout le robot.
 - Interférences (`ROBOT`, ascenseur ventouses au repos et +40 mm, pince graal +165 mm) : aucune
   hors appuis voulus (flancs et dos sur la plaque, toit et entretoises sur les profilés).
+- **Toit refermé** (novembre 2026, boîtes englobantes dans `ROBOT`, ascenseur à sa position
+  enregistrée, axe à 175 mm, puis +52 mm jusqu'au haut de course) : sous l'ancienne découpe
+  (x ±88, z 58 à 107,7), le plus haut de ce qui monte est la tête de linteau, montants à
+  **331,7** en haut de course, 5,8 mm sous le toit (337,5) ; le reste (poulie haute et son
+  support, à 302,5) est fixe. La plaque et ses lèvres (347,1 en haut de course) passent
+  devant le toit.
 
 ### Montage
 
 1. Tarauder M5 les 4 bouts hauts des profilés ; inserts M3 dans les entretoises, le pied du
-   mât (3), la bride du puits BAU (3) et les créneaux (8).
+   mât (3) et la bride du puits BAU (3).
 2. Entretoises sur les profilés (M5 × 30 + écrou marteau, tête noyée), flancs dessus (M3 × 8).
 3. Dos sur les profilés arrière (4 × M5 × 10 + écrou marteau) ; les 4 coins au VHB.
 4. À l'établi : mât sous le toit (3 × M3 × 10 par-dessous, têtes sous le toit) ; lidar sur les
    plots (4 × M2,5 × 10 par le trou Ø76 du toit, **≤ 4 mm** dans le lidar), câble vers le bas ;
    anneau LED glissé sous le pied du mât avant de le visser ; chapeau sur les piliers
-   (3 × M3 × 16) ; puits BAU (3 × M3 fraisées par-dessus), BAU, interrupteur clipsé ;
-   créneaux (8 × M3 × 8 par-dessous) et merlons d'angle collés.
+   (3 × M3 × 16) ; puits BAU (3 × M3 fraisées par-dessus), BAU, interrupteur clipsé.
 5. Toit sur les profilés (4 × M5 × 10 fraisées).
+6. Livrée vinyle, plexi dégraissé (alcool isopropylique), après le dernier montage.
 
 ### À vérifier / limites
 

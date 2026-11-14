@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220mm" height="236mm" viewBox="0 0 220 236">
+  <title>vinyle_jaune</title>
+  <desc>Vinyle jaune : liseres sous les bandes des flancs gauche et droit, liseres des joues avant x2.</desc>
+  <g fill="#F6C619">
+  <polygon points="10.00,90.60 10.00,96.20 210.00,46.20 210.00,40.60"/>
+  <polygon points="210.00,190.60 210.00,196.20 10.00,146.20 10.00,140.60"/>
+  <rect x="10.00" y="210.00" width="230.00" height="3.00"/>
+  <rect x="10.00" y="223.00" width="230.00" height="3.00"/>
+  </g>
+</svg>
