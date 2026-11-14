@@ -149,7 +149,7 @@ imprimées en PETG, blanc, 100 % de remplissage ou 6 périmètres pour celles qu
 | `ascenseur/poulie_haute_support` | 1 | PETG | 5,0 cm³ ; posé sur la semelle |
 | `ascenseur/accroche_courroie_bloc`, `accroche_courroie_machoire` | 1 + 1 | PETG | 13,5 + 1,9 cm³ ; bloc posé sur la face arrière (tenon en haut) ; mâchoire posée sur le dos, rainures GT2 vers le haut ; + 2 inserts M3 |
 | `ascenseur/fin_course_ascenseur_support` | 1 | PETG | 7,0 cm³ ; posé sur la face arrière |
-| `ascenseur/tiroir_chariot` | 1 | PETG | 61,7 cm³ ; **couché sur le flanc** (dents de la crémaillère dans le plan des couches), supports sous la semelle et le talon |
+| `ascenseur/tiroir_chariot` | 1 | PETG | 92,3 cm³ ; **couché sur le flanc** (dents de la crémaillère dans le plan des couches), supports sous la semelle et le talon |
 | `ascenseur/tiroir_berceau` | 1 | PETG | 24,5 cm³ ; dos de la paroi sur le plateau, supports sous l'assise et la patte |
 | `ascenseur/tiroir_pignon` | 1 | PETG | 18,6 cm³ ; voile sur le plateau, sans support |
 | `ascenseur/tiroir_butee` | 1 | PETG | 9,4 cm³ ; sur le flanc, sans support |
@@ -660,19 +660,28 @@ dresse. `ascenseur/pince_tiroir.SLDASM` (flexible) remplace `ventouse_ascenseur`
 
 **Ce qui n'est pas vérifié ou ne tient pas** (détail dans « Rapport de contrôle ») :
 
-- **Raideur du tiroir sorti (D7) : calculée à la main seulement**, pas simulée. Le calcul a
-  montré que le chariot et le berceau tels qu'ils étaient dessinés ne tenaient pas (≈ 4,7 mm
-  aux lèvres) ; ils sont renforcés, le calcul donne alors ≈ 0,7 mm et 0,38°, mais la liaison
-  entre le pont et la bande du chariot (12 × 7 mm en torsion) et le jeu du palonnier de
-  l'AX-12 ne sont pas chiffrés. À vérifier par Simulation dans l'interface ou au banc avant
-  d'imprimer.
+- **Raideur du tiroir sorti (D7) : tenue en simulation, pas au banc, marge faible.**
+  SolidWorks Simulation (statique linéaire, chariot PETG E 2000 MPa, rail acier tenu sous le
+  patin) : **0,42° de tangage, 0,23° de roulis, 0,95 mm au plus aux lèvres** (D7 : 0,5° et
+  1,5 mm). Le chariot d'avant ne tenait pas (0,78°, 2,05 mm) : tout tenait par la face de
+  5 × 12,3 mm entre le pont et la bande ; il est renforcé (voir « Raideur »). Hors du modèle :
+  raideur angulaire du patin, jeu du palonnier et du boîtier de l'AX-12, vis M3 dans le PETG,
+  souplesse de la plaque basse, module du PETG **imprimé** (à 1700 MPa, le tangage monte à
+  ≈ 0,49°). À vérifier au banc avant d'imprimer la plaque basse.
 - **Contrôles avec les pierres non faits en CAO** : `jeu/pierre.SLDPRT` et
   `ascenseur/essai_porte.SLDASM` ne sont pas créés, les positions nommées E1 à E11 ne sont pas
   enregistrées. Les jeux avec S3 et la paire sont **calculés sur les cotes**, pas mesurés.
-- **E3** : la paire glisse sous S3 **en contact** (S2 et S3 sont empilées) ; le cahier des
-  charges demande à la fois ce glissement et « aucun contact entre S3 et quoi que ce soit » de
-  E3 à E9 : contradiction à trancher (lever S3 de quelques mm par l'ascenseur avant E3 est
-  impossible, la tête et la plaque basse montent ensemble).
+- **E3** : la paire glisse sous S3 **en contact**, et c'est voulu : la tête et la plaque
+  montent ensemble, S3 ne peut pas être décollée avant. La contradiction était dans la
+  rédaction du contrôle 7.1 de `pince_tiroir.md`, corrigée (**à confirmer en équipe**).
+  Efforts, calculés avec une pierre de 0,5 kg supposée : frottement carton sur carton
+  (μ 0,3 à 0,5) de 1,5 à 2,5 N vers l'avant, qui tire S3 hors de ses ventouses ; 2 D20 à
+  −58 kPa (catalogue de la pompe, pas mesuré) tiennent ≈ 36 N en théorie. Couple sur le
+  pignon : 0,08 N·m, pour 1,5 N·m à l'AX-12. **Le vrai risque vient après s = 110** : S3 ne
+  tient plus que par 2 soufflets, en porte-à-faux de 55 mm (0,27 N·m), jusqu'à la pose (E10).
+  Si elle pique du nez d'un angle φ, son arête avant descend de 110·φ, et φ ≈ 2° mange les
+  4 mm de marge au-dessus des piliers en E10. Critère proposé au banc (vraies pierres, vraie
+  pompe) : **φ ≤ 1°**. Même hypothèse que la porte en deux voyages (ADR-072).
 - **P5** : la structure de la plaque basse reste devant Z 123, mais les raccords coudés et les
   tubes descendent à Z 120 (comme sur la plaque actuelle). Ils restent à 89 mm au plus
   au-dessus de l'axe pendant la rotation, S3 commence à 97 mm : jeu ≥ 8 mm, calculé.
@@ -681,7 +690,7 @@ dresse. `ascenseur/pince_tiroir.SLDASM` (flexible) remplace `ventouse_ascenseur`
 - **Masses et centre de gravité** : les pièces de `ROBOT` n'ont pas de matériau ; masses
   estimées (volume × 1,27 g/cm³ pour le PETG, catalogue pour le commerce), centre de gravité
   du robot non calculé.
-- **Ascenseur** : il porte maintenant ≈ 0,69 kg (pince à tiroir) au lieu de ≈ 0,38 kg ; ni la
+- **Ascenseur** : il porte maintenant ≈ 0,73 kg (pince à tiroir) au lieu de ≈ 0,38 kg ; ni la
   courroie ni le pas-à-pas ne sont recalculés.
 - **Périmètre** : mesuré par un majorant (coins des boîtes englobantes), jusqu'à 60° de
   rotation ; tenu pince du Graal rentrée (1379,7 au plus), **dépassé (1421) si la pince du
@@ -714,7 +723,7 @@ cotées.
 | Fichier | Matière | Volume, masse | Rôle |
 |---|---|---|---|
 | `tiroir_berceau` | PETG | 24,5 cm³, 31 g | fixe sur le profilé : patin, 2ᵉ AX-12, poteau de butée, patte arrière |
-| `tiroir_chariot` | PETG | 61,7 cm³, 78 g | mobile, vissé sur le rail : crémaillère, AX-12 de la plaque, talon de butée |
+| `tiroir_chariot` | PETG | 92,3 cm³, 117 g | mobile, vissé sur le rail : crémaillère, AX-12 de la plaque, talon de butée, renforts (D7) |
 | `tiroir_pignon` | PETG | 18,6 cm³, 24 g | 40 dents, module 1,5, sur le palonnier du 2ᵉ AX-12 |
 | `tiroir_butee` | PETG | 9,4 cm³, 12 g | butée d'indexage de la plaque basse |
 | `plaque_basse_structure` | PETG | 106,7 cm³, 136 g | plaque basse |
@@ -724,13 +733,13 @@ cotées.
 | `tete_linteau.SLDASM` | — | ≈ 105 g | bandeau, 2 montants, 2 D20, 2 raccords, 1 ToF (rigide) |
 | `tiroir.SLDASM` | — | — | berceau, patin, rail 200 mm, chariot, 2 `ax12`, pignon, butée, plaque basse |
 | `zone_tuyaux_tiroir` | — | — | passage réservé aux tubes et câbles, orange, exclu de la nomenclature, configurations E1, E4, E6, E9 |
-| `pince_tiroir.SLDASM` | — | ≈ 0,69 kg | tiroir (flexible), tête, zone des tubes |
+| `pince_tiroir.SLDASM` | — | ≈ 0,73 kg | tiroir (flexible), tête, zone des tubes |
 
 Masses du commerce prises : AX-12A 54,6 g, rail MGN12 0,65 kg/m (130 g), patin MGN12H 45 g ;
 ventouses (≈ 4 à 5 g), raccords (≈ 3 g) et ToF (0,5 g) estimés. Partie mobile du tiroir (sans
-pierres) : **≈ 0,43 kg** (chariot, rail, AX-12, plaque basse). Tiroir sorti avec la paire
+pierres) : **≈ 0,47 kg** (chariot, rail, AX-12, plaque basse). Tiroir sorti avec la paire
 (2 × 0,5 kg), le centre de gravité de l'ensemble mobile avance de 140 mm : sur un robot de
-≈ 5,4 kg (`robot.yaml`), ≈ 11 mm à vide et ≈ 31 mm avec la paire ; le robot s'appuie alors sur
+≈ 5,4 kg (`robot.yaml`), ≈ 12 mm à vide et ≈ 32 mm avec la paire ; le robot s'appuie alors sur
 ses patins avant (0,5 mm de jeu), sans basculer.
 
 ### Tiroir : guidage, transmission, butées
@@ -900,7 +909,7 @@ chariot : aucune interférence. Le point haut est toujours la lèvre des ventous
 | D3, D4 | voir le tableau des jeux | tenu (mesuré) |
 | D5 | option A, module 1,5 × 40 dents ; 140 mm en 267,4° | mesuré |
 | D6 | butées à s = −0,5 et 140,5, EEPROM 0 et 140 | dessinées ; garde de 0,5 mm par construction |
-| D7 | voir « Raideur » | **non démontré** |
+| D7 | 0,42° de tangage, 0,23° de roulis, 0,95 mm aux lèvres (voir « Raideur ») | **tenu en simulation**, marge faible, banc à faire |
 | D8, C1 à C4 | boucles réservées (zone), sorties par l'arrière de la plaque à droite de l'AX-12, tubes R ≥ 10 dans les boucles (R 12) | réservé, pas simulé |
 
 **Jeux mesurés** (outil *Mesurer* entre composants, minimum sur toutes les pièces de la
@@ -922,22 +931,61 @@ pince, tiroir rentré, L = 0,3 / 52 / 103,7) :
 | plaque basse tournante ↔ S3 (E4 à E8) | 3,85 (dos de la plaque à Z 165,3, face de S3 à 161,45) ; raccords et tubes ≥ 8 | ≥ 3 |
 | paire ↔ sol (E5, L 87) | 123,06 + 87 − 201,8 = **8,26** | ≥ 3 |
 | paire ↔ tête (E4 à E9) | ≥ 30 (paire devant Z 191,45, S3 et tête derrière Z 161,45) | — |
-| S3 ↔ paire (E3) | **0, contact** (glissement voulu par le cahier) | contradiction, voir l'encadré |
+| S3 ↔ paire (E3, s de 0 à 110) | **0, contact** (glissement voulu, 1,5 à 2,5 N de frottement) | permis (7.1 corrigé), voir l'encadré |
 
-**Raideur** (calcul à la main, poutres et torsion de sections rectangulaires ; PETG E 2000 MPa, G 750 MPa, plein ; paire
-2 × 0,5 kg à 55 mm devant les lèvres, tiroir sorti) :
+**Raideur** (D7). Charge : paire 2 × 0,5 kg à 55 mm devant les lèvres, plaque basse 0,167 kg,
+AX-12 0,055 kg, soit 11,99 N en (X 0, Y −0,34, Z 91,85) dans le repère du tiroir, tiroir
+sorti, plaque à 0° (le cas le plus excentré par rapport au rail).
 
-| Élément | Tel que dessiné d'abord | Après renfort |
+*Berceau et patin* (calcul à la main) : moment sur le patin 2,99 N·m (statique catalogue
+≈ 25 N·m) ; la semelle du berceau, d'abord trop souple (0,68°, 2,3 mm aux lèvres), est tenue
+par une nervure de 8 mm sous l'assise et la patte arrière vissée dans la rainure arrière du
+profilé : négligeable.
+
+*Chariot et rail* (**SolidWorks Simulation**, statique linéaire, maillage solide de 2 mm, qualité
+haute, ≈ 125 000 éléments) : copie de `tiroir_chariot` en PETG (matériau ABS de la
+bibliothèque : E 2000 MPa, ν 0,394, comme le PETG massif) + rail en acier de 200 mm collé sous
+la bande (vis M3 serrées) ; le rail est encastré sur la longueur du patin à s = 140 (dessous et
+flancs, Z −165,2 à −119,8) ; l'AX-12 est une liaison rigide sur le dos et l'assise, qui reçoit
+la charge. Rotations déduites par moindres carrés sur des points de chaque section :
+
+| Section (repère du tiroir) | Chariot d'avant : tangage / roulis | Chariot renforcé : tangage / roulis |
 |---|---|---|
-| moment sur le patin MGN12H | 2,99 N·m (statique catalogue ≈ 25 N·m) | idem |
-| berceau : semelle de 3 mm tirée par les vis arrière du patin | 30 MPa, 0,68° → **2,3 mm** aux lèvres | nervure de 8 mm sous l'assise et patte arrière vissée dans la rainure arrière du profilé : négligeable |
-| rail en porte-à-faux (acier) | 0,36 mm, 0,18° | idem |
-| chariot : torsion de la poutre et du pont (AX-12 → bande) | 1,17° → **2,0 mm** | poutre haute et pont montés à Y 45 : 0,17°, 0,28 mm |
-| liaison pont ↔ bande (12,3 × 7 mm) | non chiffrée | non chiffrée |
-| **total aux lèvres** | ≈ 4,7 mm | **≈ 0,7 mm et 0,38°** sans la liaison ni le jeu du palonnier (D7 : 1,5 mm, 0,5°) |
+| rail au bord avant du patin | 0,01° / 0,00° | 0,01° / 0,00° |
+| bande, bout avant (X 72) | 0,12° / 0,08° | 0,09° / 0,07° |
+| pont (X 60) | 0,47° / 0,51° | 0,27° / 0,18° |
+| poutres (X 36) | 0,57° / 0,52° | 0,37° / 0,19° |
+| **dos de l'AX-12** | **0,78° / 0,55°** | **0,42° / 0,23°** |
+| lèvres, pire ventouse (basse droite, X −85) | **−2,05 mm** | **−0,95 mm** |
+| contrainte de von Mises maximale dans le PETG | — | 5,5 MPa |
 
-Le chariot n'est **pas allégé** (78 g au lieu de 57) : la raideur manque déjà, l'alléger
-irait dans le mauvais sens.
+Le saut entre la bande et le pont venait de la seule face qui les reliait (5 × 12,3 mm à
+X 66 : la rehausse s'arrête à X 64,5 pour le pignon). Renforts ajoutés au chariot (volumes
+fusionnés, esquisses entièrement cotées) :
+
+- `Bloc avant` : X 64,5 à 79,5, Y 21 à 28, Z 11 à 20,8, sur la bande devant les dents ; il relie
+  la rehausse au voile gauche sous le pignon (au moins 1,5 mm du cercle de tête du pignon).
+- `Voile gauche bas` (X 78 à 85, Y 14 à 20) et `Voile gauche haut` (X 79,5 à 85, Y 20 à 40), sur
+  toute la bande (jusqu'à Z 20,8) : la bande devient une cornière. Jeux : 1,5 mm au flanc du
+  pignon (X 78), au poteau du berceau et au montant gauche de la tête (X 86,5) ; 1,0 mm au-dessus
+  du patin (Y 13), comme le pont ; 0,68 mm sous le point le plus bas du pignon.
+- `Gousset gauche AX-12` : X 17 à 19,8, Y 1,5 à 45, Z −12 à 11 ; il ferme le cadre dos,
+  semelle et poutre haute (il entre de 2 mm dans le dos : au contact face à face, la fusion
+  échouait). 1 mm de la paroi du berceau.
+- Tout reste derrière Z 20,8 : les raccords coudés de la plaque basse descendent à Z 22,3 et
+  tournent avec elle, d'où 1,5 mm de jeu quel que soit θ.
+
+Contrôles faits après renfort : aucune interférence nouvelle dans `tiroir` à s = 0 ; 13,6 ;
+30 ; 48,3 ; 83,3 ; 100 ; 118,3 ; 133,3 et 139,7 mm, ni dans `pince_tiroir` tiroir rentré ; dans
+`ROBOT`, seuls le profilé mobile et ses soutiens approchent le volume balayé (test sur les
+boîtes), et ils montent avec l'ascenseur, sous le tiroir. Rotation de la plaque (E5, E8) non
+rejouée : séparée des renforts par le plan Z 20,8 / 22,3.
+
+Pas dans le modèle : raideur angulaire du patin MGN12H (précharge), jeu du palonnier et du
+boîtier de l'AX-12, souplesse des vis M3 auto-formeuses dans le PETG, flexion de la plaque
+basse, module du PETG imprimé (anisotrope, plus bas que 2000 MPa : le tangage du chariot
+varie comme 1/E, ≈ 0,49° à 1700 MPa). Imprimer le chariot plein (100 % ou 6 périmètres).
+Masse : 78 → 117 g (+39 g portés par l'ascenseur).
 
 **Impression** (plateau de 256 mm, sur les boîtes) : chariot 110,5 × 64,4 × 183,3, couché sur
 le flanc (dents de crémaillère dans le plan des couches), supports sous la semelle et le
@@ -958,7 +1006,7 @@ bas, sans support ; butée sur le flanc, sans support ; plaque basse 204 × 136 
 - AX-12 de la plaque : sens trigonométrique vu de face, 0 à 90°.
 - Liaison pour l'export : `drawer_joint`, prismatique +x ROS, parent chariot de l'ascenseur,
   enfant `tiroir_chariot`.
-- Masses : partie mobile du tiroir ≈ 0,43 kg, plaque basse ≈ 0,17 kg, tête ≈ 0,10 kg.
+- Masses : partie mobile du tiroir ≈ 0,47 kg, plaque basse ≈ 0,17 kg, tête ≈ 0,10 kg.
 
 ## Transmission de l'ascenseur
 
@@ -1136,9 +1184,11 @@ sur une plaque de 800 × 600 (joues dans la chute).
 ## À faire
 
 - **Pince à tiroir** : dessinée et insérée dans `ROBOT` (voir « Pince à tiroir »). Restent :
-  simulation de la raideur du tiroir sorti (D7), `jeu/pierre` et `essai_porte` avec les
-  positions E1 à E11, support de la boucle des tubes derrière le profilé, recalcul de
-  l'ascenseur (0,69 kg portés), reprise de `robot.yaml` et de l'URDF par l'équipe logiciel.
+  banc de raideur du tiroir sorti (D7, simulé seulement) et banc de S3 tenue par 2 D20
+  (frottement en E3, piqué du nez ≤ 1° jusqu'à E10), confirmation en équipe du contrôle 7.1
+  corrigé, `jeu/pierre` et `essai_porte` avec les positions E1 à E11, support de la boucle des
+  tubes derrière le profilé, recalcul de l'ascenseur (0,73 kg portés), reprise de
+  `robot.yaml` et de l'URDF par l'équipe logiciel.
 
 - Pince v2 : mettre à jour `robot.yaml` (`robot.gripper` : 6 circuits de vide au lieu
   de 3, `cup_reach` = 9,5 mm de course, rotation, ToF ; `robot.mass`) et l'ADR-044, qui

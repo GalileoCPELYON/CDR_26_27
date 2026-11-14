@@ -217,9 +217,13 @@ Dans `ascenseur/essai_porte.SLDASM` (`ROBOT` + pierres) et dans `ROBOT` seul :
 
 1. **Interférences** (*Détection d'interférences*, toutes les pièces, zones réservées et
    moteur compris), pour chaque état E1 à E11 : aucune nouvelle interférence. Avec les
-   pierres, pour E3 à E9, aucun contact entre S3 et quoi que ce soit, ni entre la paire et
-   la tête. Les 221 interférences déjà présentes hors de la pince (`README.md`) ne comptent
-   pas, mais il faut les lister.
+   pierres, pour E3 à E9 : aucun contact entre S3 et une pièce du robot autre que ses deux
+   ventouses, ni entre la paire et la tête ; entre S3 et la paire, le contact de glissement
+   de E3 est voulu tant que S2 est sous S3 (s de 0 à 110 mm), puis plus aucun contact
+   (jeu ≥ 3 mm dès E4). *Rédaction corrigée en novembre 2026 : l'ancienne interdisait tout
+   contact de S3 dès E3, ce qui contredisait E3 ; à confirmer en équipe.* Les 221
+   interférences déjà présentes hors de la pince (`README.md`) ne comptent pas, mais il
+   faut les lister.
 2. **Jeux minimaux** (*Mesurer*, un corps à la fois, voir la limite de l'outil dans
    `README.md`) :
 
@@ -275,7 +279,9 @@ Sauver chaque état comme **position d'assemblage nommée** (`E1` à `E11`) dans
 | Hypothèse | Conséquence si fausse | Comment la lever |
 |---|---|---|
 | Masse d'une pierre ≤ 0,5 kg | T4, D7 à refaire | peser une pierre du jeu |
-| 2 ventouses Ø20 tiennent S3 pendant que la paire glisse dessous en frottant (E3) | le linteau tombe | banc avec de vraies pierres |
+| 2 ventouses Ø20 tiennent S3 pendant que la paire glisse dessous en frottant (E3) : 1,5 à 2,5 N de frottement (μ carton 0,3 à 0,5, calculé) pour ≈ 36 N de tenue théorique (−58 kPa catalogue) | le linteau tombe | banc avec de vraies pierres |
+| Après s = 110, S3 seule sur 2 soufflets D20 en porte-à-faux de 55 mm (0,27 N·m) pique du nez de **φ ≤ 1°** jusqu'à la pose | φ ≈ 2° mange les 4 mm au-dessus des piliers (E10) : linteau qui accroche | même banc, mesurer φ ; sinon ventouses plates ou appuis rigides sur le bandeau |
+| Raideur du tiroir sorti hors du modèle de simulation (patin, palonnier, vis, PETG imprimé) ≤ 0,08° | tangage au-delà de 0,5° (D7) | banc : paire au bout, mesurer la flèche aux lèvres |
 | Les MGN12C tiennent le moment de la paire sortie | flèche, jeu | données du fabricant, puis banc |
 | Le volume D4 est libre derrière l'ascenseur | tiroir à replacer | CAO, quand le Pi et la batterie seront dessinés |
 | Pierres au-dessus de 350 mm permises dans la cour, devant la zone (E4 à E10) | changer l'ordre : monter seulement au-dessus de la zone | question à la FAQ Eurobot |
