@@ -7,14 +7,16 @@ modification de ROBOT/ROBOT.joints.yaml ou une nouvelle extraction. Écrit, dans
 software/ros2_ws/src/galileo_description :
 
 - urdf/galileo_cad.urdf.xacro : les pièces de la CAO, une par lien, masses et
-  inerties comprises. Seules les articulations commandées restent mobiles
-  (roues motrices, ascenseur, plaque) : les autres (poulies, leviers,
-  odométrie) sont figées, faute de quoi Gazebo simulerait des corps de
-  quelques grammes que rien ne pilote. Pas de collision venue des maillages :
-  galileo.urdf.xacro pose des primitives, sauf sur les roues et la plaque,
-  ajoutées ici parce qu'elles bougent avec leur lien.
+  inerties comprises. Seules les articulations de la base et de la pince
+  restent mobiles (roues motrices, ascenseur, tiroir, plaque basse) : les
+  autres (poulies, pignon du tiroir, leviers, odométrie) sont figées, faute de
+  quoi Gazebo simulerait des corps de quelques grammes que rien ne pilote. Pas
+  de collision venue des maillages : galileo.urdf.xacro pose des primitives,
+  sauf sur les roues, la plaque basse et la tête du linteau, ajoutées ici
+  parce qu'elles bougent avec leur lien.
 - config/cad.yaml : les cotes de la CAO dont la simulation a besoin (ventouses,
-  ToF, plaque, butées), lues par galileo.urdf.xacro et par le lancement.
+  ToF, plaque basse, tête du linteau, butées), lues par galileo.urdf.xacro et
+  par le lancement.
 - meshes/cad/*.dae : les visuels.
 """
 
@@ -36,20 +38,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, 'ROBOT')
 TARGET = os.path.join(HERE, '..', 'ros2_ws', 'src', 'galileo_description')
 
-# Articulations que quelque chose pilote : elles seules restent mobiles.
-MOVING = ('left_wheel_joint', 'right_wheel_joint', 'suction_lift_joint', 'suction_plate_joint')
+# Articulations de la base et de la pince : elles seules restent mobiles.
+MOVING = ('left_wheel_joint', 'right_wheel_joint', 'suction_lift_joint', 'suction_drawer_joint',
+          'suction_plate_joint')
 # Butées de Gazebo hors de la course commandable : DART ignore la consigne de
 # vitesse d'une liaison posée sur sa butée (ADR-063). La course reste celle de
-# la CAO pour tout le reste (limites de l'actionneur dans robot.yaml).
-STOP_MARGIN = {'suction_lift_joint': 0.005, 'suction_plate_joint': 0.1}
+# la CAO pour tout le reste (limites de l'actionneur dans robot.yaml). Le
+# tiroir garde ses butées mécaniques, 0,5 mm au-delà de la course (talon du
+# chariot et butée d'indexage, mechanical/README.md).
+STOP_MARGIN = {'suction_lift_joint': 0.005, 'suction_drawer_joint': 0.0005,
+               'suction_plate_joint': 0.1}
 # Frottement qui tient la liaison seule, comme le couple de maintien d'un
-# moteur pas-à-pas ou d'un AX-12 : elle ne tombe pas avant la première consigne.
-FRICTION = {'suction_lift_joint': 10.0, 'suction_plate_joint': 1.0}
+# moteur pas-à-pas ou d'un AX-12 : elle ne bouge pas avant la première consigne.
+# Le tiroir n'a pas encore d'actionneur dans robot.yaml : il reste rentré.
+FRICTION = {'suction_lift_joint': 10.0, 'suction_drawer_joint': 10.0, 'suction_plate_joint': 1.0}
 TYRES = {'left_wheel': 'moteur_1__banebots_roue_2', 'right_wheel': 'moteur_2__banebots_roue_2'}
+# La pince à tiroir (mechanical/pince_tiroir.md) : la plaque basse, sur l'AX-12
+# du tiroir, porte les rangées basse et milieu ; la tête du linteau, fixe sur
+# l'ascenseur, la rangée haute.
 PLATE = 'suction_plate'
-PLATE_BODY = ('ascenseur_module_ventouse_1__ventouse_ascenseur_3__plaque_ventouses_1__'
-              'ventouse_ascenseur_structure_1')
-ROWS = ('bottom', 'middle', 'top')
+PLATE_BODY = ('ascenseur_module_ventouse_1__pince_tiroir_1__tiroir_1__plaque_basse_1__'
+              'plaque_basse_structure_1')
+HEAD = 'suction_head'
+# Rayon des coins de la plaque basse (plaque_basse_structure, coins R20).
+PLATE_CORNER = 0.02
+ROWS = {'bottom': 'suction_plate_frame', 'middle': 'suction_plate_frame', 'top': 'suction_head_frame'}
 TOFS = ('bottom_right', 'middle_right', 'top_right', 'bottom_left')
 
 
@@ -160,7 +173,7 @@ def main() -> None:
             for collision in link.findall('collision'):
                 link.remove(collision)
 
-        # Lift and plate: value 0 of their actuator is the lower stop of the CAD.
+        # Lift, drawer and plate: value 0 of their actuator is the lower stop of the CAD.
         stops = {}
         for joint in root.findall('joint'):
             name = joint.get('name')
@@ -211,63 +224,79 @@ def main() -> None:
             ET.SubElement(geometry, 'cylinder', radius=f'{radius:.6g}', length=f'{width:.6g}')
             wheels[wheel] = {'radius': float(radius), 'width': float(width)}
 
-        # The plate frame: on the AX-12 axis, axes of base_link with the plate
-        # at 0: x out of the face, z up. Gazebo keeps it as a link of its own
-        # (galileo.urdf.xacro): the suction cups, the ToF and the plate's
-        # collision are placed in it.
+        # The frames of the gripper, on the AX-12 axis of the lower plate with
+        # the lift down, the drawer in and the plate at 0, axes of base_link:
+        # x out of the face, z up. suction_plate_frame turns and slides with the
+        # lower plate, suction_head_frame rides the lift with the lintel head;
+        # at rest they coincide, so cups and ToF read the same in either. Gazebo
+        # keeps them as links of their own (galileo.urdf.xacro): the suction
+        # cups, the ToF and the collisions are placed in them.
         plate = model.world(PLATE)
         frame = np.eye(4)
         frame[:3, 3] = plate[:3, 3]
-        in_plate = np.linalg.inv(plate) @ frame
 
         def local(point: np.ndarray) -> list[float]:
             return [round(float(v), 5) for v in point - frame[:3, 3]]
 
         cups = []
-        for row in ROWS:
-            cups.append({side: local(model.world(f'suction_cup_{row}_{side}')[:3, 3])
-                         for side in ('left', 'right')})
+        for row, carrier in ROWS.items():
+            cups.append({'frame': carrier, **{
+                side: local(model.world(f'suction_cup_{row}_{side}')[:3, 3])
+                for side in ('left', 'right')}})
         tofs = {name: local(model.world(f'gripper_tof_{name}')[:3, 3]) for name in TOFS}
-        low, high = model.bounds(PLATE_BODY)
-        face = max(cup[side][0] for cup in cups for side in cup)
-        low, high = np.array(local(low)), np.array(local(high))
-        high[0] = face
-        plate_box = {'centre': [round(float(v), 5) for v in (low + high) / 2.0],
-                     'size': [round(float(v), 5) for v in high - low]}
-        # How far the turning plate reaches from the AX-12 axis: its corners
-        # are rounded, so its bounding box would sweep wider and strike the
-        # table where the plate clears it. The collision is a cross of two
-        # boxes, the face and the full width and height kept, whose corners
-        # stay within that reach.
+
+        def face_box(body: str, rows: list[dict]) -> dict:
+            """Bounding box of a body in the gripper frame, its front on the cup lips."""
+            low, high = model.bounds(body)
+            low, high = np.array(local(low)), np.array(local(high))
+            high[0] = max(cup[side][0] for cup in rows for side in ('left', 'right'))
+            return {'centre': [round(float(v), 5) for v in (low + high) / 2.0],
+                    'size': [round(float(v), 5) for v in high - low]}
+
+        plate_box = face_box(PLATE_BODY, [cup for cup in cups if cup['frame'] == 'suction_plate_frame'])
+        head_box = face_box(HEAD,
+                            [cup for cup in cups if cup['frame'] == 'suction_head_frame'])
+        # How far the turning plate reaches from the AX-12 axis.
         swept = np.vstack([model.points(link) for link in model.subtree(PLATE)])
         reach = float(np.max(np.hypot(swept[:, 1] - frame[1, 3], swept[:, 2] - frame[2, 3])))
-        width, height = plate_box['size'][1], plate_box['size'][2]
-        crossing = [
-            [plate_box['size'][0], width, 2.0 * math.sqrt(reach ** 2 - (width / 2.0) ** 2)],
-            [plate_box['size'][0], 2.0 * math.sqrt(reach ** 2 - (height / 2.0) ** 2), height],
-        ]
+        # The rounded corners of the lower plate: a cross of two boxes, the
+        # full width and the full height each without its corners, so that
+        # the collision never sweeps wider than the plate when it turns.
+        depth, width, height = plate_box['size']
+        crossing = [[depth, width, height - 2.0 * PLATE_CORNER],
+                    [depth, width - 2.0 * PLATE_CORNER, height]]
 
-        link = ET.SubElement(root, 'link', name='suction_plate_frame')
-        inertial = ET.SubElement(link, 'inertial')
-        ET.SubElement(inertial, 'mass', value='0.001')
-        ET.SubElement(inertial, 'inertia', ixx='1e-7', ixy='0', ixz='0', iyy='1e-7', iyz='0',
-                      izz='1e-7')
-        for size in crossing:
-            collision = ET.SubElement(link, 'collision')
-            ET.SubElement(collision, 'origin', xyz=fmt(plate_box['centre']), rpy='0 0 0')
-            ET.SubElement(ET.SubElement(collision, 'geometry'), 'box', size=fmt(size))
-        joint = ET.SubElement(root, 'joint', name='suction_plate_frame_joint', type='fixed')
-        ET.SubElement(joint, 'origin', xyz=fmt(in_plate[:3, 3]), rpy=fmt(matrix_rpy(in_plate[:3, :3])))
-        ET.SubElement(joint, 'parent', link=PLATE)
-        ET.SubElement(joint, 'child', link='suction_plate_frame')
+        def frame_link(name: str, parent: str, boxes: list[tuple[list[float], list[float]]]) -> None:
+            link = ET.SubElement(root, 'link', name=name)
+            inertial = ET.SubElement(link, 'inertial')
+            ET.SubElement(inertial, 'mass', value='0.001')
+            ET.SubElement(inertial, 'inertia', ixx='1e-7', ixy='0', ixz='0', iyy='1e-7', iyz='0',
+                          izz='1e-7')
+            for centre, size in boxes:
+                collision = ET.SubElement(link, 'collision')
+                ET.SubElement(collision, 'origin', xyz=fmt(centre), rpy='0 0 0')
+                ET.SubElement(ET.SubElement(collision, 'geometry'), 'box', size=fmt(size))
+            in_parent = np.linalg.inv(model.world(parent)) @ frame
+            joint = ET.SubElement(root, 'joint', name=f'{name}_joint', type='fixed')
+            ET.SubElement(joint, 'origin', xyz=fmt(in_parent[:3, 3]),
+                          rpy=fmt(matrix_rpy(in_parent[:3, :3])))
+            ET.SubElement(joint, 'parent', link=parent)
+            ET.SubElement(joint, 'child', link=name)
+
+        frame_link('suction_plate_frame', PLATE, [(plate_box['centre'], size) for size in crossing])
+        frame_link('suction_head_frame', HEAD, [(head_box['centre'], head_box['size'])])
 
         data = {
             'joints': stops,
             'wheels': wheels,
             'plate': {'frame': 'suction_plate_frame', 'box': plate_box,
-                      'reach': round(reach, 5)},
-            # Cup lips, bottom row first, in the plate frame.
+                      'corner': PLATE_CORNER, 'reach': round(reach, 5)},
+            'head': {'frame': 'suction_head_frame', 'box': head_box},
+            # Cup lips, bottom row first, each in the frame that carries it.
             'cups': cups,
+            # The ToF at rest, in the plate frame: the top one rides the head,
+            # which is where the plate frame stands with the drawer in and the
+            # plate at 0, as on every approach (ADR-066).
             'tof': tofs,
         }
 

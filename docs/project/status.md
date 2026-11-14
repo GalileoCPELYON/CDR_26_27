@@ -202,7 +202,9 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   ascenseur au-dessus de 18 mm ni aspiration là-haut tant qu'un circuit
   aspire ou maintient (pile sous 350 mm), sauf vers une position de
   construction nommée (`gripper.construction_lift`, ADR-072). Modèle et visuels exportés de la
-  CAO (`software/description/export_ros.py`) ; dans Gazebo, ascenseur et
+  CAO (`software/description/export_ros.py`) : depuis l'ADR-074, la pince à tiroir (tête
+  du linteau fixe, plaque basse sur un tiroir de 140 mm, mobile dans Gazebo mais sans
+  actionneur, donc rentré ; `test_door` n'est plus jouable avec elle) ; dans Gazebo, ascenseur et
   plaque suivent le firmware de la carte actionneurs, qui les mesure (ses
   pas, l'AX-12A), mesures publiées sur `joint_states` pour le TF ;
   `galileo_simulation::Suction`

@@ -12,20 +12,23 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Suction cups for Gazebo: rows of cups on one link, each row one vacuum
-// circuit. A row whose pump runs takes what every one of its cups sits on,
-// through a fixed joint; with the pump stopped and its valve shut it keeps
-// holding, and it lets go once the valve vents. A single cup off the object
+// Suction cups for Gazebo: rows of cups, each row one vacuum circuit on the
+// link that carries its cups. A row whose pump runs takes what every one of
+// its cups sits on, through a fixed joint; with the pump stopped and its
+// valve shut it keeps holding, and it lets go once the valve vents. A single cup off the object
 // leaks the whole row, as the cups of a circuit share one pump. On the robot
-// of the CAD each cup is a circuit of its own, a row of one cup (ADR-068).
+// of the CAD each cup is a circuit of its own, a row of one cup (ADR-068),
+// on the lower plate of the drawer or on the lintel head.
 //
 // <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
-//   <link>lift</link>              the link carrying the cups
+//   <link>lift</link>              the link carrying the cups, unless a row
+//                                  names its own
 //   <cup_radius>0.01</cup_radius>
 //   <reach>0.01</reach>            how far ahead of its lip a cup still seals
 //   <row>                          one per circuit
 //     <topic>/sim/actuators/vacuum_low_left</topic>   gz.msgs.Double: under
 //                                  0.25 vents, from 0.75 sucks, between holds
+//     <link>head</link>            optional: the link carrying this row
 //     <cup>x y z</cup>             lip centre in the link, facing +x
 //   </row>
 // </plugin>
@@ -79,6 +82,7 @@ constexpr double kSucking = 0.75;
 struct Row
 {
   std::string topic;
+  gz::sim::Entity link{gz::sim::kNullEntity};
   std::vector<gz::math::Vector3d> cups;
   std::atomic<double> level{0.0};
   std::vector<gz::sim::Entity> joints;
@@ -129,6 +133,15 @@ public:
     for (auto row = element->FindElement("row"); row; row = row->GetNextElement("row")) {
       auto & added = rows_.emplace_back(std::make_unique<Row>());
       added->topic = row->Get<std::string>("topic");
+      added->link = link_;
+      if (row->HasElement("link")) {
+        const auto row_link = row->Get<std::string>("link");
+        added->link = model_.LinkByName(ecm, row_link);
+        if (added->link == gz::sim::kNullEntity) {
+          gzerr << "Suction: no link [" << row_link << "] in the model\n";
+          return;
+        }
+      }
       for (auto cup = row->FindElement("cup"); cup; cup = cup->GetNextElement("cup")) {
         added->cups.push_back(cup->Get<gz::math::Vector3d>());
       }
@@ -169,7 +182,7 @@ private:
   void grip(std::size_t index, Row & row, gz::sim::EntityComponentManager & ecm)
   {
     const auto boxes = candidates(ecm);
-    const auto frame = gz::sim::worldPose(link_, ecm);
+    const auto frame = gz::sim::worldPose(row.link, ecm);
     std::vector<gz::sim::Entity> held;
     for (const auto & cup : row.cups) {
       const auto sealed = under(frame, cup, boxes);
@@ -186,7 +199,7 @@ private:
       }
       const auto joint = ecm.CreateEntity();
       ecm.CreateComponent(
-        joint, gz::sim::components::DetachableJoint({link_, stone, "fixed"}));
+        joint, gz::sim::components::DetachableJoint({row.link, stone, "fixed"}));
       row.joints.push_back(joint);
       gzdbg << "Suction: row " << index << " holds "
             << gz::sim::scopedName(stone, ecm) << "\n";

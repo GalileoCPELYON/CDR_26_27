@@ -4495,3 +4495,43 @@ porte de substitution :
 
 Un essai plus ancien, sans la porte, a échoué sur une coupure du transport multicast de
 Gazebo (« Network is unreachable », odométrie perdue) : c'est la VM, pas la stratégie.
+
+## ADR-074 — La pince à tiroir de la CAO dans l'URDF et dans Gazebo
+
+**Contexte.** `ROBOT.SLDASM` porte la pince à tiroir (`mechanical/pince_tiroir.md`) : la
+tête du linteau, fixe sur l'ascenseur, tient la rangée haute ; la plaque basse, sur
+l'AX-12 n° 1 d'un tiroir (rail MGN12 mobile, 0 à 140 mm), tient les rangées basse et
+milieu ; l'AX-12 n° 2 mène le tiroir par un pignon et une crémaillère. L'URDF de l'ADR-068
+décrivait encore la plaque unique à trois rangées.
+
+**Décision.**
+- Nouvelle extraction sw2robot (v0.4.12) de `ROBOT.SLDASM`. `ROBOT.joints.yaml` prend
+  chaque articulation de la pince dans les contraintes de la CAO :
+  - `suction_drawer_joint`, prismatique +x, 0 à 0,140 m (`Course tiroir`) ;
+  - `suction_drawer_pinion_joint`, mimic du tiroir, −33,333 rad/m (pignon de 30 mm de
+    rayon primitif, crémaillère dessous) ;
+  - `suction_plate_joint`, +x, 0 à 90°, sur le palonnier de l'AX-12 n° 1, coaxial à la
+    contrainte d'angle de la CAO.
+  Les zones réservées aux tubes sont exclues ; l'ascenseur du Graal reste masqué.
+- `export_ros.py` laisse mobiles roues, ascenseur, tiroir et plaque. Le tiroir garde ses
+  butées mécaniques (0,5 mm au-delà de sa course) et un frottement de maintien.
+- Deux repères dans Gazebo, confondus tiroir rentré et plaque à 0 : `suction_plate_frame`
+  (plaque basse, coins R20 en croix) et `suction_head_frame` (tête). `cad.yaml` donne le
+  repère de chaque rangée ; `galileo_simulation::Suction` prend un `<link>` par rangée.
+- `robot.yaml` suit la CAO : `gripper.depth_x` passe à 0,0262 m (dos des deux faces à
+  x = 0,123 m). `cup_spacing` reste 0,2 m, la rangée la plus large (la tête) ; les rangées
+  de la plaque basse sont à 0,17 m.
+
+**Conséquences.**
+- Le tiroir n'a encore ni actionneur (`robot.yaml`), ni verrou (HAL), ni trame CAN, ni
+  firmware : la simulation le garde rentré. Les étapes 1 à 3 et 5 à 6 de l'ADR-073 restent
+  à faire ; le nom de l'articulation est `suction_drawer_joint`.
+- Le HAL tourne encore la plaque dans la bande `turning_lift`, tiroir rentré. La CAO ne
+  le permet plus, et la rangée haute ne tourne plus avec elle. `test_door`
+  (porte en deux voyages, ADR-072) n'est donc plus jouable tel quel dans Gazebo. Les
+  murs, pris et posés tiroir rentré, ne changent pas.
+- Masse du modèle : 7,18 kg.
+
+**Vérification.** `test_sim_assets` : les deux repères confondus au repos, ensemble le
+préhenseur de `robot.yaml`, lèvres sur la face, six circuits sur leur repère, articulations
+mobiles. Les acceptations Gazebo ne sont pas rejouées.

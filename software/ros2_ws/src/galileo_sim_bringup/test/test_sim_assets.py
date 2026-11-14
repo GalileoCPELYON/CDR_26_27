@@ -205,7 +205,7 @@ def test_offset_contact_face_and_skids_match_the_geometry_contract() -> None:
 
 
 def test_the_plate_of_the_cad_is_the_gripper_of_robot_yaml() -> None:
-    """The plate placed by the CAD lies where robot.yaml says the gripper is (ADR-068)."""
+    """The gripper placed by the CAD lies where robot.yaml says it is (ADR-068)."""
     config = load_project_config(*installed_config_paths())
     robot, gripper = config.robot, config.robot.gripper
     assert gripper is not None
@@ -214,39 +214,52 @@ def test_the_plate_of_the_cad_is_the_gripper_of_robot_yaml() -> None:
                      'urdf', 'galileo.urdf.xacro'),
         mappings=config.robot_xacro_mappings(),
     )
-    # Lift down, plate at 0: the frame of the plate faces forward, z up.
+    # Lift down, drawer in, plate at 0: the frames of the lower plate and of
+    # the lintel head coincide on the AX-12 axis, facing forward, z up.
     frame = _link_pose(model, 'suction_plate_frame')
     assert numpy.allclose(frame[:3, :3], numpy.eye(3), atol=1e-3)
-    centre, size = _box(_link(model, 'suction_plate_frame'))
-    face = frame[0, 3] + centre[0] + size[0] / 2.0
-    bottom = frame[2, 3] + centre[2] - size[2] / 2.0 + robot.drive['wheel_radius']
+    assert numpy.allclose(_link_pose(model, 'suction_head_frame'), frame, atol=1e-6)
+    # Together, their collisions are the gripper's slab of robot.yaml.
+    low, high = numpy.full(3, numpy.inf), numpy.full(3, -numpy.inf)
+    for name in ('suction_plate_frame', 'suction_head_frame'):
+        centre, size = (numpy.array(v) for v in _box(_link(model, name)))
+        low = numpy.minimum(low, centre - size / 2.0)
+        high = numpy.maximum(high, centre + size / 2.0)
+    face = frame[0, 3] + high[0]
+    bottom = frame[2, 3] + low[2] + robot.drive['wheel_radius']
     assert abs(face - robot.bumper_offset) <= 5e-4, face
-    assert abs(size[0] - gripper.depth_x) <= 5e-4, size
-    assert abs(size[1] - gripper.width_y) <= 5e-4, size
-    assert abs(size[2] - gripper.height_z) <= 5e-4, size
+    assert abs(high[0] - low[0] - gripper.depth_x) <= 5e-4, (low, high)
+    assert abs(high[1] - low[1] - gripper.width_y) <= 5e-4, (low, high)
+    assert abs(high[2] - low[2] - gripper.height_z) <= 5e-4, (low, high)
     assert abs(bottom - gripper.bottom_z) <= 5e-4, bottom
     # Turning, the plate never strikes the table: no corner of its collision
     # reaches farther from the AX-12 axis than the axis stands above the
     # table with the lift at the bottom of its turning band.
     axis_height = frame[2, 3] + robot.drive['wheel_radius'] + gripper.turning_lift[0]
     for collision in _link(model, 'suction_plate_frame').getElementsByTagName('collision'):
+        centre = _origin(collision)[:3, 3]
         size = [float(v) for v in collision.getElementsByTagName('box')[0]
                 .getAttribute('size').split()]
-        assert math.hypot(size[1] / 2.0, size[2] / 2.0) < axis_height, size
-    # The cup lips on the face, a row per stone, the two cups of a row apart
-    # by cup_spacing.
+        for y in (centre[1] - size[1] / 2.0, centre[1] + size[1] / 2.0):
+            for z in (centre[2] - size[2] / 2.0, centre[2] + size[2] / 2.0):
+                assert math.hypot(y, z) < axis_height, size
+    # The cup lips on the face, a row per stone, the two cups of a row either
+    # side of the middle; the widest row is cup_spacing apart.
+    spacings = []
     for row in ('bottom', 'middle', 'top'):
         left, right = (_link_pose(model, f'suction_cup_{row}_{side}')[:3, 3]
                        for side in ('left', 'right'))
         for lip in (left, right):
             assert abs(lip[0] - robot.bumper_offset) <= 5e-4, (row, lip)
-        assert abs(left[1] - right[1] - gripper.cup_spacing) <= 5e-4, (row, left, right)
-    # Only the wheels, the lift and the plate move (ADR-068).
+        assert abs(left[1] + right[1]) <= 5e-4, (row, left, right)
+        spacings.append(left[1] - right[1])
+    assert abs(max(spacings) - gripper.cup_spacing) <= 5e-4, spacings
+    # Only the wheels, the lift, the drawer and the lower plate move (ADR-068).
     movable = {joint.getAttribute('name') for joint in model.getElementsByTagName('joint')
                if joint.getAttribute('type') not in ('fixed', '')
                and not joint.getElementsByTagName('mimic')}
-    assert movable == {'left_wheel_joint', 'right_wheel_joint',
-                       'suction_lift_joint', 'suction_plate_joint'}, movable
+    assert movable == {'left_wheel_joint', 'right_wheel_joint', 'suction_lift_joint',
+                       'suction_drawer_joint', 'suction_plate_joint'}, movable
 
 
 def test_every_cad_mesh_of_the_model_is_installed() -> None:
@@ -404,6 +417,10 @@ def test_the_actuator_board_drives_the_gripper() -> None:
     rows = [row.getElementsByTagName('topic')[0].firstChild.nodeValue
             for row in suction.getElementsByTagName('row')]
     assert rows == values('circuit')
+    # Bottom and middle rows on the lower plate, the top row on the lintel head.
+    carriers = [row.getElementsByTagName('link')[0].firstChild.nodeValue
+                for row in suction.getElementsByTagName('row')]
+    assert carriers == 4 * ['suction_plate_frame'] + 2 * ['suction_head_frame']
 
 
 def test_the_robot_stack_waits_for_the_motor_board() -> None:

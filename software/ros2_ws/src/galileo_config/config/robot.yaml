@@ -175,24 +175,32 @@ robot:
   # plate (CAD: pompes_pince), so a cup off the stone leaks alone. The two
   # circuits of a row move together as the groups vacuum_<row>. No circuit
   # has a pressure sensor yet.
+  # In the CAD the gripper is the drawer gripper (mechanical/pince_tiroir.md):
+  # the lintel head, fixed on the lift, carries the top row; the lower plate,
+  # on the AX-12 of a drawer, the bottom and middle rows. The drawer (0 to
+  # 140 mm, galileo_description) has no actuator here yet: the values below
+  # are the gripper drawer in, plate at 0, as the HAL still drives it.
   gripper:
-    # Front slab of the footprint the plate takes: its back face (x = 0.109)
-    # to the cup lips. Lift and AX-12 stand behind, over the chassis.
-    depth_x: 0.0401
-    # Plate width across the robot.
+    # Front slab of the footprint the gripper takes: the back face of the
+    # lower plate and of the head (x = 0.123, the AX-12 horn) to the cup lips.
+    # Lift, drawer and AX-12 stand behind, over the chassis.
+    depth_x: 0.0262
+    # Gripper width across the robot: the lintel head, the wider of the two
+    # (the lower plate is 0.204).
     width_y: 0.244
-    # Plate bottom above the table with the lift down, and plate height: the
-    # middle row of cups is on the AX-12 axis, the plate centre (CAD), 123 mm
-    # above the table with the lift down.
+    # Gripper bottom above the table with the lift down (the lower plate), and
+    # height up to the top of the lintel head: the middle row of cups is on
+    # the AX-12 axis, 123 mm above the table with the lift down (CAD).
     bottom_z: 0.0031
     # Never closer to the floor: the lift's lowest command is its mechanical
     # stop in the CAD ('Course ascenseur'), so that the plate never rubs the
     # table (ADR-063). Gazebo puts the joint's stop 5 mm under it.
     floor_clearance: 0.0031
     height_z: 0.24
-    # Across the plate, between the two cups of a row, as in the CAD: each
-    # cup lies on its stone while the robot stands up to
-    # 160 - 100 - 17.5 = 42.5 mm off the stack's middle.
+    # Across the gripper, between the two cups of its widest row, the head's,
+    # as in the CAD (the lower plate's rows are 0.17 apart): each cup lies on
+    # its stone while the robot stands up to 160 - 100 - 12 = 48 mm off the
+    # stack's middle.
     cup_spacing: 0.2
     # Lip of the cups of the CAD (mechanical/achats.md): B20-2 bellows on the
     # middle row, the widest, D20 bellows on the bottom and top rows.

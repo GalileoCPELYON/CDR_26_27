@@ -1,11 +1,11 @@
 <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
   <asset>
-    <created>2026-11-12T10:21:54.062069</created>
-    <modified>2026-11-12T10:21:54.062072</modified>
+    <created>2026-11-14T14:07:16.416487</created>
+    <modified>2026-11-14T14:07:16.416490</modified>
     <up_axis>Y_UP</up_axis>
   </asset>
   <library_effects>
-    <effect id="a118b0ab5ebf448380f2ad0acee053c9" name="a118b0ab5ebf448380f2ad0acee053c9">
+    <effect id="57280b67c4c94a8b99161b3a4cdcf156" name="57280b67c4c94a8b99161b3a4cdcf156">
       <profile_COMMON>
         <technique sid="common">
           <phong>
@@ -47,51 +47,51 @@
     </effect>
   </library_effects>
   <library_geometries>
-    <geometry id="a12e1204ddc648f1babad911f275e025" name="6e0e254b5c874b039bc29006a00c0c3d">
+    <geometry id="geometry0" name="10361758e9d3428d833d1144a43f39b7">
       <mesh>
-        <source id="verts-array">
-          <float_array count="144" id="verts-array-array">-0.0605 -0.0385 0.0007893671 -0.0605 0.0385 0.0007893671 -0.0605 -0.0385 -0.004210633 -0.0605 0.0385 -0.004210633 0.0605 -0.0385 0.0007893671 -0.0605 -0.0385 0.0007893671 0.0605 -0.0385 -0.004210633 -0.0605 -0.0385 -0.004210633 0.0605 0.0385 0.0007893671 0.0605 -0.0385 0.0007893671 0.0605 0.0385 -0.004210633 0.0605 -0.0385 -0.004210633 0.05 0.03 0.005789367 -0.05 0.03 0.005789367 0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 -0.05 0.03 0.005789367 -0.05 -0.03 0.0007893671 -0.05 0.03 0.0007893671 -0.05 0.03 0.005789367 0.05 0.03 0.005789367 -0.05 0.03 0.0007893671 0.05 0.03 0.0007893671 -0.05 0.03 0.0007893671 -0.0605 0.0385 0.0007893671 -0.05 -0.03 0.0007893671 -0.0605 -0.0385 0.0007893671 0.05 -0.03 0.0007893671 0.0605 -0.0385 0.0007893671 0.05 0.03 0.0007893671 0.0605 0.0385 0.0007893671 0.05 0.03 0.005789367 0.05 -0.03 0.005789367 0.05 0.03 0.0007893671 0.05 -0.03 0.0007893671 0.0605 0.0385 -0.004210633 0.0605 -0.0385 -0.004210633 -0.0605 0.0385 -0.004210633 -0.0605 -0.0385 -0.004210633 0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 0.05 -0.03 0.0007893671 -0.05 -0.03 0.0007893671 -0.0605 0.0385 0.0007893671 0.0605 0.0385 0.0007893671 -0.0605 0.0385 -0.004210633 0.0605 0.0385 -0.004210633</float_array>
+        <source id="geometry0-verts-array">
+          <float_array count="144" id="geometry0-verts-array-array">-0.0605 -0.0385 0.0007893671 -0.0605 0.0385 0.0007893671 -0.0605 -0.0385 -0.004210633 -0.0605 0.0385 -0.004210633 0.0605 -0.0385 0.0007893671 -0.0605 -0.0385 0.0007893671 0.0605 -0.0385 -0.004210633 -0.0605 -0.0385 -0.004210633 0.0605 0.0385 0.0007893671 0.0605 -0.0385 0.0007893671 0.0605 0.0385 -0.004210633 0.0605 -0.0385 -0.004210633 0.05 0.03 0.005789367 -0.05 0.03 0.005789367 0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 -0.05 0.03 0.005789367 -0.05 -0.03 0.0007893671 -0.05 0.03 0.0007893671 -0.05 0.03 0.005789367 0.05 0.03 0.005789367 -0.05 0.03 0.0007893671 0.05 0.03 0.0007893671 -0.05 0.03 0.0007893671 -0.0605 0.0385 0.0007893671 -0.05 -0.03 0.0007893671 -0.0605 -0.0385 0.0007893671 0.05 -0.03 0.0007893671 0.0605 -0.0385 0.0007893671 0.05 0.03 0.0007893671 0.0605 0.0385 0.0007893671 0.05 0.03 0.005789367 0.05 -0.03 0.005789367 0.05 0.03 0.0007893671 0.05 -0.03 0.0007893671 0.0605 0.0385 -0.004210633 0.0605 -0.0385 -0.004210633 -0.0605 0.0385 -0.004210633 -0.0605 -0.0385 -0.004210633 0.05 -0.03 0.005789367 -0.05 -0.03 0.005789367 0.05 -0.03 0.0007893671 -0.05 -0.03 0.0007893671 -0.0605 0.0385 0.0007893671 0.0605 0.0385 0.0007893671 -0.0605 0.0385 -0.004210633 0.0605 0.0385 -0.004210633</float_array>
           <technique_common>
-            <accessor count="48" source="#verts-array-array" stride="3">
+            <accessor count="48" source="#geometry0-verts-array-array" stride="3">
               <param type="float" name="X"/>
               <param type="float" name="Y"/>
               <param type="float" name="Z"/>
             </accessor>
           </technique_common>
         </source>
-        <source id="normals-array">
-          <float_array count="144" id="normals-array-array">-1 0 0 -1 0 0 -1 0 0 -1 0 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 1 0 0 1 0 0 1 0 0 1 0 0 0 0 1 0 0 1 0 0 1 0 0 1 -1 0 0 -1 0 0 -1 0 0 -1 0 0 0 1 0 0 1 0 0 1 0 0 1 0 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 1 0 0 1 0 0 1 0 0 1 0 0 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 1 0 0 1 0 0 1 0 0 1 0</float_array>
+        <source id="geometry0-normals-array">
+          <float_array count="144" id="geometry0-normals-array-array">-1 0 0 -1 0 0 -1 0 0 -1 0 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 1 0 0 1 0 0 1 0 0 1 0 0 0 0 1 0 0 1 0 0 1 0 0 1 -1 0 0 -1 0 0 -1 0 0 -1 0 0 0 1 0 0 1 0 0 1 0 0 1 0 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 0 0 1 1 0 0 1 0 0 1 0 0 1 0 0 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 1 0 0 1 0 0 1 0 0 1 0</float_array>
           <technique_common>
-            <accessor count="48" source="#normals-array-array" stride="3">
+            <accessor count="48" source="#geometry0-normals-array-array" stride="3">
               <param type="float" name="X"/>
               <param type="float" name="Y"/>
               <param type="float" name="Z"/>
             </accessor>
           </technique_common>
         </source>
-        <vertices id="verts-array-vertices">
-          <input semantic="POSITION" source="#verts-array"/>
+        <vertices id="geometry0-verts-array-vertices">
+          <input semantic="POSITION" source="#geometry0-verts-array"/>
         </vertices>
         <triangles count="28" material="material0">
-          <input offset="0" semantic="VERTEX" source="#verts-array-vertices"/>
-          <input offset="1" semantic="NORMAL" source="#normals-array"/>
+          <input offset="0" semantic="VERTEX" source="#geometry0-verts-array-vertices"/>
+          <input offset="1" semantic="NORMAL" source="#geometry0-normals-array"/>
           <p>0 0 1 1 2 2 3 3 2 2 1 1 4 4 5 5 6 6 7 7 6 6 5 5 8 8 9 9 10 10 11 11 10 10 9 9 12 12 13 13 14 14 15 15 14 14 13 13 16 16 17 17 18 18 19 19 18 18 17 17 20 20 21 21 22 22 23 23 22 22 21 21 24 24 25 25 26 26 27 27 26 26 25 25 26 26 27 27 28 28 29 29 28 28 27 27 28 28 29 29 30 30 31 31 30 30 29 29 30 30 31 31 24 24 25 25 24 24 31 31 32 32 33 33 34 34 35 35 34 34 33 33 36 36 37 37 38 38 39 39 38 38 37 37 40 40 41 41 42 42 43 43 42 42 41 41 44 44 45 45 46 46 47 47 46 46 45 45</p>
         </triangles>
       </mesh>
     </geometry>
   </library_geometries>
   <library_materials>
-    <material id="590e207c324141d094f116ec90f5184f" name="defaultmaterial">
-      <instance_effect url="#a118b0ab5ebf448380f2ad0acee053c9"/>
+    <material id="e727d21331c643ff8bdbe129ba1cf58e" name="defaultmaterial">
+      <instance_effect url="#57280b67c4c94a8b99161b3a4cdcf156"/>
     </material>
   </library_materials>
   <library_visual_scenes>
     <visual_scene id="scene">
       <node id="node0" name="node0">
-        <instance_geometry url="#a12e1204ddc648f1babad911f275e025">
+        <instance_geometry url="#geometry0">
           <bind_material>
             <technique_common>
-              <instance_material symbol="material0" target="#590e207c324141d094f116ec90f5184f"/>
+              <instance_material symbol="material0" target="#e727d21331c643ff8bdbe129ba1cf58e"/>
             </technique_common>
           </bind_material>
         </instance_geometry>
