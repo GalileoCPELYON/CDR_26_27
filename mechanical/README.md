@@ -1151,7 +1151,7 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | `puits_bau` | 1 | PETG | sous le toit, BAU encastré de 10 mm |
 | `mat_base`, `mat_chapeau` | 1 + 1 | PETG | chapeau : 15 % de remplissage suffit |
 | `vinyle_orange` | 1 | vinyle orange, plotter | 26 corps de 0,1 mm : bandes et GALILEO des flancs, GALILEO du dos, bandeaux des joues, bague du mât ; voir « Livrée » |
-| `vinyle_jaune` | 1 | vinyle jaune, plotter | 4 corps : liserés des flancs et des joues |
+| `vinyle_jaune` | 1 | vinyle jaune, plotter | 5 corps : liserés des flancs et des joues, anneau du BAU |
 
 Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur, un seul calque
 `DECOUPE` (diamètres de perçage), sans gravure. Les six panneaux tiennent sur une plaque de
@@ -1165,7 +1165,7 @@ une fois (`export.py`) et comparer les DXF avant la découpe.
 `enveloppe/vinyle/` : fichiers de découpe du vinyle à l'échelle 1 (mm), une couleur par
 fichier. `vinyle_orange.svg` : les deux bandes diagonales des flancs, trois « GALILEO » de
 150 mm (flancs et dos), la bague du mât et les bandeaux des joues avant ; `vinyle_jaune.svg` :
-les liserés sous les bandes. Le mot GALILEO y est en **contours** (police Nasalization, licence
+les liserés sous les bandes et l'anneau du BAU (vu de dessus). Le mot GALILEO y est en **contours** (police Nasalization, licence
 bureau Typodermic : la police n'est pas dans le dépôt).
 
 Dans la CAO, deux pièces, une par rouleau : `enveloppe/vinyle_orange` et `vinyle_jaune`, dans
@@ -1184,11 +1184,13 @@ pièces. Placement (repère `ROBOT`, mm) :
 | GALILEO, 150 × 23,6 | dos, z −109,35 | centré x 0, ligne de base y 300 (8 mm au-dessus de la fente du Graal) |
 | Bandeaux des joues, 230 de long | joues, z 110,7 | y 60 à 290 ; orange x ±125 à ±133 (côté extérieur), jaune x ±119 à ±122 |
 | Bague du mât, 302 × 8 | chapeau, R48 | y 407 à 415, au milieu du chapeau (392,5 à 430) |
+| Anneau du BAU, jaune, Ø44 à Ø75 | toit, y 340,5 | centré sur le BAU (x −115, z −50) : rouge sur fond jaune, la convention des arrêts d'urgence (ISO 13850 ; le règlement n'impose que le rouge, F.4.c) ; 3 trous Ø8 au droit des vis fraisées du puits (R28 à 45, 165 et 285°) pour démonter sans décoller ; 2 mm de jeu radial au champignon Ø40, 3,8 mm à la vis M5 du toit la plus proche |
 
 Le vinyle ajoute 0,1 mm par face : 0,4 mm au plus sur le périmètre, rien en hauteur.
 Contrôle dans `ROBOT` (boîtes englobantes, novembre 2026) : chaque corps ne touche que le
 panneau qui le porte, et les coins au bout des bandes (contact à x ±165) ; aucun mécanisme à
-moins de 0,5 mm.
+moins de 0,5 mm. Détection d'interférences de SolidWorks sur `enveloppe.SLDASM` (géométrie
+réelle) : aucune pour le vinyle, BAU compris.
 
 ### Règlement (vérifié sur l'export de `ROBOT`, script `source/`)
 
