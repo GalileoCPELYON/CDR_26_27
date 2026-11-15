@@ -50,7 +50,7 @@ de l'axe des roues (`base_footprint`). Unités : mm. L'arrière du robot est en 
   `IFace2.GetTessTriangles` passés dans le repère `ROBOT` par `IComponent2.Transform2` (vecteur
   ligne × rotation + translation), découpés dans la colonne voulue.
 - Le dépôt, à la rédaction : branche `cao/pince-tiroir`, `main` intégrée (merge `1c902ab`). Le
-  bloc batterie d'Ewen référence encore deux pièces absentes du dépôt (§ 2.4).
+  bloc batterie d'Ewen est complet depuis le 15 novembre (§ 2.4).
 
 ---
 
@@ -119,11 +119,12 @@ Bon point à garder : les pièces sont imprimables et reprennent celles de l'asc
 
 ### 2.4 Le bloc batterie (Ewen, `alimentation/`), qui touche la même zone
 
-- `BlocBatterieEvo.SLDASM` référence `CDR2026_Bosh18V4AhBatteryEvo` et
-  `CDR2026_Connecteur_Batterie_BOSCHEvo` sur le OneDrive d'Ewen, **absents du dépôt**. Ewen doit
-  les copier dans `mechanical/alimentation/` (ou faire un Pack and Go) ; ses 6 contraintes
-  (3 dans le bloc, 3 dans `alimentation`) restent alors intactes. Un STEP les casserait.
-- `Support_batterie` : une tour de 330 mm au centre (X −17 à 13, Y 7,5 à 337,5, Z −37 à 33)
+- `bloc_batterie.SLDASM` : batterie `bosch_gba_18v_4ah` et `connecteur_batterie_bosch_18v`,
+  poussées par Ewen le 15 novembre (`CDR2026_Bosh18V4AhBatteryEvo`,
+  `CDR2026_Connecteur_Batterie_BOSCHEvo`, `BlocBatterieEvo`), puis renommées aux conventions du
+  dépôt ; références remises dans le dépôt (elles pointaient vers son OneDrive), positions et 6
+  contraintes inchangées [mesuré].
+- `support_batterie` : une tour de 330 mm au centre (X −17 à 13, Y 7,5 à 337,5, Z −37 à 33)
   [mesuré, géométrie réelle : Z −37 en bas et en haut, −24,7 entre les deux]. Elle traverse la
   traverse haute de l'ancien ascenseur (1946 mm³) et touche celle de la transmission de
   l'ascenseur principal (2 × 20,7 mm³). Retirer l'ancien ascenseur règle la première ; la seconde

@@ -17,6 +17,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 |
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
+| `alimentation/` | batterie Bosch 18 V 4 Ah (`bosch_gba_18v_4ah`), son connecteur (`connecteur_batterie_bosch_18v`), `bloc_batterie.SLDASM` et la tour `support_batterie` au centre (Ewen) |
 | `enveloppe/` | capot plexi, mât lidar/balise, écran, BAU, interrupteur (voir « Enveloppe extérieure ») ; `dxf/` découpe laser, `stl/` impression, `source/` script CadQuery qui génère tout |
 | `pince_tiroir.md` | cahier des charges CAO de la pince à tiroir (porte en un voyage) : exigences, états à contrôler, livrables |
 | `ascenseur_graal.md` | étude de l'ascenseur du Graal (novembre 2026) : règlement, audit de l'ascenseur actuel, espace libre mesuré, concepts comparés, concept retenu (fourche sur un axe qui reste sous le Graal, Graal entièrement dans le robot), questions FAQ ; rien n'est encore dessiné |
