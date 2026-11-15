@@ -20,7 +20,8 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `alimentation/` | batterie Bosch 18 V 4 Ah (`bosch_gba_18v_4ah`), son connecteur (`connecteur_batterie_bosch_18v`), `bloc_batterie.SLDASM` et la tour `support_batterie` au centre (Ewen) |
 | `enveloppe/` | capot plexi, mât lidar/balise, écran, BAU, interrupteur (voir « Enveloppe extérieure ») ; `dxf/` découpe laser, `stl/` impression, `source/` script CadQuery qui génère tout |
 | `pince_tiroir.md` | cahier des charges CAO de la pince à tiroir (porte en un voyage) : exigences, états à contrôler, livrables |
-| `ascenseur_graal.md` | étude de l'ascenseur du Graal (novembre 2026) : règlement, audit de l'ascenseur actuel, espace libre mesuré, concepts comparés, concept retenu (fourche sur un axe qui reste sous le Graal, Graal entièrement dans le robot), questions FAQ ; rien n'est encore dessiné |
+| `ascenseur_graal.md` | étude de l'ascenseur du Graal (novembre 2026) : règlement, audit de l'ascenseur actuel, espace libre mesuré, concepts comparés, concept retenu (fourche sur un axe qui reste sous le Graal, Graal entièrement dans le robot), questions FAQ |
+| `graal/` | ascenseur du Graal (`monte_graal.SLDASM`, dans `ROBOT` à la place de `ascenseur/ascenseur_graal`, désactivé) et le Graal (voir « Ascenseur du Graal ») |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
 
 ## Couleurs
@@ -1253,9 +1254,64 @@ réelle) : aucune pour le vinyle, BAU compris.
   génériques, à relever ; le BAU doit couper la puissance (moteurs, pompes), le Pi peut rester.
 - `slamtec_rplidar_c1` est simplifié d'après la datasheet : remplacer par le STEP officiel Slamtec.
 - La fente du dos suppose une pince graal à x −34 à +36 et qui ne dépasse pas y 292 :
-  l'ascenseur graal n'est pas figé (contraintes en erreur à l'ouverture de `ROBOT`).
+  l'ascenseur graal n'est pas figé (contraintes en erreur à l'ouverture de `ROBOT`). Le nouvel
+  ascenseur (`graal/`) demande la fente ouverte jusqu'en haut (voir « Ascenseur du Graal »).
 - Aucun calcul de résistance ; le plexi 3 mm casse au choc net sur un angle : percer à 3,4 / 5,5
   sans forcer, pas de serrage fort.
+
+## Ascenseur du Graal (novembre 2026, première CAO)
+
+Concept E d'`ascenseur_graal.md` : une fourche sur un axe vertical, qui monte le Graal à 310 mm
+et reste sous lui ; le Graal tient entièrement dans le robot. `graal/monte_graal.SLDASM` est
+**inséré dans `ROBOT`** (`monte_graal-1`, fixe, rigide, à l'origine, transformation
+identité) ; l'ancien `ascenseur_graal-1` d'Ewen y est **désactivé** (pas supprimé : ses
+fichiers restent dans `ascenseur/`). Aucune contrainte en erreur à l'ouverture. Les encoches
+de la plaque, du toit et du dos restent à faire.
+
+Toutes les pièces neuves sont dessinées **dans le repère de `ROBOT`** (origine
+`base_footprint`, fourche en bas, Graal au sol où le robot le prend), sauf la poulie (axe X,
+centrée sur son origine) ; esquisses entièrement cotées, une fonction par volume, fusionnées
+en un corps. `monte_graal` s'insère donc à l'origine de `ROBOT`, sans transformation.
+
+| Fichier | Matière | Volume | Rôle |
+|---|---|---|---|
+| `graal` | PETG | 557,6 cm³ plein | Graal 64 × 61 × 170 : pied, corps (cube de 60), gorges h 85 à 115, coupe ; exclu de la nomenclature |
+| `fourche_graal` | PETG noir | 12,8 cm³ | dents X ±27 à 31 (Y 96 à 104, Z −100 à −42,35), pont Z −43,35 à −40,35, patte sur le chariot, oreille de courroie |
+| `support_poulie_graal` | PETG noir | 9,5 cm³ | poulie de renvoi (axe en Y 75, Z −66) et butée basse du chariot |
+| `support_ax12_graal` | PETG noir | 4,1 cm³ | AX-12 et butée haute du chariot |
+| `poulie_gt2_30t` | commerce | — | modèle simplifié, deux exemplaires (Y 315 et 75, Z −66) |
+| `courroie_graal` | commerce | — | GT2 6 mm, tracée fourche en bas (fausse en haut) |
+| `monte_graal.SLDASM` | — | — | colonne `profile_2020` 300 mm (X 49 à 69, Z −105 à −85), rail `mgn9_rail` 250 mm (Y 54 à 304), `mgn9h_chariot`, `ax12` (config. `Simplifier_0.3`, axe vers −X, Y 315, Z −66), pièces ci-dessus |
+
+Contraintes de `monte_graal` : tout est fixe sauf la fourche, le chariot (verrouillé sur la
+fourche) et le Graal. `Course fourche` : 0 à 206 mm (dents de Y 104 à 310) ; `Hauteur Graal` :
+0 à 195 mm (posé de Y 195 à 365). Les deux butées sont au contact du chariot aux deux bouts.
+
+Contrôle (détection d'interférences de SolidWorks, coïncidences non comptées, sur `ROBOT`
+rouvert en lecture seule ; position haute obtenue en changeant les deux contraintes de
+`monte_graal`, sans l'enregistrer) :
+
+| Position | Interférences du monte-Graal avec `ROBOT` |
+|---|---|
+| fourche 0, Graal au sol | Graal ↔ `chassis_base` (14,4 cm³) : encoche de la plaque à faire |
+| fourche 206, Graal posé | Graal ↔ `enveloppe_toit` (6,3 cm³) : encoche du toit à faire |
+
+Rien d'autre : ni mât, ni anneau LED, ni support de batterie, ni tiroir, ni berceaux (tiroir
+et ascenseur principal à leur position enregistrée ; ils ne vont que vers l'avant ou
+au-dessus). Dans `monte_graal` seul, la courroie traverse l'oreille de la fourche en haut (66 mm³,
+tracé figé en bas).
+
+À faire :
+
+- Avec Ewen : supprimer pour de bon `ascenseur_graal` (désactivé dans `ROBOT`) et ses pièces
+  si plus rien ne s'en sert.
+- Encoche de la plaque `chassis_base` (X ±34, Z −109,3 à −59,35), encoche du toit (X ±25,
+  Z −109,3 à −57,5) et fente du dos jusqu'en haut dans le script `enveloppe/source/`.
+- Détails : trous (rail sur la colonne, chariot M3, AX-12, axe M5 de la poulie basse), serrage
+  de courroie dans l'oreille, adaptateur poulie sur le palonnier de l'AX-12, équerres de la
+  colonne sur la plaque, profilé de tenue en haut vers le montant arrière gauche, coque du Graal
+  (≤ 100 g), chanfreins d'entrée sur la fente du dos.
+- Balayer tiroir sorti et ascenseur principal en haut dans `ROBOT`.
 
 ## À faire
 
