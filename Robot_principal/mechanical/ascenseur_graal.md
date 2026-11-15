@@ -352,7 +352,7 @@ par l'arrière) : **c'est elle qui rend le Graal libre**.
 | Changement | Effet | Vérifié ? |
 |---|---|---|
 | Retirer `ascenseur_graal` (et `assemblage_pince_graal`) de `ROBOT` | supprime 3 interférences (support batterie 1946 mm³, plaque 819, berceau 152) | **fait : désactivé** (15 novembre) ; suppression des fichiers à voir avec Ewen |
-| Dos en deux demi-panneaux, fente X −40 à +42 jusqu'en haut | DXF du dos, script `enveloppe.py` ; vinyle inchangé | [calculé] |
+| Dos en deux demi-panneaux, fente X −40 à +42 jusqu'en haut | DXF du dos, script `enveloppe.py`, import `enveloppe_dos` ; vinyle inchangé | **fait** (15 novembre) |
 | Encoche du toit X ±25, Z ≤ −57,5, R3 | DXF du toit, script, import ; anneau LED appuyé | **fait** (15 novembre) ; plus d'interférence en haut [mesuré] |
 | Encoche de la plaque X ±34, Z ≤ −59,35, R2 | `chassis_base` (`Encoche du Graal`) ; rien d'autre dans ce volume | **fait** (15 novembre) ; plus d'interférence en bas [mesuré] ; rigidité [hypothèse] |
 | Colonne, rail, chariot, fourche, AX-12, butées | `graal/monte_graal.SLDASM` | dessinés ; aucune interférence avec `ROBOT` en bas ni en haut [mesuré] |
@@ -393,7 +393,7 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
 3. **Maquette** : imprimer un Graal et une fourche, monter à la main sur un rail ; valider le
    centrage au recul, l'entrée des dents dans les gorges, l'arrêt de l'AX-12 en butée.
 4. **CAO** : première version faite (`graal/`) et insérée dans `ROBOT` ; restent les
-   la fente du dos et les détails (`README.md`, « Ascenseur du Graal », À faire).
+   les détails (`README.md`, « Ascenseur du Graal », À faire).
 5. **ADR** et logiciel (§ 5.6).
 
 ## 9. Points ouverts

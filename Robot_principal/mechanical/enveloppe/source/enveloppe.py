@@ -35,8 +35,10 @@ Z_VIS_FLANC = 12.7               # vis M3 du flanc : 12,7 mm en dedans de l'axe 
 # passage de roue (encodeurs : joint Ø86,6 centré y 40, +9,9 de débattement)
 ARCHE_R, ARCHE_YC = 50.0, 50.0
 
-# ascenseur graal : pince x -33,9..36,1 -> fente x -40..42 jusqu'à y 292
-FENTE_X0, FENTE_X1, FENTE_YH = -40.0, 42.0, 292.0
+# ascenseur graal : fente x -40..42 ouverte jusqu'en haut (au-delà de Y_HAUT), pour que le Graal
+# posé ressorte par l'arrière (mechanical/ascenseur_graal.md § 5.4) : le dos est en deux
+# demi-panneaux, chacun tenu par ses 2 vis M5
+FENTE_X0, FENTE_X1, FENTE_YH = -40.0, 42.0, 340.0
 # encoche arrière du toit pour la coupe du Graal posé (mechanical/ascenseur_graal.md § 5.3) :
 # x ±25, de l'arrière jusqu'à z -57,5 (l'anneau LED commence à -55,9), coins intérieurs R3
 GRAAL_TOIT_X, GRAAL_TOIT_Z, GRAAL_TOIT_R = 25.0, -57.5, 3.0

@@ -1144,7 +1144,7 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 |---|---|---|---|
 | `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; passage de roue R44 centré à y 50 (roue et joint en butée haute, +9,9 : ≈ 4 mm de jeu, calculé) ; fenêtre écran 108 × 65 |
 | `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | même contour que le gauche sans fenêtre d'écran ; le bloc pompes se voit au travers |
-| `enveloppe_dos` | 1 | plexi fumé 3, laser | 310 × 330 ; fente de l'ascenseur graal x −40 à +42 jusqu'à y 292 ; trou Ø6,2 de la tirette ; encoches des patins |
+| `enveloppe_dos` | 1 (2 demi-panneaux) | plexi fumé 3, laser | 310 × 330 ; fente du Graal x −40 à +42 **ouverte jusqu'en haut** (`Fente du Graal jusqu'en haut` sur l'import) : deux demi-panneaux de 113 et 115 mm, chacun tenu par ses 2 vis M5 ; trou Ø6,2 de la tirette ; encoches des patins |
 | `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
 | `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **encoche arrière du Graal** x ±25, de l'arrière à z −57,5, coins R3 (`Encoche du Graal` sur l'import, `GRAAL_TOIT_*` dans le script, DXF retouché) ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
 | `entretoise_flanc` | 8 | PETG | 32 mm, tenon dans la rainure ; M5 noyée vers le profilé, insert M3 pour le flanc (12,7 mm en dedans de l'axe) ; angle extérieur R7 |
@@ -1253,9 +1253,8 @@ réelle) : aucune pour le vinyle, BAU compris.
 - BAU (tête Ø40, 33 mm au-dessus de la face) et interrupteur KCD4 (découpe 29 × 22) : cotes
   génériques, à relever ; le BAU doit couper la puissance (moteurs, pompes), le Pi peut rester.
 - `slamtec_rplidar_c1` est simplifié d'après la datasheet : remplacer par le STEP officiel Slamtec.
-- La fente du dos suppose une pince graal à x −34 à +36 et qui ne dépasse pas y 292 :
-  l'ascenseur graal n'est pas figé (contraintes en erreur à l'ouverture de `ROBOT`). Le nouvel
-  ascenseur (`graal/`) demande la fente ouverte jusqu'en haut (voir « Ascenseur du Graal »).
+- La fente du dos est ouverte jusqu'en haut pour que le Graal posé ressorte par l'arrière
+  (voir « Ascenseur du Graal ») : les deux demi-panneaux ne se tiennent plus entre eux.
 - Aucun calcul de résistance ; le plexi 3 mm casse au choc net sur un angle : percer à 3,4 / 5,5
   sans forcer, pas de serrage fort.
 
@@ -1266,7 +1265,7 @@ et reste sous lui ; le Graal tient entièrement dans le robot. `graal/monte_graa
 **inséré dans `ROBOT`** (`monte_graal-1`, fixe, rigide, à l'origine, transformation
 identité) ; l'ancien `ascenseur_graal-1` d'Ewen y est **désactivé** (pas supprimé : ses
 fichiers restent dans `ascenseur/`). Aucune contrainte en erreur à l'ouverture. Encoches
-faites dans la plaque et le toit ; la fente du dos jusqu'en haut reste à faire.
+faites dans la plaque et le toit, fente du dos ouverte jusqu'en haut.
 
 Toutes les pièces neuves sont dessinées **dans le repère de `ROBOT`** (origine
 `base_footprint`, fourche en bas, Graal au sol où le robot le prend), sauf la poulie (axe X,
@@ -1305,11 +1304,9 @@ tracé figé en bas).
 
 - Avec Ewen : supprimer pour de bon `ascenseur_graal` (désactivé dans `ROBOT`) et ses pièces
   si plus rien ne s'en sert.
-- Fente du dos jusqu'en haut (script `enveloppe/source/`, import `enveloppe_dos`, DXF) : sans
-  elle, le Graal posé ne peut pas ressortir (`ascenseur_graal.md` § 5.4). Encoches de la plaque
-  (X ±34, Z −109,3 à −59,35, R2) et du toit (X ±25, Z −109,3 à −57,5, R3) : faites ; le script
-  de l'enveloppe n'a toujours pas été réexécuté (CadQuery absent), comparer les DXF au premier
-  `export.py`.
+- Encoches de la plaque (X ±34, Z −109,3 à −59,35, R2) et du toit (X ±25, Z −109,3 à −57,5,
+  R3), fente du dos jusqu'en haut : faites (pièces, script, DXF) ; le script de l'enveloppe n'a
+  toujours pas été réexécuté (CadQuery absent), comparer les DXF au premier `export.py`.
 - Détails : trous (rail sur la colonne, chariot M3, AX-12, axe M5 de la poulie basse), serrage
   de courroie dans l'oreille, adaptateur poulie sur le palonnier de l'AX-12, équerres de la
   colonne sur la plaque, profilé de tenue en haut vers le montant arrière gauche, coque du Graal
