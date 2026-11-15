@@ -37,6 +37,9 @@ ARCHE_R, ARCHE_YC = 50.0, 50.0
 
 # ascenseur graal : pince x -33,9..36,1 -> fente x -40..42 jusqu'à y 292
 FENTE_X0, FENTE_X1, FENTE_YH = -40.0, 42.0, 292.0
+# encoche arrière du toit pour la coupe du Graal posé (mechanical/ascenseur_graal.md § 5.3) :
+# x ±25, de l'arrière jusqu'à z -57,5 (l'anneau LED commence à -55,9), coins intérieurs R3
+GRAAL_TOIT_X, GRAAL_TOIT_Z, GRAAL_TOIT_R = 25.0, -57.5, 3.0
 # découpe du toit pour l'ascenseur ventouses (bloc pompes x ±82 monte à 345,9)
 
 # écran 5" HDMI (cotes typiques Waveshare 5" : à relever à réception)
@@ -163,6 +166,11 @@ def toit():
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(MAT_X + 53, -MAT_Z)]).hole(4)   # fils LED
     p = (p.faces(">Z").workplane(origin=(0, 0, T)).center(INTER_X, -INTER_Z)
          .rect(INTER_W, INTER_H).cutThruAll())
+    # encoche du Graal : v de -GRAAL_TOIT_Z jusqu'au-delà du bord arrière (v_ar)
+    v0, v1 = -GRAAL_TOIT_Z, v_ar + 5.0
+    p = p.cut(cq.Workplane("XY").center(0, (v0 + v1) / 2).rect(2 * GRAAL_TOIT_X, v1 - v0).extrude(T))
+    p = p.edges("|Z").edges(cq.selectors.BoxSelector(
+        (-GRAAL_TOIT_X - 0.1, v0 - 0.1, -1), (GRAAL_TOIT_X + 0.1, v0 + 0.1, T + 1))).fillet(GRAAL_TOIT_R)
     L = loc(((1, 0, 0), (0, 0, -1), (0, 1, 0)), (0, Y_HAUT, 0))
     return p, L
 

@@ -167,7 +167,7 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/plaque_basse_structure` | 1 | PETG | 106,7 cm³, 204 × 136 mm ; face avant à plat, sans support |
 | `ascenseur/tete_linteau_structure` | 1 | PETG | 32,0 cm³, 244 × 30 mm ; face avant à plat ; + 4 inserts M3 |
 | `ascenseur/tete_linteau_montant` (`droite`, `gauche`) | 1 + 1 | PETG | 19,8 / 19,0 cm³ ; couchés sur le flanc |
-| `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable |
+| `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
 raideur (5 mm × ∛33), et le robot est à 2,5 mm du sol. Elle se fait découper
@@ -1146,7 +1146,7 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | même contour que le gauche sans fenêtre d'écran ; le bloc pompes se voit au travers |
 | `enveloppe_dos` | 1 | plexi fumé 3, laser | 310 × 330 ; fente de l'ascenseur graal x −40 à +42 jusqu'à y 292 ; trou Ø6,2 de la tirette ; encoches des patins |
 | `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
-| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
+| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **encoche arrière du Graal** x ±25, de l'arrière à z −57,5, coins R3 (`Encoche du Graal` sur l'import, `GRAAL_TOIT_*` dans le script, DXF retouché) ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
 | `entretoise_flanc` | 8 | PETG | 32 mm, tenon dans la rainure ; M5 noyée vers le profilé, insert M3 pour le flanc (12,7 mm en dedans de l'axe) ; angle extérieur R7 |
 | `coin_arriere_gauche`, `_droit`, `coin_avant_gauche`, `_droit` | 4 | PETG | quart de tube R7-R10 sur l'arrondi de la plaque, toute la hauteur (330 mm : imprimé couché en diagonale du plateau), collé VHB |
 | `anneau_led` | 1 | PETG naturel (translucide) | Ø112 × 6,5 ; lèvre prise sous le pied du mât ; ruban WS2812 5 mm (≈ 33 cm) collé sur la paroi intérieure, fils par le trou Ø4 du toit |
@@ -1265,8 +1265,8 @@ Concept E d'`ascenseur_graal.md` : une fourche sur un axe vertical, qui monte le
 et reste sous lui ; le Graal tient entièrement dans le robot. `graal/monte_graal.SLDASM` est
 **inséré dans `ROBOT`** (`monte_graal-1`, fixe, rigide, à l'origine, transformation
 identité) ; l'ancien `ascenseur_graal-1` d'Ewen y est **désactivé** (pas supprimé : ses
-fichiers restent dans `ascenseur/`). Aucune contrainte en erreur à l'ouverture. Les encoches
-de la plaque, du toit et du dos restent à faire.
+fichiers restent dans `ascenseur/`). Aucune contrainte en erreur à l'ouverture. Encoches
+faites dans la plaque et le toit ; la fente du dos jusqu'en haut reste à faire.
 
 Toutes les pièces neuves sont dessinées **dans le repère de `ROBOT`** (origine
 `base_footprint`, fourche en bas, Graal au sol où le robot le prend), sauf la poulie (axe X,
@@ -1293,8 +1293,8 @@ rouvert en lecture seule ; position haute obtenue en changeant les deux contrain
 
 | Position | Interférences du monte-Graal avec `ROBOT` |
 |---|---|
-| fourche 0, Graal au sol | Graal ↔ `chassis_base` (14,4 cm³) : encoche de la plaque à faire |
-| fourche 206, Graal posé | Graal ↔ `enveloppe_toit` (6,3 cm³) : encoche du toit à faire |
+| fourche 0, Graal au sol | aucune (avant l'encoche de la plaque : Graal ↔ `chassis_base`, 14,4 cm³) |
+| fourche 206, Graal posé | aucune (avant l'encoche du toit : Graal ↔ `enveloppe_toit`, 6,3 cm³) |
 
 Rien d'autre : ni mât, ni anneau LED, ni support de batterie, ni tiroir, ni berceaux (tiroir
 et ascenseur principal à leur position enregistrée ; ils ne vont que vers l'avant ou
@@ -1305,8 +1305,11 @@ tracé figé en bas).
 
 - Avec Ewen : supprimer pour de bon `ascenseur_graal` (désactivé dans `ROBOT`) et ses pièces
   si plus rien ne s'en sert.
-- Encoche de la plaque `chassis_base` (X ±34, Z −109,3 à −59,35), encoche du toit (X ±25,
-  Z −109,3 à −57,5) et fente du dos jusqu'en haut dans le script `enveloppe/source/`.
+- Fente du dos jusqu'en haut (script `enveloppe/source/`, import `enveloppe_dos`, DXF) : sans
+  elle, le Graal posé ne peut pas ressortir (`ascenseur_graal.md` § 5.4). Encoches de la plaque
+  (X ±34, Z −109,3 à −59,35, R2) et du toit (X ±25, Z −109,3 à −57,5, R3) : faites ; le script
+  de l'enveloppe n'a toujours pas été réexécuté (CadQuery absent), comparer les DXF au premier
+  `export.py`.
 - Détails : trous (rail sur la colonne, chariot M3, AX-12, axe M5 de la poulie basse), serrage
   de courroie dans l'oreille, adaptateur poulie sur le palonnier de l'AX-12, équerres de la
   colonne sur la plaque, profilé de tenue en haut vers le montant arrière gauche, coque du Graal

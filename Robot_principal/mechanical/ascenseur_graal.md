@@ -167,10 +167,10 @@ réelle (ancien ascenseur du Graal exclu, puisqu'il est retiré) :
 |---|---|---|
 | **Support de batterie** | X −17 à 13, Y 7,5 à 337,5 | **Z −37** : borne la colonne |
 | Berceaux des moteurs de roue | X ±17 à 78, **Y 7,4 à 20** (Z ≥ −28,5 de 20 à 30) | Z −55, au ras du sol seulement |
-| Plaque du châssis | Y 2,4 à 7,7, toute la colonne | à encocher (§ 5.3) |
+| Plaque du châssis | Y 2,4 à 7,7, toute la colonne | encochée (§ 5.3) |
 | Anneau LED | Y 340,5 à 347 | Z −55,9 |
 | Mât (base et chapeau) | Y 340,5 à 430 | Z −48 |
-| Toit | Y 337,5 à 340,5 | à encocher (§ 5.3) |
+| Toit | Y 337,5 à 340,5 | encoché (§ 5.3) |
 | Dos | Z −109,35 à −106,35 ; fente X −40 à +42 ouverte par le bas jusqu'à Y 292 | — |
 
 Rien d'autre n'entre dans la bande X ±40, Z −112 à −30 (boîtes englobantes de toutes les pièces
@@ -353,9 +353,9 @@ par l'arrière) : **c'est elle qui rend le Graal libre**.
 |---|---|---|
 | Retirer `ascenseur_graal` (et `assemblage_pince_graal`) de `ROBOT` | supprime 3 interférences (support batterie 1946 mm³, plaque 819, berceau 152) | **fait : désactivé** (15 novembre) ; suppression des fichiers à voir avec Ewen |
 | Dos en deux demi-panneaux, fente X −40 à +42 jusqu'en haut | DXF du dos, script `enveloppe.py` ; vinyle inchangé | [calculé] |
-| Encoche du toit X ±25, Z ≤ −57,5 | DXF du toit ; anneau LED appuyé | [mesuré] |
-| Encoche de la plaque X ±34, Z ≤ −59,35 | usinage ; rien d'autre dans ce volume | [mesuré] ; rigidité [hypothèse] |
-| Colonne, rail, chariot, fourche, AX-12, butées | `graal/monte_graal.SLDASM` | dessinés ; aucune interférence avec `ROBOT` en bas ni en haut, hors encoches [mesuré] |
+| Encoche du toit X ±25, Z ≤ −57,5, R3 | DXF du toit, script, import ; anneau LED appuyé | **fait** (15 novembre) ; plus d'interférence en haut [mesuré] |
+| Encoche de la plaque X ±34, Z ≤ −59,35, R2 | `chassis_base` (`Encoche du Graal`) ; rien d'autre dans ce volume | **fait** (15 novembre) ; plus d'interférence en bas [mesuré] ; rigidité [hypothèse] |
+| Colonne, rail, chariot, fourche, AX-12, butées | `graal/monte_graal.SLDASM` | dessinés ; aucune interférence avec `ROBOT` en bas ni en haut [mesuré] |
 | Graal | `graal/graal.SLDPRT`, non compté dans le robot | dessiné (plein, coque à faire) |
 | Support de batterie | figé à Z ≥ −37 au centre | à convenir avec Ewen |
 | Tiroir, pince, ascenseur principal | inchangés | [mesuré] |
@@ -393,7 +393,7 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
 3. **Maquette** : imprimer un Graal et une fourche, monter à la main sur un rail ; valider le
    centrage au recul, l'entrée des dents dans les gorges, l'arrêt de l'AX-12 en butée.
 4. **CAO** : première version faite (`graal/`) et insérée dans `ROBOT` ; restent les
-   encoches et les détails (`README.md`, « Ascenseur du Graal », À faire).
+   la fente du dos et les détails (`README.md`, « Ascenseur du Graal », À faire).
 5. **ADR** et logiciel (§ 5.6).
 
 ## 9. Points ouverts
