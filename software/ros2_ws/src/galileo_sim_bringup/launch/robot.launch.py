@@ -57,6 +57,10 @@ SERVER_EXECUTABLE = 'gz-sim-server'
 GUI_EXECUTABLE = 'gz-sim-gui-client'
 # Bound on the first LiDAR scan, which also bounds the renderer warm-up.
 WARM_UP_TIMEOUT = 30.0
+# Gazebo turns the robot's URDF into its model inside its own loop, after the
+# spawn has returned: about 11 s for the drawer gripper's 183 links on the VM,
+# without a single physics step meanwhile.
+MODEL_TIMEOUT = 60.0
 
 
 def _critical_process_handler(
@@ -116,6 +120,20 @@ def _start_when_spawned(
     if event.returncode == 0:
         return stack
     return []
+
+
+def _start_when_moving(
+    event: Any,
+    _context: LaunchContext,
+    stack: list,
+) -> list:
+    """Start the robot stack once the robot's model steps in Gazebo."""
+    if event.returncode == 0:
+        return stack
+    return [EmitEvent(event=Shutdown(
+        reason=f'no odometry from the robot model within {MODEL_TIMEOUT:.0f} s '
+               f'(exit {event.returncode})',
+    ))]
 
 
 def _remove_temporary_world(
@@ -237,24 +255,28 @@ def _gazebo_executable(name: str) -> str:
     return matches[0]
 
 
-def _measured_joints(config: Any) -> Dict[str, List[str]]:
+def _measured_joints(config: Any, emulated: bool) -> Dict[str, List[str]]:
     """
     Name the URDF joint each measured actuator drives.
 
-    The board measures each one where Gazebo reports it (joints.*) and
-    publishes it on joint_states (joint_states.*), so that the robot model
-    in RViz and the TF follow the gripper.
+    The HAL publishes the board's measure of each one on joint_states, so that
+    the robot model in RViz and the TF follow the gripper. The emulated board
+    measures each one where Gazebo reports it (joints.*, ADR-075); the
+    firmware measures its own and carries no drawer yet.
     """
     pairs = []
-    if config.robot.gripper is not None:
-        pairs.append((config.robot.gripper.lift, 'suction_lift_joint'))
-        pairs.append((config.robot.gripper.plate, 'suction_plate_joint'))
-    if config.robot.grail_lift is not None:
-        pairs.append((config.robot.grail_lift.actuator, 'grail_lift_joint'))
+    gripper = config.robot.gripper
+    if gripper is not None:
+        pairs.append((gripper.lift, 'suction_lift_joint'))
+        pairs.append((gripper.plate, 'suction_plate_joint'))
+        if emulated:
+            pairs.append((gripper.drawer, 'suction_drawer_joint'))
     actuators = [actuator for actuator, _ in pairs]
     joints = [joint for _, joint in pairs]
-    return {'joints.actuators': actuators, 'joints.names': joints,
-            'joint_states.actuators': actuators, 'joint_states.joints': joints}
+    values = {'joint_states.actuators': actuators, 'joint_states.joints': joints}
+    if emulated:
+        values.update({'joints.actuators': actuators, 'joints.names': joints})
+    return values
 
 
 def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> list:
@@ -304,9 +326,19 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
     grail_value = LaunchConfiguration('grail').perform(context).lower()
     if grail_value not in ('auto', 'true', 'false', 'match'):
         raise RuntimeError("grail must be exactly 'auto', 'true', 'false' or 'match'")
+    firmware_value = LaunchConfiguration('firmware').perform(context).lower()
+    if firmware_value not in ('true', 'false'):
+        raise RuntimeError("firmware must be exactly 'true' or 'false'")
+    emulated_actuators = firmware_value == 'false'
     field_path = LaunchConfiguration('field_config').perform(context)
     robot_path = LaunchConfiguration('robot_config').perform(context)
     config = load_project_config(field_path, robot_path)
+    if not emulated_actuators and config.robot.gripper is not None:
+        # The board's catalogue and firmware have no frame for the drawer's
+        # AX-12 yet: can_actuators would refuse this robot.yaml (ADR-075).
+        raise RuntimeError(
+            'firmware:=true: the actuator board firmware does not carry the gripper '
+            f'drawer {config.robot.gripper.drawer!r} yet (ADR-075); use firmware:=false')
     # With the screen, the Graal stands on the table from the start: the
     # start sequence runs from the north corner and never crosses it. A
     # robot without a Graal lift has no Graal on the table (ADR-067).
@@ -361,9 +393,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{_grail_model(config, start_side, simulation_share).toxml()}</sdf>'
         )
     # The motor board's firmware turns the wheels in Gazebo and galileo_hal_can
-    # serves the contract over its bus (ADR-054, ADR-057). Unique to this
-    # launch: a simulator still shutting down keeps its name.
-    motor_bus = f'galileo-motors-{uuid.uuid4().hex[:12]}'
+    # serves the contract over its bus (ADR-054, ADR-057); the actuator
+    # board's moves the gripper, on a bus of its own (ADR-070). Unique to this
+    # launch: a simulator still shutting down keeps its names.
+    launch_id = uuid.uuid4().hex[:12]
+    motor_bus = f'galileo-motors-{launch_id}'
+    actuator_bus = f'galileo-actuators-{launch_id}'
     robot_document = xacro.process_file(
         os.path.join(description_share, 'urdf', 'galileo.urdf.xacro'),
         mappings={
@@ -374,6 +409,8 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             'frame_prefix': frame_prefix,
             'lidar_sensor': str(lidar).lower(),
             'motor_board_bus': motor_bus,
+            'actuator_board_bus': actuator_bus,
+            'actuator_firmware': str(not emulated_actuators).lower(),
             **{name: str(value) for name, value in
                _sensor_profile(odometry_stress == 'true').items()},
         },
@@ -492,8 +529,9 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             f'{topic_prefix}/cmd_vel@geometry_msgs/msg/Twist[gz.msgs.Twist',
         ],
     )
-    # The simulated actuator board drives its mechanisms in Gazebo: the lift
-    # joint follows its position, each suction row its pump.
+    # The emulated actuator board drives its mechanisms in Gazebo, and reads
+    # where their joints really are (ADR-075); the firmware talks to Gazebo
+    # from inside it.
     mechanism_bridge = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='ros_gz_bridge',
@@ -506,7 +544,7 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
               for name in config.robot.actuators),
             f'{topic_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
         ],
-    )
+    ) if emulated_actuators else None
     # The LiDAR is wired to the Pi, not behind the HAL: this bridge stands in
     # for the real driver and publishes the public scan directly.
     scan_bridge = Node(
@@ -597,21 +635,41 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         output='screen',
         parameters=[use_sim_time],
     )
-    # The actuator board of the HAL (ADR-033), whose outputs Gazebo follows:
-    # it moves on the HAL's own permission, so it needs nothing from the match
-    # directly. It switches the pumps only at rest, and a pump on succeeds
-    # once the HAL applies the carrying footprint and caps (ADR-047).
-    actuators = Node(
-        namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
-        package='galileo_hal_sim',
-        executable='actuators',
-        name='sim_actuators',
-        output='screen',
-        parameters=[
-            config.actuator_parameters(), config.load_parameters(),
-            _measured_joints(config), use_sim_time,
-        ],
-    )
+    # The robot's actuators node, unchanged, on the simulated bus of the
+    # actuator board's firmware in Gazebo (ADR-069, ADR-070): it moves on the
+    # HAL's own permission, so it needs nothing from the match directly. It
+    # switches the pumps only at rest, and a pump on succeeds once the HAL
+    # applies the carrying footprint and caps (ADR-047). With firmware:=false,
+    # the same contract over the emulated board of galileo_hal_sim, which
+    # carries the drawer the firmware does not yet (ADR-075).
+    if emulated_actuators:
+        actuators = Node(
+            namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+            package='galileo_hal_sim',
+            executable='actuators',
+            name='sim_actuators',
+            output='screen',
+            parameters=[
+                config.actuator_parameters(), config.load_parameters(),
+                _measured_joints(config, emulated=True), use_sim_time,
+            ],
+        )
+    else:
+        actuators = Node(
+            namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
+            package='galileo_hal_can',
+            executable='actuators',
+            name='can_actuators',
+            output='screen',
+            parameters=[
+                os.path.join(get_package_share_directory('galileo_hal_can'),
+                             'config', 'hal_can.yaml'),
+                config.actuator_parameters(), config.load_parameters(),
+                _measured_joints(config, emulated=False),
+                {'can.channel': 'sim:' + actuator_bus},
+                use_sim_time,
+            ],
+        )
     match = Node(
         namespace=namespace, remappings=ros_remappings, additional_env=simulation_env,
         package='galileo_match',
@@ -740,7 +798,6 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (clock_bridge, 'simulation clock bridge exited'),
         (odometry_bridge, 'simulation odometry bridge exited'),
         (command_bridge, 'simulation command bridge exited'),
-        (mechanism_bridge, 'simulation mechanism bridge exited'),
         (navigation, 'navigation exited'),
         (start_calibration, 'start calibration exited'),
         # Its grant is what lets anything move: a silent match must not leave
@@ -754,8 +811,12 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         (opponents, 'simulated opponents exited'),
         (entity_bridge, 'simulation entity bridge exited'),
         (start_cord, 'simulation start cord exited'),
-        (actuators, 'simulation actuators exited'),
+        # A lost actuator board ends its node (ADR-069): nothing it holds is
+        # known any more.
+        (actuators, 'actuator board lost'),
     ]
+    if mechanism_bridge is not None:
+        critical.append((mechanism_bridge, 'simulation mechanism bridge exited'))
     # The HAL owns motion, the e-stop and the public pose: losing it must take
     # the bringup down rather than leave a half-up simulation. Only the contract
     # test, which kills the HAL on purpose to prove the board stops the robot
@@ -769,10 +830,11 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
         clock_bridge,
         odometry_bridge,
         command_bridge,
-        mechanism_bridge,
         entity_bridge,
         opponents,
     ]
+    if mechanism_bridge is not None:
+        simulator.append(mechanism_bridge)
     robot_stack = [
         hal,
         # Started with the HAL: their grants must arrive before the READY probe.
@@ -838,11 +900,27 @@ def _launch_setup(context: LaunchContext, *_args: object, **_kwargs: object) -> 
             ],
         ))
     # The HAL refuses to start unless the board answers: the board boots with
-    # the robot's model, so the stack waits for the spawn.
+    # the robot's model, so the stack waits for the spawn, then for the
+    # model's first odometry: Gazebo builds the model after the spawn has
+    # returned, its physics stopped meanwhile, and a HAL started then gives up
+    # on a board that has not ticked yet.
+    model_ready = ExecuteProcess(
+        additional_env=simulation_env,
+        cmd=[
+            'timeout', str(MODEL_TIMEOUT),
+            'gz', 'topic', '--echo', '--topic', f'{topic_prefix}/odom_raw', '--num', '1',
+        ],
+        name='simulation_model_ready',
+        output='log',
+    )
     startup: list = [
         RegisterEventHandler(OnProcessExit(
             target_action=spawn,
-            on_exit=partial(_start_when_spawned, stack=robot_stack),
+            on_exit=partial(_start_when_spawned, stack=[model_ready]),
+        )),
+        RegisterEventHandler(OnProcessExit(
+            target_action=model_ready,
+            on_exit=partial(_start_when_moving, stack=robot_stack),
         )),
         *simulator,
     ]
@@ -917,6 +995,14 @@ def generate_launch_description() -> LaunchDescription:
                 'strategy_theme',
                 default_value='walls',
                 description='galileo_strategy theme played until the operator picks another',
+            ),
+            DeclareLaunchArgument(
+                'firmware',
+                default_value='false',
+                description='the actuator board in Gazebo: true, its firmware under '
+                'galileo_hal_can (ADR-070), refused while it carries no drawer; '
+                'false, the board emulated by galileo_hal_sim, drawer included '
+                '(ADR-075). The motor board is always its firmware',
             ),
             DeclareLaunchArgument(
                 'strategy',

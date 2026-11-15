@@ -261,6 +261,8 @@ class ToolState:
     move_code: Optional[int] = None
     move_detail: str = ''
     move_value: float = 0.0
+    # The move homes its actuator again first: the lift's re-homing.
+    move_home: bool = False
 
 
 @dataclass(frozen=True)
@@ -325,6 +327,10 @@ class ScreenView:
     actuator_hint: str = ''
     move_status: str = ''
     move_level: Optional[Level] = None
+    # Calibration page: the lift homed again on its switch before the sequence.
+    can_home_lift: bool = False
+    home_status: str = ''
+    home_level: Optional[Level] = None
 
 
 def present(
@@ -394,6 +400,7 @@ def present(
         match_step=_match_step(match),
         **_sequence_tools(robot, tools, busy, playing),
         **_actuator_tools(robot, tools, preparing),
+        **_home_tools(robot, tools, preparing, busy or playing),
     )
 
 
@@ -455,6 +462,26 @@ def _actuator_tools(robot: RobotState, tools: ToolState, preparing: bool) -> Dic
         'move_status': status,
         'move_level': level,
     }
+
+
+def _home_tools(
+    robot: RobotState, tools: ToolState, preparing: bool, busy: bool,
+) -> Dict[str, Any]:
+    # Like any actuator move, on the HAL's permission, never during a sequence.
+    moving = tools.move_phase in (Phase.SENDING, Phase.RUNNING)
+    can = not _actuator_tools(robot, tools, preparing)['actuator_hint'] and not busy
+    status, level = '', None
+    if tools.move_home:
+        if moving:
+            status = 'Réarmement de l’ascenseur en cours. Ne pas toucher le robot.'
+            level = Level.WARN
+        elif tools.move_phase is Phase.SUCCEEDED:
+            status, level = 'Ascenseur réarmé sur son fin de course.', Level.OK
+        elif tools.move_phase is Phase.FAILED:
+            word = MOVE_RESULTS.get(tools.move_code or -1, 'sans résultat')
+            detail = f' : {tools.move_detail}' if tools.move_detail else ''
+            status, level = f'Réarmement de l’ascenseur {word}{detail}', Level.ERROR
+    return {'can_home_lift': can and not moving, 'home_status': status, 'home_level': level}
 
 
 def _strategy_step(robot: RobotState) -> StepView:

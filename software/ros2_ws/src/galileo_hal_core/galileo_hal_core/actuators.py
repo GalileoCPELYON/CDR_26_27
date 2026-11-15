@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import IntEnum
 import math
 from typing import Dict, List, Mapping, Optional, Tuple
@@ -77,6 +77,18 @@ class Mechanisms(ABC):
 
     def update(self, now: float) -> None:
         """Bring measures up to date before every verdict; a pushing board needs nothing."""
+
+    def homes(self, actuator: str) -> bool:
+        """Return whether the board can home ``actuator`` again on its reference."""
+        return False
+
+    def home(self, actuator: str, target: float) -> None:
+        """Forget where ``actuator`` is, home it on its reference, then send it to ``target``."""
+        raise NotImplementedError(f'{actuator} cannot be homed')
+
+    def homing(self, actuator: str) -> bool:
+        """Return whether a homing asked for is not over: not taken, or not ended."""
+        return False
 
 
 class ActuatorBank:
@@ -143,8 +155,25 @@ class ActuatorBank:
             )
         return value, f'{value:g}'
 
-    def start(self, actuator: str, target: float, now: float) -> Tuple[Move, Optional[Ending]]:
-        """Command ``target``; the move it replaces, if any, ends preempted."""
+    def lowest(self, actuator: str) -> float:
+        """Return the bottom of ``actuator``'s stroke."""
+        return self._configs[actuator].minimum
+
+    def home_refusal(self, actuator: str) -> str:
+        """Return why ``actuator`` may not be homed, or an empty string."""
+        if not self._configs[actuator].feedback or not self._mechanisms.homes(actuator):
+            return f'{actuator}: its board does not home it'
+        return ''
+
+    def start(
+        self, actuator: str, target: float, now: float, home: bool = False,
+    ) -> Tuple[Move, Optional[Ending]]:
+        """
+        Command ``target``; the move it replaces, if any, ends preempted.
+
+        With ``home``, the board first homes the actuator on its reference;
+        the move's deadline counts from the end of the homing.
+        """
         config = self._configs[actuator]
         previous = self._moves.pop(actuator, None)
         self._travels.pop(actuator, None)
@@ -160,7 +189,10 @@ class ActuatorBank:
             finishes=now + travel, deadline=now + travel * TRAVEL_SLACK + SETTLE_TIME,
         )
         self.commands[actuator] = target
-        self._mechanisms.command(actuator, target)
+        if home:
+            self._mechanisms.home(actuator, target)
+        else:
+            self._mechanisms.command(actuator, target)
         self._moves[actuator] = move
         return move, replaced
 
@@ -173,6 +205,12 @@ class ActuatorBank:
         for name, move in list(self._moves.items()):
             config = self._configs[name]
             if config.feedback:
+                if self._mechanisms.homing(name):
+                    # Measured only once homed: the travel left counts from then.
+                    travel = config.travel_time(self.reported(name), move.target)
+                    self._moves[name] = replace(
+                        move, deadline=now + travel * TRAVEL_SLACK + SETTLE_TIME)
+                    continue
                 value = self._mechanisms.measure(name)
                 if abs(value - move.target) <= config.tolerance:
                     ending = Ending(move, Code.REACHED, 'reached', value)

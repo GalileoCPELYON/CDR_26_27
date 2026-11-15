@@ -41,6 +41,7 @@ CARRYING_LIMITS = (
 )
 FLOAT_PARAMETERS = (
     'field.length_x', 'field.width_y', 'robot.dock_offset', 'robot.front_offset',
+    'load.drawer_tolerance',
     'landmarks.tolerance', 'landmarks.heading_window',
     'start_pose.x', 'start_pose.y', 'start_pose.theta',
     'start_pose.position_bound', 'start_pose.heading_bound',
@@ -71,6 +72,11 @@ class HalConfiguration:
     # the caps on the drive meanwhile; none without a gripper.
     vacuums: Tuple[str, ...]
     carrying: Optional[MotionLimits]
+    # The gripper's drawer, which reaches past the footprint once out: the
+    # robot drives only with it in, within its tolerance (ADR-075). Empty
+    # without one.
+    drawer: str
+    drawer_tolerance: float
     # Paces a motion goal may name, applied under the drive's profile (ADR-062).
     paces: Mapping[str, Pace]
     # From the reference point to the rear face, which docks (ADR-065).
@@ -123,6 +129,7 @@ def declare_parameters(node: Any) -> None:
         ('frames.map', 'map'),
         ('frames.odom', 'odom'),
         ('frames.base', 'base_footprint'),
+        ('load.drawer', ''),
     ):
         node.declare_parameter(name, default, descriptor)
     for name in FLOAT_PARAMETERS + CARRYING_LIMITS:
@@ -160,6 +167,8 @@ def load_configuration(value: Callable[[str], Any]) -> HalConfiguration:
         vacuums=vacuums,
         carrying=MotionLimits(*(float(value(name)) for name in CARRYING_LIMITS))
         if vacuums else None,
+        drawer=str(value('load.drawer')),
+        drawer_tolerance=float(value('load.drawer_tolerance')),
         paces=_paces(value),
         dock_offset=float(value('robot.dock_offset')),
         front_offset=float(value('robot.front_offset')),

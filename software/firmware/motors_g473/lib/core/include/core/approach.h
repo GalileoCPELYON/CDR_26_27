@@ -49,11 +49,27 @@ typedef struct {
     bool seen[TOF_ROWS];
 } approach_reading_t;
 
+/* The rows an approach has read once, and those its first reading found
+ * already at the stop distance: they see a stone the gripper holds, such
+ * as a lintel lifted by the top row (ADR-072), not the face ahead. */
+typedef struct {
+    uint8_t judged;
+    uint8_t blind;
+} approach_rows_t;
+
 /* The profile of robot.yaml (robot.gripper.tof), compiled into robot_params.h. */
 approach_config_t approach_default_config(void);
 
 /* From a sensor's range to the plate face's distance to the target. */
 float approach_face_distance(const approach_config_t *c, float range_m);
+
+/* Judge each row on its first reading of the approach: blind if already
+ * at the stop distance. */
+void approach_note_rows(const approach_config_t *c, approach_rows_t *rows, const approach_reading_t *r);
+
+/* The reading without its blind rows, unless every row is blind: then the
+ * face is right there, as when an approach starts against it. */
+approach_reading_t approach_sighted(const approach_rows_t *rows, const approach_reading_t *r);
 
 /* Whether a row sees the face at or within the stop distance. */
 bool approach_reached(const approach_config_t *c, const approach_reading_t *r);

@@ -148,6 +148,7 @@ class OperatorWindow(QWidget):
         stop_sequence: Callable[[], None] = lambda: None,
         move_actuator: Callable[[str, str, float], None] = lambda *_: None,
         recover_navigation: Callable[[], None] = lambda: None,
+        home_lift: Callable[[], None] = lambda: None,
     ) -> None:
         super().__init__()
         self.setWindowTitle('Galileo')
@@ -163,6 +164,8 @@ class OperatorWindow(QWidget):
         self.navigator = Navigator()
         self._play_sequence = play_sequence
         self._move_actuator = move_actuator
+        self._home_lift = home_lift
+        self._has_lift = config is not None and config.robot.gripper is not None
         # Positions and bounds come from robot.yaml; readings from the HAL.
         self._actuator_configs: Mapping[str, ActuatorConfig] = (
             config.robot.actuators if config is not None else {}
@@ -338,7 +341,12 @@ class OperatorWindow(QWidget):
         text.addWidget(self.headline)
         text.addWidget(self.advice)
         text.addStretch(1)
+        # The lift homed again on its switch, before the sequence (ADR-071).
+        self.home_status = _label('result')
+        text.addWidget(self.home_status)
         text.addWidget(self.pose)
+        self.home_lift = _button('Réarmer l’ascenseur')
+        self.home_lift.clicked.connect(lambda: self._home_lift())
         self.calibrate = _button('Lancer le recalage', 'primary')
         self.calibrate.clicked.connect(
             lambda: self._start(self.side, Placement.PLACED_AT_CORNER),
@@ -356,7 +364,8 @@ class OperatorWindow(QWidget):
         layout.setSpacing(10)
         layout.addWidget(card, 1)
         layout.addLayout(self._footer(
-            Page.CALIBRATION, self.reset, self.relaunch, None, self.cancel, self.calibrate,
+            Page.CALIBRATION, self.reset, self.home_lift, self.relaunch, None, self.cancel,
+            self.calibrate,
         ))
         return page
 
@@ -692,6 +701,9 @@ class OperatorWindow(QWidget):
         self.relaunch.setVisible(view.can_relaunch)
         self.relaunch.setEnabled(view.can_relaunch)
         self.reset.setEnabled(view.can_reset)
+        self.home_lift.setVisible(self._has_lift and not view.can_cancel)
+        self.home_lift.setEnabled(view.can_home_lift)
+        _show_result(self.home_status, view.home_status, view.home_level)
         self._next[Page.CALIBRATION].setVisible(view.calibrated and not view.can_cancel)
 
     def _render_match(self, view: ScreenView) -> None:

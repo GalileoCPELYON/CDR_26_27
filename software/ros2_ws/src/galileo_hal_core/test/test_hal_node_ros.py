@@ -71,6 +71,8 @@ PARAMETERS = {
     'footprint.loaded.x': [0.25, -0.1, -0.1, 0.25],
     'footprint.loaded.y': [0.17, 0.17, -0.17, -0.17],
     'load.vacuums': ['pump'],
+    # The gripper's drawer: the robot drives only with it in (ADR-075).
+    'load.drawer': 'drawer', 'load.drawer_tolerance': 0.002,
     'carrying.linear_speed': 0.1, 'carrying.angular_speed': 5.0,
     'carrying.linear_acceleration': 0.4, 'carrying.angular_acceleration': 2.0,
     # A slow pace that leaves the turns to the profile (ADR-062).
@@ -211,6 +213,8 @@ class Harness:
         # The actuator board's report of the one pump: (value, moving), or
         # None while it says nothing.
         self.pump: Optional[Tuple[float, bool]] = (0.0, False)
+        # Its report of the drawer, likewise.
+        self.drawer: Optional[Tuple[float, bool]] = (0.0, False)
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                              durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.client.create_subscription(LoadState, 'robot/load', self.loads.append, latched)
@@ -241,9 +245,13 @@ class Harness:
     def _report_pump(self) -> None:
         if self.pump is None:
             return
-        state = ActuatorState()
-        state.name, (state.value, state.moving) = 'pump', self.pump
-        self._actuators.publish(ActuatorStates(actuators=[state]))
+        states = []
+        for name, report in (('pump', self.pump), ('drawer', self.drawer)):
+            if report is not None:
+                state = ActuatorState()
+                state.name, (state.value, state.moving) = name, report
+                states.append(state)
+        self._actuators.publish(ActuatorStates(actuators=states))
 
     def carrying(self, holding: bool) -> None:
         self.pump = (1.0 if holding else 0.0, False)
@@ -415,6 +423,23 @@ def test_a_pace_robot_yaml_does_not_name_is_refused(harness: Harness) -> None:
     harness.ready()
     assert not _translate(harness, 0.05, pace='aproach').accepted
     assert harness.board.limits == []
+
+
+def test_the_robot_drives_only_with_the_drawer_in(harness: Harness) -> None:
+    harness.ready()
+    for report in ((0.14, False), (0.001, True), None):
+        harness.drawer = report
+        time.sleep(0.3)
+        assert not _translate(harness, 0.05).accepted, report
+        goal = Recalibrate.Goal()
+        goal.wall = Recalibrate.Goal.WALL_WEST
+        assert not harness.result(harness.recalibrate.send_goal_async(goal)).accepted
+    # In, within its tolerance.
+    harness.drawer = (0.001, False)
+    time.sleep(0.3)
+    handle = _translate(harness, 0.05)
+    assert handle.accepted
+    harness.result(handle.get_result_async())
 
 
 def test_carrying_needs_room_for_the_load_and_still_docks(harness: Harness) -> None:

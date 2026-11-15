@@ -24,6 +24,7 @@
   <exec_depend>galileo_sim_operator</exec_depend>
   <exec_depend>galileo_navigation</exec_depend>
   <exec_depend>galileo_perception</exec_depend>
+  <exec_depend>galileo_sim_actuators</exec_depend>
   <exec_depend>galileo_sim_motors</exec_depend>
   <exec_depend>galileo_sim_opponents</exec_depend>
   <exec_depend>galileo_simulation</exec_depend>

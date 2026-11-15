@@ -3,8 +3,6 @@ add_library(core STATIC
     src/app.c
     src/approach.c
     src/app_link.c
-    src/can_queue.c
-    src/can_timing.c
     src/cli.c
     src/dock.c
     src/drive.c
@@ -25,7 +23,7 @@ add_library(core STATIC
 )
 target_include_directories(core PUBLIC include)
 target_compile_features(core PUBLIC c_std_11)
-target_link_libraries(core PUBLIC robot_params_if can_catalog)
+target_link_libraries(core PUBLIC robot_params_if can_catalog firmware_common)
 target_compile_options(core PRIVATE ${MOTORS_WARNINGS})
 if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(core PUBLIC m)

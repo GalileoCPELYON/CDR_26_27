@@ -205,7 +205,7 @@ def test_offset_contact_face_and_skids_match_the_geometry_contract() -> None:
 
 
 def test_the_plate_of_the_cad_is_the_gripper_of_robot_yaml() -> None:
-    """The plate placed by the CAD lies where robot.yaml says the gripper is (ADR-068)."""
+    """The gripper placed by the CAD lies where robot.yaml says it is (ADR-068)."""
     config = load_project_config(*installed_config_paths())
     robot, gripper = config.robot, config.robot.gripper
     assert gripper is not None
@@ -214,39 +214,52 @@ def test_the_plate_of_the_cad_is_the_gripper_of_robot_yaml() -> None:
                      'urdf', 'galileo.urdf.xacro'),
         mappings=config.robot_xacro_mappings(),
     )
-    # Lift down, plate at 0: the frame of the plate faces forward, z up.
+    # Lift down, drawer in, plate at 0: the frames of the lower plate and of
+    # the lintel head coincide on the AX-12 axis, facing forward, z up.
     frame = _link_pose(model, 'suction_plate_frame')
     assert numpy.allclose(frame[:3, :3], numpy.eye(3), atol=1e-3)
-    centre, size = _box(_link(model, 'suction_plate_frame'))
-    face = frame[0, 3] + centre[0] + size[0] / 2.0
-    bottom = frame[2, 3] + centre[2] - size[2] / 2.0 + robot.drive['wheel_radius']
+    assert numpy.allclose(_link_pose(model, 'suction_head_frame'), frame, atol=1e-6)
+    # Together, their collisions are the gripper's slab of robot.yaml.
+    low, high = numpy.full(3, numpy.inf), numpy.full(3, -numpy.inf)
+    for name in ('suction_plate_frame', 'suction_head_frame'):
+        centre, size = (numpy.array(v) for v in _box(_link(model, name)))
+        low = numpy.minimum(low, centre - size / 2.0)
+        high = numpy.maximum(high, centre + size / 2.0)
+    face = frame[0, 3] + high[0]
+    bottom = frame[2, 3] + low[2] + robot.drive['wheel_radius']
     assert abs(face - robot.bumper_offset) <= 5e-4, face
-    assert abs(size[0] - gripper.depth_x) <= 5e-4, size
-    assert abs(size[1] - gripper.width_y) <= 5e-4, size
-    assert abs(size[2] - gripper.height_z) <= 5e-4, size
+    assert abs(high[0] - low[0] - gripper.depth_x) <= 5e-4, (low, high)
+    assert abs(high[1] - low[1] - gripper.width_y) <= 5e-4, (low, high)
+    assert abs(high[2] - low[2] - gripper.height_z) <= 5e-4, (low, high)
     assert abs(bottom - gripper.bottom_z) <= 5e-4, bottom
     # Turning, the plate never strikes the table: no corner of its collision
     # reaches farther from the AX-12 axis than the axis stands above the
     # table with the lift at the bottom of its turning band.
     axis_height = frame[2, 3] + robot.drive['wheel_radius'] + gripper.turning_lift[0]
     for collision in _link(model, 'suction_plate_frame').getElementsByTagName('collision'):
+        centre = _origin(collision)[:3, 3]
         size = [float(v) for v in collision.getElementsByTagName('box')[0]
                 .getAttribute('size').split()]
-        assert math.hypot(size[1] / 2.0, size[2] / 2.0) < axis_height, size
-    # The cup lips on the face, a row per stone, the two cups of a row apart
-    # by cup_spacing.
+        for y in (centre[1] - size[1] / 2.0, centre[1] + size[1] / 2.0):
+            for z in (centre[2] - size[2] / 2.0, centre[2] + size[2] / 2.0):
+                assert math.hypot(y, z) < axis_height, size
+    # The cup lips on the face, a row per stone, the two cups of a row either
+    # side of the middle; the widest row is cup_spacing apart.
+    spacings = []
     for row in ('bottom', 'middle', 'top'):
         left, right = (_link_pose(model, f'suction_cup_{row}_{side}')[:3, 3]
                        for side in ('left', 'right'))
         for lip in (left, right):
             assert abs(lip[0] - robot.bumper_offset) <= 5e-4, (row, lip)
-        assert abs(left[1] - right[1] - gripper.cup_spacing) <= 5e-4, (row, left, right)
-    # Only the wheels, the lift and the plate move (ADR-068).
+        assert abs(left[1] + right[1]) <= 5e-4, (row, left, right)
+        spacings.append(left[1] - right[1])
+    assert abs(max(spacings) - gripper.cup_spacing) <= 5e-4, spacings
+    # Only the wheels, the lift, the drawer and the lower plate move (ADR-068).
     movable = {joint.getAttribute('name') for joint in model.getElementsByTagName('joint')
                if joint.getAttribute('type') not in ('fixed', '')
                and not joint.getElementsByTagName('mimic')}
-    assert movable == {'left_wheel_joint', 'right_wheel_joint',
-                       'suction_lift_joint', 'suction_plate_joint'}, movable
+    assert movable == {'left_wheel_joint', 'right_wheel_joint', 'suction_lift_joint',
+                       'suction_drawer_joint', 'suction_plate_joint'}, movable
 
 
 def test_every_cad_mesh_of_the_model_is_installed() -> None:
@@ -339,6 +352,7 @@ def test_the_motor_board_turns_the_wheels() -> None:
         mappings={
             **config.robot_xacro_mappings(),
             'motor_board_bus': 'galileo-motors-test',
+            'actuator_board_bus': 'galileo-actuators-test',
             **{name: str(value) for name, value in profile.items()},
         },
     )
@@ -353,6 +367,102 @@ def test_the_motor_board_turns_the_wheels() -> None:
     assert value('command_topic') == '/sim/cmd_vel'
     for name, expected in profile.items():
         assert float(value(name)) == expected
+    with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
+        robot_path = Path(temp, 'galileo.urdf')
+        robot_path.write_text(robot.toxml(), encoding='utf-8')
+        subprocess.run(['gz', 'sdf', '-k', str(robot_path)], check=True,
+                       capture_output=True, text=True, timeout=10.0)
+
+
+def test_the_actuator_board_drives_the_gripper() -> None:
+    """The firmware moves lift and plate and runs each circuit the cups follow (ADR-070)."""
+    config = load_project_config(*installed_config_paths())
+    gripper = config.robot.gripper
+    assert gripper is not None
+    robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={**config.robot_xacro_mappings(), 'actuator_board_bus': 'galileo-act-test'},
+    )
+    plugins = {plugin.getAttribute('name'): plugin
+               for plugin in robot.getElementsByTagName('plugin')}
+    board = plugins['galileo_sim_actuators::ActuatorBoard']
+
+    def values(tag: str) -> list[str]:
+        return [element.firstChild.nodeValue for element in board.getElementsByTagName(tag)]
+
+    assert values('bus') == ['galileo-act-test']
+    assert values('lift_joint') == ['suction_lift_joint']
+    assert values('plate_joint') == ['suction_plate_joint']
+    # Each joint follows what the board publishes of its mechanism, at most
+    # at the actuator's speed.
+    controllers = {
+        plugin.getElementsByTagName('joint_name')[0].firstChild.nodeValue: plugin
+        for plugin in robot.getElementsByTagName('plugin')
+        if plugin.getAttribute('name') == 'gz::sim::systems::JointPositionController'
+    }
+    assert set(controllers) == {'suction_lift_joint', 'suction_plate_joint'}
+    for joint, actuator, tag in (('suction_lift_joint', gripper.lift, 'lift_topic'),
+                                 ('suction_plate_joint', gripper.plate, 'plate_topic')):
+        controller = controllers[joint]
+        assert controller.getElementsByTagName('topic')[0].firstChild.nodeValue == values(tag)[0]
+        assert values(tag) == [f'/sim/actuators/{actuator}']
+        speed = float(controller.getElementsByTagName('cmd_max')[0].firstChild.nodeValue)
+        assert speed == config.robot.actuators[actuator].speed
+    # V1 to V6 of the board, bottom row first, left then right: the very
+    # topics the cups of each circuit listen to.
+    circuits = [circuit for row in gripper.rows for circuit in row.circuits]
+    assert values('circuit') == [f'/sim/actuators/{name}' for name in circuits]
+    suction = plugins['galileo_simulation::Suction']
+    rows = [row.getElementsByTagName('topic')[0].firstChild.nodeValue
+            for row in suction.getElementsByTagName('row')]
+    assert rows == values('circuit')
+    # Bottom and middle rows on the lower plate, the top row on the lintel head.
+    carriers = [row.getElementsByTagName('link')[0].firstChild.nodeValue
+                for row in suction.getElementsByTagName('row')]
+    assert carriers == 4 * ['suction_plate_frame'] + 2 * ['suction_head_frame']
+
+
+def test_the_emulated_board_drives_the_drawer_too() -> None:
+    """With firmware:=false, galileo_hal_sim drives every joint, the drawer's too (ADR-075)."""
+    config = load_project_config(*installed_config_paths())
+    gripper = config.robot.gripper
+    assert gripper is not None
+    robot = xacro.process_file(
+        os.path.join(get_package_share_directory('galileo_description'),
+                     'urdf', 'galileo.urdf.xacro'),
+        mappings={**config.robot_xacro_mappings(), 'actuator_firmware': 'false'},
+    )
+    plugins = {plugin.getAttribute('name'): plugin
+               for plugin in robot.getElementsByTagName('plugin')}
+    assert 'galileo_sim_actuators::ActuatorBoard' not in plugins
+    joints = {
+        'suction_lift_joint': gripper.lift,
+        'suction_plate_joint': gripper.plate,
+        'suction_drawer_joint': gripper.drawer,
+    }
+    published = plugins['gz::sim::systems::JointStatePublisher']
+    assert published.getElementsByTagName('topic')[0].firstChild.nodeValue == '/sim/joint_states'
+    assert {element.firstChild.nodeValue
+            for element in published.getElementsByTagName('joint_name')} == set(joints)
+    controllers = {
+        plugin.getElementsByTagName('joint_name')[0].firstChild.nodeValue: plugin
+        for plugin in robot.getElementsByTagName('plugin')
+        if plugin.getAttribute('name') == 'gz::sim::systems::JointPositionController'
+    }
+    assert set(controllers) == set(joints)
+    for joint, actuator in joints.items():
+        controller = controllers[joint]
+        topic = controller.getElementsByTagName('topic')[0].firstChild.nodeValue
+        assert topic == f'/sim/actuators/{actuator}'
+        speed = float(controller.getElementsByTagName('cmd_max')[0].firstChild.nodeValue)
+        assert speed == config.robot.actuators[actuator].speed
+    # The board measures each joint where Gazebo reports it, and publishes it
+    # for the TF.
+    measured = _launch_module()._measured_joints(config, emulated=True)
+    assert dict(zip(measured['joints.actuators'], measured['joints.names'])) == {
+        actuator: joint for joint, actuator in joints.items()}
+    assert measured['joint_states.joints'] == measured['joints.names']
     with tempfile.TemporaryDirectory(prefix='galileo_asset_validation_') as temp:
         robot_path = Path(temp, 'galileo.urdf')
         robot_path.write_text(robot.toxml(), encoding='utf-8')

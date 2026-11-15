@@ -30,6 +30,7 @@ classes:
 
 nodes:
   motors: 1
+  actuators: 2
 
 enums:
   link_verdict:
@@ -90,6 +91,11 @@ enums:
     stopped: 2
     stalled: 3
     travelled: 4
+  circuit_mode:
+    unknown: 0
+    release: 1
+    hold: 2
+    suction: 3
 
 messages:
 
@@ -551,3 +557,177 @@ messages:
       - {name: warnings, type: flags16, bits: *selftest_items}
       - {name: battery, type: u16, scale: 0.01, unit: V}
       - {name: imu_temperature, type: i8, scale: 1.0, unit: degC}
+
+  # Pi -> actuator board (ADR-069) ---------------------------------------------
+
+  actuators_link_open:
+    node: actuators
+    class: command
+    index: 0
+    description: >-
+      Opens the link from a starting Pi, as link_open does for the motor
+      board. The board stops the lift and the plate where they are, vents
+      every circuit (release, what a starting Pi believes), checks the
+      fingerprint and answers actuators_link_ack. Every command is refused
+      until a link is open.
+    fields:
+      - {name: nonce, type: u16, nonzero: true, description: Fresh at every Pi start.}
+      - {name: fingerprint, type: u32, description: Fingerprint of the Pi's catalogue.}
+
+  lift_target:
+    node: actuators
+    class: command
+    index: 1
+    description: >-
+      Set-point of the lift, above its bottom end switch. The board drives
+      the stepper there at its own profile (robot.yaml, robot.actuators) and
+      holds it; a new set-point replaces the one it is driving to. Before the
+      lift is homed, the board first runs down to the switch, which is zero
+      (backing off it first if it is pressed). home counts the homings the Pi
+      asked for since the link opened, 0 for none: when it changes, the board
+      forgets its zero and homes again before driving to position. Beyond the
+      stroke, the board drives to its end. Sent again while lift_state does
+      not echo both.
+    fields:
+      - {name: position, type: u16, scale: 0.0001, unit: m}
+      - {name: home, type: u8}
+
+  plate_target:
+    node: actuators
+    class: command
+    index: 2
+    description: >-
+      Set-point of the plate's AX-12A, 0 with the rows lying across. The
+      board turns it there at its own speed (robot.yaml) and holds it, beyond
+      the turn's ends at its end. Sent again while plate_state does not echo
+      it.
+    fields:
+      - {name: angle, type: i16, scale: 0.0001, unit: rad}
+
+  vacuum_set:
+    node: actuators
+    class: command
+    index: 3
+    period: 0.1
+    description: >-
+      The mode of the six suction circuits, sent on every change and repeated:
+      it is also the Pi's liveness. suction runs the pump, the vent valve
+      shut; hold stops the pump, the valve shut; release vents the cup. The
+      board starts the pumps one after the other, never all at once on the
+      12 V regulator. Without it for half a second, the board closes the
+      link: the pumps stop, every circuit holding, and the lift and the
+      plate stop where they are.
+    fields:
+      - {name: low_left, type: enum, enum: circuit_mode}
+      - {name: low_right, type: enum, enum: circuit_mode}
+      - {name: middle_left, type: enum, enum: circuit_mode}
+      - {name: middle_right, type: enum, enum: circuit_mode}
+      - {name: high_left, type: enum, enum: circuit_mode}
+      - {name: high_right, type: enum, enum: circuit_mode}
+
+  # Actuator board -> Pi --------------------------------------------------------
+
+  actuators_link_ack:
+    node: actuators
+    class: reply
+    index: 0
+    description: Answer to actuators_link_open, repeating its nonce.
+    fields:
+      - {name: nonce, type: u16, nonzero: true}
+      - {name: boot_id, type: u16, nonzero: true}
+      - {name: verdict, type: enum, enum: link_verdict}
+
+  lift_state:
+    node: actuators
+    class: state
+    index: 0
+    period: 0.05
+    description: >-
+      Where the lift is, counted in steps from its bottom end switch, and
+      the set-point it drives to. Until it is homed, the board does not know
+      where it is and sends zero for both, homed clear. fault: the switch
+      did not answer the homing, or the stepper driver does not; a new
+      set-point tries again. home echoes the homing count of the last
+      lift_target the board took.
+    fields:
+      - {name: position, type: i16, scale: 0.0001, unit: m}
+      - {name: target, type: i16, scale: 0.0001, unit: m}
+      - {name: status, type: flags8, bits: [homed, moving, homing, bottom_switch, fault]}
+      - {name: home, type: u8}
+
+  plate_state:
+    node: actuators
+    class: state
+    index: 1
+    period: 0.05
+    description: >-
+      Where the AX-12A reads the plate, and the set-point it holds. Before
+      the first plate_target the servo is limp and the set-point is where it
+      stands. The last three bits are the servo's own alarms.
+    fields:
+      - {name: angle, type: i16, scale: 0.0001, unit: rad}
+      - {name: target, type: i16, scale: 0.0001, unit: rad}
+      - {name: status, type: flags8, bits: [online, moving, torque, overload, overheating, voltage]}
+
+  vacuum_state:
+    node: actuators
+    class: state
+    index: 2
+    period: 0.5
+    description: >-
+      The mode each circuit applies, as vacuum_set last set it or the board
+      since, for the diagnostics.
+    fields:
+      - {name: low_left, type: enum, enum: circuit_mode}
+      - {name: low_right, type: enum, enum: circuit_mode}
+      - {name: middle_left, type: enum, enum: circuit_mode}
+      - {name: middle_right, type: enum, enum: circuit_mode}
+      - {name: high_left, type: enum, enum: circuit_mode}
+      - {name: high_right, type: enum, enum: circuit_mode}
+
+  actuators_heartbeat:
+    node: actuators
+    class: heartbeat
+    index: 0
+    period: 0.1
+    description: >-
+      Liveness of the actuator board. A new boot_id means it restarted: the
+      lift is no longer homed and every circuit vented.
+    fields:
+      - {name: boot_id, type: u16, nonzero: true, description: Drawn anew at every boot.}
+      - {name: uptime_ms, type: u32}
+      - name: status
+        type: flags8
+        bits: [link_open, lift_homed, lift_driver_online, plate_online, bottom_switch]
+
+  actuators_identity:
+    node: actuators
+    class: heartbeat
+    index: 1
+    period: 1.0
+    description: Catalogue and firmware of the board, also sent right after actuators_link_ack.
+    fields:
+      - {name: fingerprint, type: u32}
+      - {name: firmware_build, type: u32, description: 'Build identifier, zero when unknown.'}
+
+  actuators_health:
+    node: actuators
+    class: heartbeat
+    index: 2
+    period: 0.5
+    description: Self-test verdicts and supplies, for the diagnostics.
+    fields:
+      - name: failures
+        type: flags16
+        bits: &actuators_selftest_items
+          - clock
+          - vdda
+          - battery
+          - rail_12v
+          - robot_bus
+          - lift_driver
+          - lift_switch
+          - plate_servo
+      - {name: warnings, type: flags16, bits: *actuators_selftest_items}
+      - {name: battery, type: u16, scale: 0.01, unit: V}
+      - {name: rail_12v, type: u16, scale: 0.01, unit: V}

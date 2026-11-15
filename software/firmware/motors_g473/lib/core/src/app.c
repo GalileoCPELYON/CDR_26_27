@@ -421,7 +421,8 @@ static void approach_conclude(app_t *app, bool by_sensors, motion_state_t ended)
 {
     const bool pi = app_link_drives(app);
     const approach_target_t target = app->approach.target;
-    const approach_reading_t reading = approach_reading(app);
+    const approach_reading_t raw = approach_reading(app);
+    const approach_reading_t reading = approach_sighted(&app->approach.rows, &raw);
     const pose2d_t at = app_table_pose(app);
     app_end_motion(app, 0);
     lease_revoke(&app->lease);
@@ -455,7 +456,9 @@ static void watch_approach(app_t *app)
     if (!app->approach.active) {
         return;
     }
-    const approach_reading_t r = approach_reading(app);
+    const approach_reading_t raw = approach_reading(app);
+    approach_note_rows(&app->cfg.approach, &app->approach.rows, &raw);
+    const approach_reading_t r = approach_sighted(&app->approach.rows, &raw);
     if (approach_reached(&app->cfg.approach, &r)) {
         approach_conclude(app, true, MOTION_RUNNING);
     }
@@ -562,6 +565,7 @@ void app_start_approach(app_t *app, const motion_config_t *cfg, float distance, 
     app_start_motion(app, cfg, MOTION_KIND_TRANSLATE, arg);
     app->approach.active = true;
     app->approach.target = *target;
+    app->approach.rows = (approach_rows_t){0};
 }
 
 void app_start_dock(app_t *app, const motion_config_t *cfg, const dock_contact_t *contact)

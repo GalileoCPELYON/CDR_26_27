@@ -128,6 +128,12 @@ void require_known_actuators(
     throw std::invalid_argument(
             what + " moves actuators robot.yaml does not describe: " + joined(unknown));
   }
+  const auto unplaced = construction_moves_without_put(tree, actuators);
+  if (!unplaced.empty()) {
+    throw std::invalid_argument(
+            what + " lifts held stones past 350 mm without putting them on a tower or a "
+            "wall: " + joined(unplaced));
+  }
 }
 
 void require_known_paces(

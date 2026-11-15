@@ -198,13 +198,22 @@ d'urgence), `INTERRUPTED` si elle tombe en route. En boucle fermée, `REACHED`
 exige la mesure dans la tolérance, sinon `BLOCKED` au-delà d'une fois et demie
 la course plus 0,5 s, l'actionneur tenu là où il est. En boucle ouverte,
 `COMMANDED` dit seulement que la commande a été tenue le temps de la course.
+Avec `home`, la carte référence d'abord l'actionneur sur sa butée (l'ascenseur
+sur son fin de course), puis le mène à la position (ADR-071) : aucun verdict
+tant que le référencement n'est pas fini, et l'échéance compte de sa fin. Refusé
+pour un actionneur que sa carte ne référence pas, et par les verrous de la pince
+pour le trajet jusqu'au bas de la course.
 Un nouveau goal sur le même actionneur finit le précédent `PREEMPTED`. Le HAL
 publie tous les actionneurs sur `actuators/state` (`ActuatorStates`, 10 Hz) :
 valeur, mesurée ou seulement commandée, mouvement en cours, et `in_place` :
 mesuré à sa consigne à la tolérance près, ou en boucle ouverte course finie.
-Le match n'arme pas tant qu'un actionneur n'est pas en place (ADR-063). En
-simulation, `sim_actuators` sert l'action en état seulement ; le HAL CAN la
-servira depuis la carte actionneurs.
+Le match n'arme pas tant qu'un actionneur n'est pas en place (ADR-063) :
+l'ascenseur, lu en haut de course tant qu'un premier goal ne l'a pas
+référencé, ne l'est pas au démarrage (ADR-069). Sur le robot comme dans
+Gazebo, `can_actuators` sert l'action depuis le firmware de la carte
+actionneurs (ADR-070) ; dans Gazebo, par défaut (`firmware:=false`, ADR-075),
+`sim_actuators` la sert depuis la carte émulée de `galileo_hal_sim`, qui porte
+aussi le tiroir et ne référence rien.
 
 Exception pour les pompes du préhenseur (`robot.gripper`, ADR-047 ; une par rangée, ADR-060) : elles ne
 basculent qu'**à l'arrêt**. Une pompe à allumer ou couper pendant qu'un
@@ -212,6 +221,12 @@ mouvement est actif attend au plus 0,5 s que la base s'arrête, puis finit
 `REFUSED`. Une pompe allumée ne répond `COMMANDED` qu'une fois que
 `hal/status.load` vaut `CARRYING` (au plus 1 s, sinon `INTERRUPTED`) : ce qui
 suit roule déjà avec l'encombrement et les plafonds de la charge.
+
+Le tiroir de la pince (`gripper.drawer`, ADR-075) ne bouge, lui aussi, qu'**à
+l'arrêt**, hors de toute route (même attente, puis `REFUSED`). Sorti, il dépasse
+l'empreinte : le HAL **rejette tout mouvement** (`GoToPose`, `Rotate`,
+`Translate`, `Recalibrate`) tant que `actuators/state` ne le rapporte pas rentré,
+à sa tolérance près, et immobile ; non rapporté, il compte comme sorti.
 
 ## Charge portée
 

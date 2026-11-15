@@ -302,3 +302,34 @@ def test_an_actuator_result_says_measured_or_only_commanded() -> None:
     view = present(robot, SequenceState(), Side.BLUE, blocked)
     assert view.move_status == 'arm bloqué : 1.000 (stopped at 1.000)'
     assert view.move_level is Level.ERROR
+
+
+def test_the_lift_homes_again_on_the_permission_of_the_hal_outside_a_sequence() -> None:
+    robot = replace(READY, match=PREPARING, actuators=(ARM,))
+    assert present(robot, SequenceState(), Side.BLUE).can_home_lift
+    for frozen in (replace(robot, estop_active=True), replace(robot, inhibit_causes=('match',)),
+                   replace(robot, match=replace(PREPARING, phase=MatchPhase.ARMED))):
+        assert not present(frozen, SequenceState(), Side.BLUE).can_home_lift, frozen
+    running = SequenceState(phase=Phase.RUNNING)
+    assert not present(robot, running, Side.BLUE).can_home_lift
+    moving = ToolState(move_phase=Phase.RUNNING, move_actuator='lift', move_home=True)
+    view = present(robot, SequenceState(), Side.BLUE, moving)
+    assert not view.can_home_lift and view.home_level is Level.WARN
+    assert 'Ne pas toucher' in view.home_status
+
+
+def test_the_lift_homing_says_how_it_ended_and_only_a_homing_does() -> None:
+    robot = replace(READY, match=PREPARING, actuators=(ARM,))
+    done = ToolState(move_phase=Phase.SUCCEEDED, move_actuator='lift', move_code=1,
+                     move_home=True)
+    view = present(robot, SequenceState(), Side.BLUE, done)
+    assert view.home_status == 'Ascenseur réarmé sur son fin de course.'
+    assert view.home_level is Level.OK
+    refused = ToolState(move_phase=Phase.FAILED, move_actuator='lift', move_code=3,
+                        move_detail='lift: leaves 0.004 to 0.016 m only with plate back at 0',
+                        move_home=True)
+    view = present(robot, SequenceState(), Side.BLUE, refused)
+    assert view.home_status.startswith('Réarmement de l’ascenseur refusé : lift: leaves')
+    assert view.home_level is Level.ERROR
+    plain = ToolState(move_phase=Phase.SUCCEEDED, move_actuator='lift', move_code=1)
+    assert present(robot, SequenceState(), Side.BLUE, plain).home_status == ''

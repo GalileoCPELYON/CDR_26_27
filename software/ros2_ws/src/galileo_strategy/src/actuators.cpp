@@ -24,9 +24,19 @@
 namespace galileo_strategy
 {
 
-ActuatorTable::ActuatorTable(const std::map<std::string, std::vector<std::string>> & positions)
-: positions_(positions)
+ActuatorTable::ActuatorTable(
+  const std::map<std::string, std::vector<std::string>> & positions,
+  const std::map<std::string, std::vector<std::string>> & construction)
+: positions_(positions), construction_(construction)
 {
+  for (const auto & [actuator, names] : construction_) {
+    for (const auto & name : names) {
+      if (!contains(actuator, name)) {
+        throw std::invalid_argument(
+                "construction position " + actuator + "." + name + " is not a position");
+      }
+    }
+  }
   for (const auto & [actuator, names] : positions_) {
     if (names.empty()) {
       throw std::invalid_argument("actuator " + actuator + " has no position");
@@ -46,6 +56,13 @@ bool ActuatorTable::contains(const std::string & actuator, const std::string & p
 {
   const auto found = positions_.find(actuator);
   return found != positions_.end() &&
+         std::find(found->second.begin(), found->second.end(), position) != found->second.end();
+}
+
+bool ActuatorTable::construction(const std::string & actuator, const std::string & position) const
+{
+  const auto found = construction_.find(actuator);
+  return found != construction_.end() &&
          std::find(found->second.begin(), found->second.end(), position) != found->second.end();
 }
 

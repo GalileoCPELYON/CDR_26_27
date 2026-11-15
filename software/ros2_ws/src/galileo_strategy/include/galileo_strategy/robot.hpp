@@ -84,15 +84,21 @@ class ActuatorTable
 {
 public:
   ActuatorTable() = default;
-  // Throws std::invalid_argument on an actuator without positions, or one
-  // naming a position twice.
-  explicit ActuatorTable(const std::map<std::string, std::vector<std::string>> & positions);
+  // Throws std::invalid_argument on an actuator without positions, one
+  // naming a position twice, or a construction position it does not have.
+  // Construction positions take held stones past 350 mm, which the rules
+  // allow over a construction zone only (ADR-072).
+  explicit ActuatorTable(
+    const std::map<std::string, std::vector<std::string>> & positions,
+    const std::map<std::string, std::vector<std::string>> & construction = {});
 
   bool contains(const std::string & actuator) const;
   bool contains(const std::string & actuator, const std::string & position) const;
+  bool construction(const std::string & actuator, const std::string & position) const;
 
 private:
   std::map<std::string, std::vector<std::string>> positions_;
+  std::map<std::string, std::vector<std::string>> construction_;
 };
 
 enum class MotionStatus { kIdle, kRunning, kSucceeded, kFailed };

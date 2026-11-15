@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<!--
+  The door (rules E.1, 23 points) in one visit, with the drawer gripper
+  (ADR-076): the whole stack of the north outer quarry, stood on wall_front
+  as two pillars and the lintel laid across them. Each step plays only if
+  the one before left the robot ready for it, while more than 17 s remain;
+  then, however the door ended, the plate across and the drawer in, and
+  home, the lift lowering to "carry" on the way: "start", or "home_loaded"
+  if a stone is still held (rules E.3).
+-->
+<root BTCPP_format="4" main_tree_to_execute="Main">
+  <BehaviorTree ID="Main">
+    <Sequence>
+      <Fallback name="door_while_time_remains">
+        <ReactiveSequence>
+          <TimeRemainingAbove seconds="17"/>
+          <Sequence name="door">
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held" value="false"/>
+                <SubTree ID="TakeStack" place="quarry_north_outer"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held"/>
+                <SubTree ID="BuildDoor" place="wall_front_door"/>
+              </Sequence>
+            </ForceSuccess>
+            <ForceSuccess>
+              <Sequence>
+                <FlagIs flag="stack_held"/>
+                <FlagIs flag="pillars_standing"/>
+                <SubTree ID="LayLintel" place="wall_front_door"/>
+              </Sequence>
+            </ForceSuccess>
+          </Sequence>
+        </ReactiveSequence>
+        <AlwaysSuccess name="give_up_the_door"/>
+      </Fallback>
+      <ForceSuccess>
+        <MoveActuator actuator="plate" position="horizontal"/>
+      </ForceSuccess>
+      <ForceSuccess>
+        <MoveActuator actuator="drawer" position="in"/>
+      </ForceSuccess>
+      <Fallback name="home">
+        <Parallel success_count="2" failure_count="1">
+          <ForceSuccess>
+            <MoveActuator actuator="lift" position="carry"/>
+          </ForceSuccess>
+          <RetryUntilSuccessful num_attempts="3">
+            <NavigateTo target="start"/>
+          </RetryUntilSuccessful>
+        </Parallel>
+        <RetryUntilSuccessful num_attempts="3">
+          <NavigateTo target="home_loaded"/>
+        </RetryUntilSuccessful>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+</root>

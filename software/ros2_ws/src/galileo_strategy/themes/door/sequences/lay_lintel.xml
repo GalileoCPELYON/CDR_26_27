@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+  Lay the lintel held by the top row on the door's pillars (state E11,
+  ADR-076), the robot against them after BuildDoor: the lift lowers it to
+  320 mm; blocked, it rests on them already. The top row vents, the
+  believed table records the stone (ADR-042), and the robot backs away.
+  Hand-written: the editor reads no actuator move whose blocked end is
+  accepted.
+  Parameter: `place`, the door's place of BuildDoor, on its zone.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="LayLintel">
+    <Sequence>
+      <Fallback>
+        <MoveActuator actuator="lift" position="lintel"/>
+        <FailedBecause reason="blocked"/>
+      </Fallback>
+      <MoveActuator actuator="vacuum_high" position="release"/>
+      <SetFlag flag="stack_held" value="false"/>
+      <Wait seconds="0.3"/>
+      <PutStones place="{place}" count="1"/>
+      <Translate distance="-0.15"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="LayLintel">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

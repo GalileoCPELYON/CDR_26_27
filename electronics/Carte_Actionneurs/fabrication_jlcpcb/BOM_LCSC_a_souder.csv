@@ -1,0 +1,16 @@
+LCSC,Designator,Footprint,Qty/carte,Comment
+C371254,C1,CP_Radial_D6.3mm_P2.50mm,1,100u 35V
+C466970,J1,DB125-3.5-2P,1,Batterie 24V
+C2337,J2,PinHeader_1x07_P2.54mm_Vertical,1,SWD + UART (7 broches a couper dans une barrette 1x40)
+C144394,J4,JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,1,CAN robot 1
+C144394,J5,JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,1,CAN robot 2
+C144395,J6,JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,1,Moteur ascenseur
+C2908623,J7,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,1,Fin de course bas
+C2908625,J8,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1,Ventouse 1 (bas gauche)
+C2908625,J9,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1,Ventouse 2 (bas droite)
+C2908625,J10,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1,Ventouse 3 (milieu gauche)
+C2908625,J11,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1,Ventouse 4 (milieu droite)
+C2908625,J12,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1,Ventouse 5 (haut gauche)
+C2908625,J13,JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,1,Ventouse 6 (haut droite)
+C293315,"J14,J15",Molex_SPOX_5267-03A_1x03_P2.50mm_Vertical,2,AX-12A
+C42431840,U6,"2 x barrette femelle 1x8 2,54 mm",2,Supports du module TMC2209

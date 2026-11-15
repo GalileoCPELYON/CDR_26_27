@@ -7,11 +7,13 @@
   Ce fichier y ajoute base_footprint et ce dont la simulation a besoin : les
   collisions primitives du châssis tirées de robot.yaml (le contrat de la
   simulation : bloc du châssis, patins, leviers de recalage), et les systèmes
-  Gazebo (carte moteurs, LiDAR, ascenseur, plaque, ventouses).
+  Gazebo (carte moteurs, LiDAR, carte actionneurs, ventouses).
   Repères : base_footprint (sol), base_link (axe des roues, x avant, z haut),
-  laser (plan du LiDAR), suction_lift (chariot de l'ascenseur), suction_plate
-  (plaque sur le palonnier de l'AX-12) et suction_plate_frame (son repère :
-  sur l'axe de l'AX-12, x hors de la face, z en haut, plaque à 0).
+  laser (plan du LiDAR), suction_lift (chariot de l'ascenseur), suction_drawer
+  (rail du tiroir), suction_plate (plaque basse sur le palonnier de l'AX-12 du
+  tiroir), suction_head (tête du linteau, fixe sur l'ascenseur), et leurs
+  repères suction_plate_frame et suction_head_frame : sur l'axe de l'AX-12,
+  x hors de la face, z en haut, confondus tiroir rentré et plaque à 0.
 -->
 <robot xmlns:xacro="http://ros.org/wiki/xacro" name="galileo">
 
@@ -28,6 +30,11 @@
   <xacro:arg name="caster_separation_scale" default="1.0"/>
   <xacro:arg name="gyro_scale" default="0.0"/>
   <xacro:arg name="gyro_bias_dps" default="0.0"/>
+  <!-- Ce qui meut la pince : le firmware de la carte actionneurs (ADR-070),
+       sur son propre bus robot simulé ; ou, actuator_firmware à false, la
+       carte émulée de galileo_hal_sim, qui porte aussi le tiroir (ADR-075). -->
+  <xacro:arg name="actuator_firmware" default="true"/>
+  <xacro:arg name="actuator_board_bus" default=""/>
   <xacro:arg name="base_x" default="0.0"/>
   <xacro:arg name="base_y" default="0.0"/>
   <xacro:arg name="base_z" default="0.0"/>
@@ -50,11 +57,11 @@
   <xacro:arg name="gripper_cup_diameter" default="0.0"/>
   <xacro:arg name="gripper_cup_reach" default="0.0"/>
   <xacro:arg name="gripper_lift" default=""/>
-  <xacro:arg name="gripper_lift_initial" default="0.0"/>
   <xacro:arg name="gripper_lift_speed" default="0.0"/>
   <xacro:arg name="gripper_plate" default=""/>
-  <xacro:arg name="gripper_plate_initial" default="0.0"/>
   <xacro:arg name="gripper_plate_speed" default="0.0"/>
+  <xacro:arg name="gripper_drawer" default=""/>
+  <xacro:arg name="gripper_drawer_speed" default="0.0"/>
   <!-- Les circuits de ventouse, rangée du bas d'abord : [[gauche, droite], …]. -->
   <xacro:arg name="gripper_circuits" default="[]"/>
   <xacro:arg name="tof_stone_size" default="0 0 0"/>
@@ -225,15 +232,26 @@
   </xacro:if>
 
   <!-- ============ Gazebo : préhenseur ============ -->
-  <!-- La carte actionneurs simulée publie où en est chaque mécanisme sur
-       <sim>/actuators/<nom> ; Gazebo s'y tient. L'ascenseur et la plaque
-       suivent leur position (valeur 0 = butée basse de la CAO) ; chaque circuit
-       de ventouse aspire tant que sa pompe tourne, maintient tant que sa vanne
-       reste fermée, et ne prend une pierre que si sa ventouse y est posée
-       (galileo_simulation, système Suction). -->
-  <!-- Le repère de la plaque reste un lien à part dans Gazebo : ventouses, ToF
-       et face de la plaque y sont placés. -->
+  <!-- Le firmware réel de la carte actionneurs (lib/core du G0B1) au pas de
+       Gazebo (ADR-070) publie où en sont ses mécanismes simulés sur
+       <sim>/actuators/<nom> ; Gazebo s'y tient. L'ascenseur suit le chariot
+       que ses pas ont mené (valeur 0 = butée basse de la CAO, point de
+       commutation du fin de course), la plaque le palonnier de l'AX-12A ;
+       chaque circuit de ventouse aspire tant que sa pompe tourne, maintient
+       tant que sa vanne reste fermée, et ne prend une pierre que si sa
+       ventouse y est posée (galileo_simulation, système Suction). -->
+  <!-- Avec actuator_firmware à false (ADR-075), la carte émulée de
+       galileo_hal_sim publie de même ascenseur, plaque, tiroir et circuits,
+       et lit les liaisons sur <sim>/joint_states pour juger qu'un mouvement
+       est arrivé. Le tiroir suit le chariot que mène l'AX-12 n° 2 ; le
+       firmware ne le porte pas encore : avec lui, son frottement le tient
+       rentré. -->
+  <!-- Les repères de la plaque basse et de la tête du linteau restent des
+       liens à part dans Gazebo : ventouses, ToF et faces y sont placés. -->
   <gazebo reference="suction_plate_frame_joint">
+    <preserveFixedJoint>true</preserveFixedJoint>
+  </gazebo>
+  <gazebo reference="suction_head_frame_joint">
     <preserveFixedJoint>true</preserveFixedJoint>
   </gazebo>
   <xacro:property name="circuits" value="${$(arg gripper_circuits)}"/>
@@ -241,47 +259,72 @@
     <xacro:if value="${len(rows) > 0}">
       <row>
         <topic>$(arg sim_topic_prefix)/actuators/${rows[0][0]}</topic>
+        <link>${cups[0]['frame']}</link>
         <cup>${' '.join(str(v) for v in cups[0]['left'])}</cup>
       </row>
       <row>
         <topic>$(arg sim_topic_prefix)/actuators/${rows[0][1]}</topic>
+        <link>${cups[0]['frame']}</link>
         <cup>${' '.join(str(v) for v in cups[0]['right'])}</cup>
       </row>
       <xacro:suction_circuits rows="${rows[1:]}" cups="${cups[1:]}"/>
     </xacro:if>
   </xacro:macro>
-  <xacro:macro name="position_controller" params="joint actuator initial speed gain">
+  <!-- V1 à V6 de la carte : rangées de bas en haut, gauche puis droite. -->
+  <xacro:macro name="board_circuits" params="rows">
+    <xacro:if value="${len(rows) > 0}">
+      <circuit>$(arg sim_topic_prefix)/actuators/${rows[0][0]}</circuit>
+      <circuit>$(arg sim_topic_prefix)/actuators/${rows[0][1]}</circuit>
+      <xacro:board_circuits rows="${rows[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:macro name="position_controller" params="joint actuator speed gain">
     <plugin filename="gz-sim-joint-position-controller-system"
             name="gz::sim::systems::JointPositionController">
       <joint_name>${joint}</joint_name>
       <topic>$(arg sim_topic_prefix)/actuators/${actuator}</topic>
-      <!-- Suivi en vitesse, plus stable qu'en effort, la carte simulée rampant
-           déjà la consigne ; la vitesse commandée est bornée à celle de
-           l'actionneur. Mesurée par la carte simulée (ADR-061), la liaison
-           doit suivre la rampe : à 25, l'écart diminue de moitié à chaque pas
-           de 20 ms, sans dépasser. -->
+      <!-- Suivi en vitesse, plus stable qu'en effort, le firmware rampant déjà
+           la consigne ; la vitesse commandée est bornée à celle de
+           l'actionneur. À 25, l'écart diminue de moitié à chaque pas de
+           20 ms, sans dépasser. -->
       <use_velocity_commands>true</use_velocity_commands>
       <p_gain>${gain}</p_gain>
-      <initial_position>${initial}</initial_position>
       <cmd_max>${speed}</cmd_max>
       <cmd_min>${-speed}</cmd_min>
     </plugin>
   </xacro:macro>
   <xacro:if value="${'$(arg gripper_lift)' != ''}">
     <gazebo>
+      <xacro:if value="$(arg actuator_firmware)">
+        <plugin filename="galileo_actuator_board_system"
+                name="galileo_sim_actuators::ActuatorBoard">
+          <bus>$(arg actuator_board_bus)</bus>
+          <lift_joint>suction_lift_joint</lift_joint>
+          <lift_topic>$(arg sim_topic_prefix)/actuators/$(arg gripper_lift)</lift_topic>
+          <plate_joint>suction_plate_joint</plate_joint>
+          <plate_topic>$(arg sim_topic_prefix)/actuators/$(arg gripper_plate)</plate_topic>
+          <xacro:board_circuits rows="${circuits}"/>
+        </plugin>
+      </xacro:if>
+      <xacro:unless value="$(arg actuator_firmware)">
+        <!-- Où sont vraiment les liaisons des actionneurs mesurés : la carte
+             émulée les lit pour juger qu'un mouvement est arrivé, comme la
+             recopie d'un servo sur le robot (ADR-061). -->
+        <plugin filename="gz-sim-joint-state-publisher-system"
+                name="gz::sim::systems::JointStatePublisher">
+          <topic>$(arg sim_topic_prefix)/joint_states</topic>
+          <joint_name>suction_lift_joint</joint_name>
+          <joint_name>suction_plate_joint</joint_name>
+          <joint_name>suction_drawer_joint</joint_name>
+        </plugin>
+        <xacro:position_controller joint="suction_drawer_joint"
+          actuator="$(arg gripper_drawer)" speed="$(arg gripper_drawer_speed)" gain="25.0"/>
+
+      </xacro:unless>
       <xacro:position_controller joint="suction_lift_joint" actuator="$(arg gripper_lift)"
-        initial="$(arg gripper_lift_initial)" speed="$(arg gripper_lift_speed)" gain="25.0"/>
+        speed="$(arg gripper_lift_speed)" gain="25.0"/>
       <xacro:position_controller joint="suction_plate_joint" actuator="$(arg gripper_plate)"
-        initial="$(arg gripper_plate_initial)" speed="$(arg gripper_plate_speed)" gain="25.0"/>
-      <!-- Où sont vraiment les liaisons des actionneurs mesurés : la carte
-           simulée les lit pour juger qu'un mouvement est arrivé, comme la
-           recopie d'un servo sur le robot. -->
-      <plugin filename="gz-sim-joint-state-publisher-system"
-              name="gz::sim::systems::JointStatePublisher">
-        <topic>$(arg sim_topic_prefix)/joint_states</topic>
-        <joint_name>suction_lift_joint</joint_name>
-        <joint_name>suction_plate_joint</joint_name>
-      </plugin>
+        speed="$(arg gripper_plate_speed)" gain="25.0"/>
       <plugin filename="galileo_suction_system" name="galileo_simulation::Suction">
         <link>${cad['plate']['frame']}</link>
         <cup_radius>${$(arg gripper_cup_diameter)/2.0}</cup_radius>

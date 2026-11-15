@@ -21,6 +21,35 @@ float approach_face_distance(const approach_config_t *c, float range_m)
     return range_m - c->recess;
 }
 
+void approach_note_rows(const approach_config_t *c, approach_rows_t *rows, const approach_reading_t *r)
+{
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        const uint8_t bit = (uint8_t)(1u << row);
+        if (!r->seen[row] || (rows->judged & bit) != 0u) {
+            continue;
+        }
+        rows->judged |= bit;
+        if (r->face_m[row] <= c->stop_distance) {
+            rows->blind |= bit;
+        }
+    }
+}
+
+approach_reading_t approach_sighted(const approach_rows_t *rows, const approach_reading_t *r)
+{
+    approach_reading_t sighted = *r;
+    if (rows->blind == (uint8_t)((1u << TOF_ROWS) - 1u)) {
+        return sighted;
+    }
+    for (unsigned row = 0; row < TOF_ROWS; row++) {
+        if ((rows->blind & (1u << row)) != 0u) {
+            sighted.seen[row] = false;
+            sighted.face_m[row] = 0.0f;
+        }
+    }
+    return sighted;
+}
+
 bool approach_reached(const approach_config_t *c, const approach_reading_t *r)
 {
     for (unsigned row = 0; row < TOF_ROWS; row++) {

@@ -27,9 +27,7 @@ from galileo_hal_can.board import (
     ApproachResult, DockResult, LinkError, MotionStatus, MotorBoard, NODE,
 )
 from galileo_hal_can.configuration import CanSettings, declare_parameters, load_settings
-from galileo_hal_can.transport import (
-    DATAGRAM_PREFIX, DatagramTransport, SocketCanTransport, Transport,
-)
+from galileo_hal_can.transport import open_bus, SocketCanTransport, Transport
 from galileo_hal_core.backend import (
     BackendEvents,
     Estimate,
@@ -67,25 +65,23 @@ DOCK_PHASES = {
 TransportFactory = Callable[[CanSettings, Catalog], Transport]
 
 
-def _board_frames(catalog: Catalog) -> list[Tuple[int, int]]:
-    """Return the (identifier, mask) pairs of every frame the motor board sends."""
-    node = catalog.nodes[NODE]
+def board_frames(catalog: Catalog, node: str = NODE) -> list[Tuple[int, int]]:
+    """Return the (identifier, mask) pairs of every frame one board sends, the motor board's."""
+    code = catalog.nodes[node]
     return [
-        (priority.code << 8 | node << 4, 0x7F0)
+        (priority.code << 8 | code << 4, 0x7F0)
         for priority in catalog.classes.values() if priority.sender == 'board'
     ]
 
 
 def socketcan(settings: CanSettings, catalog: Catalog) -> Transport:
     """Open the SocketCAN interface, receiving only what the motor board sends."""
-    return SocketCanTransport(settings.channel, _board_frames(catalog))
+    return SocketCanTransport(settings.channel, board_frames(catalog))
 
 
 def bus(settings: CanSettings, catalog: Catalog) -> Transport:
     """Open the bus ``can.channel`` names: ``sim:<bus>`` in simulation, else SocketCAN."""
-    if settings.channel.startswith(DATAGRAM_PREFIX):
-        return DatagramTransport(settings.channel[len(DATAGRAM_PREFIX):], _board_frames(catalog))
-    return socketcan(settings, catalog)
+    return open_bus(settings.channel, board_frames(catalog))
 
 
 def outcome(status: MotionStatus) -> Outcome:

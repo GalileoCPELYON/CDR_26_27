@@ -4043,3 +4043,658 @@ monter plus haut la sortirait des 350 mm. Conséquence : la plaque ne tourne
 plus en charge (la bande commence à 46 mm), et le linteau à 104 mm ne se sert
 qu'à vide ; un verrou relatif à la hauteur de prise serait à concevoir pour
 lever l'une ou l'autre limite.
+
+## ADR-069 — La carte actionneurs sur le catalogue : consignes répétées jusqu'à leur écho, firmware G0B1, `galileo_hal_can` sous `MoveActuator`
+
+**Contexte.** ADR-068 laissait la pince de la CAO à la simulation : ni
+catalogue CAN, ni firmware, ni backend réel pour l'ascenseur, la plaque et
+les six circuits. La carte actionneurs existe
+(`electronics/Carte_Actionneurs`, STM32G0B1RBT6) : pas-à-pas de l'ascenseur
+sur un module TMC2209 enfiché (UART par PDN_UART, fin de course bas NF),
+AX-12A sur un bus série demi-duplex, six pompes et six vannes en 12 V
+derrière un régulateur de 3,67 A au moins, mesures de la batterie et du
+12 V. La frontière est celle d'ADR-034 : `Mechanisms` (`command`,
+`measure`, `update`) sous l'`ActuatorNode` de `galileo_hal_core`, qui garde
+la permission, les verrous de la pince et les verdicts.
+
+**Décision.**
+- **Catalogue : nœud `actuators` (2).** Pi → carte : `actuators_link_open`
+  (même sens que `link_open`), `lift_target` (m au-dessus du fin de course),
+  `plate_target` (rad), `vacuum_set` (le mode des six circuits,
+  `circuit_mode` : `release`, `hold`, `suction`). Carte → Pi :
+  `actuators_link_ack`, `lift_state` et `plate_state` à 20 Hz (mesure,
+  consigne tenue, drapeaux), `vacuum_state` à 2 Hz, `actuators_heartbeat`
+  à 10 Hz, `actuators_identity`, `actuators_health` (autotest, batterie,
+  12 V). Une empreinte pour tout le catalogue : les deux cartes se
+  recompilent ensemble.
+- **Consignes, pas de transactions.** Une consigne répétée ne change rien
+  sur la carte. Le Pi la renvoie (au plus toutes les 100 ms) tant que les
+  trames d'état n'en renvoient pas l'écho, comparé au pas du fil ; il ne
+  renvoie pas pendant un homing, ni sur un ascenseur en défaut : seul un
+  nouveau goal réessaie. Aucun `txn`, aucune réponse à attendre.
+- **`vacuum_set` toutes les 100 ms est la vie du Pi.** Sans elle 500 ms, la
+  carte ferme le lien : pompes arrêtées (`suction` → `hold`, rien n'est
+  lâché), ascenseur et plaque arrêtés où ils sont. `actuators_link_open`
+  arrête ascenseur et plaque et met tous les circuits à l'air, ce que croit
+  un Pi qui démarre (positions initiales de `robot.yaml`).
+- **Ascenseur mesuré depuis son fin de course.** Le premier `lift_target`
+  le descend au fin de course (zéro), en s'en dégageant d'abord s'il est
+  déjà appuyé ; un fil coupé (lu appuyé) ou un fin de course muet finit en
+  défaut. Appuyé au-dessus de 3 mm, des pas sont perdus : il se re-référence
+  au goal suivant. Profil trapézoïdal (`sqrt(2 a d)`, ADR-052) sur un
+  générateur de pas qui ne dépasse jamais sa limite. Non référencé, le Pi le
+  lit **en haut de sa course** : pire cas pour les verrous, jamais en place,
+  le match n'arme pas sur un ascenseur que personne n'a référencé (ADR-063).
+  Rien ne bouge tant que le TMC2209 n'a pas pris sa configuration (16
+  micropas par UART, prouvée par son compteur d'écritures).
+- **Plaque.** AX-12A, protocole 1.0 à 1 Mbit/s, mou jusqu'à sa première
+  consigne, vitesse de `robot.yaml`, alarmes du servo dans `plate_state`.
+- **Circuits.** Pompe et vanne par circuit ; les pompes démarrent une à une,
+  40 ms d'écart (le régulateur 12 V), la vanne d'un `release` s'ouvre 500 ms
+  puis se ferme. Une valeur d'actionneur devient un mode aux seuils de
+  `Suction` en simulation (< 0,25 lâche, ≥ 0,75 aspire).
+- **Firmware `software/firmware/actuators_g0b1`**, organisé comme
+  `motors_g473` : `lib/core` en C11 sans matériel, `lib/bsp` sur la HAL ST
+  G0, `host/` (`actuators_host` sur SocketCAN, mécanismes simulés),
+  GoogleTest. Course et vitesse de l'ascenseur et de la plaque générées
+  depuis `robot.yaml` ; ce que seule la carte connaît (pas par mètre, zéro
+  de l'AX-12, écarts des pompes) dans `board_config.h`. Ce que les deux
+  firmwares partagent (trame CAN, file d'émission, calcul du bit timing,
+  anneau, génération du codec, bus SocketCAN du PC, appels système) passe
+  dans `software/firmware/common`.
+- **`galileo_hal_can`** : `actuator_board.py` (protocole, sans ROS),
+  `mechanisms.py` (`CanMechanisms`), exécutable `actuators` (nœud
+  `can_actuators`, paramètres `can.*` dans `hal_can.yaml`). Comme le HAL
+  (ADR-049), il refuse de démarrer si la carte ne répond pas ou tourne un
+  autre catalogue ; une carte muette, redémarrée ou qui a fermé le lien
+  arrête le nœud : rien de ce qu'elle tient n'est plus connu.
+
+**Conséquences.**
+- La charge périodique du bus passe de 7,3 % à 9,3 % ; le test la garde
+  sous 10 %, la carte match I/O devra y tenir ou rouvrir le budget.
+- Le bringup robot reste en échec explicite : la chaîne n'a pas tourné sur
+  un vrai bus. Gazebo garde `sim_actuators` (`galileo_hal_sim`) ; y faire
+  tourner ce firmware, comme la carte moteurs (ADR-054, ADR-057), est à
+  faire (fait par ADR-070).
+- Une carte actionneurs perdue n'a pas de défaut dans `HalStatus` : le nœud
+  s'arrête, et le bringup doit le traiter comme un nœud de sûreté perdu.
+- Le G0B1 n'a pas de RNG : le `boot_id` vient de l'identifiant unique, du
+  bruit de l'ADC et de la phase du SysTick ; distinct d'un démarrage à
+  l'autre, pas imprévisible.
+- `HYPOTHESIS` : poulie GT2 20 dents (40 mm/tour), accélération de
+  l'ascenseur (0,5 m/s²), sens de DIR, zéro et sens de l'AX-12, durée de la
+  mise à l'air, courants du TMC2209 (le potentiomètre du module les règle).
+
+**Alternatives écartées.**
+- *Transactions par commande, comme les mouvements* : l'ascenseur et la
+  plaque ne demandent pas de droit de rouler, et une consigne idempotente
+  répétée jusqu'à son écho couvre perte et doublon sans état à corréler.
+- *Référencer l'ascenseur à la mise sous tension* : il bougerait sans la
+  permission du HAL ; le premier goal, permis, le fait.
+- *Trame de vie dédiée* : `vacuum_set` doit de toute façon être répété (une
+  pompe commandée perdue resterait arrêtée) ; il porte la vie sans trame de
+  plus.
+- *Une trame `gripper_state` unique* : sans écho des consignes, la reprise
+  d'une trame perdue demanderait un renvoi périodique de tout.
+
+**Vérification.** Firmware : 37 tests PC (GoogleTest, aussi sous ASan et
+UBSan) : homing, profil sans dépassement, fil coupé, fin de course muet,
+pas perdus, driver absent ou réinitialisé, écho UART du TMC2209, paquets de
+l'AX-12, démarrage échelonné des pompes, lien, refus hors lien, vie du Pi,
+console. `galileo_hal_can` : 12 tests contre une fausse carte (lien, renvoi
+d'une consigne perdue, défaut non répété, circuits, carte redémarrée,
+muette, lien fermé) ; de bout en bout (bus de datagrammes, faute de `vcan`
+sur la machine de développement), `lib/core` du firmware face à
+`ActuatorBoard` et `ActuatorBank` : ascenseur référencé puis `REACHED`,
+plaque `REACHED`, six circuits `COMMANDED`, lien fermé par la carte quand
+le Pi se tait. `test_actuators_vcan.py` rejoue cela sur `vcan` (sauté
+sans). Le binaire ARM (HAL G0 v1.4.6, CMSIS G0 v1.4.4, sommes de contrôle
+figées) compile en Debug et en MinSizeRel sans un avertissement : 68 et
+65 Ko de flash sur 128, 13 Ko de RAM ; chaque interruption utilisée est
+liée à son vecteur. Le job firmware de la CI doit encore l'ajouter (tests
+PC sous ASan et compilation croisée, comme `motors_g473`).
+
+## ADR-070 — Le firmware de la carte actionneurs dans Gazebo, sous `can_actuators`
+
+**Contexte.** ADR-069 a donné un firmware à la carte actionneurs, testé sur PC
+seulement : Gazebo gardait `sim_actuators` (`galileo_hal_sim`), un modèle
+Python des mécanismes servi par `ActuatorNode`. La carte moteurs, elle, tourne
+déjà dans Gazebo sous `galileo_hal_can` (ADR-054, ADR-057). Tant que la pince
+de la simulation n'est pas celle du firmware, le homing de l'ascenseur, ses
+défauts, les pompes échelonnées, la mise à l'air et la vie du Pi ne sont
+essayés nulle part avec la stratégie.
+
+**Décision.**
+- **`galileo_sim_actuators`**, système gz `galileo_sim_actuators::ActuatorBoard` :
+  `lib/core` du G0B1 inchangé, sur les mécanismes simulés de ses tests
+  (`host/model` : pas-à-pas et fin de course, TMC2209, AX-12A), compilés par
+  `cmake/actuators_core.cmake`. Un paquet à lui : les deux cartes définissent
+  les mêmes cibles CMake (`core`, `board_model`, `robot_params_if`). Comme la
+  carte moteurs : un `app_tick` par milliseconde simulée, rattrapé après
+  chaque pas ; console sur la sortie du serveur, préfixée `[actuators]`.
+- **Un bus simulé par carte.** `DatagramBus` passe de `galileo_sim_motors` à
+  `software/firmware/common/host` (`FIRMWARE_COMMON_DATAGRAM`), partagé par
+  les deux systèmes. Le bringup nomme `galileo-motors-<id>` et
+  `galileo-actuators-<id>` ; côté Pi, `open_bus` (`transport.py`) lit
+  `can.channel` pour les deux nœuds : `sim:<bus>` dans Gazebo, sinon
+  SocketCAN. Sur le robot, un seul bus CAN ; chaque nœud du Pi y ouvre déjà
+  sa propre socket filtrée sur sa carte.
+- **Gazebo suit la carte**, sur les topics qu'il suivait déjà
+  (`<sim>/actuators/<nom>`, envoyés au changement) : le chariot que les pas
+  ont mené (m), le palonnier de l'AX-12A sous couple (rad), et chaque circuit
+  (pompe en marche 1, vanne ouverte 0, sinon 0,5). `JointPositionController`
+  et `galileo_simulation::Suction` sont inchangés. L'AX-12A mou lit la
+  liaison de la plaque. Le fin de course est celui du modèle : un ascenseur
+  que la physique retient traîne derrière ses pas, il n'en perd pas.
+- **La butée de l'ascenseur.** Moteur libre au démarrage, le chariot tombe
+  sur la butée basse de la liaison (−5 mm). Posée là, une liaison commandée
+  en vitesse n'obéit plus à DART, la contrainte de butée prenant la place de
+  la commande, jusqu'à ce qu'une secousse l'en décolle (le mouvement de la
+  plaque, par exemple). Le système la replace au chariot quand elle repose
+  sur sa butée alors que le chariot est au-dessus ; le chariot ne descend
+  jamais si bas. `sim_actuators` masquait ce défaut : il jugeait `REACHED`
+  sur son modèle tant que la liaison n'avait pas été vue à sa place.
+- **`can_actuators` remplace `sim_actuators`** dans le bringup Gazebo, avec
+  `hal_can.yaml` ; critique : une carte perdue arrête le nœud, donc la
+  simulation. `joint_states` vient des mesures de la carte. `galileo_hal_sim`
+  ne garde que la tirette ; `SimulatedMechanisms`, le pont
+  `sim/actuators/*`/`sim/joint_states` vers ROS et `JointStatePublisher`
+  disparaissent, comme les mappings `gripper_*_initial` de l'URDF.
+- **L'ascenseur non référencé empêche d'armer**, dans Gazebo comme sur le
+  robot (ADR-069) : il se lit en haut de course jusqu'au premier goal.
+  L'écran et l'éditeur remettent la pince au départ avant un match ; les
+  acceptations aussi (`home_actuators` de `simulation_probe.py`).
+
+**Conséquences.**
+- Au-dessus du HAL, rien ne change : le swap sim↔réel de la pince se fait au
+  niveau du bus, comme pour la carte moteurs.
+- Seule la carte match I/O (tirette) reste émulée.
+- La carte moteurs garde ce qu'ADR-066 lui donne : les ToF de la pince.
+- Les `HYPOTHESIS` d'ADR-069 (poulie, accélération, zéro de l'AX-12, mise à
+  l'air) règlent désormais aussi la simulation.
+
+**Alternatives écartées.**
+- *Commander les liaisons en vitesse depuis le système* : essayé, même
+  blocage sur la butée, et rien de plus simple que les contrôleurs déjà réglés.
+- *Un seul bus simulé pour les deux cartes* : il faudrait un commutateur de
+  datagrammes qui diffuse ; deux paires suffisent.
+- *Un seul paquet pour les deux cartes* : leurs cibles CMake se heurtent.
+
+**Vérification.** `test_sim_assets.py` (la carte, ses circuits V1 à V6 dans
+l'ordre des ventouses, les contrôleurs bornés à la vitesse de l'actionneur) ;
+`test_transport.py` (`sim:` ouvre le bus simulé) ; dans Gazebo, l'ascenseur
+suit le chariot à 1 mm près, homing compris ; acceptation `test_actuators`
+sur le firmware : verrous, ascenseur référencé puis `REACHED`, groupes,
+arrêt d'urgence, armement, pile prise (`TakeStack`) et posée sur le mur avant
+(`BuildWall`). Le 11 novembre 2026 sur la VM, la suite Gazebo passe sauf
+trois acceptations qui échouent de la même façon sur le commit d'avant :
+`test_lidar` (rendu), `test_start_calibration` (cap hors enveloppe au second
+passage) et `test_match` (contact nord non confirmé, −0,06 m, au recalage
+d'après-match).
+
+## ADR-071 — Réarmer l'ascenseur à la demande : un compteur `home` dans sa consigne, un bouton à l'écran
+
+**Contexte.** La carte actionneurs ne référence l'ascenseur qu'à son premier
+goal, après un défaut, ou quand son fin de course s'appuie au-dessus de 3 mm
+(ADR-069). Un glissement plus petit, un chariot remis à la main ou un doute
+avant le match ne se corrigent qu'en redémarrant la carte. L'équipe veut, à
+l'écran, avant la séquence de départ, réarmer l'ascenseur proprement : il
+monte et redescend jusqu'au contact du fin de course.
+
+**Décision.**
+- **Contrat** : `bool home` sur le goal `MoveActuator` : référencer d'abord
+  l'actionneur sur sa butée, puis aller à la position. `Mechanisms` gagne
+  `homes`, `home` et `homing` (par défaut : rien ne se référence) ;
+  `ActuatorBank` refuse `home` pour ce que sa carte ne référence pas, ne rend
+  aucun verdict tant que `homing` dure, et compte l'échéance depuis sa fin ;
+  les verrous de la pince jugent aussi le trajet jusqu'au bas de la course
+  (refusé plaque tournée).
+- **Catalogue** : `lift_target` porte un compteur `home` (u8 ; 0 : aucun
+  demandé depuis l'ouverture du lien, puis 1 à 255), `lift_state` en renvoie
+  l'écho. Un compteur nouveau fait oublier son zéro à la carte, qui se
+  référence (au fin de course appuyé : dégagement de 3 mm puis descente) avant
+  d'aller à la consigne ; répété, il ne change rien : la consigne reste
+  idempotente, renvoyée jusqu'à son écho (ADR-069). Pas de nouvelle trame.
+- **Firmware** : `lift_forget` (`lift.c`), `app_lift_home` ; la commande
+  console `home` force aussi le référencement.
+- **Écran** : bouton **Réarmer l’ascenseur** sur la page Recalage, permis
+  comme tout actionneur (préparation, permission du HAL, pas pendant une
+  séquence) ; il envoie l'ascenseur à sa position initiale de `robot.yaml`
+  avec `home`, et dit l'issue sous la consigne.
+
+**Conséquences.**
+- L'empreinte du catalogue change : les deux firmwares se recompilent.
+- Comme le premier référencement, un réarmement en cours ne s'arrête pas sur
+  l'arrêt d'urgence logiciel : la carte ne l'abandonne qu'à la fermeture du
+  lien ; le fin de course et la butée le bornent.
+- Le temps du référencement n'est plus borné par l'échéance du HAL mais par
+  la carte (course plus marge, puis défaut) : un goal `home` sur une carte
+  qui ne finit jamais de se référencer attend la perte de la carte.
+
+**Alternatives écartées.**
+- *Une trame `lift_home` à part* : elle demanderait un écho et un renvoi à
+  elle ; le compteur dans la consigne en hérite.
+- *Une position nommée réservée (« home »)* : un nom magique dans
+  `robot.yaml`, qui mélangerait où aller et comment y aller.
+- *Un service `Trigger`* : sans verdict ni préemption, l'écran devrait
+  deviner la fin dans `actuators/state`.
+
+**Vérification.** Firmware : 39 tests PC, dont un ascenseur qui a glissé de
+2 mm retrouvé au réarmement, un compteur répété qui ne relance rien, et le
+dégagement puis le retour sur le fin de course depuis le bas.
+`galileo_hal_core` : verdict suspendu pendant le référencement, échéance
+comptée de sa fin, refus sans référencement. `galileo_hal_can` : réarmement
+face à la fausse carte, un seul par compteur. Écran : bouton, permission,
+issue. Gazebo, `test_actuators` sur le firmware : refusé plaque tournée,
+référencé depuis le bas puis `REACHED`, refusé pour la plaque et les
+circuits.
+
+## ADR-072 — La porte en deux voyages : positions d'ascenseur « de construction », thème `door`
+
+**Contexte.** La pince de la porte (amendement d'ADR-068, CAO du
+12 novembre 2026) a une course de 104 mm et des rangées à 13 / 123 / 233 mm,
+ascenseur en bas. La porte (23 points, la plus chère par pierre) se fait en
+deux voyages (`mechanical/README.md`, « Porte en deux voyages ») : deux
+pierres tenues par les rangées du milieu et du haut, dressées par l'AX-12,
+puis une pierre du haut d'une carrière prise par la rangée haute et montée
+de 104 mm, son pied à 324 mm, 4 mm au-dessus des piliers. Mais le verrou
+absolu `loaded_lift_max` (18 mm) interdit, chargé, et la bande de rotation
+(46–58 mm) et la hauteur du linteau. Le règlement ne borne pas les pierres
+au-dessus d'une zone de construction ou dans le château (E.1.b, FAQ 281) :
+seuls les actionneurs restent sous 350 mm, ce que `lift.max` garantit déjà.
+L'équipe voulait un seul voyage, la pierre du bas posée de côté puis reprise
+comme linteau : impossible. Une pierre tenue 13 mm au-dessus de son pied
+monte au plus à 233 + 104 − 13 = 324 mm par la rangée haute, et seulement si
+elle se trouve à 216 mm du sol au moins : sur deux autres pierres. Couchée
+sur la table, elle ne monte qu'à 104 mm. Plaque tournée, elle reviendrait
+debout. La pierre du bas ne se dresse pas non plus : tenue par la rangée
+basse, son coin passerait 33 mm sous la table pendant la rotation.
+
+**Décision.**
+- **Positions de construction** : `gripper.construction_lift` (`robot.yaml`) nomme
+  les positions de l'ascenseur qu'une pince chargée peut encore atteindre,
+  au-dessus de `loaded_lift_max` : `rotate`, `stand` (47 mm, bas de la bande
+  plus sa tolérance : piliers lâchés à 10 mm du sol), `lintel` (100 mm :
+  linteau posé à 320 mm) et `up`. Le HAL (`gripper_guard.py`) ne les accepte
+  **que par leur nom** : une valeur nue, un jog de l'écran, reste refusée.
+  `galileo_config` vérifie que chacune existe et dépasse `loaded_lift_max`.
+- **La stratégie répond de la zone** : au démarrage, une séquence (ou l'arbre)
+  qui envoie l'ascenseur à une position de construction doit poser des
+  pierres elle-même (`PutStones`, dont le lieu est déjà vérifié sur une tour
+  ou un mur). Le HAL ne connaît ni la carte ni la couleur.
+- **Thème `door`**, au plus court : `TakePillars`, les deux pierres du haut
+  de la carrière extérieure nord (rangées du milieu et du haut ; la pierre
+  du bas, inutile, reste dans la carrière), recul de 0,2 m (la carrière, non
+  vide, reste un obstacle pour le rayon chargé) ; `BuildPillars` sur le mur
+  avant : ascenseur à `rotate`, plaque verticale, ascenseur à `stand`, deux
+  rangées à l'air, recul, plaque à 0 ; `TakeLintel`, la pierre du haut de
+  la carrière extérieure sud par la seule rangée haute, l'ascenseur
+  descendant pendant le trajet ; `PlaceLintel` : ascenseur à `up` hors de
+  la zone, 0,125 m en ligne droite (au plus près que le passage de la zone
+  permet), puis approche au contact arrêtée par les ToF à 4 mm des piliers,
+  ascenseur à `lintel` (bloqué = posé), rangée haute à l'air, recul ; le
+  retour descend l'ascenseur en roulant. Environ 3,1 m de trajet entre les
+  deux carrières extérieures. Drapeaux `stack_held` et `pillars_standing`.
+- **Une rangée aveuglée par ce qu'elle tient** (amende ADR-066) : la carte
+  moteurs juge chaque rangée sur sa première lecture de l'approche ; déjà à
+  la distance d'arrêt, elle voit la pierre tenue (le linteau devant la
+  rangée haute) et ne compte plus, ni pour l'arrêt ni pour le repère. Si les
+  trois le sont, le robot est déjà contre la face et s'arrête aussitôt, comme
+  avant (`approach_note_rows`, `approach_sighted`). Rien ne change au
+  catalogue ni au Pi.
+- **La plaque ne tourne que dans un sens** (anti-horaire vu de face, les
+  tuyaux) : les piliers tombent à droite du robot, leur milieu à 97 mm de
+  son axe, et le miroir bleu les mettrait de l'autre côté de la porte. Les
+  piliers ont un lieu par couleur (`wall_front_pillars`,
+  `wall_front_pillars_mirrored`, choisi par `IsSide`), tous deux centrés à
+  y = 1,0, comme le lieu unique du linteau.
+
+**Conséquences.**
+- Le verrou ne protège plus d'une erreur d'arbre sur le lieu : une séquence
+  qui pose des pierres ailleurs qu'au-dessus de sa zone pourrait monter une
+  pierre au-delà de 350 mm. La règle reste vérifiable par l'arbitre, pas par
+  le HAL.
+- Le linteau monte à 434 mm devant la zone, dans la cour : permis dans les
+  limites du château (thème E.1.b), à confirmer par la FAQ si un arbitre lit
+  « zone de construction » seulement.
+- Physique non prouvée : piliers lâchés de 10 mm, linteau tenu par deux
+  ventouses Ø20 en porte-à-faux, 4 mm au-dessus des piliers ; que le
+  VL53L4CD réel lise bien la pierre tenue sous la distance d'arrêt (lentille
+  à 18 mm de la lèvre) est à vérifier au banc.
+- Le thème `door` rend `wall_front` inutilisable pour un mur dans le même
+  match, et laisse une pierre dans la carrière extérieure nord.
+- Rien ne mesure le robot le long de la porte : l'odométrie seule y place
+  le linteau (5 cm du milieu des piliers observé une fois, piliers encore
+  couverts).
+
+**Alternatives écartées.**
+- *Le HAL juge la zone* (pose, couleur et zones de `field.yaml`) : plus sûr,
+  mais la carte du jeu entrerait dans le HAL, pour une règle d'arbitrage.
+- *Un champ de goal `MoveActuator`* : un booléen que le HAL croirait sans
+  pouvoir le vérifier, au prix d'un changement de `galileo_interfaces`.
+- *Le Pi dit à la carte quelles rangées tiennent* (`motion_caps` ou
+  `Translate`) : exact, mais catalogue, firmware et contrat changent pour ce
+  que la première lecture dit déjà.
+- *Un seul voyage avec la pierre du bas* : impossible avec cette course
+  (voir le contexte) ; la reprendre plaque tournée puis la poser debout pour
+  la recoucher demanderait trois prises et deux lâchers d'une pierre debout.
+
+**Vérification.** `galileo_hal_core` : positions de construction acceptées par
+leur nom seulement, aspiration toujours refusée là-haut. `galileo_config` :
+position inconnue ou sous `loaded_lift_max` refusée. `galileo_strategy` :
+une position de construction sans `PutStones` dans la même séquence arrête
+le démarrage, y compris quand l'appelant pose les pierres. Gazebo, acceptation
+`test_door` (jaune, VM, 12 novembre 2026) passée deux fois de suite :
+pierre du bas restée dans sa carrière, deux piliers debout dans le mur avant,
+linteau couché dessus (chaque pilier au moins à moitié dessous) ; la rangée
+haute aveuglée laisse les deux autres arrêter le robot à x = 0,651 ; linteau
+posé à 42 s de match, robot rentré à 49 s. Bleu non joué. Firmware : trois tests en échec (`Motion.GotoEndsOnItsTarget`,
+`MotionScenario.AliveKeepsALongMotionGoingAndNeverStartsOne`,
+`PiLink.OneSwitchFirstPivotsUntilTheOtherPresses`) l'étaient déjà avant
+ce changement.
+
+## ADR-073 — Le plan de match : la porte, puis les murs dans l'ordre qui garde une entrée (thème `door_and_walls`)
+
+**Contexte.** La pince à tiroir (`mechanical/pince_tiroir.md`, proposition non encore
+dessinée) ferait la porte en un voyage, en environ 20 s estimées. L'équipe veut ensuite poser
+le plus de murs et de tours possible. Trois contraintes se croisent :
+- Les remparts ferment la cour, et la salle du trône est dedans : chaque mur bouche une
+  entrée.
+- La navigation garde le robot chargé au rayon de pivotement (0,313 m) de toute zone où
+  des pierres sont crues (ADR-041, ADR-042). Une zone de mur collée à un mur déjà posé ne
+  se pose donc plus depuis l'intérieur : `wall_south` et `wall_south_diagonal` se touchent,
+  tout comme `wall_north` et `wall_north_diagonal`.
+- Le temps : un cycle de mur mesuré prend environ 19 s (de 18,4 à 20,2).
+
+**Décision.**
+- Thème `door_and_walls`, dans cet ordre :
+  1. **la porte**, sur `wall_front`, avec la pile de `quarry_north_outer`. Tant que le
+     tiroir n'existe pas, `DoorStandIn` la remplace. La pile est posée comme un mur entier
+     là où se dresseront les piliers (lieu `wall_front_door`, lèvres à 0,796 m), puis le
+     robot **attend 9 s**, le temps des mouvements propres à la porte. Le modèle de temps
+     de `mechanical/pince_tiroir.md` donne 9,4 s, de l'arrivée au linteau lâché, dont
+     environ 1,3 s pour poser un mur ; les 8 s restantes sont arrondies à 9, car le modèle
+     va plus vite que les murs mesurés. Le mur est réel et compté dans la table crue ;
+     seule l'attente tient la place de quelque chose qui n'est pas construit ;
+  2. `wall_south`, posé **depuis la cour** avec la pile de `quarry_south_inner`, entrée par
+     l'ouverture sud-ouest. Le robot arrive presque aligné depuis
+     `wall_south_court_approach` : à 0,25 m du bord ouest, il ne peut pas pivoter chargé ;
+  3. `wall_north`, posé **depuis la cour** avec la pile de la carrière partagée
+     `quarry_center_north`, entrée par l'ouverture nord-est. Le robot reste à l'intérieur,
+     à 7 s de la salle du trône ;
+  4. `wall_south_diagonal`, **seulement s'il reste le temps**, posé depuis l'**extérieur**
+     (sud-est) à côté de sa carrière `quarry_south_outer`. Le retour prend alors 11 s, par
+     l'ouverture nord-est. Après la porte, il ne tient pas.
+
+  `wall_north_diagonal` reste ouvert : le fermer par l'extérieur obligerait à rentrer par
+  le sud, soit environ 3 m de plus.
+- Gardes de temps mesurées : une prise prend de 7,6 à 12,1 s, un mur de 7,1 à 10,8 s, le
+  retour de 5 à 11,4 s, plus 4 à 5 s de marge.
+- Pas de tours pour l'instant. Un aller « deux tours » (environ 13 points en 26 s, estimé)
+  porterait une pierre debout que la navigation ne voit pas ; il est à reprendre une fois
+  la porte éprouvée au banc.
+
+**Intégration de la porte**, quand le tiroir existera, dans cet ordre :
+1. `robot.yaml` : actionneur `drawer` (mesuré, 0 à 0,150 m, `in` 0, `clear` 0,140,
+   `out` 0,150). Positions de l'ascenseur `pillars` 0,037, `turn_pair` 0,087, `lintel`
+   0,100, `up` 0,104. Ces positions s'ajoutent à `construction_lift` (ADR-072).
+2. `galileo_hal_core` (`gripper_guard.py`) :
+   - la plaque ne tourne que tiroir à 0,140 ou plus ;
+   - le tiroir ne passe sous 0,140 que plaque à 0 ;
+   - avec la paire, la plaque ne tourne qu'ascenseur entre 0,082 et 0,093 ; plaque vide,
+     entre 0,038 et 0,093 ;
+   - la bande `turning_lift` actuelle disparaît.
+3. Catalogue CAN, firmware G0B1 et `galileo_hal_can` : le 2ᵉ AX-12 (ID 2, connecteur J15)
+   sous des consignes répétées jusqu'à leur écho, comme la plaque (ADR-069). Ne jamais
+   démarrer les pompes en même temps que les servos (budget de 3,67 A).
+4. Simulation : `drawer_joint` dans l'URDF (export depuis la CAO, `export_ros.py`), suivi
+   par `ActuatorBoard` (ADR-070).
+5. Stratégie :
+   - remplacer `DoorStandIn` par une séquence `BuildDoor`, qui joue les états E3 à E11 de
+     `mechanical/pince_tiroir.md` ;
+   - déplacer `wall_front_door` à x = 0,501 : le tiroir pose les piliers 0,15 m plus loin,
+     puis le robot avance de 0,146 m ;
+   - remesurer les gardes de la porte, puis celles des murs qui suivent.
+6. `test_door_and_walls` : remplacer l'assertion du mur sur `wall_front` par celle de la
+   porte (piliers debout dans la zone, linteau dessus).
+
+**Conséquences.**
+- Mesuré dans Gazebo, avec la porte de substitution :
+
+  | Étape | Fin |
+  |---|---|
+  | Mur de la porte posé | 15,0 s |
+  | Attente de la porte et recul | 26 s |
+  | `wall_south` | 49,5 à 50,4 s |
+  | `wall_north` | 69,4 à 70,4 s |
+  | Retour | 76,3 à 77,4 s |
+
+  Avec la vraie porte, le plan vaut 23 + 16 + 10 = **49 points**, avec environ 23 s de
+  marge. Le 3ᵉ mur ne tient pas : il faudrait environ 19 s de plus, et le retour depuis
+  l'extérieur en prend 11.
+- Sans la porte, le thème pose trois murs (`wall_south`, `wall_north`, puis
+  `wall_south_diagonal`).
+- Les lieux sont réglés au centimètre près, à 0,32 m des pierres initiales pour une
+  exigence de 0,313 m. Un changement d'empreinte (`robot.yaml`) peut les faire refuser
+  au chargement, ce qui se voit dans `test_themes`.
+
+**Alternatives écartées.**
+- *Poser les murs diagonaux depuis la cour, piles décalées* : le mur collé posé ensuite
+  devient inaccessible (cible à 0,243 m d'un mur, refusée par la navigation, constaté
+  dans Gazebo).
+- *Trois murs après la porte* : la porte de substitution montre qu'ils ne tiennent pas.
+  Le 3ᵉ mur est sauté par sa garde, et le retour se fait à 82,6 s depuis l'extérieur.
+
+**Vérification.** `test_door_and_walls` (Gazebo, jaune), passé deux fois de suite avec la
+porte de substitution :
+- les trois pierres de chaque pile couchées l'une sur l'autre, dans leur zone (`wall_front`,
+  `wall_south`, `wall_north`) ;
+- la pile de `quarry_south_outer` restée dans sa carrière, ou posée sur sa zone si le temps
+  le permet ;
+- le robot arrêté dans la salle du trône.
+
+Un essai plus ancien, sans la porte, a échoué sur une coupure du transport multicast de
+Gazebo (« Network is unreachable », odométrie perdue) : c'est la VM, pas la stratégie.
+
+## ADR-074 — La pince à tiroir de la CAO dans l'URDF et dans Gazebo
+
+**Contexte.** `ROBOT.SLDASM` porte la pince à tiroir (`mechanical/pince_tiroir.md`) : la
+tête du linteau, fixe sur l'ascenseur, tient la rangée haute ; la plaque basse, sur
+l'AX-12 n° 1 d'un tiroir (rail MGN12 mobile, 0 à 140 mm), tient les rangées basse et
+milieu ; l'AX-12 n° 2 mène le tiroir par un pignon et une crémaillère. L'URDF de l'ADR-068
+décrivait encore la plaque unique à trois rangées.
+
+**Décision.**
+- Nouvelle extraction sw2robot (v0.4.12) de `ROBOT.SLDASM`. `ROBOT.joints.yaml` prend
+  chaque articulation de la pince dans les contraintes de la CAO :
+  - `suction_drawer_joint`, prismatique +x, 0 à 0,140 m (`Course tiroir`) ;
+  - `suction_drawer_pinion_joint`, mimic du tiroir, −33,333 rad/m (pignon de 30 mm de
+    rayon primitif, crémaillère dessous) ;
+  - `suction_plate_joint`, +x, 0 à 90°, sur le palonnier de l'AX-12 n° 1, coaxial à la
+    contrainte d'angle de la CAO.
+  Les zones réservées aux tubes sont exclues ; l'ascenseur du Graal reste masqué.
+- `export_ros.py` laisse mobiles roues, ascenseur, tiroir et plaque. Le tiroir garde ses
+  butées mécaniques (0,5 mm au-delà de sa course) et un frottement de maintien.
+- Deux repères dans Gazebo, confondus tiroir rentré et plaque à 0 : `suction_plate_frame`
+  (plaque basse, coins R20 en croix) et `suction_head_frame` (tête). `cad.yaml` donne le
+  repère de chaque rangée ; `galileo_simulation::Suction` prend un `<link>` par rangée.
+- `robot.yaml` suit la CAO : `gripper.depth_x` passe à 0,0262 m (dos des deux faces à
+  x = 0,123 m). `cup_spacing` reste 0,2 m, la rangée la plus large (la tête) ; les rangées
+  de la plaque basse sont à 0,17 m.
+
+**Conséquences.**
+- Le tiroir n'a encore ni actionneur (`robot.yaml`), ni verrou (HAL), ni trame CAN, ni
+  firmware : la simulation le garde rentré. Les étapes 1 à 3 et 5 à 6 de l'ADR-073 restent
+  à faire ; le nom de l'articulation est `suction_drawer_joint`.
+- Le HAL tourne encore la plaque dans la bande `turning_lift`, tiroir rentré. La CAO ne
+  le permet plus, et la rangée haute ne tourne plus avec elle. `test_door`
+  (porte en deux voyages, ADR-072) n'est donc plus jouable tel quel dans Gazebo. Les
+  murs, pris et posés tiroir rentré, ne changent pas.
+- Masse du modèle : 7,18 kg.
+
+**Vérification.** `test_sim_assets` : les deux repères confondus au repos, ensemble le
+préhenseur de `robot.yaml`, lèvres sur la face, six circuits sur leur repère, articulations
+mobiles. Les acceptations Gazebo ne sont pas rejouées.
+
+## ADR-075 — Le tiroir de la pince commandé, d'abord par une carte émulée (`firmware:=false`)
+
+**Contexte.** L'ADR-074 a mis la pince à tiroir dans l'URDF, mais sans actionneur : la
+simulation gardait le tiroir rentré et le HAL tournait encore la plaque dans la bande
+`turning_lift` de la plaque unique, que la CAO ne permet plus. Le tiroir doit fonctionner
+dans Gazebo avant que le catalogue CAN et le firmware G0B1 portent le 2ᵉ AX-12 (étape 3
+de l'ADR-073).
+
+**Décision.**
+- `robot.yaml` **v7** (étapes 1 et 2 de l'ADR-073) :
+  - actionneur `drawer`, mesuré, 0 à 0,140 m (`in` 0, `out` 0,140), vitesse 0,1 m/s
+    (`HYPOTHESIS`), tolérance 2 mm ; `gripper.drawer` le nomme ;
+  - `turning_lift` 0,038–0,093 (plaque vide) et `turning_lift_loaded` 0,082–0,093 (paire
+    tenue), fenêtres de `mechanical/pince_tiroir.md` ;
+  - chaque rangée dit si elle est sur la plaque basse (`on_plate`) : la rangée haute est
+    sur la tête du linteau ;
+  - positions de l'ascenseur `turn_pair` 0,087 et `pillars` 0,037, ajoutées à
+    `construction_lift`. Pas de `clear` distinct : la course retenue est 140 mm, `out`
+    est la fin de course.
+- Verrous de `galileo_hal_core` (`gripper_guard.py`) :
+  - la plaque ne tourne qu'avec le tiroir à l'arrêt en fin de course, et l'ascenseur à
+    l'arrêt dans la bande qui s'applique : la bande en charge tant qu'un circuit d'une
+    rangée de la plaque aspire ou maintient, la bande vide sinon ;
+  - le tiroir ne quitte la fin de course que plaque à 0 ;
+  - l'ascenseur attend une plaque qui tourne. La règle « l'ascenseur ne quitte la bande
+    que plaque à 0 » disparaît : tiroir sorti, la plaque est devant le châssis (E6 pose les
+    piliers à 37 mm, plaque à 90°) ;
+  - la règle des 350 mm (`loaded_lift_max`, positions de construction) ne change pas.
+- Le tiroir ne bouge **qu'à l'arrêt**, hors de toute route, comme une pompe. Le HAL
+  **refuse tout mouvement** (les quatre actions) tant que le tiroir n'est pas rapporté
+  rentré, à sa tolérance près, et immobile (`load.drawer`). Non rapporté, il compte comme
+  sorti. Sorti, il dépasse l'empreinte que toute route et toute admission vérifient.
+- Simulation : argument **`firmware`** du bringup, **`false` par défaut**. Avec `false`,
+  la carte émulée de `galileo_hal_sim` (`sim_actuators`, celle d'avant l'ADR-070,
+  restaurée) porte tous les actionneurs, tiroir compris :
+  - Gazebo suit `<sim>/actuators/<nom>` par trois contrôleurs de position (ascenseur,
+    plaque, tiroir) ;
+  - la carte lit les liaisons sur `<sim>/joint_states` pour juger `REACHED` ;
+  - les mesures sont republiées sur `joint_states`, `suction_drawer_joint` compris, pour
+    le TF.
+  Avec `true`, le firmware de l'ADR-070 : le bringup refuse de démarrer tant que le
+  catalogue ne porte pas le tiroir, plutôt que de laisser `can_actuators` refuser
+  `robot.yaml` après le lancement de Gazebo.
+- Le bringup ne démarre la pile robot qu'à la **première odométrie du modèle**
+  (`<sim>/odom_raw`, 60 s au plus). Gazebo convertit l'URDF de 183 liens dans sa boucle,
+  après le retour de la pose : environ 11 s sur la VM, sans un pas de physique. Le HAL,
+  lancé aussitôt, abandonnait une carte moteurs qui n'avait pas encore fait un tick
+  (`link_open` sans réponse en 3 s). C'était déjà le cas au commit de l'ADR-074, dont les
+  acceptations n'avaient pas été rejouées.
+
+**Conséquences.**
+- Dans Gazebo, la carte actionneurs n'est plus son firmware tant que l'étape 3 de
+  l'ADR-073 n'est pas faite : l'ADR-070 est suspendue, pas retirée. La carte émulée ne
+  référence rien (le bouton « Réarmer l'ascenseur » est refusé), et son ascenseur est
+  connu dès le démarrage : le match arme sans premier goal.
+- `galileo_robot_bringup` et `can_actuators` refusent ce `robot.yaml` : la carte réelle
+  n'a pas de tiroir.
+- Les ToF de la carte moteurs restent tous sur le repère de la plaque basse. Le robot ne
+  roule que tiroir rentré, où les deux repères sont confondus.
+- `test_door` (deux voyages) reste injouable. La séquence `BuildDoor` (étape 5) reste à
+  écrire.
+
+**Alternatives écartées.**
+- *Tiroir dans le firmware dès maintenant* : catalogue, codec, bus AX-12 partagé et
+  budget de courant à faire d'un coup. C'est l'étape suivante, une fois la séquence
+  éprouvée dans Gazebo.
+- *Empreinte « tiroir sorti » publiée sur `robot/load`* : la porte ne roule jamais tiroir
+  sorti (E3 à E9 à l'arrêt, E10 tiroir rentré). Refuser de rouler est plus simple, et
+  cela suffit.
+
+**Vérification.**
+- `test_gripper_guard`, `test_actuators` (tiroir à l'arrêt seulement),
+  `test_hal_node_ros` (mouvement refusé tiroir sorti, en mouvement ou non rapporté) ;
+- `test_configuration` (tiroir mesuré, bandes dans la course) ;
+- `test_sim_assets` (carte émulée : trois contrôleurs, trois liaisons publiées) ;
+- acceptation Gazebo `test_actuators` réécrite pour la pince à tiroir, **passée sur la
+  VM** : refus tiroir rentré, tiroir sorti, robot immobile, plaque tournée dans la bande
+  vide, tiroir retenu plaque tournée, puis rentré, et le robot roule à nouveau ; suite
+  inchangée (pile prise puis posée en mur). Une hauteur au-dessus de `loaded_lift_max` y
+  est demandée en valeur brute : `up` est une position de construction (ADR-072).
+
+## ADR-076 — La porte en un voyage avec le tiroir (thème `door`)
+
+**Contexte.** Le thème `door` de l'ADR-072 faisait la porte en deux voyages : piliers
+d'une carrière, linteau d'une autre. La pince à tiroir (ADR-074, ADR-075) la fait en un
+seul, avec la pile entière d'une carrière (`mechanical/pince_tiroir.md`, états E1 à E11).
+
+**Décision.**
+- Thème `door` réécrit :
+  - `TakeStack` (celle de `walls`) sur `quarry_north_outer` ;
+  - puis `BuildDoor` sur `wall_front_door`, puis retour.
+  - Les séquences `TakePillars`, `BuildPillars`, `TakeLintel` et `PlaceLintel` sont
+    retirées.
+- `BuildDoor`, le robot immobile du tiroir sorti au tiroir rentré :
+  1. tiroir `out` (E3), ascenseur `turn_pair` (E4), plaque `vertical` (E5) ;
+  2. ascenseur `pillars` (E6), rangées basse et milieu lâchées, deux pierres posées dans
+     la table crue ;
+  3. ascenseur `rotate`, plaque `horizontal` (E8) ;
+  4. tiroir `in`, ascenseur `up` (E9) ;
+  5. approche au contact de 0,149 m à l'allure `approach` (E10), arrêtée par les ToF ;
+  6. ascenseur `lintel` (E11, bloqué = posé), rangée haute lâchée, une pierre posée, recul.
+- `wall_front_door` à x = 0,501 : les lèvres à 0,650 m, les piliers de 0,79 à 0,90 m (dans
+  `wall_front`, 0,75 à 0,95), le linteau posé lèvres à environ 0,79 m.
+- E7 (tiroir reculé de 10 mm pour décoller les ventouses) n'existe pas avec la course
+  retenue de 140 mm : les ventouses lâchent, puis l'ascenseur remonte à `rotate`.
+
+**Conséquences.**
+- Pas d'avance libre près des piliers : la navigation refuse une translation qui passe
+  plus près des pierres que le pivotement ne le demande. Les 0,14 m jusqu'aux piliers se
+  font donc en une approche au contact, sous `contact_reach` (0,15 m).
+- Un goal `Translate` est en float32 : 0,15 dépasse 0,15 après conversion, d'où 0,149.
+  Même piège pour une valeur brute de `MoveActuator` à la borne d'une course.
+- Mesuré dans Gazebo (temps simulé, depuis le départ) :
+
+  | Étape | Fin |
+  |---|---|
+  | Pile prise | 5,8 s |
+  | Tiroir sorti devant la zone | 14,6 s |
+  | Linteau lâché | 25,3 s |
+  | Retour au départ | 32,7 s |
+
+  La porte (23 points) prend environ 20 s après la prise, ce qu'estimait l'ADR-073.
+- **Éditeur de stratégie.** La porte est découpée en trois séquences, pour que
+  `door_and_walls` reste dans la forme que l'éditeur sait réécrire (ADR-037, ADR-064) :
+  - `BuildDoor` (E3 à E10), modifiable ;
+  - `LayLintel` (E11), écrite à la main : l'éditeur ne lit aucun mouvement d'actionneur
+    dont la fin bloquée est acceptée ;
+  - `PutAway` (plaque à l'horizontale, tiroir rentré), modifiable, jouée après la porte
+    même si celle-ci a échoué.
+
+  Le mur sud passe par `BuildWallVia` (`approach`, puis `place`) : l'étape qui enchaînait
+  deux actions ne se lisait pas, si bien que `door_and_walls` n'avait jamais été
+  modifiable dans l'éditeur.
+- `door_and_walls` : `DoorStandIn` est remplacé par ces séquences (étape 5 de l'ADR-073),
+  et `wall_front_door` passe à x = 0,501. Chaque prise ratée avant ses pompes est rejouée
+  une fois, en « sinon » de l'étape et gardée par le même drapeau ; une prise qui a
+  commencé à aspirer (`stack_held`) ne l'est jamais. Un premier essai avait perdu la
+  porte sur un échantillon d'odométrie en retard de 10 ms sous charge (défaut de route).
+  Les gardes de temps de l'ADR-073 tiennent sans changement. Mesuré dans Gazebo, trois
+  passages :
+
+  | Étape | Fin |
+  |---|---|
+  | Tiroir sorti devant `wall_front` | 14,6 à 14,8 s |
+  | Linteau lâché | 25,0 à 25,3 s |
+  | `wall_south` | 51,5 à 51,6 s |
+  | `wall_north` | 71,3 à 71,5 s |
+  | Retour | 78,2 à 78,7 s |
+
+  La porte et deux murs valent 23 + 16 + 10 = 49 points, comme estimé ;
+  `wall_south_diagonal` est sauté par sa garde.
+
+**Vérification.**
+- `test_door_and_walls` (Gazebo, jaune) : passé cinq fois de suite (une avant la reprise
+  des prises, deux après, deux après le découpage pour l'éditeur) ; `test_door` encore
+  une fois après le découpage. Il contrôle la porte sur `wall_front`, les murs sud et
+  nord, la pile de `quarry_south_outer` restée dans sa carrière ou posée, et le robot
+  dans la salle du trône.
+- `test_door` (Gazebo, jaune, `firmware:=false`), passé sur la VM :
+- deux pierres debout dans `wall_front` ;
+- la troisième couchée dessus, dans la zone ;
+- chaque pilier au moins à moitié sous le linteau.

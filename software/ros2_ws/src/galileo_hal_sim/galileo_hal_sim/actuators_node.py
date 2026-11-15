@@ -12,7 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Simulated actuator board: MoveActuator of galileo_hal_core, and its outputs."""
+"""
+Emulated actuator board: MoveActuator of galileo_hal_core, and its outputs.
+
+Gazebo's actuator board with firmware:=false (ADR-075): it carries every
+actuator of robot.yaml, the drawer included, while the board's firmware
+(galileo_sim_actuators, ADR-070) has no frame for the drawer yet.
+"""
 
 from typing import Any, Dict, List, Mapping, Tuple
 

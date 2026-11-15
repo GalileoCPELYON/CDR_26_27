@@ -53,9 +53,9 @@ class ActuatorNode(Node):
     Moving needs the permission the HAL grants the drive, read from its own
     status: refused armed, after the match and under emergency stop, and
     interrupted when it falls (ADR-029, ADR-033). No lease: an actuator moves
-    while the robot drives, except a pump, switched on or off only at rest
-    and while no route holds the motion lease; a
-    pump switched on succeeds once the drive applies the carrying footprint
+    while the robot drives, except a pump, switched on or off, and the
+    gripper's drawer (ADR-075), only at rest and while no route holds the
+    motion lease; a pump switched on succeeds once the drive applies the carrying footprint
     and caps, so whatever follows already runs careful (ADR-047).
 
     A group of actuators, such as a row of suction circuits, moves its
@@ -77,6 +77,8 @@ class ActuatorNode(Node):
         if unknown:
             raise ValueError(f'load.vacuums names unknown actuators: {unknown}')
         self._groups = self._load_groups(actuators)
+        # The drawer, which moves only at rest: the robot drives drawer in.
+        self._drawer = ''
         self._guard = self._load_guard(actuators)
         self._mechanisms = mechanisms(actuators)
         self._bank = ActuatorBank(actuators, self._mechanisms)
@@ -173,8 +175,11 @@ class ActuatorNode(Node):
             for key, kind in (
                 ('lift', Parameter.Type.STRING),
                 ('plate', Parameter.Type.STRING),
+                ('drawer', Parameter.Type.STRING),
                 ('turning_lift_min', Parameter.Type.DOUBLE),
                 ('turning_lift_max', Parameter.Type.DOUBLE),
+                ('turning_lift_loaded_min', Parameter.Type.DOUBLE),
+                ('turning_lift_loaded_max', Parameter.Type.DOUBLE),
                 ('loaded_lift_max', Parameter.Type.DOUBLE),
             )
         }
@@ -182,16 +187,32 @@ class ActuatorNode(Node):
             return None
         if any(value is None for value in values.values()):
             raise ValueError('gripper.* is incomplete: use galileo_config')
-        lift, plate = values['lift'], values['plate']
-        if lift not in actuators or plate not in actuators:
-            raise ValueError('gripper.lift and gripper.plate must name actuators')
+        lift, plate, drawer = values['lift'], values['plate'], values['drawer']
+        if any(name not in actuators for name in (lift, plate, drawer)):
+            raise ValueError('gripper.lift, gripper.plate and gripper.drawer must name actuators')
+        plate_circuits: Any = self.declare_parameter(
+            'gripper.plate_vacuums', Parameter.Type.STRING_ARRAY).value or []
+        if any(name not in self._vacuums for name in plate_circuits):
+            raise ValueError('gripper.plate_vacuums must name circuits of load.vacuums')
+        construction: Any = self.declare_parameter(
+            'gripper.construction_lift', Parameter.Type.STRING_ARRAY).value or []
+        unknown = [name for name in construction if name not in actuators[lift].positions]
+        if unknown:
+            raise ValueError(f'gripper.construction_lift names unknown lift positions: {unknown}')
+        self._drawer = drawer
         return GripperGuard(
-            lift=lift, plate=plate,
+            lift=lift, plate=plate, drawer=drawer,
             turning=(values['turning_lift_min'], values['turning_lift_max']),
+            turning_loaded=(values['turning_lift_loaded_min'],
+                            values['turning_lift_loaded_max']),
             loaded_lift_max=values['loaded_lift_max'],
             circuits=self._vacuums,
+            plate_circuits=tuple(plate_circuits),
+            drawer_out=actuators[drawer].maximum,
             lift_tolerance=actuators[lift].tolerance,
             plate_tolerance=actuators[plate].tolerance,
+            drawer_tolerance=actuators[drawer].tolerance,
+            construction=frozenset(construction),
         )
 
     def _load_joints(self, actuators: Mapping[str, ActuatorConfig]) -> Dict[str, str]:
@@ -241,8 +262,14 @@ class ActuatorNode(Node):
                 refusal = what
                 break
             targets[member] = target
-            if self._guard is not None:
-                refusal = self._guard.refusal(member, target, self._actuated)
+            if request.home:
+                refusal = self._bank.home_refusal(member)
+            if self._guard is not None and not refusal:
+                refusal = self._guard.refusal(member, target, self._actuated, request.position)
+            if self._guard is not None and not refusal and request.home:
+                # A homing runs down to the reference, the bottom of the stroke.
+                refusal = self._guard.refusal(
+                    member, self._bank.lowest(member), self._actuated)
         engaging = False
         for member, target in targets.items():
             if refusal:
@@ -250,6 +277,8 @@ class ActuatorNode(Node):
             if member in self._vacuums:
                 engaging = engaging or target > 0.0
                 refusal = await self._pump_refusal(member, target > 0.0)
+            elif member == self._drawer:
+                refusal = await self._drawer_refusal(member)
         if refusal:
             goal_handle.abort()
             result.code, result.detail = Code.REFUSED, refusal
@@ -257,14 +286,15 @@ class ActuatorNode(Node):
         now = self._mechanism_time()
         verdicts: List[Future[Ending]] = []
         for member, target in targets.items():
-            move, replaced = self._bank.start(member, target, now)
+            move, replaced = self._bank.start(member, target, now, home=request.home)
             if replaced is not None:
                 self._conclude(replaced)
             verdict: Future[Ending] = Future()
             self._pending[move.ident] = (goal_handle, verdict, member)
             verdicts.append(verdict)
         self._publish_state()
-        self.get_logger().info(f'{request.actuator} -> {what}')
+        self.get_logger().info(
+            f'{request.actuator} -> {what}' + (', homed again first' if request.home else ''))
         endings: List[Ending] = []
         for verdict in verdicts:
             ended = await verdict
@@ -291,16 +321,31 @@ class ActuatorNode(Node):
         # motion lease from its first step to its last: between two of its
         # motions the base stops for an instant, the route still runs.
         on = self._bank.commands[actuator] > 0.0 or self._bank.moving(actuator)
-        if engaging == on:
+        if engaging == on or await self._at_rest():
             return ''
+        return (f'{actuator}: pumps switch only while the base stands still, '
+                'outside any route')
+
+    async def _drawer_refusal(self, actuator: str) -> str:
+        """Return why the drawer may not move now, or an empty string."""
+        # Out, the drawer reaches past the footprint every admission checks:
+        # the HAL drives only with it in (ADR-075), and it moves only at rest.
+        if await self._at_rest():
+            return ''
+        return f'{actuator}: moves only while the base stands still, outside any route'
+
+    async def _at_rest(self) -> bool:
+        """Return whether the base is seen at rest, outside any route, within REST_WAIT."""
+        # A route holds the motion lease from its first step to its last:
+        # between two of its motions the base stops for an instant, the route
+        # still runs.
         deadline = time.monotonic() + REST_WAIT
         while True:
             status = self._status
             if status is None or not (status.motion_active or status.lease_id):
-                return ''
+                return True
             if time.monotonic() >= deadline:
-                return (f'{actuator}: pumps switch only while the base stands still, '
-                        'outside any route')
+                return False
             await self._sleep(CONTROL_PERIOD)
 
     async def _confirm_carrying(self, ending: Ending) -> Ending:

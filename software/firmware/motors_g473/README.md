@@ -22,6 +22,8 @@ renode/             plateforme STM32G473 simulée + tests du binaire ARM réel
 tools/              génération de robot_params.h depuis robot.yaml
 cmake/motors_core.cmake  codec, robot_params.h, lib/core et host/model, inclus aussi par
                     galileo_sim_motors, qui fait tourner la carte dans Gazebo (ADR-054)
+../common/          partagé avec la carte actionneurs (ADR-069) : trame CAN, file d'émission,
+                    bit timing, anneau, génération du codec, bus SocketCAN du PC, appels système
 ```
 
 `robot_params.h` et le codec `can_catalog.{h,c}` sont générés dans `build/*/generated/` à chaque

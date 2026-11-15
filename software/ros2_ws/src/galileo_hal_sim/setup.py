@@ -16,7 +16,7 @@ setup(
     zip_safe=True,
     maintainer='Équipe Galileo',
     maintainer_email='maxime.barthomeuf@gmail.com',
-    description='Cartes sans firmware émulées en simulation : actionneurs et tirette.',
+    description='Cartes sans firmware émulées en simulation : tirette, actionneurs.',
     license='Apache-2.0',
     extras_require={
         'test': [

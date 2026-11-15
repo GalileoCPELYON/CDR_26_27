@@ -527,6 +527,33 @@ std::vector<std::string> unknown_actuator_moves(BT::Tree & tree, const ActuatorT
   return unknown;
 }
 
+std::vector<std::string> construction_moves_without_put(
+  BT::Tree & tree, const ActuatorTable & actuators)
+{
+  std::vector<std::string> found;
+  for (const auto & subtree : tree.subtrees) {
+    bool construction = false;
+    bool puts = false;
+    for (const auto & node : subtree->nodes) {
+      if (dynamic_cast<MoveActuator *>(node.get()) != nullptr) {
+        const auto & ports = static_cast<const BT::TreeNode *>(node.get())->config().input_ports;
+        auto written = [&](const char * port) {
+            const auto port_found = ports.find(port);
+            return port_found == ports.end() ? std::string() : port_found->second;
+          };
+        construction = construction ||
+          actuators.construction(written("actuator"), written("position"));
+      }
+      const auto * leaf = dynamic_cast<StoneLeaf *>(node.get());
+      puts = puts || (leaf != nullptr && leaf->move() == StoneMove::kPut);
+    }
+    if (construction && !puts) {
+      found.push_back(subtree->tree_ID);
+    }
+  }
+  return found;
+}
+
 std::vector<std::string> unknown_paces(BT::Tree & tree, const std::vector<std::string> & paces)
 {
   std::vector<std::string> unknown;

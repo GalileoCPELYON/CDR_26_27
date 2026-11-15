@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  Put the drawer gripper back as it drives (ADR-075): the plate across, then
+  the drawer in, where the interlocks let them. Nothing to do after a door
+  that succeeded; after one that failed, the robot may drive again. Refused,
+  the robot stays where it is: the HAL drives drawer in only.
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PutAway">
+    <Sequence>
+      <MoveActuator actuator="plate" position="horizontal"/>
+      <MoveActuator actuator="drawer" position="in"/>
+    </Sequence>
+  </BehaviorTree>
+</root>

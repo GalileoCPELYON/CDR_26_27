@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "core/can_frame.h"
+#include "common/can_frame.h"
 #include "core/mks_servo42d.h"
 
 #define MKS_CLIENT_MOTORS 2u

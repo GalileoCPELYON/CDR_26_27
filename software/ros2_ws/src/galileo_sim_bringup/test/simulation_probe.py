@@ -24,6 +24,7 @@ import time
 from typing import Dict, Iterable, Optional, Tuple
 
 from ament_index_python.packages import get_package_share_directory
+from galileo_config import ProjectConfig
 from galileo_config.field_map import Rectangle
 from galileo_config.geometry import (
     compose_pose,
@@ -32,10 +33,12 @@ from galileo_config.geometry import (
     yaw_from_quaternion,
 )
 from galileo_hal_contract_tests import ContractProbe, wait_goal
+from galileo_interfaces.action import MoveActuator
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import ParameterType
 from rcl_interfaces.srv import GetParameters
+from rclpy.action import ActionClient
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 import yaml  # type: ignore[import-untyped]
 
@@ -96,6 +99,33 @@ class SimulationProbe(ContractProbe):
             math.hypot(message.twist.twist.linear.x, message.twist.twist.linear.y)
             + abs(message.twist.twist.angular.z)
         )
+
+
+def home_actuators(probe: ContractProbe, config: ProjectConfig) -> None:
+    """
+    Put every actuator at its initial position of robot.yaml, the pumps first.
+
+    What the screen does before a match (galileo_hmi): the actuator board
+    homes its lift on its first goal only, and until then the lift reads at
+    the top of its stroke, so the match does not arm (ADR-069, ADR-070).
+    Actuators move on the HAL's permission: it is awaited first.
+    """
+    probe.wait_for(
+        lambda: probe.status is not None and probe.status.motion_permitted,
+        40.0, 'a permission that lets the actuators move',
+    )
+    client = ActionClient(probe, MoveActuator, 'actuators/move')
+    assert client.wait_for_server(timeout_sec=40.0), 'actuators/move'
+    robot = config.robot
+    pumps = robot.gripper.vacuums if robot.gripper is not None else ()
+    for name in sorted(robot.actuators, key=lambda name: name not in pumps):
+        goal = MoveActuator.Goal()
+        goal.actuator, goal.position = name, robot.actuators[name].initial
+        handle = wait_goal(probe, client.send_goal_async(goal), timeout=5.0)
+        assert handle.accepted, name
+        result = wait_goal(probe, handle.get_result_async(), timeout=15.0).result
+        assert result.code in (MoveActuator.Result.REACHED, MoveActuator.Result.COMMANDED), (
+            name, result.detail)
 
 
 def _pose_info() -> list:

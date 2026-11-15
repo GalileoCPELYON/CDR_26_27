@@ -1,0 +1,16 @@
+# Named places of the theme, yellow side only: galileo_config generates
+# blue, and `start` (the start pose of field.yaml) always exists. A place
+# `at` an element of game_map (field.yaml) is named after it.
+#
+# The door in one visit with the drawer gripper (ADR-076), on wall_front,
+# 0.75 to 0.95 m across the table and 0.8 to 1.2 m along it, from the stack
+# of quarry_north_outer. At wall_front_door the cup lips stand at 0.650 m:
+# the drawer out sets the pillars 0.14 m further, from 0.79 to 0.90 m, their
+# middle 13 mm left of the robot's axis (both inside the zone on either
+# colour); the robot then drives 0.146 m on and lays the lintel from 0.796
+# to 0.906 m, centred on its axis (ADR-073).
+schema_version: 2
+points:
+  quarry_north_outer: {x: 0.7500, y: 1.6676, theta: 1.5708, at: quarry_north_outer}
+  wall_front_door: {x: 0.5010, y: 1.0000, theta: 0.0000, at: wall_front}
+  home_loaded: {x: 0.305, y: 1.190, theta: 0.0000}

@@ -16,12 +16,13 @@
 // unchanged, ticked once per simulated millisecond. It drives the two wheel
 // joints of the model at the speeds of its simulated SERVO42D, reads the
 // casters and the gyro from the chassis' true motion, and talks to
-// galileo_hal_can on the simulated robot bus (datagram_bus.hpp).
+// galileo_hal_can on the simulated robot bus (datagram_bus.h of the
+// firmware's common host code).
 //
 // <plugin filename="galileo_motor_board_system" name="galileo_sim_motors::MotorBoard">
 //   <left_joint>left_wheel_joint</left_joint>    positive turns drive forward
 //   <right_joint>right_wheel_joint</right_joint>
-//   <bus>galileo-motors-1a2b</bus>               the robot bus, see datagram_bus.hpp
+//   <bus>galileo-motors-1a2b</bus>               the robot bus, see datagram_bus.h
 //   <command_topic>/sim/cmd_vel</command_topic>  gz.msgs.Twist the motors are asked for
 //   <caster_scale>1.0</caster_scale>             real caster diameter / robot.yaml's
 //   <caster_separation_scale>1.0</caster_separation_scale>
@@ -78,8 +79,8 @@
 #include <gz/sim/Util.hh>
 #include <gz/transport/Node.hh>
 
-#include "datagram_bus.hpp"
-// The firmware's host model keeps its headers flat, as its own tests include them.
+// The firmware's host code keeps its headers flat, as its own tests include them.
+#include "datagram_bus.h"  // NOLINT(build/include_subdir)
 #include "sim_board.h"  // NOLINT(build/include_subdir)
 
 namespace galileo_sim_motors

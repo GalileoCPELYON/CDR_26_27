@@ -22,7 +22,8 @@ import time
 from typing import List
 
 from galileo_hal_can.transport import (
-    datagram_address, DatagramTransport, filters, Frame, pack, SocketCanTransport, unpack,
+    datagram_address, DatagramTransport, filters, Frame, open_bus, pack, SocketCanTransport,
+    unpack,
 )
 import pytest
 
@@ -124,4 +125,20 @@ def test_a_frame_without_a_board_on_the_bus_is_lost_not_an_error() -> None:
     try:
         transport.send(Frame(0x010, b'\x03'))
     finally:
+        transport.close()
+
+
+@pytest.mark.skipif(not sys.platform.startswith('linux'),
+                    reason='the simulated bus lives in the abstract Unix namespace of Linux')
+def test_a_sim_channel_opens_the_simulated_bus_of_its_board() -> None:
+    """Both boards' nodes read can.channel alike: sim:<bus> is Gazebo's (ADR-070)."""
+    bus = _bus_name()
+    board = _board_end(bus)
+    transport = open_bus('sim:' + bus, [(0x220, 0x7F0)])
+    try:
+        assert isinstance(transport, DatagramTransport)
+        transport.send(Frame(0x020, b'\x04'))
+        assert unpack(board.recv(16)) == Frame(0x020, b'\x04')
+    finally:
+        board.close()
         transport.close()

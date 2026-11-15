@@ -158,7 +158,7 @@ def datagram_address(bus: str, end: str) -> str:
 
 class DatagramTransport(_SocketTransport):
     """
-    The simulated robot bus of the motor board in Gazebo (ADR-054).
+    The simulated robot bus of a board in Gazebo (ADR-054, ADR-070).
 
     Each datagram is one SocketCAN frame, between two abstract Unix sockets
     named after the bus: the board binds ``<bus>.board``, the Pi ``<bus>.pi``.
@@ -184,3 +184,10 @@ class DatagramTransport(_SocketTransport):
 
     def _accepts(self, frame: Frame) -> bool:
         return any(frame.identifier & mask == value & mask for value, mask in self._accepted)
+
+
+def open_bus(channel: str, accepted: Iterable[Tuple[int, int]]) -> Transport:
+    """Open the bus ``channel`` names: ``sim:<bus>`` in simulation, else SocketCAN."""
+    if channel.startswith(DATAGRAM_PREFIX):
+        return DatagramTransport(channel[len(DATAGRAM_PREFIX):], accepted)
+    return SocketCanTransport(channel, accepted)

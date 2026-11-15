@@ -14,7 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "core/can_frame.h"
+#include "common/can_frame.h"
 
 #define MKS_CMD_READ_ENCODER_CARRY 0x30u
 #define MKS_CMD_READ_ENCODER_ADDITION 0x31u

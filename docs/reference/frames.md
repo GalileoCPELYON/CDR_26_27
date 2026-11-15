@@ -59,10 +59,11 @@ real driver will use. `perception/obstacles` is expressed in `map`.
 The gripper plate is the `lift` link, on the prismatic `lift_joint` from
 `base_link` (ADR-044). No public `joint_states` is published yet, so
 `robot_state_publisher` does not broadcast it. In simulation, the actuator
-board publishes each mechanism on `/sim/actuators/<name>`, bridged to Gazebo,
-where the lift joint and the suction rows follow it. A value is sent when it
-changes and again when a subscriber appears; Gazebo holds the last one
-(ADR-058).
+board's firmware runs inside Gazebo (ADR-070) and publishes each mechanism on
+the Gazebo topic `/sim/actuators/<name>`, never bridged to ROS: the lift and
+plate joints and the suction circuits follow it. A value is sent when it
+changes; Gazebo holds the last one. The HAL publishes the board's measures of
+the lift and the plate on `joint_states`.
 
 The raw `/sim/odom_raw`, `/sim/cmd_vel_raw`, `/sim/cmd_vel` and
 `/sim/actuators/<name>` interfaces are below the HAL boundary. Higher packages consume public HAL

@@ -1,4 +1,8 @@
-"""Enveloppe extérieure du robot Galileo (Eurobot 2027 / Kamelot).
+"""Enveloppe extérieure du robot Galileo (Eurobot 2027).
+
+DA fusée / F1 (novembre 2026) : plexi fumé, pièces imprimées en PETG noir (une seule couleur de
+filament), anneau LED en PETG naturel ; la couleur de la livrée est en vinyle découpé
+(`../vinyle/`), pas dans ce script. Plus de créneaux, de meurtrières ni de gravure.
 
 Repère = repère ROBOT.SLDASM : X gauche, Y haut, Z avant, origine au sol sous le
 milieu de l'axe des roues (base_footprint). Unités : mm.
@@ -34,7 +38,6 @@ ARCHE_R, ARCHE_YC = 50.0, 50.0
 # ascenseur graal : pince x -33,9..36,1 -> fente x -40..42 jusqu'à y 292
 FENTE_X0, FENTE_X1, FENTE_YH = -40.0, 42.0, 292.0
 # découpe du toit pour l'ascenseur ventouses (bloc pompes x ±82 monte à 345,9)
-TOIT_DEC_X, TOIT_DEC_Z = 88.0, 58.0
 
 # écran 5" HDMI (cotes typiques Waveshare 5" : à relever à réception)
 ECR_W, ECR_H, ECR_T = 121.0, 77.0, 10.0
@@ -53,10 +56,6 @@ PILIERS = (30.0, 150.0, 270.0)       # angles dans le plan XZ (0 = +X, 90 = +Z)
 VIS_MAT = (90.0, 210.0, 330.0)
 R_VIS_MAT = 43.5                     # vis du mât (inserts dans la paroi R41-46)
 # créneaux sur le bord du toit et anneau LED au pied du mât
-CREN_H, CREN_BASE, CREN_L, CREN_G = 6.0, 2.0, 14.0, 10.0   # 340,5 -> 346,5 (3,5 mm de marge sous 350)
-CREN_EP_F, CREN_EP_D = 9.0, 10.0     # épaisseur côté flanc (x 156-165) et côté dos (z -109,3 -> -99,3)
-VIS_CREN_F = (159.5, (50.0, 150.0))  # vis M3 par-dessous : x robot, positions locales le long du flanc (sous un merlon)
-VIS_CREN_D = (-103.0, (65.5, 89.5))  # z robot, positions locales des demi-dos (65,5 + 89,5 = 155 : symétriques)
 LED_RI, LED_RE, LED_H = 50.0, 56.0, 6.5
 
 # BAU 22 mm encastré dans un puits sous le toit
@@ -67,9 +66,8 @@ Y_BAU_FACE = 327.5                   # face d'appui du BAU (tête ~33 mm -> 360,
 INTER_X, INTER_Z, INTER_W, INTER_H = 115.0, -50.0, 29.0, 22.0   # sur le toit, symétrique du BAU
 TIRETTE_X, TIRETTE_Y = 90.0, 300.0
 
-GRAVURE = True       # False : pièces sans gravure (pour isoler le calque GRAVURE des DXF)
-NOIR = cq.Color(0.30, 0.31, 0.34, 0.55)   # plexi fumé (gris transparent)
-BLANC = cq.Color(0.95, 0.95, 0.93)
+FUME = cq.Color(0.30, 0.31, 0.34, 0.55)   # plexi fumé (gris transparent)
+PETG = cq.Color(0.08, 0.08, 0.09)         # pièces imprimées : PETG noir
 ROUGE = cq.Color(0.85, 0.05, 0.05)
 GRIS = cq.Color(0.25, 0.25, 0.28)
 
@@ -80,41 +78,6 @@ def loc(cols, origin):
     (a, b, c), (d, e, f), (g, h, i) = cols
     t.SetValues(a, d, g, origin[0], b, e, h, origin[1], c, f, i, origin[2])
     return cq.Location(t)
-
-
-# ---------------------------------------------------------------- gravure
-def blason(w=46.0, h=56.0, band=3.0):
-    """Écu héraldique (contour + chevron), en faces 2D à graver."""
-    def ecu(sw, sh):
-        y1 = sh / 2 - 0.42 * sh
-        cx, cy = sw / 2, -sh / 2 + 0.12 * sh      # point de contrôle de la courbe
-        right = []
-        n = 14
-        for k in range(1, n):
-            t = k / n
-            x = (1 - t) ** 2 * (sw / 2) + 2 * (1 - t) * t * cx + t * t * 0
-            y = (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t * t * (-sh / 2)
-            right.append((x, y))
-        pts = [(-sw / 2, sh / 2), (sw / 2, sh / 2), (sw / 2, y1)] + right + [(0, -sh / 2)]
-        pts += [(-x, y) for (x, y) in reversed(right)] + [(-sw / 2, y1)]
-        return pts
-    outer = cq.Workplane("XY").polyline(ecu(w, h)).close().extrude(1)
-    inner = cq.Workplane("XY").polyline(ecu(w - 2 * band, h - 2 * band)).close().extrude(1)
-    ring = outer.cut(inner)
-    chev = (cq.Workplane("XY").polyline([(-(w / 2 - band), -6), (0, 10), (w / 2 - band, -6),
-                                          (w / 2 - band, -6 - 7), (0, 10 - 7), (-(w / 2 - band), -6 - 7)])
-            .close().extrude(1))
-    chev = chev.intersect(cq.Workplane("XY").polyline(ecu(w - 2 * band, h - 2 * band)).close().extrude(1))
-    return ring.union(chev)
-
-
-def texte(s, size):
-    return cq.Workplane("XY").text(s, size, 1, font="DejaVu Serif", kind="bold", halign="center", valign="center")
-
-
-def graver(plate, motif, cx, cy, prof=0.4):
-    m = motif.translate((cx, cy, T - prof))
-    return plate.cut(m.val().scale(1) if False else m)
 
 
 # ---------------------------------------------------------------- plexi
@@ -139,10 +102,6 @@ def flanc(cote):
              .rect(ECR_ZONE_W, ECR_ZONE_H).cutThruAll())
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
             [(s * ECR_Z + dx, ECR_Y + dy) for dx in (-66, 66) for dy in (-30, 30)]).hole(3.4)
-    if GRAVURE:
-        p = p.cut(blason().translate((0, 150, T - 0.4)))
-    if GRAVURE:
-        p = p.cut(texte("GALILEO", 9).translate((0, 112, T - 0.4)))
     if cote > 0:
         L = loc(((0, 0, -1), (0, 1, 0), (1, 0, 0)), (X_FLANC, 0, 0))
     else:
@@ -166,10 +125,6 @@ def dos():
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
         [(sx * PROF_X, y) for sx in (-1, 1) for y in Y_ENTRETOISES]).hole(5.5)
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(-TIRETTE_X, TIRETTE_Y)]).hole(6.2)
-    if GRAVURE:
-        p = p.cut(texte("TIRETTE", 5).translate((-TIRETTE_X, TIRETTE_Y - 11, T - 0.4)))
-    if GRAVURE:
-        p = p.cut(blason(40, 49, 2.6).translate((-(-110.0), 200, T - 0.4)))
     L = loc(((-1, 0, 0), (0, 1, 0), (0, 0, -1)), (0, 0, Z_DOS))
     return p, L
 
@@ -186,9 +141,6 @@ def joue_avant():
     p = p.edges("|Z and <X").fillet(6)
     p = p.cut(boite(138.0, 152.0, Y_PLAQUE - 1, 38.0, -1, T + 1))      # levier du microswitch du patin
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(PROF_X, 60.0), (PROF_X, 320.0)]).hole(5.5)
-    for y in (130.0, 200.0, 270.0):        # meurtrières
-        p = p.cut(boite(133.5 - 2, 133.5 + 2, y - 18, y + 18, -1, T + 1).edges("|Z").fillet(1.9))
-        p = p.cut(boite(133.5 - 7, 133.5 + 7, y + 4, y + 8, -1, T + 1).edges("|Z").fillet(1.9))
     return p
 
 
@@ -196,12 +148,10 @@ def toit():
     """À plat : u = x, v = -z ; face supérieure en y = 340,5."""
     v_ar, v_av, v_av2 = -PLAQUE_ZAR, -107.7, -PLAQUE_ZAV
     pts = [(-PLAQUE_X, v_ar), (PLAQUE_X, v_ar), (PLAQUE_X, v_av2), (126, v_av2), (126, v_av),
-           (TOIT_DEC_X, v_av), (TOIT_DEC_X, -TOIT_DEC_Z), (-TOIT_DEC_X, -TOIT_DEC_Z),
-           (-TOIT_DEC_X, v_av), (-126, v_av), (-126, v_av2), (-PLAQUE_X, v_av2)]
+           (-126, v_av), (-126, v_av2), (-PLAQUE_X, v_av2)]
     p = cq.Workplane("XY").polyline(pts).close().extrude(T)
     p = p.edges("|Z").edges(cq.selectors.BoxSelector((-170, -115, -1), (-160, 115, 5))).fillet(R_COIN)
     p = p.edges("|Z").edges(cq.selectors.BoxSelector((160, -115, -1), (170, 115, 5))).fillet(R_COIN)
-    p = p.edges("|Z").edges(cq.selectors.BoxSelector((-100, -70, -1), (100, -50, 5))).fillet(6)
     vis = [(sx * PROF_X, -z) for sx in (-1, 1) for z in (PROF_ZAV, PROF_ZAR)]
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(vis).cskHole(5.5, 10.5, 90)
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(MAT_X, -MAT_Z)]).hole(76)
@@ -210,14 +160,9 @@ def toit():
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(BAU_X, -BAU_Z)]).hole(44)
     bv = [(BAU_X + 28 * math.cos(math.radians(a)), -(BAU_Z + 28 * math.sin(math.radians(a)))) for a in (45, 165, 285)]
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(bv).cskHole(3.4, 6.8, 90)
-    cv = [(sx * VIS_CREN_F[0], -(l + FL_Z0)) for sx in (-1, 1) for l in VIS_CREN_F[1]]
-    cv += [(x, -VIS_CREN_D[0]) for l in VIS_CREN_D[1] for x in (l, l - COIN_DX)]
-    p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(cv).hole(3.4)
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(MAT_X + 53, -MAT_Z)]).hole(4)   # fils LED
     p = (p.faces(">Z").workplane(origin=(0, 0, T)).center(INTER_X, -INTER_Z)
          .rect(INTER_W, INTER_H).cutThruAll())
-    if GRAVURE:
-        p = p.cut(texte("I / O", 6).translate((INTER_X, -INTER_Z + 19, T - 0.4)))
     L = loc(((1, 0, 0), (0, 0, -1), (0, 1, 0)), (0, Y_HAUT, 0))
     return p, L
 
@@ -263,27 +208,6 @@ def coin(cote, avant):
 
 def coin_arriere(cote):
     return coin(cote, False)
-
-
-def creneaux(longueur, ep, vis):
-    """Frise crénelée posée sur le bord du toit. Repère local : x le long du bord (0 → longueur),
-    y vers le haut depuis le dessus du toit, z dans l'épaisseur (0 = bord extérieur, + vers
-    l'intérieur). Merlons centrés sur la longueur. vis : positions x des inserts M3 (par-dessous)."""
-    p = boite(0, longueur, 0, CREN_BASE, 0, ep)
-    pas = CREN_L + CREN_G
-    n = int((longueur - CREN_G) // pas)
-    x0 = (longueur - (n * pas - CREN_G)) / 2
-    for i in range(n):
-        p = p.union(boite(x0 + i * pas, x0 + i * pas + CREN_L, CREN_BASE - 0.01, CREN_H, 0, ep))
-    for x in vis:
-        p = p.cut(cylY(2.0, -0.1, 4.5, x, 3.5))          # insert M3 court (L 4)
-    return p.edges("|Z").edges(">Y").fillet(1.0)
-
-
-def creneau_angle():
-    """Merlon d'angle : quart de disque R10 (centre = centre de l'arrondi de la plaque), y depuis
-    le dessus du toit. Quadrant x+, z-."""
-    return cylY(R_COIN, 0, CREN_H).intersect(boite(0, 11, 0, CREN_H, -11, 0)).edges(">Y").fillet(1.0)
 
 
 def anneau_led():
@@ -413,13 +337,13 @@ def build():
     fd, Ld = flanc(-1)
     d, Ldos = dos()
     t, Lt = toit()
-    a.add(fg, name="enveloppe_flanc_gauche", loc=Lg, color=NOIR)
-    a.add(fd, name="enveloppe_flanc_droit", loc=Ld, color=NOIR)
-    a.add(d, name="enveloppe_dos", loc=Ldos, color=NOIR)
-    a.add(t, name="enveloppe_toit", loc=Lt, color=NOIR)
+    a.add(fg, name="enveloppe_flanc_gauche", loc=Lg, color=FUME)
+    a.add(fd, name="enveloppe_flanc_droit", loc=Ld, color=FUME)
+    a.add(d, name="enveloppe_dos", loc=Ldos, color=FUME)
+    a.add(t, name="enveloppe_toit", loc=Lt, color=FUME)
     j = joue_avant()
-    a.add(j, name="enveloppe_joue_avant", loc=cq.Location((0, 0, Z_JOUE)), color=NOIR)
-    a.add(j, name="enveloppe_joue_avant-2", loc=cq.Location((0, 0, Z_JOUE + T), (0, 1, 0), 180), color=NOIR)
+    a.add(j, name="enveloppe_joue_avant", loc=cq.Location((0, 0, Z_JOUE)), color=FUME)
+    a.add(j, name="enveloppe_joue_avant-2", loc=cq.Location((0, 0, Z_JOUE + T), (0, 1, 0), 180), color=FUME)
     e = entretoise()
     k = 0
     for cote in (1, -1):
@@ -434,40 +358,26 @@ def build():
                     L = cq.Location((-130.0, y, z), (0, 0, 1), 180)
                 else:
                     L = cq.Location((-130.0, y, z), (0, 1, 0), 180)
-                a.add(e, name=f"entretoise_flanc-{k}", loc=L, color=BLANC)
+                a.add(e, name=f"entretoise_flanc-{k}", loc=L, color=PETG)
     for avant in (False, True):
         for cote in (1, -1):
             nom = f"coin_{'avant' if avant else 'arriere'}_{'gauche' if cote > 0 else 'droit'}"
             o = (cote * COIN_DX, Y_PLAQUE, PLAQUE_ZAV - R_COIN if avant else -COIN_DZ)
-            a.add(coin(cote, avant).translate(tuple(-v for v in o)), name=nom, loc=cq.Location(o), color=BLANC)
-    # créneaux : flancs (x 156-165, z -99,3 -> 100,7), demi-dos (z -109,3 -> -99,3), 4 merlons d'angle
-    LF = FL_Z1 - FL_Z0
-    cf = creneaux(LF, CREN_EP_F, list(VIS_CREN_F[1]))
-    # gauche : x local -> +Z, z local -> -X ; droit : x local -> -Z, z local -> +X
-    a.add(cf, name="creneaux_flanc", loc=loc(((0, 0, 1), (0, 1, 0), (-1, 0, 0)), (PLAQUE_X, Y_TOIT, FL_Z0)), color=BLANC)
-    a.add(cf, name="creneaux_flanc-2", loc=loc(((0, 0, -1), (0, 1, 0), (1, 0, 0)), (-PLAQUE_X, Y_TOIT, FL_Z1)), color=BLANC)
-    LD = COIN_DX
-    cd = creneaux(LD, CREN_EP_D, list(VIS_CREN_D[1]))
-    # dos droit (x -155 -> 0) : x local -> +X, z local -> +Z, origine (-155, 340,5, -109,3)
-    a.add(cd, name="creneaux_dos", loc=loc(((1, 0, 0), (0, 1, 0), (0, 0, 1)), (-COIN_DX, Y_TOIT, PLAQUE_ZAR)), color=BLANC)
-    a.add(cd, name="creneaux_dos-2", loc=loc(((1, 0, 0), (0, 1, 0), (0, 0, 1)), (0.0, Y_TOIT, PLAQUE_ZAR)), color=BLANC)
-    ca = creneau_angle()
-    for k, (sx, avant) in enumerate(((1, False), (-1, False), (1, True), (-1, True))):
-        zc = PLAQUE_ZAV - R_COIN if avant else -COIN_DZ
-        cols = {(1, False): ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (-1, False): ((0, 0, -1), (0, 1, 0), (1, 0, 0)),
-                (1, True): ((0, 0, 1), (0, 1, 0), (-1, 0, 0)), (-1, True): ((-1, 0, 0), (0, 1, 0), (0, 0, -1))}[(sx, avant)]
-        a.add(ca, name=f"creneau_angle-{k + 1}", loc=loc(cols, (sx * COIN_DX, Y_TOIT, zc)), color=BLANC)
+            a.add(coin(cote, avant).translate(tuple(-v for v in o)), name=nom, loc=cq.Location(o), color=PETG)
     a.add(anneau_led(), name="anneau_led", loc=cq.Location((MAT_X, Y_TOIT, MAT_Z)), color=cq.Color(0.85, 0.9, 1.0, 0.6))
     # cadre écran : plan local XY = face int. du flanc gauche (x = 162), z local -> -X
-    Lc = loc(((0, 0, -1), (0, 1, 0), (-1, 0, 0)), (X_FLANC, ECR_Y, ECR_Z))
-    a.add(cadre_ecran(), name="cadre_ecran", loc=Lc, color=BLANC)
+    # rotation propre (déterminant +1) : z local -> -X, vers l'intérieur ; l'ancienne matrice
+    # (x local -> -Z) était une symétrie, que le STEP ne porte pas : cadre et écran ressortaient
+    # dehors à l'import (X 162 à 169). Cadre et écran sont symétriques en x local.
+    Lc = loc(((0, 0, 1), (0, 1, 0), (-1, 0, 0)), (X_FLANC, ECR_Y, ECR_Z))
+    a.add(cadre_ecran(), name="cadre_ecran", loc=Lc, color=PETG)
     a.add(ecran_5p(), name="ecran_5p_hdmi", loc=Lc, color=GRIS)
     pb = puits_bau()
-    a.add(pb, name="puits_bau", loc=cq.Location((BAU_X, Y_HAUT, BAU_Z)), color=BLANC)
+    a.add(pb, name="puits_bau", loc=cq.Location((BAU_X, Y_HAUT, BAU_Z)), color=PETG)
     a.add(bau_22(), name="bau_22mm", loc=cq.Location((BAU_X, Y_BAU_FACE, BAU_Z)), color=ROUGE)
     Om = cq.Location((MAT_X, Y_TOIT, MAT_Z))      # origine des pièces du mât : axe, dessus du toit
-    a.add(mat_base().translate((-MAT_X, -Y_TOIT, -MAT_Z)), name="mat_base", loc=Om, color=BLANC)
-    a.add(mat_chapeau().translate((-MAT_X, -Y_TOIT, -MAT_Z)), name="mat_chapeau", loc=Om, color=BLANC)
+    a.add(mat_base().translate((-MAT_X, -Y_TOIT, -MAT_Z)), name="mat_base", loc=Om, color=PETG)
+    a.add(mat_chapeau().translate((-MAT_X, -Y_TOIT, -MAT_Z)), name="mat_chapeau", loc=Om, color=PETG)
     a.add(rplidar_c1(), name="slamtec_rplidar_c1", loc=cq.Location((MAT_X, Y_LIDAR, MAT_Z)), color=GRIS)
     Li = loc(((1, 0, 0), (0, 0, -1), (0, 1, 0)), (INTER_X, Y_TOIT, INTER_Z))
     a.add(interrupteur(), name="interrupteur_kcd4", loc=Li, color=GRIS)

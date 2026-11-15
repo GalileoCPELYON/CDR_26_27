@@ -187,29 +187,61 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 - **Actionneurs** (ADR-033) : déclarés et nommés dans `robot.yaml` avec
   leurs positions, en boucle fermée (`feedback: true`, mesure dans une
   tolérance) ou ouverte ; action HAL `actuators/move` servie en simulation
-  par `sim_actuators`, sur la permission de mouvement du HAL ; feuille
+  par `can_actuators` sur le firmware de la carte (ADR-070), sur la
+  permission de mouvement du HAL ; feuille
   `MoveActuator` vérifiée au démarrage.
-- **Préhenseur** (ADR-044, ADR-060, ADR-068) : la pince de la CAO, en
-  simulation seulement. Ascenseur `lift` (0–50 mm, mesuré ; `down`, `rotate`,
-  `carry`, `up`), plaque `plate` tournée par l'AX-12 (0–90°, mesurée ;
-  `horizontal`, `vertical`) et six circuits de ventouse
+- **Préhenseur** (ADR-044, ADR-060, ADR-068, ADR-075) : la pince à tiroir de la CAO, en
+  simulation seulement. Ascenseur `lift` (0–104 mm, mesuré ; `down`, `carry`,
+  `stand`, `rotate`, `lintel`, `up`, `turn_pair`, `pillars`), plaque basse `plate` tournée
+  par l'AX-12 (0–90°, mesurée ; `horizontal`, `vertical`), tiroir `drawer` mené par le
+  2ᵉ AX-12 (0–140 mm, mesuré ; `in`, `out`) et six circuits de ventouse
   `vacuum_{low,middle,high}_{left,right}` (`release`, `hold`, `suction`,
   boucle ouverte), commandés un par un ou par rangée (groupes `vacuum_low`,
   `vacuum_middle`, `vacuum_high`, `gripper.rows`). Verrous dans
-  `galileo_hal_core` (`gripper_guard.py`) : la plaque ne tourne qu'avec
-  l'ascenseur entre 4 et 16 mm, l'ascenseur n'en sort que plaque à 0, et ni
+  `galileo_hal_core` (`gripper_guard.py`, ADR-075) : la plaque ne tourne qu'avec
+  le tiroir en fin de course et l'ascenseur entre 38 et 93 mm (82 à 93 mm quand une
+  rangée de la plaque tient), le tiroir ne rentre que plaque à 0, l'ascenseur attend
+  une plaque qui tourne, et ni
   ascenseur au-dessus de 18 mm ni aspiration là-haut tant qu'un circuit
-  aspire ou maintient (pile sous 350 mm). Modèle et visuels exportés de la
-  CAO (`software/description/export_ros.py`) ; dans Gazebo, ascenseur et
-  plaque suivent la carte simulée et sont mesurés sur `sim/joint_states`,
-  republiés sur `joint_states` pour le TF ; `galileo_simulation::Suction`
+  aspire ou maintient (pile sous 350 mm), sauf vers une position de
+  construction nommée (`gripper.construction_lift`, ADR-072). Le tiroir ne bouge qu'à
+  l'arrêt, et le HAL refuse tout mouvement tant qu'il n'est pas rentré. Modèle et visuels
+  exportés de la CAO (`software/description/export_ros.py`, ADR-074 : tête du linteau
+  fixe, plaque basse sur le tiroir ; porte en un voyage, ADR-076). Dans
+  Gazebo, par défaut (`firmware:=false`, ADR-075), la carte émulée de `galileo_hal_sim`
+  mène ascenseur, plaque et tiroir, qu'elle mesure sur les liaisons de Gazebo ;
+  `firmware:=true` (le firmware de la carte, ADR-070) est refusé tant qu'il ne porte pas
+  le tiroir. Mesures publiées sur `joint_states` pour le TF ;
+  `galileo_simulation::Suction`
   prend une pierre par circuit qui aspire, la garde en maintien, la lâche à
   la mise à l'air. Acceptation Gazebo `test_actuators` passée sur la VM
-  (Lyrical) : plaque, groupes, circuit par circuit, refus des quatre verrous,
+  (Lyrical, carte émulée, ADR-075) : tiroir, plaque, groupes, circuit par circuit, refus des verrous,
   pile de carrière prise (`TakeStack`) puis posée sur le mur avant
   (`BuildWall`) sous les plafonds en charge. Elle prouve l'enchaînement et la
-  prise simulée, pas la tenue sur le carton ; firmware, catalogue CAN et
-  carte actionneurs ne portent pas encore la plaque ni les six circuits.
+  prise simulée, pas la tenue sur le carton.
+- **Carte actionneurs** (ADR-069) : catalogue CAN (nœud `actuators`),
+  firmware G0B1 (`software/firmware/actuators_g0b1` : ascenseur référencé
+  sur son fin de course, plaque AX-12, six circuits aux pompes échelonnées,
+  vie du Pi par `vacuum_set`) et nœud `can_actuators` de `galileo_hal_can`
+  (`CanMechanisms` sous `MoveActuator`). Testés sur PC : 37 tests du
+  firmware, 12 du Pi contre une fausse carte, et `lib/core` du firmware face
+  au Pi de bout en bout (`test_actuators_vcan.py` sur `vcan`, hors CI) ;
+  jamais sur la carte ni sur un vrai bus.
+- **Carte actionneurs dans Gazebo** (ADR-070) : `galileo_sim_actuators`
+  héberge `lib/core` du G0B1 au pas de la simulation, sous `can_actuators`
+  (`galileo_hal_can`), sur son propre bus simulé ; `sim_actuators` est
+  retiré. Ascenseur référencé au premier goal (l'écran, l'éditeur et les
+  acceptations remettent la pince au départ avant d'armer), pompes
+  échelonnées, mise à l'air de 500 ms, vie du Pi. Le 11 novembre 2026,
+  `test_actuators`, `test_strategy`, `test_wall_south`, `test_sim_contract`
+  et les autres passent sur le firmware ; `test_lidar`,
+  `test_start_calibration` et `test_match` (contact nord non confirmé après le
+  match) échouent comme sur le commit d'avant.
+- **Réarmer l'ascenseur** (ADR-071) : bouton de la page Recalage de l'écran,
+  goal `MoveActuator` avec `home` ; compteur `home` de `lift_target`, écho
+  dans `lift_state`. Firmware (39 tests), Pi et écran testés ; acceptation
+  `test_actuators` dans Gazebo : refusé plaque tournée, référencé depuis le
+  bas puis `REACHED`, refusé pour la plaque et les circuits.
 - **Châssis pour l'ascenseur du Graal** (ADR-060) : `robot.yaml` v4 avance le
   mât et le LiDAR à x = +0,06 m, pose le bouton d'arrêt à côté du mât et
   remplace la roulette arrière par une paire de part et d'autre de la baie ;
@@ -346,6 +378,21 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
   d'abord : interrompu plaque en bas, ventouses sur une pile posée, le robot
   la remonte et la rapporte au lieu d'y rester ancré. Aucun point n'est
   compté ni supposé.
+  Thème `door` (ADR-076) : la porte en un voyage avec le tiroir. La pile entière de la
+  carrière extérieure nord (`TakeStack`), puis `BuildDoor` devant le mur avant : tiroir
+  sorti, paire dressée en piliers et posée au sol, plaque ramenée, tiroir rentré, linteau
+  monté, approche au contact, linteau posé. Positions d'ascenseur de construction
+  acceptées chargé par leur nom seulement, et seulement dans une séquence qui pose des
+  pierres. Acceptation Gazebo `test_door` passée en jaune, avec la carte émulée
+  (linteau lâché à 25 s, retour à 33 s) ; bleu jamais joué. Physique réelle non prouvée.
+  Thème `door_and_walls` (ADR-073, ADR-076) : le plan de match de la pince à tiroir. La
+  porte (`BuildDoor`) sur `wall_front`, puis `wall_south` et `wall_north`, posés depuis
+  la cour, et `wall_south_diagonal` depuis l'extérieur s'il reste le temps, puis le
+  retour ; une prise ratée avant ses pompes est retentée une fois. L'arbre et toutes ses
+  séquences se modifient dans l'éditeur, sauf `LayLintel`, écrite à la main.
+  Acceptation Gazebo `test_door_and_walls` passée cinq fois de suite, en jaune, avec la carte émulée :
+  linteau lâché à 25 s, murs à 51,5 et 71,4 s, retour à 78,5 s (49 points) ; bleu
+  jamais joué.
   Tous les thèmes installés sont chargés et validés au démarrage ; le thème
   joué se choisit sur l'écran opérateur pendant la préparation
   (`strategy/select`), jamais une fois armé.
@@ -503,11 +550,11 @@ d’architecture décrivent l’intention ; cette page décrit ce qui fonctionne
 | Capacité | État courant | Phase prévue |
 |---|---|---|
 | `SetLeds` | Interface générée, aucun service | Phase 5 |
-| Actionneurs réels | `MoveActuator` servi en simulation seulement ; pince de la CAO simulée dans Gazebo (ADR-068) ; firmware et catalogue CAN de la carte actionneurs (ascenseur, AX-12, 6 pompes et vannes) à écrire ; vitesses, effort de l'ascenseur, `cup_reach` et masses à mesurer | Phase 4–5, avec la carte G0B1 |
+| Actionneurs réels | Pince de la CAO simulée dans Gazebo (ADR-068) ; firmware, catalogue CAN et nœud `can_actuators` de la carte actionneurs écrits et testés sur PC (ADR-069), jamais sur la carte ; le firmware ne tourne pas encore dans Gazebo ; vitesses, effort de l'ascenseur, poulie, zéro de l'AX-12, `cup_reach` et masses à mesurer | Phase 4–5, avec la carte G0B1 |
 | Prise mesurée | Aucun vacuostat : une rangée `COMMANDED` ne prouve pas qu'elle tient sa pierre ; la charge portée (ADR-047) est déduite des pompes commandées (`measured` faux) | Avec la carte G0B1 |
 | Rotation finale chargée dans l'éditeur | La navigation refuse (`NO_ROUTE`) une cible dont la rotation finale, depuis le cap d'arrivée, balaierait un bord avec la pile (ADR-047) ; l'éditeur ne le signale pas encore : un lieu près d'un bord sans lieu d'approche aligné n'échoue qu'au match | Avec la prochaine évolution de l'éditeur |
 | Objets 2027 mesurés | La table n'est que crue, d'après les actions déclarées : ni pierre prise par l'adversaire, ni prise ratée ne sont vues : Gazebo tient réellement les pierres, mais rien ne le mesure au-dessus du HAL | Phase 5, avec les mécanismes et un capteur de prise |
-| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte, face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) et face au firmware dans Gazebo (ADR-054, en CI) ; ni `Mechanisms`, ni tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
+| HAL CAN | Carte moteurs écrite (ADR-049), testée contre une fausse carte, face au firmware compilé pour le PC sur `vcan` (ADR-051, hors CI) et face au firmware dans Gazebo (ADR-054, en CI) ; `Mechanisms` de la carte actionneurs (ADR-069) testé contre une fausse carte et face à son firmware compilé pour le PC ; pas de tirette ; jamais lancé sur un vrai bus ; bringup robot en échec explicite tant que la chaîne n'est pas validée | Phase 4 |
 | Localisation au-delà du départ | `galileo_localization` ne sert que la séquence de départ ; en match, qui recale et quand appartient encore à l'appelant | Phase 3, avec la stratégie |
 | Contournement d'adversaire | Détour autour des pierres initiales seulement ; devant un adversaire, le robot s'arrête (ADR-038), il ne contourne pas | Phase 3, si le thème l'exige |
 | Perception sur le robot | Pilote `sllidar_ros2` et perception non lancés par le bringup robot ; distance d'arrêt et latence à mesurer | Phase 4 |

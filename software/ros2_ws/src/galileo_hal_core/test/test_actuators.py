@@ -117,6 +117,60 @@ def test_a_closed_loop_move_not_measured_there_in_time_is_blocked_and_held() -> 
     assert board.sent[-1] == ('arm', 1.0), 'no more pushing on the obstruction'
 
 
+class HomingBoard(Board):
+    """A board that homes the arm again on its reference, as long as the test says."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.homings: List[Tuple[str, float]] = []
+        self.busy = False
+
+    def homes(self, actuator: str) -> bool:
+        return actuator == 'arm'
+
+    def home(self, actuator: str, target: float) -> None:
+        self.homings.append((actuator, target))
+        self.busy = True
+
+    def homing(self, actuator: str) -> bool:
+        return actuator == 'arm' and self.busy
+
+
+def test_a_homing_move_is_judged_only_once_the_homing_is_over() -> None:
+    board = HomingBoard()
+    bank = ActuatorBank({'arm': ARM, 'vacuum': PUMP}, board)
+    board.measures['arm'] = 0.2
+    move, _ = bank.start('arm', 0.2, now=0.0, home=True)
+    assert board.homings == [('arm', 0.2)] and board.sent == []
+    # Measured at its target already, but homing: no verdict, however long.
+    assert bank.settle(0.1) == []
+    assert bank.settle(30.0) == []
+    board.busy = False
+    (ending,) = bank.settle(30.1)
+    assert ending.code is Code.REACHED and ending.move.ident == move.ident
+
+
+def test_the_deadline_of_a_homing_move_counts_from_the_end_of_the_homing() -> None:
+    board = HomingBoard()
+    bank = ActuatorBank({'arm': ARM, 'vacuum': PUMP}, board)
+    board.measures['arm'] = 1.0
+    bank.start('arm', 0.2, now=0.0, home=True)
+    assert bank.settle(10.0) == []
+    board.busy = False
+    # 0.8 of travel left at 2 per second, with slack and settling time.
+    assert bank.settle(10.0 + 0.4 * 1.5 + 0.49) == []
+    (ending,) = bank.settle(10.0 + 0.4 * 1.5 + 0.51)
+    assert ending.code is Code.BLOCKED
+
+
+def test_only_what_its_board_homes_may_be_homed() -> None:
+    bank, _ = _bank()
+    assert 'does not home' in bank.home_refusal('arm')
+    homing = ActuatorBank({'arm': ARM, 'vacuum': PUMP}, HomingBoard())
+    assert homing.home_refusal('arm') == ''
+    assert 'does not home' in homing.home_refusal('vacuum')
+
+
 def test_an_open_loop_move_counts_as_commanded_after_its_travel() -> None:
     bank, _ = _bank()
     bank.start('vacuum', 1.0, now=0.0)
@@ -205,8 +259,9 @@ def test_perception_stops_the_base_not_the_mechanisms() -> None:
     assert _refusal(motion_permitted=True, state=HalStatus.READY) == ''
 
 
-def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) -> str:
-    """Ask to switch the pump on while the HAL publishes statuses, one per control period."""
+def _rest_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch,
+                  drawer: bool = False) -> str:
+    """Ask to switch the pump on, or move the drawer, while the HAL publishes statuses."""
     bank, _ = _bank()
     clock = [0.0]
     monkeypatch.setattr(actuator_node.time, 'monotonic', lambda: clock[0])
@@ -219,7 +274,15 @@ def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) ->
         node._status = next_status()
 
     node: Any = SimpleNamespace(_bank=bank, _status=next_status(), _sleep=sleep)
+    node._at_rest = lambda: ActuatorNode._at_rest(node)
+    if drawer:
+        return asyncio.run(ActuatorNode._drawer_refusal(node, 'drawer'))
     return asyncio.run(ActuatorNode._pump_refusal(node, 'vacuum', True))
+
+
+def _pump_refusal(statuses: List[HalStatus], monkeypatch: pytest.MonkeyPatch) -> str:
+    """Ask to switch the pump on while the HAL publishes statuses, one per control period."""
+    return _rest_refusal(statuses, monkeypatch)
 
 
 def test_a_pump_switches_only_at_rest_and_outside_any_route(
@@ -234,3 +297,15 @@ def test_a_pump_switches_only_at_rest_and_outside_any_route(
     assert 'outside any route' in _pump_refusal([driving, between], monkeypatch)
     # A route that ends within the wait lets the pump switch.
     assert _pump_refusal([driving, between, idle], monkeypatch) == ''
+
+
+def test_the_drawer_moves_only_at_rest_and_outside_any_route(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    idle = HalStatus(motion_active=False, lease_id='')
+    driving = HalStatus(motion_active=True, lease_id='route')
+    between = HalStatus(motion_active=False, lease_id='route')
+    assert _rest_refusal([idle], monkeypatch, drawer=True) == ''
+    assert 'stands still' in _rest_refusal([driving], monkeypatch, drawer=True)
+    assert 'outside any route' in _rest_refusal([driving, between], monkeypatch, drawer=True)
+    assert _rest_refusal([driving, between, idle], monkeypatch, drawer=True) == ''

@@ -1,7 +1,7 @@
 #include "bsp/board.h"
 #include "bsp/bsp.h"
-#include "core/can_timing.h"
-#include "core/ring.h"
+#include "common/can_timing.h"
+#include "common/ring.h"
 
 #define SAMPLE_POINT_PERMILLE 875u /* CiA 301 recommendation */
 #define LOOPBACK_TIMEOUT_MS 10u

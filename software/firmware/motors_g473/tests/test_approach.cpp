@@ -30,6 +30,16 @@ bool reached(const approach_config_t &c, approach_reading_t r)
     return approach_reached(&c, &r);
 }
 
+void note(const approach_config_t &c, approach_rows_t &rows, approach_reading_t r)
+{
+    approach_note_rows(&c, &rows, &r);
+}
+
+approach_reading_t sighted(const approach_rows_t &rows, approach_reading_t r)
+{
+    return approach_sighted(&rows, &r);
+}
+
 approach_verdict_t judge(const approach_config_t &c, const approach_target_t &t, pose2d_t pose,
                          approach_reading_t r, float bound, float &across, float &residual)
 {
@@ -44,6 +54,25 @@ TEST(Approach, StopsWhenARowSeesTheFaceAtTheStopDistance)
     EXPECT_FALSE(reached(c, reading(0.05f, NAN, NAN)));
     EXPECT_TRUE(reached(c, reading(NAN, c.stop_distance, NAN)));
     EXPECT_FALSE(reached(c, reading(NAN, NAN, NAN)));
+}
+
+TEST(Approach, ARowBlindFromItsFirstReadingIsLeftOutUnlessEveryRowIs)
+{
+    const approach_config_t c = approach_default_config();
+    // The top row holds the lintel: at the stop distance from the start.
+    approach_rows_t rows = {};
+    note(c, rows, reading(NAN, NAN, 0.0f));
+    note(c, rows, reading(0.15f, 0.15f, 0.0f));
+    EXPECT_EQ(rows.blind, 1u << 2);
+    EXPECT_FALSE(reached(c, sighted(rows, reading(0.15f, 0.15f, 0.0f))));
+    EXPECT_TRUE(reached(c, sighted(rows, reading(0.15f, c.stop_distance, 0.0f))));
+    // Judged once: a row that reaches the face later is never blind.
+    note(c, rows, reading(0.15f, c.stop_distance, 0.0f));
+    EXPECT_EQ(rows.blind, 1u << 2);
+    // Starting against the face, every row is at it: the robot is there.
+    approach_rows_t against = {};
+    note(c, against, reading(0.0f, 0.0f, 0.0f));
+    EXPECT_TRUE(reached(c, sighted(against, reading(0.0f, 0.0f, 0.0f))));
 }
 
 TEST(Approach, ThreeAgreeingRowsOnALandmarkMeasureOneAxis)

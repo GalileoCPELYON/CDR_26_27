@@ -23,10 +23,9 @@ if(MOTORS_SANITIZE)
 endif()
 
 add_executable(core_tests
+    ${FIRMWARE_COMMON_TESTS}
     test_app_scenarios.cpp
     test_approach.cpp
-    test_can_queue.cpp
-    test_can_timing.cpp
     test_cli.cpp
     test_dock.cpp
     test_drive.cpp
@@ -41,7 +40,6 @@ add_executable(core_tests
     test_mpu6050.cpp
     test_odometry.cpp
     test_pi_link.cpp
-    test_ring.cpp
     test_robot_params.cpp
     test_selftest.cpp
     test_status_led.cpp

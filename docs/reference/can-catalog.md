@@ -4,13 +4,14 @@ Le catalogue CAN est **le HAL au niveau fil** : la liste des trames que le Pi
 et les cartes s'échangent, et la façon de lire chacune. Décision et
 alternatives : ADR-048.
 
-> **Statut : v0, carte moteurs seulement, recalage compris.** Le catalogue est
-> écrit, vérifié et testé ; `galileo_hal_can` le sert côté Pi (ADR-049) et le
-> firmware de la carte moteurs le parle (ADR-050, ADR-053). Les deux côtés
-> tournent ensemble sur une interface `vcan`, le firmware compilé pour le PC
-> (ADR-051), et dans Gazebo sur un bus de datagrammes (ADR-054), jamais encore
-> sur un vrai bus. Les cartes actionneurs et match I/O
-> restent à ajouter (voir [Hors v0](#hors-v0)).
+> **Statut : carte moteurs, recalage compris, et carte actionneurs.** Le
+> catalogue est écrit, vérifié et testé ; `galileo_hal_can` le sert côté Pi
+> (ADR-049, ADR-069) et les firmwares des deux cartes le parlent (ADR-050,
+> ADR-053, ADR-069). La carte moteurs tourne avec le Pi sur une interface
+> `vcan`, compilée pour le PC (ADR-051), et dans Gazebo sur un bus de
+> datagrammes (ADR-054) ; la carte actionneurs face au Pi compilée pour le PC
+> seulement. Aucune n'a encore tourné sur un vrai bus. La carte match I/O
+> reste à ajouter (voir [Hors v0](#hors-v0)).
 
 ## Une source, deux codecs
 
@@ -102,6 +103,20 @@ Le chargement refuse un fichier qui enfreint l'une de ces règles :
 
 La lease, les permissions, l'e-stop logiciel et le statut restent sur le Pi.
 
+La carte actionneurs (ADR-069) est sous `Mechanisms`, servi par le nœud
+`can_actuators` de `galileo_hal_can` :
+
+| Frontière | Trames |
+|---|---|
+| démarrage du nœud | `actuators_link_open` → `actuators_link_ack`, puis `actuators_identity` ; la carte arrête ascenseur et plaque et met les six circuits à l'air |
+| `command(lift, z)` | `lift_target`, renvoyé toutes les 100 ms tant que `lift_state` n'en renvoie pas l'écho (pas pendant un homing ni sur un défaut) |
+| `home(lift, z)` | `lift_target` avec le compteur `home` incrémenté (1 à 255, 0 : aucun demandé depuis l'ouverture du lien) : la carte oublie son zéro et se référence avant d'aller à `z` ; renvoyé tant que `lift_state.home` n'en renvoie pas l'écho ; `homing(lift)` tant que l'écho manque ou que la carte se référence (ADR-071) |
+| `command(plate, a)` | `plate_target`, renvoyé de même tant que `plate_state` ne le renvoie pas |
+| `command(circuit, v)` | `vacuum_set`, les six modes à la fois (`v` < 0,25 `release`, ≥ 0,75 `suction`, `hold` entre les deux) |
+| `measure(lift)`, `measure(plate)` | `lift_state` (référencé depuis le fin de course ; sinon le haut de la course), `plate_state` (sinon le bout du débattement) |
+| `update()` | `vacuum_set` répété toutes les 100 ms : la vie du Pi, 500 ms sans elle et la carte ferme le lien ; `actuators_heartbeat` attendu (carte muette, redémarrée ou lien fermé : le nœud s'arrête) |
+| santé | `actuators_health` (autotest, batterie, 12 V), drapeaux de `actuators_heartbeat` |
+
 ## Exigences de protocole
 
 | Exigence | Où elle est tenue |
@@ -151,9 +166,11 @@ ADR-018) :
 ## Charge du bus
 
 La carte moteurs occupe **7,3 %** du bus à 500 kbit/s, en comptant le pire cas
-de bourrage et en supposant le droit de rouler renouvelé en permanence. Il
-reste donc largement de quoi accueillir les deux autres cartes. Un test garde
-cette charge sous 10 %. La valeur courante est affichée par
+de bourrage et en supposant le droit de rouler renouvelé en permanence ; la
+carte actionneurs y ajoute **2 %** (états de l'ascenseur et de la plaque à
+20 Hz, heartbeat et `vacuum_set` à 10 Hz) : **9,3 %** en tout. Un test garde
+cette charge sous 10 % : la carte match I/O (tirette, LEDs) devra y tenir, ou
+le budget être rouvert. La valeur courante est affichée par
 `can_catalog list`.
 
 - **Attention bus mixte** : CAN classique et FD ne cohabitent pas sur un même
@@ -163,8 +180,8 @@ cette charge sous 10 %. La valeur courante est affichée par
 
 ## Hors v0
 
-- **Cartes actionneurs et match I/O** (tirette, LEDs), et un arrêt diffusé
-  à toutes les cartes pour couper les actionneurs à la fin du match. La
+- **Carte match I/O** (tirette, LEDs), et un arrêt diffusé à toutes les
+  cartes pour couper les actionneurs à la fin du match. La
   couleur n'aura pas de trame : `galileo_match` en est la seule autorité,
   réglée depuis l'écran (ADR-029).
 - **Empreinte de configuration** : vérifier que le firmware a été compilé avec

@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<!--
+  Stand the door's pillars with the drawer gripper, and bring the lintel
+  over them (mechanical/pince_tiroir.md, states E3 to E10; ADR-076), from a
+  whole quarry stack held by its three rows. The base stands still from the
+  drawer out to the drawer in: the HAL drives drawer in only (ADR-075).
+  - E3: the drawer slides the pair (bottom and middle stones, on the lower
+    plate) 140 mm forward from under the lintel stone, which the lintel
+    head's row keeps.
+  - E4, E5: the lift rises to turn_pair, where the pair clears the table
+    and 350 mm while it turns; the plate turns it up into two pillars.
+    Over the zone only may stones pass 350 mm (E.1.b, FAQ 281).
+  - E6: the lift sets the pillars' feet on the table (pillars); both rows
+    of the plate vent, the believed table records two stones (ADR-042) and
+    the flag pillars_standing rises.
+  - E8: the lift rises to rotate, where the empty plate turns, and the
+    plate turns back across. E7 (the drawer drawn back 10 mm) has no room
+    in the 140 mm stroke: the cups vent, then the lift rises.
+  - E9: the drawer comes in, and the lift raises the lintel to the top of
+    its stroke, its foot 4 mm over the pillars.
+  - E10: the robot drives on, all the way into contact at the approach
+    pace: navigation lets no free motion pass that close to stones. The
+    ToF sensors of the plate's rows stop it 4 mm short of the pillars (the
+    top row's, blinded by the lintel, left out, ADR-072); blind, it drives
+    until it meets them: 0.14 m, under the 0.15 m navigation allows a
+    contact approach (0.149: the goal is a float32).
+  LayLintel then lays the lintel (E11), and PutAway puts plate and drawer
+  back if anything failed.
+  Parameter: `place`, where the robot stands to stand the pillars: the cup
+  lips 0.14 m short of where the pillars land.
+  Written by galileo_strategy_editor.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="BuildDoor">
+    <Sequence>
+      <NavigateTo target="{place}"/>
+      <MoveActuator actuator="drawer" position="out"/>
+      <MoveActuator actuator="lift" position="turn_pair"/>
+      <MoveActuator actuator="plate" position="vertical"/>
+      <MoveActuator actuator="lift" position="pillars"/>
+      <Parallel success_count="2" failure_count="1">
+        <MoveActuator actuator="vacuum_low" position="release"/>
+        <MoveActuator actuator="vacuum_middle" position="release"/>
+      </Parallel>
+      <Wait seconds="0.3"/>
+      <PutStones place="{place}" count="2"/>
+      <SetFlag flag="pillars_standing"/>
+      <MoveActuator actuator="lift" position="rotate"/>
+      <MoveActuator actuator="plate" position="horizontal"/>
+      <MoveActuator actuator="drawer" position="in"/>
+      <MoveActuator actuator="lift" position="up"/>
+      <Fallback>
+        <Translate distance="0.149" contact="true" pace="approach"/>
+        <FailedBecause reason="blocked"/>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="BuildDoor">
+      <input_port name="place"/>
+    </SubTree>
+  </TreeNodesModel>
+</root>

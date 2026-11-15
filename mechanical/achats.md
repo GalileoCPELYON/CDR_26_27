@@ -61,6 +61,7 @@ Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 | Vis M2 × 6 autotaraudeuse | ToF → plaque | 8 | — |
 | Vis M2 × 6 | plaque → palonnier de l'AX-12, par l'avant | 4 | — |
 | Vis M5 × 10 + écrou marteau 2020 | bloc pompes → profilé | 2 + 2 | — |
+| Vis M5 × 10 tête bombée (ISO 7380) | traverse du bloc pompes → montants droits, assemblage caché (bouts taraudés M5, trous de clé Ø 6, voir README « Bloc pompes ») | 2 | — |
 | Vis M5 × 12 + écrou marteau 2020 | support de tuyaux → dessous du profilé | 1 + 1 | — |
 | Insert M3 à chaud | Ø ext. 4, L ≤ 5,7 : capot avant (4), capot arrière (2), carte (4) | 10 | — |
 | Vis M3 × 8 | capots → bloc, carte → capot arrière | 10 | — |
@@ -70,6 +71,30 @@ ventouse et raccord et corriger `ascenseur/pompe_12v_generique`, `actionneurs/el
 `actionneurs/jxd_b20_2`, `actionneurs/raccord_coude_m5_cannele` et `capteurs/pololu_3692`.
 CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.yaml`
 (`gripper`, 3 circuits et ventouses Ø 20 aujourd'hui) reste à reprendre.
+
+## Pince à tiroir (`ascenseur/pince_tiroir`, voir README « Pince à tiroir »)
+
+En plus de la pince ventouses v2 ci-dessus, dont elle reprend les 6 ventouses (2 B20-2 et
+4 ventouses Ø 20), les 6 raccords coudés, les 6 tés, les 4 ToF et l'AX-12 de la plaque. Le
+support de l'AX-12, le peigne et la vis M5 × 12 du peigne ne servent plus.
+
+| Pièce | Spécification | Qté | Où chercher |
+|---|---|---|---|
+| Servomoteur Dynamixel AX-12A | 2ᵉ AX-12 (entraînement du tiroir), ID 2, même bus ; limites EEPROM à régler pour s = 0 et 140 mm (267,4° de pignon) | 1 | Robotis, distributeurs |
+| Rail MGN12 | **200 mm**, trous au pas de 25 ; le chariot imprimé suppose le **premier trou à 10 mm** du bout : à vérifier sur le rail reçu (sinon décaler `Trous M3 rail` de `tiroir_chariot`) | 1 | vendeur qui coupe à la longueur |
+| Patin MGN12H | patin long (45,4 mm), 4 × M3 en 20 × 20 | 1 | souvent vendu avec le rail |
+| Vis M3 × 6 tête fraisée | DIN 7991, patin → berceau, par-dessous | 4 | — |
+| Vis M3 × 8 auto-formeuse | rail → chariot imprimé, par-dessous le rail (têtes dans ses lamages) | 7 | — |
+| Vis M2 × 8 + écrou M2 | dos des deux AX-12 (10 chacun) ; souvent fournies avec l'AX-12A | 20 + 20 | — |
+| Vis M2 × 6 | pignon → palonnier (4), plaque basse → palonnier (4) | 8 | — |
+| Vis M2 × 6 autotaraudeuse | ToF → plaque basse (6) et bandeau (2) | 8 | — |
+| Vis M5 × 10 + écrou marteau 2020 | berceau → profilé (2), butée d'indexage (1), montant droit (1), patte arrière du berceau → rainure arrière (1) | 5 + 5 | — |
+| Vis M5 × 16 | vis du berceau à X +91,5, qui serre aussi le pied du montant gauche (5 + 3 mm) | 1 | — |
+| Vis M3 × 12 + insert M3 à chaud | montants → bandeau de la tête (Ø ext. 4, L ≤ 5,7) | 4 + 4 | — |
+| Tube PU 4 × 2,5 | ≈ 0,6 à 0,8 m par ventouse de la plaque basse, ≈ 0,45 à 0,6 m par ventouse de la tête (boucle du tiroir 218 mm, boucle de l'ascenseur ≈ 180 mm), soit ≈ 4 m : couvert par les 10 m de la pince v2 | — | — |
+| Câble AX-12 (3 conducteurs, Molex 50-37-5033) | AX-12 de la plaque : ≈ 0,7 m (boucles du tiroir et de l'ascenseur) ; AX-12 du tiroir : ≈ 0,5 m ; à sertir ou rallonges Robotis | 2 | Robotis, ou connecteurs Molex 5264 3 broches |
+| Câble 4 conducteurs souple | ToF de la plaque basse (3) et de la tête (1), même tracé que les tubes | ≈ 3 m | — |
+| Collier nylon 2,5 mm | tenue des faisceaux aux deux bouts de chaque boucle de service | 1 lot | — |
 
 ## Transmission de l'ascenseur (`ascenseur/ascenseur_transmission`)
 
@@ -105,12 +130,13 @@ général gratuite au-delà de ≈ 10 € d'articles « Choice ».
 | Interrupteur à bascule | KCD4 2 positions 4 broches ON-OFF, 16 A, découpe ≈ 30 × 22 | 1 (+ 1) | [AliExpress 1005001536963875](https://fr.aliexpress.com/item/1005001536963875.html), 614 ventes | 0,45 € |
 | Ruban LED WS2812B | 2020 SMD, 5 mm de large, 5 V, **variante 160 LED/m, 1 m** (≈ 33 cm utilisés) | 1 | [AliExpress 1005006989400367](https://fr.aliexpress.com/item/1005006989400367.html), 774 ventes | dès 3,49 € |
 | Jack 3,5 mm femelle de panneau | PJ-392A avec écrou, perçage Ø6 (tirette) | 1 lot de 2 | [AliExpress 1005007486711391](https://fr.aliexpress.com/item/1005007486711391.html), 669 ventes | ≈ 1 € |
-| PETG blanc | toutes les pièces imprimées, ≈ 350 g avec les chutes | 1 bobine 1 kg | [AliExpress 1005013183320149](https://fr.aliexpress.com/item/1005013183320149.html) (SUNLU) ; alternative [AliExpress 1005012448681704](https://fr.aliexpress.com/item/1005012448681704.html) (ERYONE PETG-Lite, 859 ventes, 11,69 €) | 9,79 € |
+| PETG **noir** (couleur unique, voir README « Couleurs ») | toutes les pièces imprimées, ≈ 350 g avec les chutes | 1 bobine 1 kg | [AliExpress 1005013183320149](https://fr.aliexpress.com/item/1005013183320149.html) (SUNLU) ; alternative [AliExpress 1005012448681704](https://fr.aliexpress.com/item/1005012448681704.html) (ERYONE PETG-Lite, 859 ventes, 11,69 €) ; **prendre la variante noire** | 9,79 € |
+| Vinyle adhésif de découpe, orange et jaune | livrée « Lanceur » : nom GALILEO vertical, bague et liseré autour du robot, bague du mât, anneau du BAU ; orange 430 × 104 mm, jaune 430 × 120 mm (feuilles des SVG) | 1 rouleau par couleur (un format A4 ou 30 cm de large suffit en deux passes) | **à choisir** (vinyle de plotter extérieur, satiné) ; découpe au fablab | — |
 | PETG transparent | anneau LED, ≈ 15 g | **variante 200 g** | [AliExpress 1005010443396250](https://fr.aliexpress.com/item/1005010443396250.html), 466 ventes | < 12,99 € |
 | Velcro crochets adhésif | dessus du mât (pastilles rondes) | 1 lot | [AliExpress 4000291569835](https://fr.aliexpress.com/item/4000291569835.html) | ≈ 1–2 € |
 | Ruban VHB double face | 4 coins | 1 | [AliExpress 1005009864267137](https://fr.aliexpress.com/item/1005009864267137.html) (3M VHB, 765 ventes) | ≈ 1–2 € |
 | Écrou marteau M5 profilé 2020 (norme EU, fente 6) | entretoises (8), dos (4), joues (4) | 16 (lot de 50) | [AliExpress 1005012079762359](https://fr.aliexpress.com/item/1005012079762359.html) (50 pièces M5 × 10 × 6) | 3,89 € |
-| Insert M3 à chaud | Ø ext. 4 : L ≤ 5,7 pour entretoises (8), mât (3), puits BAU (3) ; L 4 pour créneaux (8) | 22 (lot de 50) | [AliExpress 1005008760434485](https://fr.aliexpress.com/item/1005008760434485.html), 199 ventes, variante M3 | ≈ 2–4 € |
+| Insert M3 à chaud | Ø ext. 4 : L ≤ 5,7 pour entretoises (8), mât (3), puits BAU (3) | 14 (lot de 50) | [AliExpress 1005008760434485](https://fr.aliexpress.com/item/1005008760434485.html), 199 ventes, variante M3 | ≈ 2–4 € |
 | Kit de vis inox M2 à M5 (tête cylindrique DIN 912) + écrous | couvre M5 × 10, M3 × 8 à 16, M2,5 × 10 et écrous M3 ; têtes fraisées du toit et du puits BAU : cylindriques acceptées (ou fraiser moins) | 1 boîte | [AliExpress 1005002046005688](https://fr.aliexpress.com/item/1005002046005688.html), 170 ventes | 7,19 € |
 | Vis M5 × 30 DIN 912 | entretoises → profilés (souvent absentes des kits) | 8 | AliExpress « M5x30 DIN912 inox 10 pcs » | ≈ 1–2 € |
 
@@ -120,7 +146,7 @@ Le détail des vis par usage :
 |---|---|---|
 | M5 × 30 | entretoises → profilés, tête noyée | 8 |
 | M5 × 10 | dos → profilés (4), joues avant → profilés avant (4), toit → bouts de profilés taraudés (4) | 12 |
-| M3 × 8 | flancs → entretoises (8), créneaux par-dessous le toit (8) | 16 |
+| M3 × 8 | flancs → entretoises (8) | 8 |
 | M3 × 10 | mât sous le toit (3), puits BAU (3) | 6 |
 | M3 × 12 + écrou M3 | cadre écran | 4 + 4 |
 | M3 × 16 | chapeau → piliers (trous Ø2,5, autotaraudé) | 3 |
@@ -129,4 +155,4 @@ Le détail des vis par usage :
 **Budget** : ≈ 90 € écran compris (≈ 65 € sans), plus le port du plexi ; lidar déjà acheté. Le plexi
 et l'écran font les deux tiers du total. Moins cher : plexi **extrudé** au lieu de coulé
 (≈ −30 %, chants laser moins nets), ou contreplaqué de peuplier 3 mm (≈ 5 € la plaque, opaque).
-Découpe laser au fablab : 30 à 45 min pour les 6 panneaux, gravure comprise, si elle est facturée.
+Découpe laser au fablab : 30 à 45 min pour les 6 panneaux (découpe seule, plus de gravure), si elle est facturée.
