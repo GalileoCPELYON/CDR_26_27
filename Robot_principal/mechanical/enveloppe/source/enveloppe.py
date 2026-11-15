@@ -32,8 +32,9 @@ R_COIN, COIN_DX, COIN_DZ = 10.0, 155.0, 99.3   # coins de la plaque : R10, centr
 FL_Z0, FL_Z1 = -99.3, 100.7      # flancs : partie droite du bord de la plaque
 Z_VIS_FLANC = 12.7               # vis M3 du flanc : 12,7 mm en dedans de l'axe du profilé
 
-# passage de roue (encodeurs : joint Ø86,6 centré y 40, +9,9 de débattement)
-ARCHE_R, ARCHE_YC = 50.0, 50.0
+# passage de roue serré (novembre 2026) : roue + joint Ø80 centrés y 40, +9,9 de débattement
+# vers le haut, 3 mm de jeu : U de rayon 43 centré à y 49,9 (habillage noir derrière)
+ARCHE_R, ARCHE_YC = 43.0, 49.9
 
 # ascenseur graal : fente x -40..42 ouverte jusqu'en haut (au-delà de Y_HAUT), pour que le Graal
 # posé ressorte par l'arrière (mechanical/ascenseur_graal.md § 5.4) : le dos est en deux
@@ -47,7 +48,14 @@ GRAAL_TOIT_X, GRAAL_TOIT_Z, GRAAL_TOIT_R = 25.0, -57.5, 3.0
 # écran 5" HDMI (cotes typiques Waveshare 5" : à relever à réception)
 ECR_W, ECR_H, ECR_T = 121.0, 77.0, 10.0
 ECR_ZONE_W, ECR_ZONE_H = 108.0, 65.0
-ECR_Z, ECR_Y = 0.0, 235.0
+ECR_Z, ECR_Y = 0.0, 211.0          # 24 mm plus bas qu'à l'origine : laisse passer la batterie
+# trappe de la batterie dans le flanc gauche, ouverte sur le bord haut (alimentation/,
+# README « Implantation de l'alimentation ») : z -51,6 à 53 (centrée sur le flanc, z 0,7 ; la batterie
+# occupe z -28 à 50), de y 256 au bord, coins bas R3
+TRAPPE_Z0, TRAPPE_Z1, TRAPPE_Y, TRAPPE_R = -51.6, 53.0, 256.0, 3.0
+# vis M3 du cache de la trappe (pièce native `cache_trappe_batterie`, inserts à chaud) :
+# 4,7 mm de plexi entre le trou et le bord de la trappe
+CACHE_VIS_Z, CACHE_VIS_Y = -58.0, (267.0, 325.0)
 
 # mât : RPLIDAR C1 (datasheet v1.0 : base 55,6 × 23,1, tête 18,2, laser à 29,8)
 MAT_X, MAT_Z = 0.0, 0.0
@@ -107,6 +115,13 @@ def flanc(cote):
              .rect(ECR_ZONE_W, ECR_ZONE_H).cutThruAll())
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
             [(s * ECR_Z + dx, ECR_Y + dy) for dx in (-66, 66) for dy in (-30, 30)]).hole(3.4)
+        # trappe de la batterie : u = -z, de TRAPPE_Y jusqu'au-delà du bord haut
+        ua, ub = sorted((s * TRAPPE_Z0, s * TRAPPE_Z1))
+        v0, v1 = TRAPPE_Y, Y_HAUT + 5.0
+        p = p.cut(cq.Workplane("XY").center((ua + ub) / 2, (v0 + v1) / 2).rect(ub - ua, v1 - v0).extrude(T))
+        p = p.edges("|Z").edges(cq.selectors.BoxSelector((ua - 0.1, v0 - 0.1, -1), (ub + 0.1, v0 + 0.1, T + 1))).fillet(TRAPPE_R)
+        p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
+            [(s * CACHE_VIS_Z, y) for y in CACHE_VIS_Y]).hole(3.4)
     if cote > 0:
         L = loc(((0, 0, -1), (0, 1, 0), (1, 0, 0)), (X_FLANC, 0, 0))
     else:

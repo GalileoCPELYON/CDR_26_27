@@ -17,7 +17,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 |
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
-| `alimentation/` | batterie Bosch 18 V 4 Ah (`bosch_gba_18v_4ah`), son connecteur (`connecteur_batterie_bosch_18v`), `bloc_batterie.SLDASM` et la tour `support_batterie` au centre (Ewen) |
+| `alimentation/` | `alimentation_einhell.SLDASM` (dans `ROBOT`) : batterie **Einhell Power X-Change 18 V 4 Ah** (`einhell_4511396`, reconstituée d'après photos, script `source/`), son plateau et son dock, le Pi 5 et sa batterie externe (voir « Batterie Einhell » et « Implantation de l'alimentation ») ; ancien bloc d'Ewen (`alimentation.SLDASM` : batterie Bosch, `bloc_batterie`, tour `support_batterie`), désactivé dans `ROBOT` |
 | `enveloppe/` | capot plexi, mât lidar/balise, écran, BAU, interrupteur (voir « Enveloppe extérieure ») ; `dxf/` découpe laser, `stl/` impression, `source/` script CadQuery qui génère tout |
 | `pince_tiroir.md` | cahier des charges CAO de la pince à tiroir (porte en un voyage) : exigences, états à contrôler, livrables |
 | `ascenseur_graal.md` | étude de l'ascenseur du Graal (novembre 2026) : règlement, audit de l'ascenseur actuel, espace libre mesuré, concepts comparés, concept retenu (fourche sur un axe qui reste sous le Graal, Graal entièrement dans le robot), questions FAQ |
@@ -156,8 +156,7 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/capot_avant_pompes`, `capot_arriere_pompes` | 1 + 1 | PETG | à plat ; + 4 inserts M3 (carte) |
 | `ascenseur/soutien_profile_horizontal` | 2 | PETG | (`support_dynamixel` et `ventouse_ascenseur_structure` ne servent plus : pince à tiroir) |
 | `ascenseur/support_moteur_ascenseur` | 1 | PETG | 18,7 cm³ ; **posé sur la semelle** : flasque et gousset debout, sans support |
-| `ascenseur/entretoise_traverse` | 2 | PETG | 6,8 cm³ ; posée sur une face d'appui, fenêtre vers le haut |
-| `ascenseur/poulie_haute_support` | 1 | PETG | 5,0 cm³ ; posé sur la semelle |
+| `ascenseur/support_poulie_haute` | 1 | PETG | 35,5 cm³ ; posé sur la semelle arrière (remplace la traverse, ses entretoises et `poulie_haute_support`) |
 | `ascenseur/accroche_courroie_bloc`, `accroche_courroie_machoire` | 1 + 1 | PETG | 13,5 + 1,9 cm³ ; bloc posé sur la face arrière (tenon en haut) ; mâchoire posée sur le dos, rainures GT2 vers le haut ; + 2 inserts M3 |
 | `ascenseur/fin_course_ascenseur_support` | 1 | PETG | 7,0 cm³ ; posé sur la face arrière |
 | `ascenseur/tiroir_chariot` | 1 | PETG | 92,3 cm³ ; **couché sur le flanc** (dents de la crémaillère dans le plan des couches), supports sous la semelle et le talon |
@@ -1046,8 +1045,8 @@ il est posé sur le rail gauche par trois distances (`mgn9_rail-2` : 97,7 / 132,
 | Plan de la courroie | **X −60** | laisse entre le bloc pompes (capot à X −38) et la courroie le couloir des tubes de gauche (X −52,5 à −38,5) ; courroie à 4,5 mm de la zone réservée |
 | Axe des poulies | Z 63 | brin avant Z 67,8 à 69,3, brin arrière Z 56,7 à 58,2 ; courroie à 16,4 mm du bloc pompes, 19,0 mm du capot arrière |
 | Poulie motrice | Y 36, sur l'arbre (moyeu côté extérieur) | moteur à 1,7 mm et support à 1,0 mm du berceau du moteur de roue gauche (pièces fixes) |
-| Poulie haute | Y 292,5, sur la traverse | entraxe 256,5 mm (`courroie_moteur`) |
-| Traverse 2020 | 260 mm, X ±130, Y 282,5 à 302,5, Z 32,9 à 52,9 | derrière le bloc pompes (carte à Z 56,6) sur toute la course ; reliée aux deux montants |
+| Poulie haute | Y 292,5, sur `support_poulie_haute` | entraxe 256,5 mm (`courroie_moteur`) |
+| Support de poulie | X −128 à −65,5, Y 272 à 312, Z 52,8 à 107,7 | **plus de traverse** (novembre 2026) : la poulie tient sur un support imprimé vissé dans l'angle arrière-intérieur du montant avant droit, ce qui libère le haut de l'arrière pour la batterie (voir « Implantation de l'alimentation ») |
 | Accroche | bloc Z 69,3 à 87,7 sous la hauteur du profilé mobile, mâchoire Z 62,8 à 67,8 | rien au-dessus du profilé : `support_dynamixel` et le bloc pompes restent libres |
 
 Pièces :
@@ -1060,12 +1059,16 @@ Pièces :
 - `stepper_st4118m1206a` : import STEP du moteur (surfaces, masquées) + **enveloppe
   volumique** aux cotes du STEP (corps 43,6 × 38,05, centrage Ø21,6, arbre Ø5), sans quoi
   la détection d'interférences ignore le moteur.
-- `entretoise_traverse` (×2) : 20 × 20 × 34,8 mm entre la face arrière d'un montant et la
-  face avant de la traverse ; 2 × M5 × 10 + écrous marteaux, têtes dans la fenêtre
-  latérale (accès clé par le côté extérieur).
-- `poulie_haute_support` : semelle sur la face avant de la traverse (2 × M5 × 10 + écrous
-  marteaux), oreille de 8 mm côté extérieur, **lumière de ±3 mm** pour tendre la courroie ;
-  goussets aux deux bords, hors des têtes de vis.
+- `support_poulie_haute` (novembre 2026, remplace la traverse 2020 de 260 mm, ses deux
+  `entretoise_traverse` et `poulie_haute_support`, retirés de l'assemblage ; environ 150 g
+  remplacés par 45 g) : équerre en L sur l'angle arrière-intérieur du montant avant droit,
+  2 × M5 dans la rainure arrière (X −120, Y 280 et 304) et 2 × M5 dans la rainure intérieure
+  (Z 97,7, libre au-dessus du rail qui s'arrête à Y 257,5) ; bras 46,5 × 30 × 17,7 jusqu'à
+  l'oreille de 7,9 mm qui porte l'axe, **lumière de ±3 mm** en Y pour tendre la courroie.
+  Calcul simple : 60 N sur la poulie, bras de 45 mm : flèche ≈ 0,02 mm, ≈ 1 MPa. Inséré par 3
+  coïncidences sur les plans de l'assemblage ; poulie et axe **fixés** (la lumière n'est pas
+  contrainte). Le haut des deux montants avant n'est plus relié que par le toit : ne pas faire
+  tourner l'ascenseur toit démonté.
 - `vis_m5x25_din7984` : axe de la poulie haute en porte-à-faux, tête côté intérieur (3,9 mm
   de la zone réservée aux tubes, 13,3 mm du capot arrière) ; empilage `rondelle_m5_iso7089` (Ø10 × 1), poulie, rondelle, oreille,
   `ecrou_m5_iso4032` (8 sur plats × 4,7) ; la vis dépasse de l'écrou de 1,3 mm.
@@ -1124,6 +1127,71 @@ haute à 16,2 mm du bloc pompes ; peigne à 18,3 mm du moteur (8,3 mm à 165 mm)
 Pas de calcul de résistance ni de tension de courroie. Un pas-à-pas non alimenté ne
 retient pas la charge : sur arrêt d'urgence, la pince redescend jusqu'en bas de course.
 
+## Batterie Einhell (novembre 2026)
+
+Batterie retenue par l'équipe : kit Einhell 4512112 (2 batteries 18 V 4,0 Ah Power X-Change,
+réf. **4511396**, et le double chargeur 3 A). `alimentation/einhell_4511396.SLDPRT` est
+**reconstituée d'après photos** : aucune cote officielle n'est publiée (les 162 × 84 × 77 mm des
+boutiques sont l'**emballage**, fiche Einhell). Elle sert à réserver la place, pas à dessiner le
+dock : pour le rail et le verrou, partir d'un adaptateur à imprimer éprouvé.
+
+| Cote | Valeur | D'où elle vient |
+|---|---|---|
+| Longueur du boîtier | 120,2 (+ 0,8 de panneau à l'arrière) | batteries compatibles cotées 120,7 × 77 × 66,7 et 119 × 76 × 64 ; rapport longueur / hauteur du boîtier 1,88 sur la vue de face |
+| Largeur | 75,4 (+ 2 × 0,8 de panneaux) = 77 | boutiques et batteries compatibles |
+| Hauteur du boîtier, du rail | 65, 78 | rapports 1,88 et 1,55 sur la vue de face |
+| Joint bas / haut | 42 | rapport 0,645 sur la même vue |
+
+Erreur attendue : environ 3 mm sur la longueur et la hauteur, 1 à 2 mm sur la largeur, plus sur
+les détails (bouton, jauge, verrou, rail). Repère de la pièce : origine au centre du dessous, X en
+travers, Y vers le haut, Z le long de la batterie, +Z côté bouton de déverrouillage (la batterie
+sort de l'outil par là), −Z côté contacts.
+
+**Source** : `alimentation/source/einhell_4511396.py` (et son module `swpart.py`) construit la pièce
+dans SolidWorks par COM : esquisses entièrement cotées, chaque fonction vérifiée par le volume
+qu'elle ajoute ou enlève. Une fois la batterie mesurée, changer `DIM` en tête du script et le
+relancer (`python einhell_4511396.py`, SolidWorks ouvert) : la pièce est régénérée et réenregistrée.
+
+À faire : mesurer une batterie à réception (longueur, largeur, hauteur du boîtier et du rail) et
+régénérer ; choisir l'adaptateur à imprimer pour le dock (fusible au plus près). Place : voir
+« Implantation de l'alimentation ».
+
+## Implantation de l'alimentation (novembre 2026)
+
+`alimentation/alimentation_einhell.SLDASM`, dans `ROBOT` à l'origine (fixe), à la place de
+l'ancien `alimentation` d'Ewen (désactivé : sa batterie traversait le tiroir). Toutes les
+pièces sont dans le repère `ROBOT` et fixes. La place a été cherchée sur la géométrie réelle de
+`ROBOT` (triangles, cases de 3 mm) avec les volumes balayés par l'ascenseur (±52 mm), le tiroir
+(140 mm) et le monte-Graal, et 3 mm de marge ; la batterie devait aussi pouvoir **sortir sans
+démonter le toit**.
+
+| Élément | Position (`ROBOT`, mm) | Note |
+|---|---|---|
+| Batterie `einhell_4511396` | X 28,5 à 149,5, Y 258 à 335, Z −28 à 50 | couchée sur le flanc, longueur selon X, **bouton côté flanc gauche**, rail vers l'arrière ; glisse vers +X et sort par la trappe du flanc gauche ; 4,3 mm sous le pignon du tiroir (ascenseur en haut), 5 mm de la dent gauche de la fourche, 2,5 mm sous le toit |
+| `support_batterie_einhell` (PETG, 114 cm³) | X 28,5 à 149,5, Y 252,5 à 321,5, Z −42 à 50 | plateau sous la batterie (elle glisse dessus), voile et dock derrière le rail ; mâchoires **simplifiées** (rail à reprendre d'un adaptateur à imprimer éprouvé) ; échancré à l'arrière gauche (X < 36) pour la fourche et le Graal |
+| `enveloppe/cache_trappe_batterie` (PETG, 9,8 cm³) | X 151 à 162, Y 257 à 336, Z −64 à −31 | **cache de la partie vide de la trappe**, pièce de l'enveloppe **vissée au flanc gauche** (et non plus portée par le support : l'ancien cache, une plaque de 3 mm debout sur une patte, aurait cassé au premier accrochage) ; plaque de 3 mm contre la face intérieure du flanc, dont 12,4 mm pris derrière le plexi au bord de la trappe et 20,6 mm vus par l'ouverture, avec un logement d'étiquette de 69 × 16 × 0,4 (vinyle : tension, capacité, fusible, sens d'insertion) ; retour de 8 × 3 mm le long du bord libre ; 2 vis M3 × 8 à travers le flanc dans des inserts à chaud M3 × 5,7 (bossages Ø8, z −58, y 267 et 325) ; à 3 mm du passage de la batterie ; imprimé face étiquette sur le plateau. Une poussée de 10 N au bord libre donne ≈ 2 MPa, contre ≈ 25 au pied de l'ancien |
+| Poutre `profile_2020` 174 mm | X 110 à 130, Y 232,5 à 252,5, Z −86,3 à 87,7 | entre les deux montants gauches, porte le plateau ; à couper à **173,5** (l'écart entre montants vaut 173,97 : 0,03 mm d'interférence avec la longueur du catalogue) |
+| `zone_raspberry_pi` | X 106 à 146, Y 155 à 220, Z −48 à 47 | volume réservé 95 × 65 × 40 (Pi 5, carte CAN, refroidissement), debout derrière l'écran (câble HDMI court) |
+| `support_raspberry_pi` (PETG) | X 103 à 130, Y 152 à 232,5 | platine suspendue sous la poutre ; entretoises M2,5 à placer selon la carte |
+| `zone_batterie_externe` | X 31 à 61, Y 131 à 241, Z −32 à 38 | volume réservé 110 × 70 × 30, debout au centre sous le plateau (ancienne place de la tour) ; câble USB-C vers le Pi au-dessus de la crémaillère du tiroir (Y 235 à 252) |
+| `support_batterie_externe` (PETG) | X 29 à 59, Y 128 à 252,5 | fond et joue gauche, vissé sous le plateau ; sangle velcro (pas de joue droite : la crémaillère passe à X 66) |
+
+Changements ailleurs pour la sortie de la batterie : **traverse de la transmission remplacée**
+par `support_poulie_haute` (voir « Transmission de l'ascenseur ») ; **écran et cadre 24 mm plus
+bas** (y 172,5 à 249,5) ; **trappe dans le flanc gauche** (z −51,6 à 53, centrée sur le flanc, de y 256 au bord haut,
+coins R3 : import, script `ECR_Y` / `TRAPPE_*`, DXF) et ses 2 trous Ø3,4 du cache (`CACHE_VIS_*`) ; bague orange et liseré jaune coupés sur la
+trappe (pièces et SVG). L'interrupteur reste en place (5,5 mm du dock).
+
+Contrôle (`ROBOT` rouvert en lecture seule, ascenseur en bas, au milieu, en haut avec la fourche et
+le Graal en haut) : seule interférence des nouvelles pièces, les 0,03 mm de la poutre ci-dessus.
+Le chemin de sortie (X 149,5 à 162) est libre.
+
+À faire : trous et inserts de fixation (plateau sur la poutre, équerres de la poutre, berceau
+sous le plateau, platine du Pi) ; volet de trappe si on veut fermer le flanc ; masse et centre de
+gravité (la batterie, 0,67 kg, est à 300 mm de haut) ; relier les masses du Pi et du robot (bus
+CAN) ; rallonge USB-C de recharge de la batterie externe accessible de l'extérieur ; mettre la
+batterie mesurée, le vrai Pi et la vraie batterie externe à la place des volumes réservés.
+
 ## Enveloppe extérieure
 
 `enveloppe/enveloppe.SLDASM` (dans `ROBOT`, fixe, origine sur `base_footprint`) : capot
@@ -1142,8 +1210,10 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 
 | Pièce | Qté | Procédé | Note |
 |---|---|---|---|
-| `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; passage de roue R44 centré à y 50 (roue et joint en butée haute, +9,9 : ≈ 4 mm de jeu, calculé) ; fenêtre écran 108 × 65 |
-| `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | même contour que le gauche sans fenêtre d'écran ; le bloc pompes se voit au travers |
+| `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; **passage de roue serré** (novembre 2026) : U de rayon 43 centré à y 49,9, jambes droites jusqu'au bas du flanc, soit 3 mm de jeu tout autour de la roue et de son joint (Ø80, axe à y 40) en butée haute (+9,9) ; l'ancienne arche R50 à y 50 est comblée sur l'import (`Comblement passage de roue`, puis `Passage de roue bas` et `haut`), script et DXF suivent ; fenêtre écran 108 × 65 centrée à y 211 ; **trappe de la batterie** z −51,6 à 53, centrée sur le flanc, de y 256 au bord haut, coins R3, et 2 trous Ø3,4 du cache de la trappe à z −58, y 267 et 325 (`Trous cache trappe`, 4,7 mm de plexi jusqu'au bord) (voir « Implantation de l'alimentation ») |
+| `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | même contour que le gauche sans fenêtre d'écran ni trappe (même passage de roue serré) ; le bloc pompes se voit au travers |
+| `passage_roue_gauche`, `passage_roue_droit` | 2 | PETG | **habillage intérieur** du passage de roue, pièces natives (repère `ROBOT`, pas d'import) : bande en U de 2 mm (R43 à R45, jambes à \|z\| 43 à 45) sur 12 mm de profondeur derrière le flanc (\|x\| 150 à 162), au ras de l'arche, plus une lèvre de 1,5 mm (R45 à R49) collée VHB sur la face intérieure du flanc ; cache le berceau et l'encodeur vus par l'arche. Imprimé posé sur la lèvre, sans support. Bande libre vérifiée sur tout le débattement de la roue (distance 41 à 49 mm de l'axe balayé, voxels de 3 mm) et sans interférence dans `ROBOT` |
+| `cache_trappe_batterie` | 1 | PETG | pièce native (repère `ROBOT`), vissée au flanc gauche derrière la partie vide de la trappe, logement d'étiquette ; voir « Implantation de l'alimentation » |
 | `enveloppe_dos` | 1 (2 demi-panneaux) | plexi fumé 3, laser | 310 × 330 ; fente du Graal x −40 à +42 **ouverte jusqu'en haut** (`Fente du Graal jusqu'en haut` sur l'import) : deux demi-panneaux de 113 et 115 mm, chacun tenu par ses 2 vis M5 ; trou Ø6,2 de la tirette ; encoches des patins |
 | `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
 | `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **encoche arrière du Graal** x ±25, de l'arrière à z −57,5, coins R3 (`Encoche du Graal` sur l'import, `GRAAL_TOIT_*` dans le script, DXF retouché) ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
@@ -1153,8 +1223,8 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | `cadre_ecran` | 1 | PETG | à l'intérieur du flanc gauche (x 155 à 162, écran x 152 à 162), serre l'écran contre le flanc, 4 × M3 traversantes |
 | `puits_bau` | 1 | PETG | sous le toit, BAU encastré de 10 mm |
 | `mat_base`, `mat_chapeau` | 1 + 1 | PETG | chapeau : 15 % de remplissage suffit |
-| `vinyle_orange` | 1 | vinyle orange, plotter | 21 corps de 0,1 mm : GALILEO verticaux des flancs, bague (flancs, joues, dos), bague du mât ; voir « Livrée » |
-| `vinyle_jaune` | 1 | vinyle jaune, plotter | 7 corps : liseré de la bague, anneau du BAU |
+| `vinyle_orange` | 1 | vinyle orange, plotter | 22 corps de 0,1 mm : GALILEO verticaux des flancs, bague (flancs, joues, dos), bague du mât ; voir « Livrée » |
+| `vinyle_jaune` | 1 | vinyle jaune, plotter | 8 corps : liseré de la bague (coupé sur la trappe), anneau du BAU |
 
 Les DXF (`enveloppe/dxf/`) sont la face extérieure vue de l'extérieur, un seul calque
 `DECOUPE` (diamètres de perçage), sans gravure. Les six panneaux tiennent sur une plaque de
@@ -1172,7 +1242,7 @@ rien d'autre. Deux éléments seulement, pour que le robot noir reste sobre.
 `enveloppe/vinyle/` : fichiers de découpe à l'échelle 1 (mm), une couleur par fichier.
 `vinyle_orange.svg` : les deux GALILEO verticaux, les six morceaux de la bague (flancs 200,
 joues 43, dos 114 et 112 de part et d'autre de la fente du Graal) et la bague du mât ;
-`vinyle_jaune.svg` : les six morceaux du liseré et l'anneau du BAU (vu de dessus). Le mot
+`vinyle_jaune.svg` : les morceaux du liseré et l'anneau du BAU (vu de dessus). Pas de liseré autour des passages de roue (essayé puis retiré, novembre 2026). Le mot
 GALILEO y est en **contours** (police Nasalization, licence bureau Typodermic : la police n'est
 pas dans le dépôt). L'ordre des éléments dans les SVG est lu par la reconstruction.
 
@@ -1187,7 +1257,7 @@ des deux pièces (mêmes documents, pour garder les références de l'assemblage
 
 | Morceau | Face | Position |
 |---|---|---|
-| Bague orange, 10 de haut | flancs (x ±165), joues (z 110,7), dos (z −109,35) | y 280 à 290, toute la largeur de chaque panneau ; au dos, coupée sur la baie du Graal (x −41 et +43, fente x −40 à +42) ; interrompue aux angles par les coins noirs. Seule hauteur libre tout autour : 7 mm sous les vis M3 des flancs (y 300), 5,2 sous les M5 du dos (y 300), 1,9 sous le trou de la tirette, 25 sous les M5 des joues (y 320), 7,5 au-dessus de la fenêtre de l'écran |
+| Bague orange, 10 de haut | flancs (x ±165), joues (z 110,7), dos (z −109,35) | y 280 à 290, toute la largeur de chaque panneau ; au flanc gauche, coupée sur la trappe de la batterie (z −51,6 à 53, centrée sur le flanc) ; au dos, coupée sur la baie du Graal (x −41 et +43, fente x −40 à +42) ; interrompue aux angles par les coins noirs. Seule hauteur libre tout autour : 7 mm sous les vis M3 des flancs (y 300), 5,2 sous les M5 du dos (y 300), 1,9 sous le trou de la tirette, 25 sous les M5 des joues (y 320), 7,5 au-dessus de la fenêtre de l'écran |
 | Liseré jaune, 2,5 de haut | mêmes faces | y 275 à 277,5, 2,5 mm sous la bague |
 | GALILEO vertical, 165,3 × 26 | flancs | y 95 à 260,3, côté arrière (z −88 à −62) ; se lit de bas en haut, le haut des lettres vers l'avant à gauche et vers l'arrière à droite (non inversé vu de dehors) ; 8 mm de la fenêtre de l'écran (z −54), 12 au-dessus des vis basses |
 | Bague du mât, 302 × 8 | chapeau, R48 | y 407 à 415, au milieu du chapeau (392,5 à 430) |

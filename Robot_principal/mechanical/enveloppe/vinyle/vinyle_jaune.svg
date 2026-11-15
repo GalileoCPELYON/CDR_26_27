@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="430mm" height="120mm" viewBox="0 0 430 120">
   <title>vinyle_jaune</title>
-  <desc>Livree Lanceur, vinyle jaune : liseré de la bague a y 275-277,5 (memes morceaux que l'orange), anneau du bouton d'arret d'urgence (toit, x -115 z -50 ; vu de dessus, trous au droit des 3 vis du puits).</desc>
+  <desc>Livree Lanceur, vinyle jaune : liseré de la bague a y 275-277,5 (memes morceaux que l'orange, flanc gauche coupe par la trappe de la batterie), anneau du bouton d'arret d'urgence (toit, x -115 z -50 ; vu de dessus, trous au droit des 3 vis du puits).</desc>
   <g fill="#F6C619">
-  <rect x="10.00" y="10.00" width="200.00" height="2.50"/>
+  <rect x="10.00" y="10.00" width="47.70" height="2.50"/>
+  <rect x="88.30" y="10.00" width="47.70" height="2.50"/>
   <rect x="220.00" y="10.00" width="200.00" height="2.50"/>
   <rect x="10.00" y="22.50" width="43.00" height="2.50"/>
   <rect x="63.00" y="22.50" width="43.00" height="2.50"/>
