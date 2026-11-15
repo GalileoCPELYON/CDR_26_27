@@ -19,6 +19,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
 | `enveloppe/` | capot plexi, mât lidar/balise, écran, BAU, interrupteur (voir « Enveloppe extérieure ») ; `dxf/` découpe laser, `stl/` impression, `source/` script CadQuery qui génère tout |
 | `pince_tiroir.md` | cahier des charges CAO de la pince à tiroir (porte en un voyage) : exigences, états à contrôler, livrables |
+| `ascenseur_graal.md` | étude de l'ascenseur du Graal (novembre 2026) : règlement, audit de l'ascenseur actuel, espace libre mesuré, concepts comparés, concept retenu (fourche sur un axe qui reste sous le Graal, Graal entièrement dans le robot), questions FAQ ; rien n'est encore dessiné |
 | `_templates/` | modèles de pièce, d'assemblage et de mise en plan A3 (MMGS) |
 
 ## Couleurs
