@@ -1,23 +1,35 @@
-"""Volet de la trappe de la batterie (flanc gauche) : volet, montant de charnière, aimants.
+"""Volet de la trappe de la batterie (flanc gauche) : pièces, liaisons, découpes.
 
-Lancer avec SolidWorks 2026 ouvert :  python trappe_batterie.py [--no-save]
-Construit `enveloppe/trappe_volet.SLDPRT` et `enveloppe/trappe_montant.SLDPRT` (pièces natives
-dans le repère ROBOT, comme `cache_trappe_batterie`) ; ajoute au cache les logements des aimants
-(`--cache`, une seule fois) ; élargit la trappe du flanc gauche et perce les trous du montant
-(`--flanc`, une seule fois). README « Volet de la trappe ».
+Lancer avec SolidWorks 2026 ouvert :  python trappe_batterie.py [--no-save] [--flanc]
+Construit, dans `enveloppe/` (pièces natives dans le repère ROBOT, comme `cache_trappe_batterie`) :
+- `trappe_volet` (plexi fumé 3, laser, le même que le flanc), `trappe_charniere` (PETG, collée
+  derrière le volet, porte ses nœuds), `vinyle_trappe_orange` et `_jaune` (la bague et le liseré
+  continuent sur le volet), `aimant_6x2`, `trappe_tige` (axe Ø2), `trappe_montant` (PETG) ;
+- `volet_trappe.SLDASM` (volet, charnière, vinyles, 2 aimants : un seul solide qui tourne) et
+  `trappe_batterie.SLDASM` (montant et tige fixes, volet lié par un **pivot** : coaxiale sur la
+  tige + coïncidence des faces hautes, et une **butée** : angle limite 0 à OUVERTURE_MAX) ;
+- reprend le cache (logements des aimants hors de l'étiquette) et remplace, dans
+  `enveloppe.SLDASM`, l'ancien volet par `trappe_batterie` **flexible** (on le fait tourner à la
+  souris, jusque dans ROBOT) ;
+- `dxf/enveloppe_trappe_volet.dxf` et `vinyle/vinyle_trappe.svg`.
+`--flanc` (une seule fois, déjà fait) : élargit la trappe du flanc gauche et perce les trous du
+montant. README « Volet de la trappe ».
 
 Repère ROBOT : X gauche (face extérieure du flanc à x 165), Y haut, Z avant. Unités : mm.
 
 Principe :
-- le volet (PETG 3 mm) bouche la trappe au ras du flanc, de z -51,1 à 50,8 ;
+- le volet est une pièce du flanc : même plexi fumé, au ras, 0,5 mm de jeu, la bague orange et
+  le liseré jaune passent dessus ; seuls se voient deux traits de 0,5 mm, la lumière de prise et
+  la ligne noire des nœuds, dans l'esprit des coins noirs ;
 - il tourne autour d'un axe vertical côté avant (x 163, z 54,5), une tige acier Ø2 qui traverse
-  les nœuds alternés du volet et du montant ; les nœuds sont rabotés à x 165 : rien ne dépasse
-  du flanc ; ouverture vers l'extérieur jusqu'à ~120° (butée sur le montant) ;
+  les nœuds alternés de la charnière du volet et du montant ; les nœuds sont rabotés à x 165 :
+  rien ne dépasse du flanc ; ouverture vers l'extérieur jusqu'à OUVERTURE_MAX ;
 - le montant remplit le bord avant de la trappe (élargie de z 53 à 62), sa semelle s'appuie
-  derrière le flanc et y est vissée (2 vis M3, inserts) ; l'ensemble volet + montant + tige
-  descend par le haut de la trappe avant la pose du toit, qui retient la tige ;
-- fermé, l'arrière du volet repose sur le cache (butée vers l'intérieur) et y est tenu par
-  2 paires d'aimants Ø6 × 2 (sous l'étiquette du cache) ; on l'ouvre par la lumière de prise.
+  derrière le flanc et y est vissée (2 vis M3, inserts) ; l'ensemble descend par le haut de la
+  trappe avant la pose du toit, qui retient la tige ;
+- fermé, l'arrière du volet repose sur le cache (butée vers l'intérieur) ; 2 aimants collés
+  derrière le volet entrent dans des logements du cache, face à 2 aimants noyés : le volet est
+  tenu et centré ; on l'ouvre par la lumière de prise.
 """
 import math
 import os
@@ -47,9 +59,20 @@ NOEUDS = [("F", 256.2, 265.5), ("V", 266.0, 273.5), ("F", 274.0, 291.5),
 
 VOLET_Z0, VOLET_Z1 = TRAPPE_Z0 + JEU, AX_Z - R_DEGAGE     # -51,1 .. 50,8
 VOLET_Y0, VOLET_Y1, VOLET_R = TRAPPE_Y + JEU, Y_HAUT, 2.5
-AIMANT_D, AIMANT_P = 6.2, 2.1          # aimants Ø6 × 2 N52, collés
-AIMANTS = [(272.0, -41.0), (321.0, -41.0)]                 # (y, z), sous l'étiquette du cache
-PRISE = (294.0, 306.0, -29.0, -7.0, 5.5)                   # lumière de prise y0 y1 z0 z1 R
+AIMANT_D, AIMANT_H = 6.0, 2.0          # aimants Ø6 × 2 N52, collés
+AIMANTS = [(261.5, -41.0), (331.5, -41.0)]                 # (y, z) : aux deux bouts de l'étiquette
+X_AIMANT_VOLET = X_IN - AIMANT_H                           # collé sur la face intérieure du volet
+LOGE_VOLET_D, LOGE_VOLET_P = 6.6, 2.3  # dans le cache : passage de l'aimant du volet (0,3 de jeu)
+LOGE_CACHE_D, LOGE_CACHE_P = 6.2, 2.1  # puis l'aimant du cache, noyé, 0,3 mm sous celui du volet
+X_AIMANT_CACHE = X_IN - LOGE_VOLET_P - AIMANT_H - 0.1      # 157,6
+BOSSAGE_D = 9.0                        # bossages au dos de la plaque du cache (x 157 à 159)
+ETIQUETTE = (266.0, 61.0)              # logement d'étiquette raccourci : y 266 à 327 (69 avant)
+PRISE = (296.0, 306.0, -29.0, -7.0, 4.5)                   # lumière de prise y0 y1 z0 z1 R
+CHARN_Z0 = 30.0                        # charnière collée derrière le volet de z 30 au bord avant
+T_CHARN = 3.0
+BAGUE_Y, LISERE_Y = (280.0, 290.0), (275.0, 277.5)         # livrée (README « Livrée »)
+T_VINYLE = 0.1
+OUVERTURE_MAX = 90.0                   # butée de la liaison : vers l'extérieur seulement (le volet toucherait le montant à ~115°)
 
 MONT_Z0, MONT_Z1 = AX_Z, TRAPPE_Z1 - 0.2                   # corps du montant dans le flanc
 MONT_CHANFREIN = 3.0                                       # coin bas avant (congé R3 du flanc)
@@ -58,6 +81,8 @@ VIS_Z, VIS_Y = 70.0, (268.0, 326.0)    # vis M3 du montant (inserts M3 × 5,7)
 INSERT_D, INSERT_P = 4.0, 6.5
 
 BLACK = (30, 30, 32)
+FUME = [0.298, 0.31, 0.337, 1.0, 1.0, 0.5, 0.312, 0.0, 0.0]     # couleur du flanc
+ORANGE, JAUNE, ACIER = (232, 80, 30), (246, 198, 25), (170, 172, 178)
 
 
 # ------------------------------------------------------------ aires utiles
@@ -147,58 +172,101 @@ def tige(p, d, kind):
         math.pi * d * d / 4 * lengths(kind), tol=1)
 
 
-def finish(p, props):
-    p.body_color(BLACK)
+def finish(p, color, props):
+    if len(color) == 3:
+        p.body_color(color)
+    else:
+        p.doc.MaterialPropertyValues = S.VARIANT(S.ARR, color)
     p.hide_planes()
     p.props(props)
     p.doc.ForceRebuild3(False)
 
 
 # ------------------------------------------------------------------ volet
-def volet(sw):
-    p = Part(sw, os.path.join(MECH, "_templates", "Piece.PRTDOT"))
-    pl = p.plane(0, X_IN, "Plan face interieure")
+def new_part(sw):
+    return Part(sw, os.path.join(MECH, "_templates", "Piece.PRTDOT"))
 
+
+def volet(sw):
+    """Panneau de plexi fumé du volet, au ras du flanc ; la lumière de prise au-dessus de la bague."""
+    p = new_part(sw)
+    pl = p.plane(0, X_IN, "Plan face interieure")
     s = Sketch(p, pl)
     s.rect((X_IN, VOLET_Y0, VOLET_Z0), (X_IN, VOLET_Y1, VOLET_Z1), VOLET_R)
     a = S.rounded_area(VOLET_Z1 - VOLET_Z0, VOLET_Y1 - VOLET_Y0, VOLET_R)
     boss(p, s.end("Esquisse Panneau"), "Panneau", X_OUT - X_IN, a * 3, tol=1,
          check=lambda b: near(b[0], X_IN) and near(b[3], X_OUT))
-
-    # pattes qui relient le panneau aux nœuds du volet
-    for i, (k, y0, y1) in enumerate([n for n in NOEUDS if n[0] == "V"]):
-        s = Sketch(p, p.plane(1, y0, "Plan patte %d" % (i + 1)))
-        s.rect((X_IN, y0, VOLET_Z1), (X_OUT, y0, AX_Z))
-        boss(p, s.end("Esquisse Patte %d" % (i + 1)), "Patte %d" % (i + 1), y1 - y0,
-             3 * (AX_Z - VOLET_Z1) * (y1 - y0), tol=1)
-
-    bridge = lambda X, Z: (X >= X_IN) & (X <= X_OUT) & (Z >= VOLET_Z1) & (Z <= AX_Z)
-    add = math.pi * R_NOEUD ** 2 - area(lambda X, Z: disc(R_NOEUD)(X, Z) & bridge(X, Z),
-                                        AX_X - 4, AX_X + 4, AX_Z - 4, AX_Z + 4)
-    noeuds(p, "V", R_NOEUD, "Noeud", add)
-    rabot(p, "V")
-    tige(p, D_TIGE_VOLET, "V")
-
-    s = Sketch(p, pl)
-    for y, z in AIMANTS:
-        s.circle((X_IN, y, z), AIMANT_D)
-    cut(p, s.end("Esquisse Logements aimants"), "Logements aimants", AIMANT_P,
-        2 * math.pi * AIMANT_D ** 2 / 4 * AIMANT_P, tol=1)
-
     y0, y1, z0, z1, r = PRISE
     s = Sketch(p, pl)
     s.rect((X_IN, y0, z0), (X_IN, y1, z1), r)
     cut(p, s.end("Esquisse Lumiere de prise"), "Lumiere de prise", X_OUT - X_IN,
         S.rounded_area(z1 - z0, y1 - y0, r) * 3, tol=1)
-
-    finish(p, {"Description": "Volet de la trappe batterie (flanc gauche), charniere avant, aimants",
-               "Matiere": "PETG noir", "Procede": "impression 3D, face exterieure sur le plateau"})
+    finish(p, FUME, {"Description": "Volet de la trappe batterie (flanc gauche) : panneau",
+                     "Matiere": "PMMA coule fume gris 3 mm (plaque des flancs)", "Procede": "decoupe laser (dxf/enveloppe_trappe_volet.dxf)"})
     return p
 
 
+def charniere(sw):
+    """Charnière du volet : semelle collée derrière le bord avant du volet, pattes et nœuds."""
+    p = new_part(sw)
+    pl = p.plane(0, X_IN, "Plan face interieure")
+    s = Sketch(p, pl)
+    s.rect((X_IN, VOLET_Y0, CHARN_Z0), (X_IN, VOLET_Y1, VOLET_Z1))
+    boss(p, s.end("Esquisse Semelle collee"), "Semelle collee", T_CHARN,
+         (VOLET_Z1 - CHARN_Z0) * (VOLET_Y1 - VOLET_Y0) * T_CHARN, tol=1,
+         check=lambda b: near(b[0], X_IN - T_CHARN) and near(b[3], X_IN))
+    x0 = X_IN - T_CHARN
+    for i, (k, y0, y1) in enumerate([n for n in NOEUDS if n[0] == "V"]):
+        s = Sketch(p, p.plane(1, y0, "Plan patte %d" % (i + 1)))
+        s.rect((x0, y0, VOLET_Z1), (X_OUT, y0, AX_Z))
+        boss(p, s.end("Esquisse Patte %d" % (i + 1)), "Patte %d" % (i + 1), y1 - y0,
+             (X_OUT - x0) * (AX_Z - VOLET_Z1) * (y1 - y0), tol=1)
+    bridge = lambda X, Z: (X >= x0) & (X <= X_OUT) & (Z >= VOLET_Z1) & (Z <= AX_Z)
+    add = math.pi * R_NOEUD ** 2 - area(lambda X, Z: disc(R_NOEUD)(X, Z) & bridge(X, Z),
+                                        AX_X - 4, AX_X + 4, AX_Z - 4, AX_Z + 4)
+    noeuds(p, "V", R_NOEUD, "Noeud", add)
+    rabot(p, "V")
+    tige(p, D_TIGE_VOLET, "V")
+    finish(p, BLACK, {"Description": "Charniere du volet de la trappe batterie, collee derriere le panneau",
+                      "Matiere": "PETG noir", "Procede": "impression 3D, face collee sur le plateau ; colle epoxy sur le plexi"})
+    return p
+
+
+def plaque_mince(sw, y0, y1, color, desc):
+    """Vinyle de la livrée posé sur le volet (0,1 mm), toute la largeur du panneau."""
+    p = new_part(sw)
+    s = Sketch(p, p.plane(0, X_OUT, "Plan face exterieure"))
+    s.rect((X_OUT, y0, VOLET_Z0), (X_OUT, y1, VOLET_Z1))
+    boss(p, s.end("Esquisse Vinyle"), "Vinyle", T_VINYLE, (VOLET_Z1 - VOLET_Z0) * (y1 - y0) * T_VINYLE, tol=0.05,
+         check=lambda b: near(b[0], X_OUT) and near(b[3], X_OUT + T_VINYLE))
+    finish(p, color, {"Description": desc, "Matiere": "vinyle adhesif", "Procede": "plotter (vinyle/vinyle_trappe.svg)"})
+    return p
+
+
+def aimant(sw):
+    """Aimant disque Ø6 × 2, axe X, de x 0 à 2 (placé dans les assemblages)."""
+    p = new_part(sw)
+    s = Sketch(p, "Right Plane")
+    s.circle((0, 0, 0), AIMANT_D)
+    boss(p, s.end("Esquisse Aimant"), "Aimant", AIMANT_H, math.pi * AIMANT_D ** 2 / 4 * AIMANT_H, tol=0.1,
+         check=lambda b: near(b[0], 0) and near(b[3], AIMANT_H))
+    finish(p, ACIER, {"Description": "Aimant neodyme disque 6 x 2 mm N52", "Matiere": "NdFeB", "Procede": "achat"})
+    return p
+
+
+def tige_piece(sw):
+    p = new_part(sw)
+    s = Sketch(p, p.plane(1, TRAPPE_Y, "Plan bas"))
+    s.circle((AX_X, TRAPPE_Y, AX_Z), D_TIGE_FIXE)
+    boss(p, s.end("Esquisse Tige"), "Tige", Y_HAUT - TRAPPE_Y, math.pi * Y_HAUT - math.pi * TRAPPE_Y, tol=0.2,
+         check=lambda b: near(b[1], TRAPPE_Y) and near(b[4], Y_HAUT))
+    finish(p, ACIER, {"Description": "Axe de la charniere du volet de la trappe batterie",
+                      "Matiere": "acier Ø2 (corde a piano)", "Procede": "achat, coupe a 81 mm"})
+    return p
+
 # ---------------------------------------------------------------- montant
 def montant(sw):
-    p = Part(sw, os.path.join(MECH, "_templates", "Piece.PRTDOT"))
+    p = new_part(sw)
     pl = p.plane(0, X_IN, "Plan face interieure")
 
     s = Sketch(p, pl)
@@ -237,7 +305,7 @@ def montant(sw):
     cut(p, s.end("Esquisse Logements des inserts M3"), "Logements des inserts M3", INSERT_P,
         2 * math.pi * INSERT_D ** 2 / 4 * INSERT_P, tol=1)
 
-    finish(p, {"Description": "Montant de charniere du volet de la trappe batterie, visse au flanc gauche",
+    finish(p, BLACK, {"Description": "Montant de charniere du volet de la trappe batterie, visse au flanc gauche",
                "Matiere": "PETG noir", "Procede": "impression 3D, semelle sur le plateau ; 2 inserts M3 x 5,7"})
     return p
 
@@ -257,19 +325,46 @@ def existing(sw, rel):
     return p
 
 
+def set_dims(p, feature, values):
+    f = [f for f in p.features() if f.Name == feature][0]
+    d = f.GetFirstDisplayDimension()
+    while d is not None:
+        dim = typed(typed(d, mod.IDisplayDimension).GetDimension2(0), mod.IDimension)
+        if dim.Name in values:
+            dim.SetSystemValue3(values[dim.Name] / 1000.0, 1, None)
+        d = f.GetNextDisplayDimension(d)
+    p.doc.ForceRebuild3(False)
+
+
 def cache(sw):
-    """Logements des aimants sous l'étiquette du cache, et bossages au dos de la plaque."""
+    """Logements des aimants aux deux bouts de l'étiquette (raccourcie), bossages au dos."""
     p = existing(sw, os.path.join("enveloppe", "cache_trappe_batterie.SLDPRT"))
+    old = ("Logements aimants", "Esquisse Logements aimants", "Bossages aimants", "Esquisse Bossages aimants",
+           "Passages aimants du volet", "Esquisse Passages aimants du volet",
+           "Plan fond etiquette", "Plan dos plaque", "Plan fond passages")
+    for name in old:
+        for f in p.features():
+            if f.Name == name:
+                p.delete(f)
+    v0, _ = volume(p.doc)
+    set_dims(p, "Esquisse Logement etiquette", {"Hauteur 2": ETIQUETTE[1], "Position verticale 4": ETIQUETTE[0]})
+    v1, _ = volume(p.doc)
+    p.log.append(("Etiquette", round(v1 - v0, 2)))
+
     s = Sketch(p, p.plane(0, 159.0, "Plan dos plaque"))
     for y, z in AIMANTS:
-        s.circle((159.0, y, z), 10.0)
-    boss(p, s.end("Esquisse Bossages aimants"), "Bossages aimants", 2.0, 2 * math.pi * 25 * 2.0, tol=1,
-         check=lambda b: near(b[0], 151.0))
-    s = Sketch(p, p.plane(0, 161.6, "Plan fond etiquette"))
+        s.circle((159.0, y, z), BOSSAGE_D)
+    boss(p, s.end("Esquisse Bossages aimants"), "Bossages aimants", 2.0, 2 * math.pi * BOSSAGE_D ** 2 / 4 * 2.0, tol=1)
+    s = Sketch(p, "Plan face flanc")
     for y, z in AIMANTS:
-        s.circle((161.6, y, z), AIMANT_D)
-    cut(p, s.end("Esquisse Logements aimants"), "Logements aimants", AIMANT_P,
-        2 * math.pi * AIMANT_D ** 2 / 4 * AIMANT_P, tol=1)
+        s.circle((X_IN, y, z), LOGE_VOLET_D)
+    cut(p, s.end("Esquisse Passages aimants du volet"), "Passages aimants du volet", LOGE_VOLET_P,
+        2 * math.pi * LOGE_VOLET_D ** 2 / 4 * LOGE_VOLET_P, tol=1)
+    s = Sketch(p, p.plane(0, X_IN - LOGE_VOLET_P, "Plan fond passages"))
+    for y, z in AIMANTS:
+        s.circle((X_IN - LOGE_VOLET_P, y, z), LOGE_CACHE_D)
+    cut(p, s.end("Esquisse Logements aimants"), "Logements aimants", LOGE_CACHE_P,
+        2 * math.pi * LOGE_CACHE_D ** 2 / 4 * LOGE_CACHE_P, tol=1)
     p.hide_planes()
     p.doc.ForceRebuild3(False)
     return p
@@ -279,16 +374,8 @@ def flanc(sw):
     """Trappe élargie jusqu'à z 62 et trous des vis du montant (repère de la pièce : u = -z)."""
     p = existing(sw, os.path.join("enveloppe", "enveloppe_flanc_gauche.SLDPRT"))
     v0, _ = volume(p.doc)
-    f = [f for f in p.features() if f.Name == "Esquisse Trappe batterie"][0]
-    d = f.GetFirstDisplayDimension()
-    while d is not None:
-        dim = typed(typed(d, mod.IDisplayDimension).GetDimension2(0), mod.IDimension)
-        if dim.Name == "Largeur 1":
-            dim.SetSystemValue3((TRAPPE_Z1 - TRAPPE_Z0) / 1000.0, 1, None)
-        d = f.GetNextDisplayDimension(d)
-    p.doc.ForceRebuild3(False)
+    set_dims(p, "Esquisse Trappe batterie", {"Largeur 1": TRAPPE_Z1 - TRAPPE_Z0})
     v1, _ = volume(p.doc)
-    b = bbox(p.doc)
     expect = (TRAPPE_Z1 - 53.0) * (337.5 - TRAPPE_Y) * 3
     if abs((v0 - v1) - expect) > 30:
         raise RuntimeError("trappe elargie : %.1f retires, %.1f attendus" % (v0 - v1, expect))
@@ -300,6 +387,252 @@ def flanc(sw):
     return p
 
 
+# ------------------------------------------------------------ assemblages
+E = "enveloppe"
+
+
+def transform(sw, t):
+    mu = typed(sw.GetMathUtility(), mod.IMathUtility)
+    data = [1, 0, 0, 0, 1, 0, 0, 0, 1] + [v / 1000.0 for v in t] + [1, 0, 0, 0]
+    return typed(mu.CreateTransform(S.VARIANT(S.ARR, data)), mod.IMathTransform)
+
+
+def open_doc(sw, rel):
+    path = os.path.join(MECH, rel)
+    r = sw.OpenDoc6(path, 2 if rel.upper().endswith("SLDASM") else 1, 1, "", 0, 0)
+    return typed(r[0] if isinstance(r, tuple) else r, mod.IModelDoc2)
+
+
+def place(sw, doc, rel, t=(0, 0, 0), fix=True):
+    """Insère `rel` dans l'assemblage doc avec la translation t (mm), axes confondus."""
+    path = os.path.join(MECH, rel)
+    open_doc(sw, rel)
+    sw.ActivateDoc3(doc.GetTitle(), False, 0, 0)
+    asm = typed(doc, mod.IAssemblyDoc)
+    c = typed(asm.AddComponent5(path, 0, "", False, "", 0, 0, 0), mod.IComponent2)
+    doc.ClearSelection2(True)
+    c.Select4(False, None, False)
+    asm.UnfixComponent()
+    c.Transform2 = transform(sw, t)
+    if fix:
+        doc.ClearSelection2(True)
+        c.Select4(False, None, False)
+        asm.FixComponent()
+    doc.ClearSelection2(True)
+    return c
+
+
+def new_asm(sw):
+    return typed(sw.NewDocument(os.path.join(MECH, "_templates", "Assemblage.ASMDOT"), 0, 0, 0), mod.IModelDoc2)
+
+
+def save_as(doc, rel):
+    err = doc.SaveAs3(os.path.join(MECH, rel), 0, 1)
+    if err != 0:
+        raise RuntimeError("enregistrement %s : %s" % (rel, err))
+
+
+def leaf(asm, prefix):
+    for c in asm.GetComponents(False):
+        c = typed(c, mod.IComponent2)
+        if c.Name2.split("/")[-1].startswith(prefix + "-"):
+            return c
+    raise KeyError(prefix)
+
+
+def faces(c):
+    for b in c.GetBodies2(0) or []:
+        for f in typed(b, mod.IBody2).GetFaces() or []:
+            yield typed(f, mod.IFace2)
+
+
+def plane_face(c, normal, at, axis):
+    """Plus grande face plane de normale extérieure `normal`, à la coordonnée `at` (mm) sur `axis`."""
+    best = None
+    for f in faces(c):
+        s = typed(f.GetSurface(), mod.ISurface)
+        if not s.IsPlane():
+            continue
+        q = list(s.PlaneParams)
+        n = [-v if f.FaceInSurfaceSense() else v for v in q[0:3]]
+        if all(abs(n[k] - normal[k]) < 1e-6 for k in range(3)) and abs(q[3 + axis] * 1000 - at) < 1e-3:
+            if best is None or f.GetArea() > best.GetArea():
+                best = f
+    if best is None:
+        raise RuntimeError("face plane %s a %s" % (normal, at))
+    return best
+
+
+def cylinder_face(c, radius):
+    for f in faces(c):
+        s = typed(f.GetSurface(), mod.ISurface)
+        if s.IsCylinder():
+            q = list(s.CylinderParams)
+            if abs(q[6] * 1000 - radius) < 1e-3 and abs(q[0] * 1000 - AX_X) < 1e-3 and abs(q[2] * 1000 - AX_Z) < 1e-3:
+                return f
+    raise RuntimeError("cylindre R%s" % radius)
+
+
+def mate(doc, a, b, kind, align=2, angle=0.0, hi=0.0, lo=0.0, name=None):
+    """kind : 0 coïncidence, 1 coaxiale, 6 angle (limite si hi != lo)."""
+    asm = typed(doc, mod.IAssemblyDoc)
+    doc.ClearSelection2(True)
+    typed(a, mod.IEntity).Select4(False, None)
+    typed(b, mod.IEntity).Select4(True, None)
+    r = asm.AddMate5(kind, align, False, 0, 0, 0, 1, 1, angle, hi, lo, False, False, 0)
+    m, err = (r if isinstance(r, tuple) else (r, None))
+    if m is None:
+        raise RuntimeError("liaison %s : erreur %s" % (name, err))
+    f = last_mate(doc)
+    if name:
+        f.Name = name
+    doc.ClearSelection2(True)
+    return f
+
+
+def last_mate(doc):
+    """Dernière liaison du dossier des contraintes (AddMate5 rend un IMate2, pas la fonction)."""
+    f = typed(doc.FirstFeature(), mod.IFeature)
+    while f is not None and f.GetTypeName2() != "MateGroup":
+        f = typed(f.GetNextFeature(), mod.IFeature)
+    last, sub = None, typed(f.GetFirstSubFeature(), mod.IFeature)
+    while sub is not None:
+        last, sub = sub, typed(sub.GetNextSubFeature(), mod.IFeature)
+    return last
+
+
+def volet_asm(sw):
+    doc = new_asm(sw)
+    for n in ("trappe_volet", "trappe_charniere", "vinyle_trappe_orange", "vinyle_trappe_jaune"):
+        place(sw, doc, os.path.join(E, n + ".SLDPRT"))
+    for y, z in AIMANTS:
+        place(sw, doc, os.path.join(E, "aimant_6x2.SLDPRT"), (X_AIMANT_VOLET, y, z))
+    doc.ForceRebuild3(False)
+    save_as(doc, os.path.join(E, "volet_trappe.SLDASM"))
+    sw.CloseAllDocuments(True)
+
+
+def trappe_asm(sw):
+    doc = new_asm(sw)
+    asm = typed(doc, mod.IAssemblyDoc)
+    place(sw, doc, os.path.join(E, "trappe_montant.SLDPRT"))
+    place(sw, doc, os.path.join(E, "trappe_tige.SLDPRT"))
+    place(sw, doc, os.path.join(E, "volet_trappe.SLDASM"), fix=False)
+    montant_c, tige_c = leaf(asm, "trappe_montant"), leaf(asm, "trappe_tige")
+    charn_c, panneau_c = leaf(asm, "trappe_charniere"), leaf(asm, "trappe_volet")
+    mate(doc, cylinder_face(tige_c, D_TIGE_FIXE / 2), cylinder_face(charn_c, D_TIGE_VOLET / 2), 1,
+         name="Pivot sur la tige")
+    mate(doc, plane_face(montant_c, (0, 1, 0), Y_HAUT, 1), plane_face(charn_c, (0, 1, 0), Y_HAUT, 1), 0, 0,
+         name="Hauteur du volet")
+    # angle entre la face extérieure du volet (+x fermé) et la face avant du montant (+z) :
+    # 90° fermé, 90° - ouverture en s'ouvrant ; vers l'intérieur il dépasserait 90° : interdit
+    mate(doc, plane_face(panneau_c, (1, 0, 0), X_OUT, 0), plane_face(montant_c, (0, 0, 1), MONT_Z1, 2), 6, 2,
+         angle=math.radians(90.0), hi=math.radians(90.0), lo=math.radians(90.0 - OUVERTURE_MAX),
+         name="Butee d'ouverture")
+    doc.ForceRebuild3(False)
+    b = [round(v * 1000, 2) for v in panneau_c.GetBox(False, False)]
+    print("volet dans trappe_batterie :", b, flush=True)
+    save_as(doc, os.path.join(E, "trappe_batterie.SLDASM"))
+    sw.CloseAllDocuments(True)
+
+
+def enveloppe_asm(sw):
+    doc = open_doc(sw, os.path.join(E, "enveloppe.SLDASM"))
+    asm = typed(doc, mod.IAssemblyDoc)
+    for c in [typed(c, mod.IComponent2) for c in asm.GetComponents(True)]:
+        if c.Name2.startswith(("trappe_volet-", "trappe_montant-")):
+            doc.ClearSelection2(True)
+            c.Select4(False, None, False)
+            doc.EditDelete()
+    names = [typed(c, mod.IComponent2).Name2 for c in asm.GetComponents(True)]
+    if not any(n.startswith("trappe_batterie-") for n in names):
+        c = place(sw, doc, os.path.join(E, "trappe_batterie.SLDASM"))
+        flexible(doc, c)                           # le volet tourne dans l'enveloppe
+    if not any(n.startswith("aimant_6x2-") for n in names):
+        for y, z in AIMANTS:
+            place(sw, doc, os.path.join(E, "aimant_6x2.SLDPRT"), (X_AIMANT_CACHE, y, z))
+    doc.ForceRebuild3(False)
+    r = doc.Save3(1, 0, 0)
+    assert (r[0] if isinstance(r, tuple) else r), "enveloppe"
+    sw.CloseAllDocuments(True)
+
+
+def flexible(doc, c):
+    """Sous-assemblage résolu en flexible : ses liaisons jouent dans l'assemblage parent."""
+    asm = typed(doc, mod.IAssemblyDoc)
+    doc.ClearSelection2(True)
+    c.Select4(False, None, False)
+    ok = asm.CompConfigProperties6(2, 1, True, True, c.ReferencedConfiguration, False, False, 0)
+    doc.ClearSelection2(True)
+    if not ok or c.Solving != 1:
+        raise RuntimeError("flexible %s : %s %s" % (c.Name2, ok, c.Solving))
+
+
+def robot_flexible(sw):
+    doc = open_doc(sw, "ROBOT.SLDASM")
+    asm = typed(doc, mod.IAssemblyDoc)
+    for c in asm.GetComponents(True):
+        c = typed(c, mod.IComponent2)
+        if c.Name2.startswith("enveloppe-") and c.Solving != 1:
+            flexible(doc, c)
+            doc.ForceRebuild3(False)
+            r = doc.Save3(1, 0, 0)
+            assert (r[0] if isinstance(r, tuple) else r), "ROBOT"
+            print("ROBOT : enveloppe flexible", flush=True)
+    sw.CloseAllDocuments(True)
+
+
+# ------------------------------------------------------------- découpes
+def dxf_volet():
+    """Panneau vu de l'extérieur (u = -z, v = y, comme le DXF du flanc), calque DECOUPE."""
+    import ezdxf
+    doc = ezdxf.new("R2010", setup=True)
+    doc.units = ezdxf.units.MM
+    doc.layers.add("DECOUPE", color=1)
+    msp = doc.modelspace()
+    a = {"layer": "DECOUPE"}
+
+    def rounded(u0, u1, v0, v1, r):
+        msp.add_line((u0 + r, v0), (u1 - r, v0), dxfattribs=a)
+        msp.add_line((u1, v0 + r), (u1, v1 - r), dxfattribs=a)
+        msp.add_line((u1 - r, v1), (u0 + r, v1), dxfattribs=a)
+        msp.add_line((u0, v1 - r), (u0, v0 + r), dxfattribs=a)
+        msp.add_arc((u1 - r, v0 + r), r, 270, 360, dxfattribs=a)
+        msp.add_arc((u1 - r, v1 - r), r, 0, 90, dxfattribs=a)
+        msp.add_arc((u0 + r, v1 - r), r, 90, 180, dxfattribs=a)
+        msp.add_arc((u0 + r, v0 + r), r, 180, 270, dxfattribs=a)
+
+    rounded(-VOLET_Z1, -VOLET_Z0, VOLET_Y0, VOLET_Y1, VOLET_R)
+    y0, y1, z0, z1, r = PRISE
+    rounded(-z1, -z0, y0, y1, r)
+    out = os.path.join(MECH, E, "dxf", "enveloppe_trappe_volet.dxf")
+    doc.saveas(out)
+    return out
+
+
+SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}mm" height="40mm" viewBox="0 0 {W:.0f} 40">
+  <title>vinyle_trappe</title>
+  <desc>Livree Lanceur sur le volet de la trappe batterie (flanc gauche) : bague orange y 280-290 et lisere jaune y 275-277,5, toute la largeur du volet (z {Z0:.1f} a {Z1:.1f}), dans le prolongement des morceaux du flanc. Deux couleurs : chaque groupe dans son vinyle. Genere par source/trappe_batterie.py.</desc>
+  <g fill="#E8501E">
+  <rect x="10.00" y="10.00" width="{w:.2f}" height="{hb:.2f}"/>
+  </g>
+  <g fill="#F6C619">
+  <rect x="10.00" y="27.50" width="{w:.2f}" height="{hl:.2f}"/>
+  </g>
+</svg>
+"""
+
+
+def svg_vinyle():
+    w = VOLET_Z1 - VOLET_Z0
+    txt = SVG.format(W=w + 20, w=w, Z0=VOLET_Z0, Z1=VOLET_Z1, hb=BAGUE_Y[1] - BAGUE_Y[0], hl=LISERE_Y[1] - LISERE_Y[0])
+    out = os.path.join(MECH, E, "vinyle", "vinyle_trappe.svg")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(txt)
+    return out
+
+
+# ------------------------------------------------------------------ main
 def main():
     sw = S.app()
     saisie = sw.GetUserPreferenceToggle(10)     # « Saisir la valeur de cote » : une boîte par cote
@@ -312,21 +645,36 @@ def main():
 
 def build(sw):
     save = "--no-save" not in sys.argv
-    out = []
-    if "--cache" in sys.argv:
-        out.append(("cache", cache(sw), None))
+    only = [a[7:] for a in sys.argv if a.startswith("--only=")]
+    sw.CloseAllDocuments(True)
+    parts = [("trappe_volet", volet), ("trappe_charniere", charniere),
+             ("vinyle_trappe_orange", lambda s: plaque_mince(s, *BAGUE_Y, ORANGE, "Bague orange sur le volet de la trappe")),
+             ("vinyle_trappe_jaune", lambda s: plaque_mince(s, *LISERE_Y, JAUNE, "Lisere jaune sur le volet de la trappe")),
+             ("aimant_6x2", aimant), ("trappe_tige", tige_piece), ("trappe_montant", montant)]
+    steps = [(n, "part", m) for n, m in parts] + [("cache", "edit", cache)]
     if "--flanc" in sys.argv:
-        out.append(("flanc", flanc(sw), None))
-    out.append(("volet", volet(sw), os.path.join("enveloppe", "trappe_volet.SLDPRT")))
-    out.append(("montant", montant(sw), os.path.join("enveloppe", "trappe_montant.SLDPRT")))
-    for name, p, rel in out:
-        print(name, p.log, "volume %.1f" % volume(p.doc)[0], [round(v, 2) for v in bbox(p.doc)])
+        steps.append(("flanc", "edit", flanc))
+    steps += [("volet_trappe", "asm", volet_asm), ("trappe_batterie", "asm", trappe_asm),
+              ("enveloppe", "asm", enveloppe_asm), ("robot", "asm", robot_flexible)]
+    for name, kind, make in steps:
+        if only and name not in only:
+            continue
+        if kind == "asm":
+            if save:
+                make(sw)
+            continue
+        p = make(sw)
+        print(name, p.log, "volume %.1f" % volume(p.doc)[0], [round(v, 2) for v in bbox(p.doc)], flush=True)
         if save:
-            if rel:
-                print(p.save(rel))
+            if kind == "part":
+                p.save(os.path.join(E, name + ".SLDPRT"))
             else:
                 r = p.doc.Save3(1, 0, 0)
                 assert (r[0] if isinstance(r, tuple) else r), name
+        sw.CloseAllDocuments(True)
+    if save and not only:
+        print(dxf_volet())
+        print(svg_vinyle())
 
 
 if __name__ == "__main__":
