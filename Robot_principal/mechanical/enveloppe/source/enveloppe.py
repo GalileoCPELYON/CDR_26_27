@@ -48,17 +48,16 @@ GRAAL_TOIT_X, GRAAL_TOIT_Z, GRAAL_TOIT_R = 25.0, -57.5, 3.0
 # écran 5" HDMI (cotes typiques Waveshare 5" : à relever à réception)
 ECR_W, ECR_H, ECR_T = 121.0, 77.0, 10.0
 ECR_ZONE_W, ECR_ZONE_H = 108.0, 65.0
-ECR_Z, ECR_Y = 0.0, 211.0          # 24 mm plus bas qu'à l'origine : laisse passer la batterie
+ECR_Z, ECR_Y = 0.0, 173.5          # centré entre le haut du passage de roue (93) et la trappe (256) : fenêtre y 141 à 206
 # trappe de la batterie dans le flanc gauche, ouverte sur le bord haut (alimentation/,
-# README « Implantation de l'alimentation ») : z -51,6 à 62 (la batterie occupe z -28 à 50), de y 256
-# au bord, coins bas R3 ; le bord avant (z 53 à 62) est rempli par le montant de la charnière du
-# volet (pièces natives `trappe_montant` et `trappe_volet`, script `trappe_batterie.py`)
-TRAPPE_Z0, TRAPPE_Z1, TRAPPE_Y, TRAPPE_R = -51.6, 62.0, 256.0, 3.0
-# vis M3 du cache de la trappe (pièce native `cache_trappe_batterie`, inserts à chaud) :
-# 4,7 mm de plexi entre le trou et le bord de la trappe
-CACHE_VIS_Z, CACHE_VIS_Y = -58.0, (267.0, 325.0)
-# vis M3 du montant de la charnière du volet (inserts dans sa semelle) : 6,3 mm jusqu'au bord
-MONTANT_VIS_Z, MONTANT_VIS_Y = 70.0, (268.0, 326.0)
+# README « Implantation de l'alimentation ») : z -54 à 54, centrée sur l'axe des roues et de la
+# largeur de la fenêtre de l'écran (la batterie occupe z -28 à 50), de y 256 au bord, coins bas R3 ;
+# le bord arrière (z -54 à -46,7) est rempli par le montant de la charnière du volet (pièces
+# natives `trappe_montant` et `trappe_volet`, script `trappe_batterie.py`)
+TRAPPE_Z0, TRAPPE_Z1, TRAPPE_Y, TRAPPE_R = -54.0, 54.0, 256.0, 3.0
+# vis M3 du montant de la charnière du volet (inserts dans sa semelle) : 14,3 mm jusqu'au bord,
+# au-dessus du mot GALILEO (qui s'arrête à y 260,3)
+MONTANT_VIS_Z, MONTANT_VIS_Y = -70.0, (268.0, 326.0)
 
 # mât : RPLIDAR C1 (datasheet v1.0 : base 55,6 × 23,1, tête 18,2, laser à 29,8)
 MAT_X, MAT_Z = 0.0, 0.0
@@ -124,7 +123,7 @@ def flanc(cote):
         p = p.cut(cq.Workplane("XY").center((ua + ub) / 2, (v0 + v1) / 2).rect(ub - ua, v1 - v0).extrude(T))
         p = p.edges("|Z").edges(cq.selectors.BoxSelector((ua - 0.1, v0 - 0.1, -1), (ub + 0.1, v0 + 0.1, T + 1))).fillet(TRAPPE_R)
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
-            [(s * CACHE_VIS_Z, y) for y in CACHE_VIS_Y] + [(s * MONTANT_VIS_Z, y) for y in MONTANT_VIS_Y]).hole(3.4)
+            [(s * MONTANT_VIS_Z, y) for y in MONTANT_VIS_Y]).hole(3.4)
     if cote > 0:
         L = loc(((0, 0, -1), (0, 1, 0), (1, 0, 0)), (X_FLANC, 0, 0))
     else:

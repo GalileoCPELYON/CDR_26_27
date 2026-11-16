@@ -1169,7 +1169,6 @@ démonter le toit**.
 |---|---|---|
 | Batterie `einhell_4511396` | X 28,5 à 149,5, Y 258 à 335, Z −28 à 50 | couchée sur le flanc, longueur selon X, **bouton côté flanc gauche**, rail vers l'arrière ; glisse vers +X et sort par la trappe du flanc gauche ; 4,3 mm sous le pignon du tiroir (ascenseur en haut), 5 mm de la dent gauche de la fourche, 2,5 mm sous le toit |
 | `support_batterie_einhell` (PETG, 114 cm³) | X 28,5 à 149,5, Y 252,5 à 321,5, Z −42 à 50 | plateau sous la batterie (elle glisse dessus), voile et dock derrière le rail ; mâchoires **simplifiées** (rail à reprendre d'un adaptateur à imprimer éprouvé) ; échancré à l'arrière gauche (X < 36) pour la fourche et le Graal |
-| `enveloppe/cache_trappe_batterie` (PETG, 9,8 cm³) | X 151 à 162, Y 257 à 336, Z −64 à −31 | **cache de la partie vide de la trappe**, pièce de l'enveloppe **vissée au flanc gauche** (et non plus portée par le support : l'ancien cache, une plaque de 3 mm debout sur une patte, aurait cassé au premier accrochage) ; plaque de 3 mm contre la face intérieure du flanc, dont 12,4 mm pris derrière le plexi au bord de la trappe et 20,6 mm vus par l'ouverture, avec un logement d'étiquette de 61 × 16 × 0,4 (raccourci pour les aimants du volet) (vinyle : tension, capacité, fusible, sens d'insertion) ; retour de 8 × 3 mm le long du bord libre ; 2 vis M3 × 8 à travers le flanc dans des inserts à chaud M3 × 5,7 (bossages Ø8, z −58, y 267 et 325) ; à 3 mm du passage de la batterie ; imprimé face étiquette sur le plateau. Une poussée de 10 N au bord libre donne ≈ 2 MPa, contre ≈ 25 au pied de l'ancien |
 | Poutre `profile_2020` 174 mm | X 110 à 130, Y 232,5 à 252,5, Z −86,3 à 87,7 | entre les deux montants gauches, porte le plateau ; à couper à **173,5** (l'écart entre montants vaut 173,97 : 0,03 mm d'interférence avec la longueur du catalogue) |
 | `zone_raspberry_pi` | X 106 à 146, Y 155 à 220, Z −48 à 47 | volume réservé 95 × 65 × 40 (Pi 5, carte CAN, refroidissement), debout derrière l'écran (câble HDMI court) |
 | `support_raspberry_pi` (PETG) | X 103 à 130, Y 152 à 232,5 | platine suspendue sous la poutre ; entretoises M2,5 à placer selon la carte |
@@ -1177,10 +1176,11 @@ démonter le toit**.
 | `support_batterie_externe` (PETG) | X 29 à 59, Y 128 à 252,5 | fond et joue gauche, vissé sous le plateau ; sangle velcro (pas de joue droite : la crémaillère passe à X 66) |
 
 Changements ailleurs pour la sortie de la batterie : **traverse de la transmission remplacée**
-par `support_poulie_haute` (voir « Transmission de l'ascenseur ») ; **écran et cadre 24 mm plus
-bas** (y 172,5 à 249,5) ; **trappe dans le flanc gauche** (z −51,6 à 53, élargie depuis à 62 pour le volet, de y 256 au bord haut,
-coins R3 : import, script `ECR_Y` / `TRAPPE_*`, DXF) et ses 2 trous Ø3,4 du cache (`CACHE_VIS_*`) ; bague orange et liseré jaune coupés sur la
-trappe (pièces et SVG). L'interrupteur reste en place (5,5 mm du dock).
+par `support_poulie_haute` (voir « Transmission de l'ascenseur ») ; **trappe dans le flanc
+gauche** (z −54 à 54, de y 256 au bord haut, coins R3) et **écran descendu** (centre y 173,5,
+cadre y 135 à 212), tous deux revus le 16 novembre (voir « Volet de la trappe ») ; bague orange
+et liseré jaune coupés sur la trappe (pièces et SVG). L'interrupteur reste en place (5,5 mm du
+dock).
 
 Contrôle (`ROBOT` rouvert en lecture seule, ascenseur en bas, au milieu, en haut avec la fourche et
 le Graal en haut) : seule interférence des nouvelles pièces, les 0,03 mm de la poutre ci-dessus.
@@ -1197,59 +1197,79 @@ batterie mesurée, le vrai Pi et la vraie batterie externe à la place des volum
 La trappe de la batterie (flanc gauche) est fermée par un **volet à charnière** qui s'ouvre vers
 l'extérieur et tient fermé par des aimants. Il **se fond dans le flanc** : panneau dans le même
 plexi fumé, au ras, 0,5 mm de jeu, la bague orange et le liseré jaune passent dessus. On ne voit
-que deux traits de 0,5 mm, la lumière de prise et, côté avant, la ligne noire des nœuds de la
+que deux traits de 0,5 mm, la lumière de prise et, côté arrière, la ligne noire des nœuds de la
 charnière, comme les arêtes noires des coins.
+
+**Implantation** (revue du 16 novembre 2026, [`revue_cao.md`](revue_cao.md)) : la trappe va de
+z −54 à 54. Elle est **centrée sur l'axe des roues** et a la largeur de la fenêtre de l'écran
+(108 mm), qui est sur le même axe, comme le passage de roue. La **charnière est à l'arrière**
+(axe x 163, z −46,5), dans la partie de l'ouverture que la batterie n'occupe pas (z −54 à −28) :
+ouvert, le volet reste derrière la batterie, qui sort devant lui. L'écran est descendu au milieu
+du flanc, entre le haut du passage de roue (y 93) et le bas de la trappe (y 256) : fenêtre de
+y 141 à 206, 48 mm au-dessus du passage de roue et 50 mm sous la trappe. Le cache de la partie
+vide de la trappe et son logement d'étiquette sont **supprimés** : le montant de la charnière
+prend leur place (l'Einhell est clairement identifiée, le règlement général F.4 ne demande rien
+de plus).
 
 Pièces natives dans le repère `ROBOT` (dessinées fermées). **Source** :
 `enveloppe/source/trappe_batterie.py` (SolidWorks par COM, même module `swpart.py` que la
-batterie : esquisses entièrement cotées, chaque fonction vérifiée par son volume ; il construit
-aussi les assemblages et leurs liaisons, le DXF du panneau et le SVG du vinyle) ; STL dans
-`enveloppe/stl/`.
+batterie : esquisses entièrement cotées, chaque fonction vérifiée par son volume ; cotes en
+travers du flanc données en u = −z). Il construit aussi les assemblages et leurs liaisons, le
+DXF du panneau, le SVG du vinyle du volet et les STL. Avec `--flanc`, il règle le flanc gauche
+(trappe, trous du montant, fenêtre et trous de l'écran), la coupe de la bague et du liseré du
+flanc (`vinyle_orange`, `vinyle_jaune`), et retouche le DXF du flanc. Il refuse de tourner si
+`ROBOT` ou une pièce de l'enveloppe est ouvert, et ne ferme que ses propres documents.
 
 **Assemblages et liaisons** : `volet_trappe.SLDASM` (panneau, charnière, vinyles, 2 aimants,
-fixes entre eux : le volet est un seul solide) dans `trappe_batterie.SLDASM` (montant et tige
-fixes) avec trois liaisons :
+fixes entre eux : le volet est un seul solide) dans `trappe_batterie.SLDASM` (montant, tige et
+2 aimants fixes) avec trois liaisons :
 - `Pivot sur la tige` : coaxiale entre la tige et le perçage des nœuds de la charnière ;
 - `Hauteur du volet` : coïncidence des faces hautes (y 337) de la charnière et du montant ;
-- `Butee d'ouverture` : angle limite entre la face extérieure du volet et la face avant du
-  montant (+z), de 90° (fermé) à 0° (**ouvert à 90°**) ; vers l'intérieur l'angle dépasserait
-  90° : le volet ne peut pas rentrer dans le robot (en vrai, il repose sur le cache).
+- `Butee d'ouverture` : angle limite entre la face extérieure du volet et la face du montant
+  tournée vers l'arrière (−z), de 90° (fermé) à 0° (**ouvert à 90°**) ; vers l'intérieur l'angle
+  dépasserait 90° : le volet ne peut pas rentrer dans le robot (en vrai, il repose sur la butée).
 
 `trappe_batterie` est **flexible** dans `enveloppe.SLDASM`, et `enveloppe` l'est dans `ROBOT` :
 le volet se fait tourner à la souris dans ROBOT, entre fermé et 90°. Enregistré fermé.
+Attention : un parent garde ses propres positions des pièces d'un sous-assemblage flexible.
+Après une pièce ajoutée ou déplacée dans `trappe_batterie` ou `enveloppe`, il faut le repasser en
+rigide puis en flexible (le script le fait), sinon la pièce reste à l'origine ou à son ancienne
+place.
 
 | Élément | Position (`ROBOT`, mm) | Note |
 |---|---|---|
-| `trappe_volet` (plexi fumé 3, laser) | X 162 à 165, Y 256,5 à 337, Z −51,1 à 50,8 | panneau **au ras du flanc**, découpé dans la même plaque (101,9 × 80,5, dans la chute ; `dxf/enveloppe_trappe_volet.dxf`, même convention que le flanc), 0,5 mm de jeu dans la trappe (0,4 sous le toit), coins R2,5 ; **lumière de prise** 22 × 10 R4,5 (z −29 à −7, y 296 à 306, 6 mm au-dessus de la bague), au droit du bout de la batterie (12,5 mm de profondeur pour le doigt) |
-| `trappe_charniere` (PETG, 6,3 cm³) | X 159 à 165, Y 256,5 à 337, Z 30 à 57,7 | **collée à l'époxy** derrière le bord avant du panneau (semelle de 3 mm, z 30 à 50,8 : 17 cm² de collage), 3 pattes et 3 nœuds |
+| `trappe_volet` (plexi fumé 3, laser) | X 162 à 165, Y 256,5 à 337, Z −42,8 à 53,5 | panneau **au ras du flanc**, 96,3 × 80,5, découpé dans la même plaque (dans la chute ; `dxf/enveloppe_trappe_volet.dxf`, même convention que le flanc), 0,5 mm de jeu dans la trappe (0,4 sous le toit), coins R2,5 ; **lumière de prise** 22 × 10 R4,5 (z 26 à 48, y 296 à 306, 6 mm au-dessus de la bague) près du bord libre, au-dessus de la batterie : 12,5 mm de profondeur pour le doigt jusqu'à son bout (x 149,5) |
+| `trappe_charniere` (PETG, 6,5 cm³) | X 159 à 165, Y 256,5 à 337, Z −49,7 à −20 | **collée à l'époxy** derrière le bord arrière du panneau (semelle de 3 mm, z −42,8 à −20 : 18 cm² de collage), 3 pattes et 3 nœuds ; **2 trous Ø8,2** dans la semelle où les aimants du volet se collent sur le panneau |
 | `vinyle_trappe_orange`, `_jaune` | x 165 à 165,1 | bague (y 280 à 290) et liseré (y 275 à 277,5) sur toute la largeur du volet, dans le prolongement des morceaux du flanc ; `vinyle/vinyle_trappe.svg` (les deux couleurs, un groupe chacune) |
-| `trappe_montant` (PETG, 11,6 cm³) | X 155 à 165, Y 256,2 à 337, Z 51,3 à 76 | remplit le bord avant de la trappe (z 54,5 à 61,8, au ras du flanc, chanfrein de 3 au coin bas pour le congé R3 du plexi) et porte 3 nœuds ; **semelle** de 7 mm derrière le flanc (z 58,5 à 76, y 256,5 à 337, 1 mm au-dessus du cadre de l'écran), 2 vis M3 × 8 à travers le flanc dans des inserts M3 × 5,7 (z 70, y 268 et 326) |
-| Charnière | axe vertical x 163, z 54,5 | 6 nœuds Ø6,4 alternés (montant y 256,2–265,5, 274–291,5, 315–326 ; volet 266–273,5, 292–314,5, 326,5–337), **rabotés à x 165** : rien ne dépasse du flanc ; dégagement R3,7 et 0,5 mm en bout ; le nœud du montant y 274–291,5 porte la bague et le liseré du flanc (aucun nœud mobile sous le vinyle) ; `trappe_tige` : **tige acier Ø2 × 81** serrée dans le montant (Ø2), libre dans le volet (Ø2,2), posée sur le bord bas de la trappe et retenue en haut par le toit (0,4 mm de jeu) |
-| Fermeture | cache, z −44 à −38 | fermé, l'arrière du volet porte sur la face du cache (butée vers l'intérieur) ; 2 aimants `aimant_6x2` (Ø6 × 2 N52) **collés sur la face intérieure du panneau** (x 160 à 162, y 261,5 et 331,5, z −41, aux deux bouts de l'étiquette) entrent dans des passages Ø6,6 × 2,3 du cache (`Passages aimants du volet` : le volet se centre) et viennent à 0,3 mm de 2 aimants noyés dessous (`Logements aimants` Ø6,2 × 2,1, x 157,6 à 159,6, bossages Ø9 × 2 au dos de la plaque) ; logement d'étiquette raccourci à 61 × 16 (y 266 à 327) ; ≈ 15 N pour ouvrir (estimé, non mesuré) |
+| `trappe_montant` (PETG, 27,1 cm³) | X 152 à 165, Y 256,2 à 337, Z −76 à −31 | **corps** dans le bord arrière de la trappe (z −53,8 à −46,5, au ras du flanc, chanfrein de 3 au coin bas pour le congé R3 du plexi), 3 nœuds ; **semelle** de 7 mm derrière le flanc (z −76 à −50,5), 2 vis M3 × 8 à travers le flanc dans des inserts M3 × 5,7 (z −70, y 268 et 326, au-dessus du mot GALILEO) ; **butée** de 7 mm (x 152 à 159, z −52 à −31, à 3 mm du passage de la batterie), sur laquelle la charnière du volet vient se fermer, avec 2 logements d'aimant Ø8,2 × 3,3 |
+| Charnière | axe vertical x 163, z −46,5 | 6 nœuds Ø6,4 alternés (montant y 256,2–265,5, 274–291,5, 315–326 ; volet 266–273,5, 292–314,5, 326,5–337), **rabotés à x 165** : rien ne dépasse du flanc ; dégagement R3,7 et 0,5 mm en bout ; le nœud du montant y 274–291,5 porte la bague et le liseré du flanc (aucun nœud mobile sous le vinyle) ; `trappe_tige` : **tige acier Ø2 × 81** serrée dans le montant (Ø2), libre dans le volet (Ø2,2), posée sur le bord bas de la trappe et retenue en haut par le toit (0,4 mm de jeu) |
+| Fermeture | z −36,9, y 268 et 325 | 2 paires d'aimants `aimant_8x3` (Ø8 × 3 N52) : sur le volet (x 159 à 162, collés au panneau dans les trous de la charnière) et noyés dans la butée (x 155,7 à 158,7) ; 0,3 mm entre eux, volet fermé. Ils sont à 9,6 mm de l'axe, la seule place libre derrière la batterie, d'où des aimants plus gros qu'avant. Couple estimé ≈ 0,3 N·m, soit ≈ 3,5 N au doigt dans la lumière : environ trois fois ce qu'un choc de 5 g demande au volet (≈ 40 g). **Estimé, non mesuré** |
 
 **Ouverture** : on tire le volet par la lumière de prise ; il tourne librement jusqu'à 90° (butée
-de la liaison ; la géométrie laisserait ≈ 112°). Détection d'interférence de SolidWorks dans
-l'enveloppe tous les 15° de 0 à 90° (volet, charnière, aimants et vinyle contre le flanc, le cache,
-le montant, le toit, le cadre de l'écran) : aucune. Ouvert, le nœud le plus proche reste 1,3 mm hors du
-passage de la batterie (z ≤ 50) ; la batterie sort par +X comme avant, le bouton de
-déverrouillage est à portée.
+de la liaison). Détection d'interférences de SolidWorks dans `trappe_batterie` tous les 15° de 0
+à 90° (volet, charnière, aimants et vinyle contre le montant, la tige et les aimants de la
+butée) : aucune. Le flanc, le toit et le cadre de l'écran sont hors de portée : près de l'axe,
+le volet ne balaie que 5,5 mm autour de lui (jusqu'à z −41), et le reste part vers l'extérieur.
+Ouvert à 90°, le volet est à z −48,5 à −45,5, à 17 mm derrière le passage de la batterie
+(z ≥ −28) ; la batterie sort par +X comme avant, le bouton de déverrouillage est à portée.
 
-**Montage** : coller les aimants du cache au fond de leurs logements, puis poser ceux du volet
-dessus, **qui s'attirent** (marquer leur face libre), et les reporter sur le panneau à leur place
-(le volet fermé les aligne : poser le volet sur une goutte d'époxy) ; coller la charnière derrière
-le panneau (époxy, bord avant à z 50,8, gabarit : le montant et la tige) ; percer les nœuds (Ø2
-montant, Ø2,2 charnière) ; enfiler la tige sur l'établi ; descendre l'ensemble par le haut de la
-trappe, **toit déposé**, semelle derrière le flanc ; visser les 2 M3 ; coller la bague et le liseré
-sur le volet fermé, puis couper au cutter le long des deux traits du volet ; reposer le toit, qui
-retient la tige.
+**Montage** : coller les aimants de la butée au fond de leurs logements, puis poser ceux du volet
+dessus, **qui s'attirent** (marquer leur face libre) ; percer les nœuds (Ø2 montant, Ø2,2
+charnière) ; enfiler la tige sur l'établi, charnière sur le montant ; descendre l'ensemble par le
+haut de la trappe, **toit déposé**, semelle derrière le flanc ; visser les 2 M3 ; poser le panneau
+dans la trappe (le flanc le centre, cales de 0,5 mm) et le coller sur la charnière et les deux
+aimants d'un coup (époxy) ; coller la bague et le liseré sur le volet fermé, puis couper au cutter
+le long des deux traits du volet ; reposer le toit, qui retient la tige.
 
-Contrôle (`ROBOT` rouvert en lecture seule, volet fermé) : aucune interférence nouvelle (seuls les
-0,03 mm connus de la poutre). Les aimants ne gênent rien : pas de magnétomètre sur le robot (cap =
-gyro). DXF du flanc gauche retouché à la main (contour de la trappe et 2 trous), comme le script
-`enveloppe.py` (`TRAPPE_Z1`, `MONTANT_VIS_*`) : **non réexécuté** ici (CadQuery absent).
+Contrôle (`ROBOT` rouvert en lecture seule, volet fermé, détection d'interférences de
+SolidWorks) : aucune interférence des pièces neuves ou déplacées (montant, volet, aimants, écran,
+cadre, vinyles) ; seules restent les interférences connues ailleurs (poutre de 0,03 mm, détails
+internes des microswitchs et des MKS). Les aimants ne gênent rien : pas de magnétomètre sur le
+robot (cap = gyro).
 
-À faire : un essai de la force des aimants (Ø6 × 3 si ça s'ouvre seul, Ø5 si trop dur) et du
-collage de la charnière sur le plexi.
+À faire : un essai de la force des aimants (Ø8 × 2 si le volet est trop dur, une troisième paire
+au milieu s'il s'ouvre seul) et du collage de la charnière sur le plexi ; mesurer la batterie
+(±3 mm aujourd'hui) avant de découper le flanc.
 
 ## Enveloppe extérieure
 
@@ -1269,13 +1289,12 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 
 | Pièce | Qté | Procédé | Note |
 |---|---|---|---|
-| `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; **passage de roue serré** (novembre 2026) : U de rayon 43 centré à y 49,9, jambes droites jusqu'au bas du flanc, soit 3 mm de jeu tout autour de la roue et de son joint (Ø80, axe à y 40) en butée haute (+9,9) ; l'ancienne arche R50 à y 50 est comblée sur l'import (`Comblement passage de roue`, puis `Passage de roue bas` et `haut`), script et DXF suivent ; fenêtre écran 108 × 65 centrée à y 211 ; **trappe de la batterie** z −51,6 à 62 (élargie de 9 mm à l'avant pour le montant du volet, `Trappe batterie`), de y 256 au bord haut, coins R3, 2 trous Ø3,4 du cache de la trappe à z −58, y 267 et 325 (`Trous cache trappe`, 4,7 mm de plexi jusqu'au bord) et 2 du montant à z 70, y 268 et 326 (`Trous montant trappe`) (voir « Volet de la trappe ») |
+| `enveloppe_flanc_gauche` | 1 | plexi fumé 3, laser | 200 × 330 ; **passage de roue serré** (novembre 2026) : U de rayon 43 centré à y 49,9, jambes droites jusqu'au bas du flanc, soit 3 mm de jeu tout autour de la roue et de son joint (Ø80, axe à y 40) en butée haute (+9,9) ; l'ancienne arche R50 à y 50 est comblée sur l'import (`Comblement passage de roue`, puis `Passage de roue bas` et `haut`), script et DXF suivent ; fenêtre écran 108 × 65 **centrée à y 173,5** (z 0), trous du cadre à ±66, ±30 (`Fenetre ecran`, `Trous ecran`) ; **trappe de la batterie** z −54 à 54 (`Trappe batterie`), de y 256 au bord haut, coins R3, et 2 trous Ø3,4 du montant de la charnière à z −70, y 268 et 326 (`Trous montant trappe`) (voir « Volet de la trappe ») |
 | `enveloppe_flanc_droit` | 1 | plexi fumé 3, laser | même contour que le gauche sans fenêtre d'écran ni trappe (même passage de roue serré) ; le bloc pompes se voit au travers |
 | `passage_roue_gauche`, `passage_roue_droit` | 2 | PETG | **habillage intérieur** du passage de roue, pièces natives (repère `ROBOT`, pas d'import) : bande en U de 2 mm (R43 à R45, jambes à \|z\| 43 à 45) sur 12 mm de profondeur derrière le flanc (\|x\| 150 à 162), au ras de l'arche, plus une lèvre de 1,5 mm (R45 à R49) collée VHB sur la face intérieure du flanc ; cache le berceau et l'encodeur vus par l'arche. Imprimé posé sur la lèvre, sans support. Bande libre vérifiée sur tout le débattement de la roue (distance 41 à 49 mm de l'axe balayé, voxels de 3 mm) et sans interférence dans `ROBOT` |
-| `cache_trappe_batterie` | 1 | PETG | pièce native (repère `ROBOT`), vissée au flanc gauche derrière la partie vide de la trappe, logement d'étiquette ; butée et gâche du volet : 2 aimants Ø6 × 2 noyés aux bouts de l'étiquette ; voir « Implantation de l'alimentation » et « Volet de la trappe » |
 | `trappe_volet` | 1 | plexi fumé 3, laser | volet de la trappe batterie, au ras du flanc gauche, dans la chute de la plaque (`dxf/enveloppe_trappe_volet.dxf`) ; dans `volet_trappe.SLDASM` / `trappe_batterie.SLDASM` (liaisons : voir « Volet de la trappe ») |
-| `trappe_charniere` | 1 | PETG | charnière du volet, collée à l'époxy derrière le panneau ; imprimée **face collée sur le plateau** ; percer les nœuds à Ø2,2 |
-| `trappe_montant` | 1 | PETG | montant de charnière du volet, pièce native ; imprimé **semelle sur le plateau** ; percer les nœuds à Ø2 ; 2 inserts M3 × 5,7 ; voir « Volet de la trappe » |
+| `trappe_charniere` | 1 | PETG | charnière du volet, collée à l'époxy derrière le panneau ; imprimée **face collée sur le plateau** ; percer les nœuds à Ø2,2 ; 2 trous Ø8,2 des aimants du volet |
+| `trappe_montant` | 1 | PETG | montant de charnière du volet avec sa butée aimantée, pièce native ; imprimé **semelle sur le plateau** ; percer les nœuds à Ø2 ; 2 inserts M3 × 5,7, 2 aimants Ø8 × 3 collés ; voir « Volet de la trappe » |
 | `enveloppe_dos` | 1 (2 demi-panneaux) | plexi fumé 3, laser | 310 × 330 ; fente du Graal x −40 à +42 **ouverte jusqu'en haut** (`Fente du Graal jusqu'en haut` sur l'import) : deux demi-panneaux de 113 et 115 mm, chacun tenu par ses 2 vis M5 ; trou Ø6,2 de la tirette ; encoches des patins |
 | `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
 | `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **encoche arrière du Graal** x ±25, de l'arrière à z −57,5, coins R3 (`Encoche du Graal` sur l'import, `GRAAL_TOIT_*` dans le script, DXF retouché) ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
@@ -1320,7 +1339,7 @@ des deux pièces (mêmes documents, pour garder les références de l'assemblage
 
 | Morceau | Face | Position |
 |---|---|---|
-| Bague orange, 10 de haut | flancs (x ±165), joues (z 110,7), dos (z −109,35) | y 280 à 290, toute la largeur de chaque panneau ; au flanc gauche, coupée sur les bords de la trappe de la batterie (z −51,6 et 53) et continuée sur le volet (z −51,1 à 50,8, `vinyle_trappe.svg`) ; au dos, coupée sur la baie du Graal (x −41 et +43, fente x −40 à +42) ; interrompue aux angles par les coins noirs. Seule hauteur libre tout autour : 7 mm sous les vis M3 des flancs (y 300), 5,2 sous les M5 du dos (y 300), 1,9 sous le trou de la tirette, 25 sous les M5 des joues (y 320), 7,5 au-dessus de la fenêtre de l'écran |
+| Bague orange, 10 de haut | flancs (x ±165), joues (z 110,7), dos (z −109,35) | y 280 à 290, toute la largeur de chaque panneau ; au flanc gauche, coupée au bord libre de la trappe de la batterie (z 54) et 1,5 mm avant l'axe de la charnière (z −45 : le morceau arrière couvre le montant et son nœud fixe), continuée sur le volet (z −42,8 à 53,5, `vinyle_trappe.svg`) ; au dos, coupée sur la baie du Graal (x −41 et +43, fente x −40 à +42) ; interrompue aux angles par les coins noirs. Seule hauteur libre tout autour : 7 mm sous les vis M3 des flancs (y 300), 5,2 sous les M5 du dos (y 300), 1,9 sous le trou de la tirette, 25 sous les M5 des joues (y 320) |
 | Liseré jaune, 2,5 de haut | mêmes faces | y 275 à 277,5, 2,5 mm sous la bague |
 | GALILEO vertical, 165,3 × 26 | flancs | y 95 à 260,3, côté arrière (z −88 à −62) ; se lit de bas en haut, le haut des lettres vers l'avant à gauche et vers l'arrière à droite (non inversé vu de dehors) ; 8 mm de la fenêtre de l'écran (z −54), 12 au-dessus des vis basses |
 | Bague du mât, 302 × 8 | chapeau, R48 | y 407 à 415, au milieu du chapeau (392,5 à 430) |
@@ -1447,6 +1466,9 @@ tracé figé en bas).
 - Balayer tiroir sorti et ascenseur principal en haut dans `ROBOT`.
 
 ## À faire
+
+- **Revue de la CAO de novembre 2026** : trappe de la batterie, écran, Graal, Raspberry Pi,
+  moteurs. Un chantier par point dans [`revue_cao.md`](revue_cao.md).
 
 - **Pince à tiroir** : dessinée et insérée dans `ROBOT` (voir « Pince à tiroir »). Restent :
   banc de raideur du tiroir sorti (D7, simulé seulement) et banc de S3 tenue par 2 D20

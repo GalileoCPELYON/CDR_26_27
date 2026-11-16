@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="122mm" height="40mm" viewBox="0 0 122 40">
+<svg xmlns="http://www.w3.org/2000/svg" width="116mm" height="40mm" viewBox="0 0 116 40">
   <title>vinyle_trappe</title>
-  <desc>Livree Lanceur sur le volet de la trappe batterie (flanc gauche) : bague orange y 280-290 et lisere jaune y 275-277,5, toute la largeur du volet (z -51.1 a 50.8), dans le prolongement des morceaux du flanc. Deux couleurs : chaque groupe dans son vinyle. Genere par source/trappe_batterie.py.</desc>
+  <desc>Livree Lanceur sur le volet de la trappe batterie (flanc gauche) : bague orange y 280-290 et lisere jaune y 275-277,5, toute la largeur du volet (z -42.8 a 53.5), dans le prolongement des morceaux du flanc. Deux couleurs : chaque groupe dans son vinyle. Genere par source/trappe_batterie.py.</desc>
   <g fill="#E8501E">
-  <rect x="10.00" y="10.00" width="101.90" height="10.00"/>
+  <rect x="10.00" y="10.00" width="96.30" height="10.00"/>
   </g>
   <g fill="#F6C619">
-  <rect x="10.00" y="27.50" width="101.90" height="2.50"/>
+  <rect x="10.00" y="27.50" width="96.30" height="2.50"/>
   </g>
 </svg>
