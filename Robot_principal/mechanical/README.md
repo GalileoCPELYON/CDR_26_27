@@ -166,11 +166,45 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/plaque_basse_structure` | 1 | PETG | 106,7 cm³, 204 × 136 mm ; face avant à plat, sans support |
 | `ascenseur/tete_linteau_structure` | 1 | PETG | 32,0 cm³, 244 × 30 mm ; face avant à plat ; + 4 inserts M3 |
 | `ascenseur/tete_linteau_montant` (`droite`, `gauche`) | 1 + 1 | PETG | 19,8 / 19,0 cm³ ; couchés sur le flanc |
-| `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) |
+| `chassis/chassis_base` | 1 | **aluminium EN AW-5754 (ou 6082), découpe à commander** | 330 × 220 × 5 mm, seule pièce non imprimable ; DXF de découpe `chassis/dxf/chassis_base.dxf` ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) ; fixations des montants et de la colonne du Graal (voir « Plaque du châssis ») |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
 raideur (5 mm × ∛33), et le robot est à 2,5 mm du sol. Elle se fait découper
-(laser ou jet d'eau), puis les M5 se taraudent à la main.
+(laser ou jet d'eau), puis les M5 et les M4 se taraudent et les fraisures se font à la main.
+
+### Plaque du châssis (novembre 2026)
+
+Repère de la pièce `chassis_base`, ouverte seule : x = X `ROBOT`, y = Z `ROBOT` − 0,67,
+z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
+
+| Trous | Position (`ROBOT`, X ; Z) | Usage | Dans le DXF | À la main |
+|---|---|---|---|---|
+| 4 × Ø5,5 fraisés | ±120 ; −96,33 et +97,67 | un montant 2020 par trou, **M5 × 16 DIN 7991** par le dessous dans le bout taraudé du profilé | Ø5,5 | fraisure 90° Ø10,4 par le dessous ; tarauder M5 le bout bas des 4 montants |
+| 1 × Ø5,5 fraisé | 59 ; −95 | colonne 2020 du monte-Graal, même vis | Ø5,5 | idem, bout bas de la colonne |
+| 8 × M5 | ±69,8 et ±25,8 ; ±47 | berceaux des moteurs (M5 × 10 + rondelle, voir « Groupe moteur ») | Ø4,2 (perçage du taraudage) | tarauder M5 |
+| 10 × M4 | portiques (8), support du moteur d'ascenseur (2) | — | Ø3,3 | tarauder M4 |
+
+- Fraisure Ø10,4 × 90° sur Ø5,5 : profondeur 2,45 mm ; la tête d'une DIN 7991 M5 (Ø10 × 2,8)
+  reste 0,2 mm sous la face du dessous : rien ne dépasse vers la table (2,5 mm). 11 mm de vis
+  dans le profilé. Les cinq trous sont dans l'axe des alésages des profilés (écart 0,00 mm,
+  mesuré dans `ROBOT`).
+- **Pas d'arrêt en rotation des montants** pour l'instant : une fois montés, joues, flancs, dos
+  et toit les empêchent de tourner, en plus du serrage de la M5. Si l'essai de l'ascenseur montre
+  qu'un montant avant tourne (rails MGN9 qui vrillent, voir `audit_cao.md`, CH-2 et AS-1), un trou
+  de pion ou une équerre se perce à la main après la découpe.
+- DXF (`chassis/dxf/chassis_base.dxf`) : contour et trous lus sur la face du dessus, vue de dessus,
+  avant en haut, origine sur `base_footprint` (u = −X, v = Z), mm, calque unique `DECOUPE`. Les M5
+  y sont à Ø4,2 (la pièce modélise le filetage à Ø5) ; contour fermé vérifié. À régénérer après
+  toute modification de la plaque.
+- Esquisses : toutes entièrement contraintes. Les quatre esquisses qui n'en avaient pas assez
+  (`Esquisse2`, `Esquisse9`, `Sketch3`, `Sketch5`) sont **figées par des relations Fixe**, sans
+  cote nouvelle : pour en modifier une, retirer ses relations Fixe puis la coter. Quatre esquisses
+  sans fonction (`Esquisse5` à `Esquisse8`) sont supprimées.
+- Contrôle (`ROBOT` rouvert en lecture seule) : aucune erreur de reconstruction ; 159
+  interférences, ni nouvelles ni disparues par rapport à l'état d'avant.
+- Restent hors de la plaque : la colonne du monte-Graal flotte à 0,2 mm au-dessus (bas à
+  Y 7,7 dans `monte_graal`) ; le modèle `ascenseur/profile_2020` a un alésage central de Ø5,5, un
+  vrai profilé a Ø4,2 à tarauder.
 
 Calculs SolidWorks Simulation sur la pièce seule, réactions contrôlées à chaque fois.
 Matière supposée pleine : ne pas descendre sous le remplissage indiqué. Repères pour le
@@ -204,8 +238,10 @@ la même pièce en 3 mm de PETG aurait fléchi de 1,5 à 3 mm sous le poids du r
 monté à 54 MPa en choc.
 
 - Le moteur est tenu par sa **face avant** (4 × M3 fraisées, carré de 31 mm, centrage
-  Ø22,5) et le berceau sur la plaque par **4 M5** dans les taraudages déjà faits
-  (X ±69,8 et ±25,8, Z ±47). La plaque ne change pas pour ça.
+  Ø22,5) et le berceau sur la plaque par **4 M5 × 10 + rondelle** dans les taraudages déjà
+  faits (X ±69,8 et ±25,8, Z ±47). La tête porte à Y 12,5 (pied de 5 mm) : avec la rondelle, la
+  pointe s'arrête 1 mm au-dessus du dessous de la plaque, avec 4 mm de filet en prise. Une
+  M5 × 12 dépasserait de 1 à 2 mm sous la plaque, à 0,5 à 1,5 mm de la table.
 - La charge de la roue suit un trajet droit : sol, roue, arbre, face du moteur,
   flasque, flancs, pied, plaque.
 - Le flasque fait 5 mm, pour laisser de la matière sous les têtes fraisées : la face du
@@ -1387,7 +1423,7 @@ réelle) : aucune pour le vinyle, BAU compris.
 
 ### Montage
 
-1. Tarauder M5 les 4 bouts hauts des profilés ; inserts M3 dans les entretoises, le pied du
+1. Tarauder M5 les 4 bouts hauts des profilés (les bouts bas le sont déjà pour la plaque, voir « Plaque du châssis ») ; inserts M3 dans les entretoises, le pied du
    mât (3) et la bride du puits BAU (3).
 2. Entretoises sur les profilés (M5 × 30 + écrou marteau, tête noyée), flancs dessus (M3 × 8).
 3. Dos sur les profilés arrière (4 × M5 × 10 + écrou marteau) ; les 4 coins au VHB.
@@ -1519,9 +1555,6 @@ tracé figé en bas).
   et `actionneurs/piab_b35_*`. À modifier, repartir d'une pièce neuve.
 - `moteur/moteur_support` et `moteur_support_v2` : remplacés par `moteur_berceau`,
   plus utilisés ; à supprimer.
-- `chassis_base` : matériau déclaré 1060, un aluminium pur très mou, mal adapté
-  aux taraudages et aux chocs. Commander en 5754 ou 6082 ; ce choix ne change
-  ni la raideur ni la masse.
 - `robot.yaml` suit la CAO depuis ADR-059 : une cote qui change ici (roues, roues
   folles, patins, empreinte, plaque à ventouses) s'y reporte, puis on régénère les
   meshes de l'URDF (`software/tools/cad_meshes`).

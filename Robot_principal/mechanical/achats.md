@@ -28,7 +28,7 @@ indiqué par les vendeurs) : si la roue patine, prendre du fil 0,7 mm
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
 | Vis M3 × 8 tête fraisée | moteur → berceau, DIN 7991 ; pas plus long : taraudages du moteur ≈ 4,5 mm | 8 | — |
-| Vis M5 × 12 + rondelle | berceau → plaque, taraudages existants | 8 | — |
+| Vis M5 × 10 + rondelle | berceau → plaque, taraudages existants ; **pas plus long** : une M5 × 12 dépasse sous la plaque (README « Groupe moteur ») | 8 | — |
 
 Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
@@ -42,8 +42,10 @@ Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
-| Plaque `chassis/chassis_base` | aluminium 5754 ou 6082 de 5 mm, découpe laser ou jet d'eau, 330 × 220 mm | 1 | sous-traitant de découpe |
-| Tarauds M4 et M5 | 8 trous M4 (percés Ø3,3) et 8 trous M5 dans la plaque | 1 + 1 | — |
+| Plaque `chassis/chassis_base` | aluminium EN AW-5754 H111 ou 6082 T6 de 5 mm, découpe laser ou jet d'eau sur `chassis/dxf/chassis_base.dxf`, 330 × 220 mm | 1 | sous-traitant de découpe |
+| Tarauds M4 et M5 | plaque : 10 trous M4 (percés Ø3,3) et 8 trous M5 (percés Ø4,2) ; bouts bas des 4 montants et de la colonne du Graal en M5 | 1 + 1 | — |
+| Fraise à chanfreiner 90° | Ø ≥ 12 : 5 fraisures Ø10,4 par le dessous de la plaque | 1 | — |
+| Vis M5 × 16 tête fraisée | DIN 7991 : montants (4) et colonne du Graal (1) → plaque, par le dessous | 5 | — |
 
 ## Pince ventouses v2 (`ascenseur/ventouse_ascenseur`)
 
