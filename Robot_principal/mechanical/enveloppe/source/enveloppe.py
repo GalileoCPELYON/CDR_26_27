@@ -32,17 +32,32 @@ R_COIN, COIN_DX, COIN_DZ = 10.0, 155.0, 99.3   # coins de la plaque : R10, centr
 FL_Z0, FL_Z1 = -99.3, 100.7      # flancs : partie droite du bord de la plaque
 Z_VIS_FLANC = 12.7               # vis M3 du flanc : 12,7 mm en dedans de l'axe du profilé
 
-# passage de roue (encodeurs : joint Ø86,6 centré y 40, +9,9 de débattement)
-ARCHE_R, ARCHE_YC = 50.0, 50.0
+# passage de roue serré (novembre 2026) : roue + joint Ø80 centrés y 40, +9,9 de débattement
+# vers le haut, 3 mm de jeu : U de rayon 43 centré à y 49,9 (habillage noir derrière)
+ARCHE_R, ARCHE_YC = 43.0, 49.9
 
-# ascenseur graal : pince x -33,9..36,1 -> fente x -40..42 jusqu'à y 292
-FENTE_X0, FENTE_X1, FENTE_YH = -40.0, 42.0, 292.0
+# ascenseur graal : fente x -40..42 ouverte jusqu'en haut (au-delà de Y_HAUT), pour que le Graal
+# posé ressorte par l'arrière (mechanical/ascenseur_graal.md § 5.4) : le dos est en deux
+# demi-panneaux, chacun tenu par ses 2 vis M5
+FENTE_X0, FENTE_X1, FENTE_YH = -40.0, 42.0, 340.0
+# encoche arrière du toit pour la coupe du Graal posé (mechanical/ascenseur_graal.md § 5.3) :
+# x ±25, de l'arrière jusqu'à z -57,5 (l'anneau LED commence à -55,9), coins intérieurs R3
+GRAAL_TOIT_X, GRAAL_TOIT_Z, GRAAL_TOIT_R = 25.0, -57.5, 3.0
 # découpe du toit pour l'ascenseur ventouses (bloc pompes x ±82 monte à 345,9)
 
 # écran 5" HDMI (cotes typiques Waveshare 5" : à relever à réception)
 ECR_W, ECR_H, ECR_T = 121.0, 77.0, 10.0
 ECR_ZONE_W, ECR_ZONE_H = 108.0, 65.0
-ECR_Z, ECR_Y = 0.0, 235.0
+ECR_Z, ECR_Y = 0.0, 173.5          # centré entre le haut du passage de roue (93) et la trappe (256) : fenêtre y 141 à 206
+# trappe de la batterie dans le flanc gauche, ouverte sur le bord haut (alimentation/,
+# README « Implantation de l'alimentation ») : z -54 à 54, centrée sur l'axe des roues et de la
+# largeur de la fenêtre de l'écran (la batterie occupe z -28 à 50), de y 256 au bord, coins bas R3 ;
+# le bord arrière (z -54 à -46,7) est rempli par le montant de la charnière du volet (pièces
+# natives `trappe_montant` et `trappe_volet`, script `trappe_batterie.py`)
+TRAPPE_Z0, TRAPPE_Z1, TRAPPE_Y, TRAPPE_R = -54.0, 54.0, 256.0, 3.0
+# vis M3 du montant de la charnière du volet (inserts dans sa semelle) : 14,3 mm jusqu'au bord,
+# au-dessus du mot GALILEO (qui s'arrête à y 260,3)
+MONTANT_VIS_Z, MONTANT_VIS_Y = -70.0, (268.0, 326.0)
 
 # mât : RPLIDAR C1 (datasheet v1.0 : base 55,6 × 23,1, tête 18,2, laser à 29,8)
 MAT_X, MAT_Z = 0.0, 0.0
@@ -102,6 +117,13 @@ def flanc(cote):
              .rect(ECR_ZONE_W, ECR_ZONE_H).cutThruAll())
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
             [(s * ECR_Z + dx, ECR_Y + dy) for dx in (-66, 66) for dy in (-30, 30)]).hole(3.4)
+        # trappe de la batterie : u = -z, de TRAPPE_Y jusqu'au-delà du bord haut
+        ua, ub = sorted((s * TRAPPE_Z0, s * TRAPPE_Z1))
+        v0, v1 = TRAPPE_Y, Y_HAUT + 5.0
+        p = p.cut(cq.Workplane("XY").center((ua + ub) / 2, (v0 + v1) / 2).rect(ub - ua, v1 - v0).extrude(T))
+        p = p.edges("|Z").edges(cq.selectors.BoxSelector((ua - 0.1, v0 - 0.1, -1), (ub + 0.1, v0 + 0.1, T + 1))).fillet(TRAPPE_R)
+        p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
+            [(s * MONTANT_VIS_Z, y) for y in MONTANT_VIS_Y]).hole(3.4)
     if cote > 0:
         L = loc(((0, 0, -1), (0, 1, 0), (1, 0, 0)), (X_FLANC, 0, 0))
     else:
@@ -163,6 +185,11 @@ def toit():
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(MAT_X + 53, -MAT_Z)]).hole(4)   # fils LED
     p = (p.faces(">Z").workplane(origin=(0, 0, T)).center(INTER_X, -INTER_Z)
          .rect(INTER_W, INTER_H).cutThruAll())
+    # encoche du Graal : v de -GRAAL_TOIT_Z jusqu'au-delà du bord arrière (v_ar)
+    v0, v1 = -GRAAL_TOIT_Z, v_ar + 5.0
+    p = p.cut(cq.Workplane("XY").center(0, (v0 + v1) / 2).rect(2 * GRAAL_TOIT_X, v1 - v0).extrude(T))
+    p = p.edges("|Z").edges(cq.selectors.BoxSelector(
+        (-GRAAL_TOIT_X - 0.1, v0 - 0.1, -1), (GRAAL_TOIT_X + 0.1, v0 + 0.1, T + 1))).fillet(GRAAL_TOIT_R)
     L = loc(((1, 0, 0), (0, 0, -1), (0, 1, 0)), (0, Y_HAUT, 0))
     return p, L
 

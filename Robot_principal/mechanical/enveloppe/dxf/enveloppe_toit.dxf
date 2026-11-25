@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-DA
+E2
   9
 $SURFTAB1
  70
@@ -5418,6 +5418,154 @@ DECOUPE
 AcDbLine
  10
 155.0
+ 20
+109.3
+ 30
+0.0
+ 11
+25.0
+ 21
+109.3
+ 31
+0.0
+  0
+LINE
+  5
+DB
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+25.0
+ 20
+109.3
+ 30
+0.0
+ 11
+25.0
+ 21
+60.5
+ 31
+0.0
+  0
+ARC
+  5
+DC
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+22.0
+ 20
+60.5
+ 30
+0.0
+ 40
+3.0
+100
+AcDbArc
+ 50
+270.0
+ 51
+360.0
+  0
+LINE
+  5
+DD
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+22.0
+ 20
+57.5
+ 30
+0.0
+ 11
+-22.0
+ 21
+57.5
+ 31
+0.0
+  0
+ARC
+  5
+DE
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-22.0
+ 20
+60.5
+ 30
+0.0
+ 40
+3.0
+100
+AcDbArc
+ 50
+180.0
+ 51
+270.0
+  0
+LINE
+  5
+DF
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+-25.0
+ 20
+60.5
+ 30
+0.0
+ 11
+-25.0
+ 21
+109.3
+ 31
+0.0
+  0
+LINE
+  5
+E0
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+-25.0
  20
 109.3
  30

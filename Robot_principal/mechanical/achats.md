@@ -136,8 +136,11 @@ général gratuite au-delà de ≈ 10 € d'articles « Choice ».
 | Velcro crochets adhésif | dessus du mât (pastilles rondes) | 1 lot | [AliExpress 4000291569835](https://fr.aliexpress.com/item/4000291569835.html) | ≈ 1–2 € |
 | Ruban VHB double face | 4 coins | 1 | [AliExpress 1005009864267137](https://fr.aliexpress.com/item/1005009864267137.html) (3M VHB, 765 ventes) | ≈ 1–2 € |
 | Écrou marteau M5 profilé 2020 (norme EU, fente 6) | entretoises (8), dos (4), joues (4) | 16 (lot de 50) | [AliExpress 1005012079762359](https://fr.aliexpress.com/item/1005012079762359.html) (50 pièces M5 × 10 × 6) | 3,89 € |
-| Insert M3 à chaud | Ø ext. 4 : L ≤ 5,7 pour entretoises (8), mât (3), puits BAU (3) | 14 (lot de 50) | [AliExpress 1005008760434485](https://fr.aliexpress.com/item/1005008760434485.html), 199 ventes, variante M3 | ≈ 2–4 € |
+| Insert M3 à chaud | Ø ext. 4 : L ≤ 5,7 pour entretoises (8), mât (3), puits BAU (3), montant du volet de la trappe (2) | 16 (lot de 50) | [AliExpress 1005008760434485](https://fr.aliexpress.com/item/1005008760434485.html), 199 ventes, variante M3 | ≈ 2–4 € |
 | Kit de vis inox M2 à M5 (tête cylindrique DIN 912) + écrous | couvre M5 × 10, M3 × 8 à 16, M2,5 × 10 et écrous M3 ; têtes fraisées du toit et du puits BAU : cylindriques acceptées (ou fraiser moins) | 1 boîte | [AliExpress 1005002046005688](https://fr.aliexpress.com/item/1005002046005688.html), 170 ventes | 7,19 € |
+| Aimants néodyme | disque **Ø8 × 3 mm**, N52 : volet de la trappe batterie, 2 collés sur le volet et 2 noyés dans la butée du montant (**respecter les pôles** : voir README « Volet de la trappe ») ; prendre aussi quelques Ø8 × 2 pour l'essai de force | 4 (lot de 10 ou 20) | **à choisir** (AliExpress « 8x3mm N52 ») | — |
+| Colle époxy bi-composant | charnière PETG du volet sur le plexi, aimants | 1 | **à choisir** (époxy 5 min transparente) | — |
+| Tige acier Ø2 | axe de la charnière du volet, **81 mm** (corde à piano ou tige rectifiée, recoupée) | 1 | **à choisir** (lot de tiges Ø2 ou corde à piano Ø2) | — |
 | Vis M5 × 30 DIN 912 | entretoises → profilés (souvent absentes des kits) | 8 | AliExpress « M5x30 DIN912 inox 10 pcs » | ≈ 1–2 € |
 
 Le détail des vis par usage :

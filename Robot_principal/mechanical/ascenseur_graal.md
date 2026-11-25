@@ -2,8 +2,11 @@
 
 Étude de novembre 2026 (14 et 15), reprise par une session Claude Code et Maxime. Elle remplace
 l'ascenseur du Graal dessiné dans `ascenseur/ascenseur_graal.SLDASM` (Ewen, 8 et 11 novembre)
-par un concept plus simple, et sert de cahier des charges avant toute CAO. **Rien n'est encore
-dessiné ni modifié dans la CAO pour ce concept.**
+par un concept plus simple, et sert de cahier des charges de la CAO. **Première CAO dans
+`graal/` (15 novembre, `monte_graal.SLDASM`), insérée dans `ROBOT` à la place de l'ancien
+ascenseur (désactivé)** : voir
+`README.md`, « Ascenseur du Graal ». Elle a précisé le § 5.5 (rail MGN9, poulies de 30 dents,
+colonne en profilé 2020).
 
 Révision du 15 novembre (après-midi) : deux faits ont changé le concept du matin (cliquets au
 niveau du toit, Graal qui dépasse de 23 mm à l'arrière) :
@@ -164,10 +167,10 @@ réelle (ancien ascenseur du Graal exclu, puisqu'il est retiré) :
 |---|---|---|
 | **Support de batterie** | X −17 à 13, Y 7,5 à 337,5 | **Z −37** : borne la colonne |
 | Berceaux des moteurs de roue | X ±17 à 78, **Y 7,4 à 20** (Z ≥ −28,5 de 20 à 30) | Z −55, au ras du sol seulement |
-| Plaque du châssis | Y 2,4 à 7,7, toute la colonne | à encocher (§ 5.3) |
+| Plaque du châssis | Y 2,4 à 7,7, toute la colonne | encochée (§ 5.3) |
 | Anneau LED | Y 340,5 à 347 | Z −55,9 |
 | Mât (base et chapeau) | Y 340,5 à 430 | Z −48 |
-| Toit | Y 337,5 à 340,5 | à encocher (§ 5.3) |
+| Toit | Y 337,5 à 340,5 | encoché (§ 5.3) |
 | Dos | Z −109,35 à −106,35 ; fente X −40 à +42 ouverte par le bas jusqu'à Y 292 | — |
 
 Rien d'autre n'entre dans la bande X ±40, Z −112 à −30 (boîtes englobantes de toutes les pièces
@@ -302,30 +305,35 @@ par l'arrière) : **c'est elle qui rend le Graal libre**.
 - **Dents** : deux lames de 4 (X) × 8 (Y) mm, en X ±27 à 31, de Z −43,35 vers l'arrière jusqu'à
   Z −100 (elles portent le Graal sur 56 mm, centre de gravité compris). Les dents ne quittent
   jamais l'intérieur du robot.
-- **Pont** : tôle d'aluminium de 3 mm devant le Graal, Z −43,35 à −40,35, de X −31 au chariot.
-  1 mm du Graal, **3,35 mm du support de batterie** (Z −37) sur toute la course : pas de pièce
-  imprimée épaisse ici.
-- **Rail MGN7 ≈ 260 mm** (Y ≈ 80 à 340), chariot **MGN7C**, sur une **colonne** côté gauche :
-  X 42 à 60, Z −86 à −66, sur la plaque. Le chariot (X 34 à 42) porte le pont. Voisins
-  [mesuré] : rail et crémaillère du tiroir à X ≥ 66 (6 mm), berceau du moteur gauche à
-  Z ≥ −55 (11 mm).
-- **Tenue en haut** : un court profilé 2020 de la colonne au montant arrière gauche (X 60 à 110,
-  Z −96 à −76, Y ≈ 310 à 330), hors des entretoises de flanc et de l'interrupteur.
-- **Motorisation : un AX-12A en rotation continue** (mode roue), poulie GT2 de **40 dents** en
-  haut, renvoi en bas, boucle de courroie fermée sur le chariot. Il se branche **en chaîne** sur
-  le bus de la plaque et du tiroir (troisième identifiant). Vitesse ≈ 78 mm/s à vide (59 tr/min
-  × 80 mm), ≈ 60 en charge : **≈ 3,5 s** de montée [calculé]. (Le matin : « 76 mm/s avec 20
-  dents » était faux, 20 dents donnent 39 mm/s.)
-- **Fins de course : deux butées mécaniques, aucun capteur.** Le firmware commande la montée et
+- **Pont** : 3 mm devant le Graal, Z −43,35 à −40,35, de X −31 à 31, 20 mm de haut (Y 96 à
+  116 en bas). 1 mm du Graal, **3,35 mm du support de batterie** (Z −37) sur toute la course.
+  Dans la CAO, la fourche est une seule pièce imprimée (dents, pont, bras, patte, oreille,
+  12,8 cm³) ; un pont en tôle d'aluminium reste possible si le PETG fléchit.
+- **Colonne** : profilé 2020 de 300 mm (X 49 à 69, Z −105 à −85, Y 7,7 à 307,7), sur la plaque,
+  derrière le rail du tiroir (Z ≥ −79) : elle peut aller jusqu'à X 69 sans le toucher.
+- **Rail MGN9 de 250 mm** (Y 54 à 304) sur la face X 49 de la colonne, chariot **MGN9H**
+  (X 39 à 47, Z −105 à −85, 40,6 mm de long) : les pièces de l'ascenseur principal. La patte
+  de la fourche (X 35 à 39) est vissée sur le chariot, qui est sous les dents (Y 55,7 à 96,3 en
+  bas, 261,7 à 302,3 en haut). Voisins [mesuré] : rail du tiroir, berceau du moteur gauche.
+- **Tenue en haut** : un court profilé 2020 de la colonne au montant arrière gauche (X 69 à 110,
+  Z −105 à −85, Y ≈ 285 à 305), hors des entretoises de flanc et de l'interrupteur [pas encore
+  dessiné].
+- **Motorisation : un AX-12A en rotation continue** (mode roue), axe vers −X en Y 315, Z −66
+  (corps X 46,7 à 84,7, Y 276,5 à 326,8, Z −82 à −50), poulie GT2 de **30 dents** sur le
+  palonnier (X 34 à 44), renvoi de 30 dents en Y 75, courroie de 6 mm (X 36 à 42) dont les deux
+  bouts sont serrés sur l'**oreille** de la fourche (brin arrière, Z −76). Il se branche **en
+  chaîne** sur le bus de la plaque et du tiroir (troisième identifiant). Vitesse ≈ 59 mm/s à
+  vide (59 tr/min × 60 mm), ≈ 45 en charge : **≈ 4,6 s** de montée [calculé]. Des poulies de 40
+  dents ne passent pas : la flasque haute toucherait l'oreille en haut de course ou le toit.
+- **Fins de course : deux butées mécaniques, aucun capteur**, portées par les deux supports
+  (`support_poulie_graal`, `support_ax12_graal`) et touchées par le chariot. Le firmware commande la montée et
   conclut quand la vitesse lue sur l'AX-12 tombe à zéro (couple limité pour caler sans forcer),
   avec une durée maximale en garde ; même chose à la descente. Pas de connecteur à ajouter : la
   carte actionneurs v1.1 n'a qu'une entrée de fin de course (J7, ascenseur principal).
 - Tenue : le réducteur 254:1 de l'AX-12 ne se laisse pas entraîner par 140 g sur une poulie de
-  12,7 mm de rayon (0,017 N·m) : la fourche reste en haut même couple coupé.
+  9,6 mm de rayon (0,013 N·m) : la fourche reste en haut même couple coupé.
 - **Repli** si l'arrêt par calage ne convainc pas au banc : deux microswitches (révision de la
   carte actionneurs) ou un étage de réduction pour rester en mode position.
-- Place de l'AX-12 : en haut de la colonne, X 44 à 80, Y 300 à 335, Z −100 à −70 [à vérifier
-  dans la CAO].
 
 ### 5.6 Électronique et logiciel (rien de fait)
 
@@ -343,12 +351,12 @@ par l'arrière) : **c'est elle qui rend le Graal libre**.
 
 | Changement | Effet | Vérifié ? |
 |---|---|---|
-| Supprimer `ascenseur_graal` (et `assemblage_pince_graal`) de `ROBOT` | supprime 3 interférences (support batterie 1946 mm³, plaque 819, berceau 152) | interférences [mesuré] |
-| Dos en deux demi-panneaux, fente X −40 à +42 jusqu'en haut | DXF du dos, script `enveloppe.py` ; vinyle inchangé | [calculé] |
-| Encoche du toit X ±25, Z ≤ −57,5 | DXF du toit ; anneau LED appuyé | [mesuré] |
-| Encoche de la plaque X ±34, Z ≤ −59,35 | usinage ; rien d'autre dans ce volume | [mesuré] ; rigidité [hypothèse] |
-| Colonne, rail, chariot, fourche, AX-12, butées | pièces neuves | à dessiner |
-| Graal | pièce neuve, non comptée dans le robot | à dessiner |
+| Retirer `ascenseur_graal` (et `assemblage_pince_graal`) de `ROBOT` | supprime 3 interférences (support batterie 1946 mm³, plaque 819, berceau 152) | **fait : désactivé** (15 novembre) ; suppression des fichiers à voir avec Ewen |
+| Dos en deux demi-panneaux, fente X −40 à +42 jusqu'en haut | DXF du dos, script `enveloppe.py`, import `enveloppe_dos` ; vinyle inchangé | **fait** (15 novembre) |
+| Encoche du toit X ±25, Z ≤ −57,5, R3 | DXF du toit, script, import ; anneau LED appuyé | **fait** (15 novembre) ; plus d'interférence en haut [mesuré] |
+| Encoche de la plaque X ±34, Z ≤ −59,35, R2 | `chassis_base` (`Encoche du Graal`) ; rien d'autre dans ce volume | **fait** (15 novembre) ; plus d'interférence en bas [mesuré] ; rigidité [hypothèse] |
+| Colonne, rail, chariot, fourche, AX-12, butées | `graal/monte_graal.SLDASM` | dessinés ; aucune interférence avec `ROBOT` en bas ni en haut [mesuré] |
+| Graal | `graal/graal.SLDPRT`, non compté dans le robot | dessiné (plein, coque à faire) |
 | Support de batterie | figé à Z ≥ −37 au centre | à convenir avec Ewen |
 | Tiroir, pince, ascenseur principal | inchangés | [mesuré] |
 | Recalage arrière, périmètre | inchangés : rien ne dépasse du dos | [calculé] |
@@ -362,8 +370,8 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
 
 ## 7. Temps, points et stratégie
 
-- **+20 points**, ≈ 5 s en fin de match : marche arrière sur le Graal (intégrée au retour),
-  3,5 s de montée. Le retour dans la salle du trône (10 points) est compatible : robot arrêté,
+- **+20 points**, ≈ 6 s en fin de match : marche arrière sur le Graal (intégrée au retour),
+  4,6 s de montée. Le retour dans la salle du trône (10 points) est compatible : robot arrêté,
   entièrement dans la zone, rien ne sort à l'avant.
 - Le Graal est posé, à la préparation, à un endroit fixe de la salle du trône (500 × 500)
   **qui n'est pas sur le chemin de la séquence de départ** (ADR-025). Un gabarit de pose rend sa
@@ -384,7 +392,8 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
    Z ≥ −37 au centre ; mettre les pièces de la batterie dans le dépôt.
 3. **Maquette** : imprimer un Graal et une fourche, monter à la main sur un rail ; valider le
    centrage au recul, l'entrée des dents dans les gorges, l'arrêt de l'AX-12 en butée.
-4. **CAO** : dans l'ordre du § 6, puis les contrôles.
+4. **CAO** : première version faite (`graal/`) et insérée dans `ROBOT` ; restent les
+   les détails (`README.md`, « Ascenseur du Graal », À faire).
 5. **ADR** et logiciel (§ 5.6).
 
 ## 9. Points ouverts
