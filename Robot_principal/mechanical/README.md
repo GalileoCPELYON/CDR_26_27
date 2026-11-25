@@ -14,7 +14,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 | `chassis/` | base roulante, profilés 20×20, patins d'appui réglables à microswitch (`patins/`) |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, berceau imprimé |
 | `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (portique imprimé, rail MGN12 de 70 mm, ressort, et `encodeur_mobile` : support, chariot, Omron, roue Ø80 à joint torique) |
-| `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 |
+| `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 ; servomoteur `feetech_sts3215` (voir « Servomoteurs ST3215 ») |
 | `capteurs/` | capteur fin de course, microswitch, ToF Pololu 3692 (VL53L4CD) |
 | `ascenseur/` | ascenseur (rail MGN9, courroie GT2, moteur et poulies) et son module ventouses (`ventouse_ascenseur` : pince v2 sur l'AX-12, voir « Pince ventouses v2 »), repris de l'ancien `CAO/` |
 | `alimentation/` | `alimentation_einhell.SLDASM` (dans `ROBOT`) : batterie **Einhell Power X-Change 18 V 4 Ah** (`einhell_4511396`, reconstituée d'après photos, script `source/`), son plateau et son dock, le Pi 5 et sa batterie externe (voir « Batterie Einhell » et « Implantation de l'alimentation ») ; ancien bloc d'Ewen (`alimentation.SLDASM` : batterie Bosch, `bloc_batterie`, tour `support_batterie`), désactivé dans `ROBOT` |
@@ -166,11 +166,45 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/plaque_basse_structure` | 1 | PETG | 106,7 cm³, 204 × 136 mm ; face avant à plat, sans support |
 | `ascenseur/tete_linteau_structure` | 1 | PETG | 32,0 cm³, 244 × 30 mm ; face avant à plat ; + 4 inserts M3 |
 | `ascenseur/tete_linteau_montant` (`droite`, `gauche`) | 1 + 1 | PETG | 19,8 / 19,0 cm³ ; couchés sur le flanc |
-| `chassis/chassis_base` | 1 | **aluminium, découpe à commander** | 330 × 220 mm, seule pièce non imprimable ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) |
+| `chassis/chassis_base` | 1 | **aluminium EN AW-5754 (ou 6082), découpe à commander** | 330 × 220 × 5 mm, seule pièce non imprimable ; DXF de découpe `chassis/dxf/chassis_base.dxf` ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) ; fixations des montants et de la colonne du Graal (voir « Plaque du châssis ») |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
 raideur (5 mm × ∛33), et le robot est à 2,5 mm du sol. Elle se fait découper
-(laser ou jet d'eau), puis les M5 se taraudent à la main.
+(laser ou jet d'eau), puis les M5 et les M4 se taraudent et les fraisures se font à la main.
+
+### Plaque du châssis (novembre 2026)
+
+Repère de la pièce `chassis_base`, ouverte seule : x = X `ROBOT`, y = Z `ROBOT` − 0,67,
+z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
+
+| Trous | Position (`ROBOT`, X ; Z) | Usage | Dans le DXF | À la main |
+|---|---|---|---|---|
+| 4 × Ø5,5 fraisés | ±120 ; −96,33 et +97,67 | un montant 2020 par trou, **M5 × 16 DIN 7991** par le dessous dans le bout taraudé du profilé | Ø5,5 | fraisure 90° Ø10,4 par le dessous ; tarauder M5 le bout bas des 4 montants |
+| 1 × Ø5,5 fraisé | 59 ; −95 | colonne 2020 du monte-Graal, même vis | Ø5,5 | idem, bout bas de la colonne |
+| 8 × M5 | ±69,8 et ±25,8 ; ±47 | berceaux des moteurs (M5 × 10 + rondelle, voir « Groupe moteur ») | Ø4,2 (perçage du taraudage) | tarauder M5 |
+| 10 × M4 | portiques (8), support du moteur d'ascenseur (2) | — | Ø3,3 | tarauder M4 |
+
+- Fraisure Ø10,4 × 90° sur Ø5,5 : profondeur 2,45 mm ; la tête d'une DIN 7991 M5 (Ø10 × 2,8)
+  reste 0,2 mm sous la face du dessous : rien ne dépasse vers la table (2,5 mm). 11 mm de vis
+  dans le profilé. Les cinq trous sont dans l'axe des alésages des profilés (écart 0,00 mm,
+  mesuré dans `ROBOT`).
+- **Pas d'arrêt en rotation des montants** pour l'instant : une fois montés, joues, flancs, dos
+  et toit les empêchent de tourner, en plus du serrage de la M5. Si l'essai de l'ascenseur montre
+  qu'un montant avant tourne (rails MGN9 qui vrillent, voir `audit_cao.md`, CH-2 et AS-1), un trou
+  de pion ou une équerre se perce à la main après la découpe.
+- DXF (`chassis/dxf/chassis_base.dxf`) : contour et trous lus sur la face du dessus, vue de dessus,
+  avant en haut, origine sur `base_footprint` (u = −X, v = Z), mm, calque unique `DECOUPE`. Les M5
+  y sont à Ø4,2 (la pièce modélise le filetage à Ø5) ; contour fermé vérifié. À régénérer après
+  toute modification de la plaque.
+- Esquisses : toutes entièrement contraintes. Les quatre esquisses qui n'en avaient pas assez
+  (`Esquisse2`, `Esquisse9`, `Sketch3`, `Sketch5`) sont **figées par des relations Fixe**, sans
+  cote nouvelle : pour en modifier une, retirer ses relations Fixe puis la coter. Quatre esquisses
+  sans fonction (`Esquisse5` à `Esquisse8`) sont supprimées.
+- Contrôle (`ROBOT` rouvert en lecture seule) : aucune erreur de reconstruction ; 159
+  interférences, ni nouvelles ni disparues par rapport à l'état d'avant.
+- Restent hors de la plaque : la colonne du monte-Graal flotte à 0,2 mm au-dessus (bas à
+  Y 7,7 dans `monte_graal`) ; le modèle `ascenseur/profile_2020` a un alésage central de Ø5,5, un
+  vrai profilé a Ø4,2 à tarauder.
 
 Calculs SolidWorks Simulation sur la pièce seule, réactions contrôlées à chaque fois.
 Matière supposée pleine : ne pas descendre sous le remplissage indiqué. Repères pour le
@@ -204,8 +238,10 @@ la même pièce en 3 mm de PETG aurait fléchi de 1,5 à 3 mm sous le poids du r
 monté à 54 MPa en choc.
 
 - Le moteur est tenu par sa **face avant** (4 × M3 fraisées, carré de 31 mm, centrage
-  Ø22,5) et le berceau sur la plaque par **4 M5** dans les taraudages déjà faits
-  (X ±69,8 et ±25,8, Z ±47). La plaque ne change pas pour ça.
+  Ø22,5) et le berceau sur la plaque par **4 M5 × 10 + rondelle** dans les taraudages déjà
+  faits (X ±69,8 et ±25,8, Z ±47). La tête porte à Y 12,5 (pied de 5 mm) : avec la rondelle, la
+  pointe s'arrête 1 mm au-dessus du dessous de la plaque, avec 4 mm de filet en prise. Une
+  M5 × 12 dépasserait de 1 à 2 mm sous la plaque, à 0,5 à 1,5 mm de la table.
 - La charge de la roue suit un trajet droit : sol, roue, arbre, face du moteur,
   flasque, flancs, pied, plaque.
 - Le flasque fait 5 mm, pour laisser de la matière sous les têtes fraisées : la face du
@@ -678,6 +714,10 @@ l'AX-12 porté par un tiroir de 140 mm, tient la paire (S1, S2), la sort de dess
 dresse. `ascenseur/pince_tiroir.SLDASM` (flexible) remplace `ventouse_ascenseur` et
 `support_dynamixel` dans `ascenseur_module_ventouse` (désactivés, pas effacés).
 
+**Servos : depuis le 25 novembre 2026, les deux AX-12 du tiroir sont des ST3215** (voir
+« Servomoteurs ST3215 »), posés au même axe et à la même face de palonnier. Les mentions de
+l'AX-12 ci-dessous décrivent la conception et les calculs d'origine (D7 compris), faits avec lui.
+
 **Ce qui n'est pas vérifié ou ne tient pas** (détail dans « Rapport de contrôle ») :
 
 - **Raideur du tiroir sorti (D7) : tenue en simulation, pas au banc, marge faible.**
@@ -784,10 +824,11 @@ ses patins avant (0,5 mm de jeu), sans basculer.
   d'indexage** à s = −0,5 (secours : la poutre du chariot touche la paroi du berceau à
   s = −3,5). Sorti : le **talon** du chariot (X 78 à 92, Y 14 à 21, au bout arrière de la
   bande) vient sur le **poteau** du berceau (X 86,5 à 92, face Z −14) à s = 140,5.
-- **2ᵉ AX-12** : debout sur le berceau, dos contre la paroi (10 × M2, trous alignés à 0,000 mm
-  sur ceux du servo), axe suivant +X. **AX-12 de la plaque** : sur le dos du chariot, axe à
-  Y 16,84 au-dessus du profilé ; semelle et poutre basse du chariot abaissées de 5,4 à
-  **4,9 mm** (le dessous arrondi de l'AX-12 les touchait de 0,18 mm).
+- **Servo du tiroir** (ST3215, `feetech_sts3215-2`) : debout sur le berceau, dos sur la `Cale
+  ST3215` de 2,5 mm de la paroi, 4 × M2 par l'arrière de la paroi, axe suivant +X. **Servo de la
+  plaque** (`feetech_sts3215-1`) : sur la `Cale ST3215` du dos du chariot, axe à Y 16,84 au-dessus
+  du profilé ; semelle et poutre basse du chariot abaissées de 5,4 à **4,9 mm** (pour le dessous
+  arrondi de l'AX-12 d'origine).
 
 ### Butée d'indexage (`tiroir_butee`)
 
@@ -1387,7 +1428,7 @@ réelle) : aucune pour le vinyle, BAU compris.
 
 ### Montage
 
-1. Tarauder M5 les 4 bouts hauts des profilés ; inserts M3 dans les entretoises, le pied du
+1. Tarauder M5 les 4 bouts hauts des profilés (les bouts bas le sont déjà pour la plaque, voir « Plaque du châssis ») ; inserts M3 dans les entretoises, le pied du
    mât (3) et la bride du puits BAU (3).
 2. Entretoises sur les profilés (M5 × 30 + écrou marteau, tête noyée), flancs dessus (M3 × 8).
 3. Dos sur les profilés arrière (4 × M5 × 10 + écrou marteau) ; les 4 coins au VHB.
@@ -1429,10 +1470,10 @@ en un corps. `monte_graal` s'insère donc à l'origine de `ROBOT`, sans transfor
 | `graal` | PETG | 557,6 cm³ plein | Graal 64 × 61 × 170 : pied, corps (cube de 60), gorges h 85 à 115, coupe ; exclu de la nomenclature |
 | `fourche_graal` | PETG noir | 12,8 cm³ | dents X ±27 à 31 (Y 96 à 104, Z −100 à −42,35), pont Z −43,35 à −40,35, patte sur le chariot, oreille de courroie |
 | `support_poulie_graal` | PETG noir | 9,5 cm³ | poulie de renvoi (axe en Y 75, Z −66) et butée basse du chariot |
-| `support_ax12_graal` | PETG noir | 4,1 cm³ | AX-12 et butée haute du chariot |
+| `support_ax12_graal` | PETG noir | 7,0 cm³ | butée haute du chariot et `Paroi ST3215` (servo vissé par son dos, 4 × M2) |
 | `poulie_gt2_30t` | commerce | — | modèle simplifié, deux exemplaires (Y 315 et 75, Z −66) |
 | `courroie_graal` | commerce | — | GT2 6 mm, tracée fourche en bas (fausse en haut) |
-| `monte_graal.SLDASM` | — | — | colonne `profile_2020` 300 mm (X 49 à 69, Z −105 à −85), rail `mgn9_rail` 250 mm (Y 54 à 304), `mgn9h_chariot`, `ax12` (config. `Simplifier_0.3`, axe vers −X, Y 315, Z −66), pièces ci-dessus |
+| `monte_graal.SLDASM` | — | — | colonne `profile_2020` 300 mm (X 49 à 69, Z −105 à −85), rail `mgn9_rail` 250 mm (Y 54 à 304), `mgn9h_chariot`, `feetech_sts3215` (ST3215, axe vers −X, Y 315, Z −66, palonnier à X 44), pièces ci-dessus |
 
 Contraintes de `monte_graal` : tout est fixe sauf la fourche, le chariot (verrouillé sur la
 fourche) et le Graal. `Course fourche` : 0 à 206 mm (dents de Y 104 à 310) ; `Hauteur Graal` :
@@ -1459,14 +1500,68 @@ tracé figé en bas).
 - Encoches de la plaque (X ±34, Z −109,3 à −59,35, R2) et du toit (X ±25, Z −109,3 à −57,5,
   R3), fente du dos jusqu'en haut : faites (pièces, script, DXF) ; le script de l'enveloppe n'a
   toujours pas été réexécuté (CadQuery absent), comparer les DXF au premier `export.py`.
-- Détails : trous (rail sur la colonne, chariot M3, AX-12, axe M5 de la poulie basse), serrage
-  de courroie dans l'oreille, adaptateur poulie sur le palonnier de l'AX-12, équerres de la
+- Détails : trous (rail sur la colonne, chariot M3, axe M5 de la poulie basse), serrage
+  de courroie dans l'oreille, adaptateur poulie sur le palonnier du ST3215 (4 trous à r 7, lamage
+  Ø7 × 2,5 pour la vis centrale : elle entre aujourd'hui de 43,8 mm³ dans la poulie), équerres de la
   colonne sur la plaque, profilé de tenue en haut vers le montant arrière gauche, coque du Graal
   (≤ 100 g), chanfreins d'entrée sur la fente du dos.
 - Balayer tiroir sorti et ascenseur principal en haut dans `ROBOT`.
 
+## Servomoteurs ST3215 (novembre 2026)
+
+Les trois servos de la CAO (plaque basse, tiroir, monte-Graal) sont des **ST3215 12 V**
+(Waveshare, boîtier Feetech STS3215) à la place des AX-12A : ≈ 2,9 N·m de calage sous 12 V contre
+≈ 1,5 N·m, codeur magnétique 4096 pas sur 360°, ≈ 17 à 22 $ pièce contre ≈ 57 € (achat :
+[`achats.md`](achats.md), « Servomoteurs »). Les XL-320 du stock (0,39 N·m, 7,4 V) ne tiennent pas
+la paire de la plaque basse (≈ 0,22 N·m en permanence).
+
+`actionneurs/feetech_sts3215.SLDPRT` : STEP communautaire (FreeCAD) importé sans 3D Interconnect,
+enregistré en pièce de 21 corps (boîtier en trois parties, deux palonniers métal, connecteurs,
+vis). Cotes relevées sur le modèle :
+
+| Élément | Cote (repère de la pièce) |
+|---|---|
+| Origine | sur l'axe de sortie (axe Y), au milieu du boîtier |
+| Boîtier | X −10,1 à 35,1, Y −18,6 à 17,2, Z ±12,4 : **45,2 × 35,8 × 24,8 mm** ; l'axe est à 10,1 mm du bout du boîtier |
+| Palonnier menant | métal Ø19,2, face à Y 19,2 (2 mm devant le boîtier), 4 trous Ø2,5 à r 7 mm (à 0° et 90°), vis centrale M3 |
+| Palonnier fou | côté −Y, même motif, face à Y −18,1 |
+| Fixation du boîtier | 4 avant-trous Ø1,6 par face (vis M2 autotaraudeuses) : face +Y à X 8,3 et 29,0, Z ±10,2 ; face −Y à X 8,3 et 32,8, Z ±10,2 |
+| Connecteurs | 2 × Molex SPOX 3 broches (chaînage), comme l'AX-12 ; brochage à vérifier |
+
+Comparé au modèle `ascenseur/ax12` (boîtier ≈ 32 × 50 × 38, axe à 11,8 mm du bout, palonnier à
+4 × M2 sur r 8 à 45°), le ST3215 tient entièrement dans l'encombrement de l'AX-12 quand il est posé
+au même axe, à la même face de palonnier et le corps du même côté. C'est la règle suivie pour les
+trois remplacements (25 novembre 2026) : les pièces menées (plaque basse, pignon, poulie) n'ont pas
+bougé.
+
+| Servo | Où | Pose (repère de l'assemblage, mm) | Tenue | Pièces reprises |
+|---|---|---|---|---|
+| plaque basse | `tiroir`, `feetech_sts3215-1` | axe Z, palonnier sur la plaque à Z 30,3 | blocage sur `tiroir_chariot` (suit le tiroir) | chariot : `Cale ST3215` 2,5 mm sur le dos (Z −10 → −7,5, X ±12,4, Y 6,74 à 51,94, dégagement Ø8 sur l'axe pour la vis du palonnier fou), `Trous M2 ST3215` (X ±10,2, Y 25,14 et 49,64) ; plaque basse : `Trous palonnier ST3215` (4 × Ø3,4 à r 7 sur les axes, Ø7 au centre, traversants) |
+| tiroir | `tiroir`, `feetech_sts3215-2` | axe X, palonnier sur le pignon à X 66,1 | blocage sur `tiroir_berceau` | berceau : `Cale ST3215` 2,5 mm sur la paroi (X 25,8 → 28,3), `Trous M2 ST3215` (Y 20,1 et 44,6, Z −0,97 et −21,37) ; pignon : `Trous palonnier ST3215` (mêmes trous que la plaque) |
+| monte-Graal | `monte_graal`, `feetech_sts3215-1` | axe −X, palonnier à X 44,0 contre la poulie, dos à X 81,8 | fixe, comme l'ancien | `support_ax12_graal` : `Paroi ST3215` (X 81,8 à 85, Y 278 à 310, Z −85 à −53,6) et `Trous M2 ST3215` (Y 282,2 et 306,7, Z −76,2 et −55,8) |
+
+Les anciens trous de l'AX-12 (`Trous M2 AX-12`, `Trous M2 servo`, `Trous palonnier`) sont
+supprimés ; chaque fonction neuve est vérifiée par le volume qu'elle ajoute ou enlève. Le palonnier
+de l'AX-12 en configuration `Simplifier_0.3` portait 0,4 mm plus en retrait que sa boîte : la face
+d'appui réelle (plaque Z 30,3, pignon X 66,1) a été mesurée, d'où des cales de 2,5 mm. Les vis
+centrales des deux palonniers dépassent de 2,3 mm : celle du palonnier fou passe dans le
+dégagement Ø8 des cales, à 0,2 mm du fond ; celle du palonnier menant, dans le trou Ø7 de la plaque
+et du pignon.
+
+Contrôles : interférences du `tiroir` (rentré) : aucune hors contacts patin–rail du modèle ;
+`ROBOT` rouvert en lecture seule : aucune erreur de contrainte, 160 interférences, une seule
+nouvelle (vis du palonnier du Graal ↔ poulie, 43,8 mm³, adaptateur à dessiner). Positions du tiroir
+propagées dans `pince_tiroir`, `ascenseur_module_ventouse` et `ROBOT` (rigide puis flexible). Non
+rejoué : tiroir sorti et rotation de la plaque (le ST3215 et les cales restent dans le volume de
+l'ancien AX-12, contrôlé dans ces états). À vérifier au montage : accès d'un tournevis aux 4 vis M2
+derrière le dos du chariot et la paroi du berceau, filetage des trous du palonnier (M3 supposé),
+brochage du connecteur. `ascenseur/ax12` n'est plus utilisé par `ROBOT`.
+
 ## À faire
 
+- **Servomoteurs** : ST3215 en place (voir « Servomoteurs ST3215 ») ; restent l'adaptateur poulie
+  du monte-Graal, une limite de couple au monte-Graal (calage à 2,7 A sinon), l'URDF (`export_ros.py`),
+  `robot.yaml`, le firmware et la carte actionneurs côté logiciel.
 - **Revue de la CAO de novembre 2026** : trappe de la batterie, écran, Graal, Raspberry Pi,
   moteurs. Un chantier par point dans [`revue_cao.md`](revue_cao.md).
 
@@ -1519,9 +1614,6 @@ tracé figé en bas).
   et `actionneurs/piab_b35_*`. À modifier, repartir d'une pièce neuve.
 - `moteur/moteur_support` et `moteur_support_v2` : remplacés par `moteur_berceau`,
   plus utilisés ; à supprimer.
-- `chassis_base` : matériau déclaré 1060, un aluminium pur très mou, mal adapté
-  aux taraudages et aux chocs. Commander en 5754 ou 6082 ; ce choix ne change
-  ni la raideur ni la masse.
 - `robot.yaml` suit la CAO depuis ADR-059 : une cote qui change ici (roues, roues
   folles, patins, empreinte, plaque à ventouses) s'y reporte, puis on régénère les
   meshes de l'URDF (`software/tools/cad_meshes`).

@@ -28,7 +28,7 @@ indiqué par les vendeurs) : si la roue patine, prendre du fil 0,7 mm
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
 | Vis M3 × 8 tête fraisée | moteur → berceau, DIN 7991 ; pas plus long : taraudages du moteur ≈ 4,5 mm | 8 | — |
-| Vis M5 × 12 + rondelle | berceau → plaque, taraudages existants | 8 | — |
+| Vis M5 × 10 + rondelle | berceau → plaque, taraudages existants ; **pas plus long** : une M5 × 12 dépasse sous la plaque (README « Groupe moteur ») | 8 | — |
 
 Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
@@ -42,8 +42,24 @@ Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
-| Plaque `chassis/chassis_base` | aluminium 5754 ou 6082 de 5 mm, découpe laser ou jet d'eau, 330 × 220 mm | 1 | sous-traitant de découpe |
-| Tarauds M4 et M5 | 8 trous M4 (percés Ø3,3) et 8 trous M5 dans la plaque | 1 + 1 | — |
+| Plaque `chassis/chassis_base` | aluminium EN AW-5754 H111 ou 6082 T6 de 5 mm, découpe laser ou jet d'eau sur `chassis/dxf/chassis_base.dxf`, 330 × 220 mm | 1 | sous-traitant de découpe |
+| Tarauds M4 et M5 | plaque : 10 trous M4 (percés Ø3,3) et 8 trous M5 (percés Ø4,2) ; bouts bas des 4 montants et de la colonne du Graal en M5 | 1 + 1 | — |
+| Fraise à chanfreiner 90° | Ø ≥ 12 : 5 fraisures Ø10,4 par le dessous de la plaque | 1 | — |
+| Vis M5 × 16 tête fraisée | DIN 7991 : montants (4) et colonne du Graal (1) → plaque, par le dessous | 5 | — |
+
+## Servomoteurs (plaque basse, tiroir, monte-Graal)
+
+Choisis en novembre 2026 pour le rapport qualité-prix, à la place des AX-12A de la CAO : couple
+de calage ≈ 2,9 N·m (30 kg·cm) sous 12 V, contre ≈ 1,5 N·m pour un AX-12A à ≈ 57 € ; codeur
+magnétique 12 bits (4096 pas sur 360°, sans usure) ; bus série demi-duplex comme l'AX-12, sur le
+12 V de la carte actionneurs. À couple égal, il consomme comme un AX-12A (≈ 1,08 N·m/A) ; calage
+à 2,7 A : limiter le couple dans le servo, surtout au monte-Graal (arrêt sur calage). Les
+XL-320 du stock (0,39 N·m, 7,4 V) ne tiennent pas la paire de la plaque basse : ils restent pour
+les maquettes. Voir `audit_cao.md` (MO-2, GR-2, EL-6) et le README.
+
+| Pièce | Spécification | Qté | Où chercher |
+|---|---|---|---|
+| Servomoteur série **ST3215 12 V** (Waveshare, = Feetech STS3215 en 12 V) | **variante 12 V, 30 kg·cm**, codeur magnétique 360° ; la variante 7,4 V (19,5 kg·cm) ne convient pas au rail 12 V | 4 (3 + 1) | [Waveshare ST3215](https://www.waveshare.com/st3215-servo.htm) (≈ 17 à 22 $), DFRobot, RobotShop |
 
 ## Pince ventouses v2 (`ascenseur/ventouse_ascenseur`)
 
@@ -59,7 +75,7 @@ Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 | Collier nylon 2,5 mm | serrage des manchons sur les embouts de vanne | 1 lot | — |
 | ToF Pololu 3692 | VL53L4CD, 1,2 m, laser de classe 1 | 4 | Pololu, distributeurs |
 | Vis M2 × 6 autotaraudeuse | ToF → plaque | 8 | — |
-| Vis M2 × 6 | plaque → palonnier de l'AX-12, par l'avant | 4 | — |
+| Vis du palonnier | plaque → palonnier du servo, par l'avant : 4 trous à r 7 mm sur le palonnier métal Ø19,2 du ST3215 (Ø2,5 dans le modèle, taraudage M3 probable, à vérifier à réception) | 4 | — |
 | Vis M5 × 10 + écrou marteau 2020 | bloc pompes → profilé | 2 + 2 | — |
 | Vis M5 × 10 tête bombée (ISO 7380) | traverse du bloc pompes → montants droits, assemblage caché (bouts taraudés M5, trous de clé Ø 6, voir README « Bloc pompes ») | 2 | — |
 | Vis M5 × 12 + écrou marteau 2020 | support de tuyaux → dessous du profilé | 1 + 1 | — |
@@ -80,19 +96,19 @@ support de l'AX-12, le peigne et la vis M5 × 12 du peigne ne servent plus.
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
-| Servomoteur Dynamixel AX-12A | 2ᵉ AX-12 (entraînement du tiroir), ID 2, même bus ; limites EEPROM à régler pour s = 0 et 140 mm (267,4° de pignon) | 1 | Robotis, distributeurs |
+| Servomoteur du tiroir | ST3215 12 V, voir « Servomoteurs » (plus d'AX-12A à acheter) ; limites à régler pour s = 0 et 140 mm (267,4° de pignon) | — | — |
 | Rail MGN12 | **200 mm**, trous au pas de 25 ; le chariot imprimé suppose le **premier trou à 10 mm** du bout : à vérifier sur le rail reçu (sinon décaler `Trous M3 rail` de `tiroir_chariot`) | 1 | vendeur qui coupe à la longueur |
 | Patin MGN12H | patin long (45,4 mm), 4 × M3 en 20 × 20 | 1 | souvent vendu avec le rail |
 | Vis M3 × 6 tête fraisée | DIN 7991, patin → berceau, par-dessous | 4 | — |
 | Vis M3 × 8 auto-formeuse | rail → chariot imprimé, par-dessous le rail (têtes dans ses lamages) | 7 | — |
-| Vis M2 × 8 + écrou M2 | dos des deux AX-12 (10 chacun) ; souvent fournies avec l'AX-12A | 20 + 20 | — |
-| Vis M2 × 6 | pignon → palonnier (4), plaque basse → palonnier (4) | 8 | — |
+| Vis M2 autotaraudeuses | fixation des ST3215 par les bossages du boîtier (avant-trous Ø1,6 du modèle, 4 par face) ; longueur selon le support, à fixer au dessin | 12 (+ 4) | — |
+| Vis du palonnier | pignon → palonnier (4), plaque basse → palonnier (4) ; palonnier métal Ø19,2 du ST3215, 4 trous à r 7 mm (taraudage M3 probable, à vérifier à réception) | 8 | — |
 | Vis M2 × 6 autotaraudeuse | ToF → plaque basse (6) et bandeau (2) | 8 | — |
 | Vis M5 × 10 + écrou marteau 2020 | berceau → profilé (2), butée d'indexage (1), montant droit (1), patte arrière du berceau → rainure arrière (1) | 5 + 5 | — |
 | Vis M5 × 16 | vis du berceau à X +91,5, qui serre aussi le pied du montant gauche (5 + 3 mm) | 1 | — |
 | Vis M3 × 12 + insert M3 à chaud | montants → bandeau de la tête (Ø ext. 4, L ≤ 5,7) | 4 + 4 | — |
 | Tube PU 4 × 2,5 | ≈ 0,6 à 0,8 m par ventouse de la plaque basse, ≈ 0,45 à 0,6 m par ventouse de la tête (boucle du tiroir 218 mm, boucle de l'ascenseur ≈ 180 mm), soit ≈ 4 m : couvert par les 10 m de la pince v2 | — | — |
-| Câble AX-12 (3 conducteurs, Molex 50-37-5033) | AX-12 de la plaque : ≈ 0,7 m (boucles du tiroir et de l'ascenseur) ; AX-12 du tiroir : ≈ 0,5 m ; à sertir ou rallonges Robotis | 2 | Robotis, ou connecteurs Molex 5264 3 broches |
+| Câble de servo 3 conducteurs | servo de la plaque : ≈ 0,7 m (boucles du tiroir et de l'ascenseur) ; servo du tiroir : ≈ 0,5 m ; les ST3215 ont des connecteurs Molex SPOX 3 broches comme l'AX-12 (modèle CAO) : **brochage à vérifier** avant de les brancher sur J14/J15 | 2 | connecteurs Molex 5264 3 broches à sertir |
 | Câble 4 conducteurs souple | ToF de la plaque basse (3) et de la tête (1), même tracé que les tubes | ≈ 3 m | — |
 | Collier nylon 2,5 mm | tenue des faisceaux aux deux bouts de chaque boucle de service | 1 lot | — |
 
