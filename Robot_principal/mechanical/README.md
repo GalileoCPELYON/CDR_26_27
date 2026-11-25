@@ -11,7 +11,7 @@ décide en équipe et se fait d'un coup sur tout le dossier.
 |---|---|
 | `ROBOT.SLDASM` | assemblage général : châssis, 2 groupes moteur, ascenseur, 2 modules d'odométrie ; plan `Avant` et repère `base_footprint` |
 | `squelette.SLDPRT` | plans et esquisses de référence, cotés depuis `robot.yaml` (voir plus bas) |
-| `chassis/` | base roulante, profilés 20×20, patins d'appui réglables à microswitch (`patins/`) |
+| `chassis/` | base roulante, profilés 20×20 ; appuis au sol (`patins/`) : billes porteuses CY-12H à l'avant (`appuis_billes_avant`), patins réglables à microswitch de recalage à l'arrière |
 | `moteur/` | groupe moteur : pas-à-pas, driver MKS, roue et moyeu Banebots, berceau imprimé |
 | `encodeurs/` | roues folles d'odométrie : `encodeur.SLDASM` = module complet (portique imprimé, rail MGN12 de 70 mm, ressort, et `encodeur_mobile` : support, chariot, Omron, roue Ø80 à joint torique) |
 | `actionneurs/` | module ventouses : structure, pompes, ventouses PIAB B35 ; électrovanne de la pince (`electrovanne_5v_generique`, cotes de la vanne NF 12 V achetée), ventouse `jxd_b20_2` et raccord `raccord_coude_m5_cannele` de la pince v2 ; servomoteur `feetech_sts3215` (voir « Servomoteurs ST3215 ») |
@@ -87,7 +87,7 @@ seul `ROBOT.SLDASM` fait foi.
 | Élément | Hauteur (Y) ou position |
 |---|---|
 | Dessous / dessus de la plaque | 2,5 / 7,5 mm |
-| Bas des patins | 0,5 mm, aux quatre coins |
+| Bas des appuis | 0,5 mm : sommet des billes porteuses à l'avant, patins à l'arrière |
 | Axe des roues motrices | Y = 36,5, Z = 0, voie 180 mm |
 | Axe des roues d'odométrie | Y = 40, Z = 0, voie 323 mm (milieu du joint) |
 | Haut du robot (profilés) | 337,5 mm |
@@ -149,8 +149,9 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `encodeurs/encodeur_portique` | 2 | PETG | **posé sur la face latérale intérieure** (z = 4, sans poches) : l'arche reste d'un seul tenant dans les couches, poches et bossage vers le haut, sans support |
 | `encodeurs/encodeur_support_mgn12` | 2 | PETG | |
 | `encodeurs/roue_odometrie` | 2 | PETG | + joint torique |
-| `chassis/patins/support_patin_reglable` | 4 | PETG | |
-| `chassis/patins/patins` | 4 | POM ou PETG + ruban PTFE | la seule pièce qui frotte |
+| `chassis/patins/support_patin_reglable` | 2 | PETG | arrière |
+| `chassis/patins/patins` | 2 | POM ou PETG + ruban PTFE | arrière ; ne porte qu'au freinage |
+| `chassis/patins/support_bille_avant_gauche`, `_droit` | 1 + 1 | PETG | 6,4 cm³ ; posé sur la face de la semelle, sans support ; bille CY-12H serrée dans l'alésage |
 | `ascenseur/ventouse_ascenseur_structure` | 1 | PETG | 244 × 240 mm, **face avant à plat**, sans support : plateau de 256 mm |
 | `ascenseur/bloc_pompes` | 1 | PETG | face avant (Z = 8,6) à plat ; ponts sur le dos, supports sous les semelles ; 4 périmètres, 30 % gyroïde ; + 6 inserts M3 |
 | `ascenseur/capot_avant_pompes`, `capot_arriere_pompes` | 1 + 1 | PETG | à plat ; + 4 inserts M3 (carte) |
@@ -183,6 +184,7 @@ z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
 | 1 × Ø5,5 fraisé | 59 ; −95 | colonne 2020 du monte-Graal, même vis | Ø5,5 | idem, bout bas de la colonne |
 | 8 × M5 | ±69,8 et ±25,8 ; ±47 | berceaux des moteurs (M5 × 10 + rondelle, voir « Groupe moteur ») | Ø4,2 (perçage du taraudage) | tarauder M5 |
 | 10 × M4 | portiques (8), support du moteur d'ascenseur (2) | — | Ø3,3 | tarauder M4 |
+| 2 × Ø24 | ±142,5 ; 95 | passage de la collerette des billes porteuses avant (`Passages billes avant`, en plus des fenêtres de 20 × 20 des anciens patins) | arc de 193,7° | — |
 
 - Fraisure Ø10,4 × 90° sur Ø5,5 : profondeur 2,45 mm ; la tête d'une DIN 7991 M5 (Ø10 × 2,8)
   reste 0,2 mm sous la face du dessous : rien ne dépasse vers la table (2,5 mm). 11 mm de vis
@@ -263,26 +265,44 @@ d'un bloc par le haut, la roue passant dans sa fente.
 
 ## Contact au sol
 
-Le robot est bas : plaque à 2,5 mm de la table. Il porte sur ses deux roues motrices,
-et quatre patins d'angle (`chassis/patins`) l'empêchent de basculer. La plaque a des
-fenêtres de 20 × 20 mm pour les laisser passer.
+Le robot est bas : plaque à 2,5 mm de la table. Il porte sur ses deux roues motrices ;
+**deux billes porteuses à l'avant** et deux patins à l'arrière l'empêchent de basculer
+(novembre 2026 : les billes remplacent les patins avant).
 
-Les patins sont à **0,5 mm au-dessus du sol**, pas au contact. Si les six appuis
-étaient à la même hauteur, le robot reposerait sur une partie seulement d'entre eux,
-et une roue motrice pourrait se retrouver peu chargée. Avec 0,5 mm, les roues portent
-toujours et le robot bascule de ±0,3° (0,5 / 97), soit ±0,8 mm à la plaque ventouses.
-Sous 0,3 mm, les défauts de la table et de la plaque mangent le jeu. Plus de 1 mm : le robot bascule pour rien.
+Les appuis sont à **0,5 mm au-dessus du sol**, pas au contact. Si les six appuis étaient à la
+même hauteur, le robot reposerait sur une partie seulement d'entre eux, et une roue motrice
+pourrait se retrouver peu chargée. Avec deux roues sur un même axe, le robot repose toujours
+sur une paire d'appuis : son centre de gravité est devant l'axe dans tous les états (≈ +9 mm à
+vide, ≈ +36 mm avec une pile, ≈ +55 mm pendant la porte, bilan de masse supposé de
+`audit_cao.md`, MO-4), donc **il penche en permanence sur ses appuis avant**, de 0,3°
+(0,5 / 97). Le recentrer n'est pas possible avec une pile, et nuirait à vide (le robot
+basculerait d'une paire à l'autre à chaque accélération). D'où des billes à l'avant : avec une
+pile, elles portent ≈ 39 N et freinent de ≈ 1 N, là où des patins freineraient de ≈ 10 N, autant
+que l'accélération. Les patins arrière ne portent qu'au freinage. Sous 0,3 mm, les défauts de la
+table et de la plaque mangent le jeu ; plus de 1 mm, le robot bascule pour rien.
 
-Le réglage est celui de l'origine : chaque support glisse le long de son profilé, 2 vis
-à desserrer. Dans `chassis.SLDASM`, ils sont libres en hauteur de la même façon. Marge
-vers le bas : 4 à 5 mm, le levier du microswitch vient ensuite sur la plaque.
+**Billes avant** (`chassis/patins/appuis_billes_avant.SLDASM`, repère `ROBOT`, fixe dans `ROBOT`) :
+- `bille_porteuse_cy12h` : bille Ø12, collerette Ø23 × 3,2, corps Ø18, hauteur 16 (plan du vendeur,
+  achat : `achats.md`), charge 7 kg (10 admissible) ; ≈ 30 N par bille au pire (porte), marge ≥ 2,3 ;
+- centrées en X ±142,5, Z 95 (3 mm plus en dehors et 2,7 mm plus en arrière que les anciens patins,
+  pour ne mordre ni sous le pied du montant ni sous la joue) ; sommet à Y 0,5, collerette de Y 6,5 à
+  9,7, dans le passage Ø24 de la plaque (0,5 mm de jeu tout autour) ;
+- `support_bille_avant_gauche` / `_droit` (PETG) : logement X ±131,5 à ±153,5, Y 9,7 à 22,5,
+  Z 84 à 106, alésage Ø18,2 × 7 où la bille appuie par sa collerette ; semelle de 5 mm sur la face
+  extérieure du montant avant, 2 lumières 5,5 × 10 (Y 24–34 et 36–46, Z 97,67) pour 2 × M5 et
+  écrous marteaux dans la rainure : le réglage en hauteur est gardé ;
+- jeux mesurés dans `ROBOT` : support à 2,2 mm de la plaque (marge de réglage vers le bas), 1,7 mm
+  de la joue avant, 2,3 mm du coin de l'enveloppe ; collerette à 1,0 mm du montant ; aucune
+  interférence (les patins et microswitchs avant, sans usage logiciel, sont retirés de
+  `chassis.SLDASM`).
 
-La plaque ne descend pas plus bas que 2,5 mm : patin de 3 mm + 0,5 mm de jeu, le patin
-dépassant la plaque de 2 mm. Le centre de gravité y gagne 7 mm et le robot
-7 mm de marge sous les 350 mm.
+**Patins arrière** : réglage d'origine, chaque support glisse le long de son profilé, 2 vis à
+desserrer ; marge vers le bas 4 à 5 mm, le levier du microswitch (recalage, ADR-065) vient ensuite
+sur la plaque. Patin de 3 mm + 0,5 mm de jeu, dépassant la plaque de 2 mm ; matériau glissant (POM,
+ruban PTFE), à essayer sur la table.
 
-Le patin frotte, là où une bille roulerait : choisir un matériau glissant (POM,
-ruban PTFE) et l'essayer sur la table.
+**Pour le logiciel** : `robot.yaml` (`robot.skids`) décrit quatre patins identiques ; les appuis
+avant sont désormais des billes en x 0,095, y ±0,1425 (au lieu de x 0,0977, y ±0,1395).
 
 ## Odométrie
 

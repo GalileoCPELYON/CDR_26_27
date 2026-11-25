@@ -35,13 +35,15 @@ Traités depuis l'audit (conclusions dans le README, « Plaque du châssis » et
 CH-1 (perçages des montants et de la colonne du Graal), MO-3 (vis M5 × 10 aux berceaux), la plaque
 dans MD-2 et MD-3 (esquisses figées, matériau 5754), le 24 novembre 2026, branche `cao/plaque-chassis` ;
 PT-5 (servos tenus par 4 vis M2 au lieu de 10 M2 et écrous : ST3215 à la place des AX-12, README
-« Servomoteurs ST3215 »), le 25 novembre 2026.
+« Servomoteurs ST3215 »), le 25 novembre 2026 ;
+MO-4 et R4 (billes porteuses CY-12H à l'avant, passages Ø24 dans la plaque) et CA-3 (microswitchs
+avant retirés), README « Contact au sol », le 25 novembre 2026.
 
 | Rang | ID | Constat (une ligne) | Preuve |
 |---|---|---|---|
 | 1 | MO-2, SW-1 | Le robot pèse **≈ 9,3 kg** (≈ 10,8 kg avec une pile), pas 5,9 kg (`robot.yaml`) ni 7,18 kg (URDF) ; chargé, un NEMA 17 de 40 mm n'a plus de marge de couple au profil de `robot.yaml`. | CALCULÉ, SUPPOSÉ |
 | 2 | AS-2 | **Aucune butée basse d'ascenseur** : au BAU ou à 100 s, le pas-à-pas non alimenté laisse tomber 0,9 à 2,4 kg sur le seul fin de course, puis la plaque sur la table. | MESURÉ, CALCULÉ |
-| 3 | AS-4, MO-4 | Le CdG est toujours devant l'axe des roues : le robot repose sur ses patins avant et la plaque basse descend à **≈ 2,4 mm** du sol au lieu de 3,06 (ADR-063 : ≥ 3) ; la marge de 10 mm de l'ADR-063 a disparu de `robot.yaml`. | CALCULÉ, MESURÉ |
+| 3 | AS-4 | Le CdG est toujours devant l'axe des roues : le robot repose sur ses appuis avant et la plaque basse descend à **≈ 2,4 mm** du sol au lieu de 3,06 (ADR-063 : ≥ 3) ; la marge de 10 mm de l'ADR-063 a disparu de `robot.yaml`. | CALCULÉ, MESURÉ |
 | 4 | EL-1 | **Aucune carte, aucun convertisseur, fusible, relais de BAU ni faisceau** dans la CAO ; la carte actionneurs fictive (26 × 64) n'a pas la taille de la vraie (72 × 50). | MESURÉ |
 | 5 | CA-1, CA-2 | Les deux leviers de recalage arrière sont **décalés de 1,00 mm** (modèle `patins_switch_oppose` faux) et, au contact sans capteur, c'est **le dos en plexi** (0,02 mm devant la plaque) qui pousse la bordure. | MESURÉ |
 | 6 | AL-1, AL-2, AL-3 | Batterie : **2,6 mm** entre chariot du tiroir et plateau en haut de course, poutre réglée à la main et chargée en torsion, dock non dessiné, batterie reconstituée à ± 3 mm. | MESURÉ, CALCULÉ |
@@ -84,8 +86,7 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 | ID | Catégorie | Constat | Pourquoi c'est un problème | Preuve | Gravité | Effort | Proposition |
 |---|---|---|---|---|---|---|---|
 | MO-1 | sous-dimensionné | Charge par roue motrice **≈ 44 N à gauche, 38 N à droite** à vide (91 % des ≈ 91 N, CdG à X +6,4), contre 15–25 N supposés dans le README (berceau, arbre). Mis à l'échelle, le berceau monte à 1,5–5,9 MPa sous charge permanente (critère du README : 5 MPa, fluage) et 5–18 MPa en choc à 135 N. | Fluage du PETG sous la roue, critères du README dépassés dans la fourchette haute. L'arbre Ø 5 tient (≈ 61 MPa en flexion rotative à 44 N × 17 mm) et le roulement aussi. | CALCULÉ (bilan de masse § 3.12, résultats Simulation du README × 44/30) | dette | ½ j CAO | Refaire l'étude du berceau à 45 N et 135 N ; resserrer les vis après rodage (déjà au README). |
-| MO-2 | sous-dimensionné | Couple de propulsion. Avec une pile (10,8 kg), 0,8 m/s² (`carrying`) et des patins avant chargés à 39 N (μ 0,25 → ≈ 10 N de traînée), il faut ≈ 18 N à la jante, soit **≈ 0,34 N·m par moteur** ; à vide, ≈ 0,17 N·m. Un NEMA 17 de 40 mm donne ≈ 0,40–0,45 N·m de maintien et ≈ 0,30–0,35 N·m à 2,6 tr/s (0,6 m/s) sous 18 V. | Pas de marge chargé (un pas-à-pas, même en boucle fermée, veut × 1,5 à 2) : MKS en défaut, glissement de cap, profil de `robot.yaml` intenable. | CALCULÉ ; couples moteur SUPPOSÉS (moteur non figé), μ des patins SUPPOSÉ | match | décision d'équipe | NEMA 17 de 48 mm (≈ 0,55 N·m) ; ou accélération chargée à 0,5 m/s² ; ou patins avant roulants (MO-4). Recalculer avec la masse pesée. |
-| MO-4 | mal pensé | Le CdG est devant l'axe des roues dans tous les états : Z +8,7 à vide, +15 tiroir sorti, **+36 avec une pile**, +55 pendant la porte. Le robot repose donc **en permanence sur ses patins avant** (9 %, 37 %, 56 % du poids). À vide, l'accélération (a·h/g = 12,6 mm) le fait basculer sur les patins arrière, le freinage le ramène devant. | Traînée qui mange le couple (MO-2), roues déchargées, choc de ± 0,3° à chaque accélération (plaque ± 0,8 mm, ToF). Le « jeu de 0,5 mm » du README ne vaut que pour le couple de patins non chargé. | CALCULÉ (CdG du § 3.12, h = 155 mm) | match | ½ j CAO + essai | Billes porteuses à l'avant (roulement, μ ≈ 0,02) ; à défaut PTFE ; mesurer μ (essai 5). |
+| MO-2 | sous-dimensionné | Couple de propulsion. Avec une pile (10,8 kg), 0,8 m/s² (`carrying`) et des appuis avant chargés à 39 N (patins : μ 0,25 → ≈ 10 N de traînée), il faut ≈ 18 N à la jante, soit **≈ 0,34 N·m par moteur** ; à vide, ≈ 0,17 N·m. Un NEMA 17 de 40 mm donne ≈ 0,40–0,45 N·m de maintien et ≈ 0,30–0,35 N·m à 2,6 tr/s (0,6 m/s) sous 18 V. | Pas de marge chargé (un pas-à-pas, même en boucle fermée, veut × 1,5 à 2) : MKS en défaut, glissement de cap, profil de `robot.yaml` intenable. | CALCULÉ ; couples moteur SUPPOSÉS (moteur non figé), μ des patins SUPPOSÉ | match | décision d'équipe | NEMA 17 de 48 mm (≈ 0,55 N·m) ; ou accélération chargée à 0,5 m/s² ; ou patins avant roulants (MO-4). Recalculer avec la masse pesée. |
 | MO-5 | non vérifié | Écrasement du pneu Banebots (bande souple) sous 44 N non compté : jeu des patins (0,5) et hauteur de plaque (2,5) supposent 36,5 mm de rayon sous charge. | Si le pneu s'écrase de 0,5 mm, les six appuis portent et une roue peut se décharger : exactement ce que le README voulait éviter. Il réduit aussi la garde de la pince (AS-4). | SUPPOSÉ | match | 10 min | Essai 3 : roue chargée à 4,5 kg, mesurer l'écrasement. |
 | MO-6 | difficile à monter | « Le groupe sort d'un bloc par le haut » n'est plus vrai : au-dessus du groupe gauche se trouvent le rail et le chariot du tiroir (X 66–78), le support de la batterie externe (X 29–59, Y 128–252) et le plateau batterie ; au-dessus du droit, le chariot du tiroir. | Changer un moteur = déposer batterie externe, voire module ascenseur : hors des délais entre deux matchs. | MESURÉ (boîtes au-dessus de l'emprise, majorant) | dette | — | Vérifier sur la géométrie réelle ; prévoir un démontage par le bas (roue et moteur par la fente) et le documenter. |
 | MO-7 | modèle CAO | `moteur.SLDASM` : les 4 composants sont **fixés** (aucune contrainte) ; `moteur_berceau` 8/8 esquisses non contraintes ; `stepper_42` est un faux moteur. | Rien ne suit si la plaque ou le moteur change. | MESURÉ | dette | ½ j | Contraindre sur la plaque ; coter le berceau (déjà au README). |
@@ -105,7 +106,7 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 | AS-1 | mal pensé | Guidage **hyperstatique** : deux chariots MGN9H liés par le profilé de 180 mm et deux soutiens imprimés, sur deux rails portés par deux montants distincts. Aucune cote ni réglage n'absorbe le défaut de parallélisme ; le haut des montants n'est tenu que par le toit en plexi de 3 mm (« ne pas faire tourner l'ascenseur toit démonté »). | Coupe d'équerre à ± 0,3° → ± 1,3 mm sur 250 mm : chariots contraints, ascenseur dur, pas perdus non détectés (boucle ouverte). | MESURÉ (structure) + AVIS | match | 1–2 j | Le moins cher : un rail qui guide, l'autre chariot sur un soutien flottant en X (lumière) ; sinon un cadre d'ascenseur autonome (R2). |
 | AS-2 | fragile | **Aucune butée basse** : sous le bloc d'accroche, seul le microswitch (galet à 0,9 mm, corps à 5,5 mm) ; au BAU ou à la coupure de fin de match, le pas-à-pas non alimenté (couple de détente ≈ 0,02 N·m, soit ≈ 4 N sur la poulie de 16 dents) et la courroie réversible laissent tomber l'ensemble mobile (0,91 kg, 2,4 kg avec une pile). | Le fin de course est écrasé (ascenseur aveugle au match suivant) ; plaque, ToF et ventouses tapent la table ; une pile tombe. | MESURÉ (rien d'autre sous l'accroche) + CALCULÉ | match | ½ j CAO | Butée élastomère à L = −1 mm qui protège le switch. Option : ressort à force constante ≈ 9 N qui équilibre la pince vide (elle ne tombe plus). |
 | AS-3 | règlement | Le règlement général (F.4) demande « l'arrêt immédiat du système » au BAU. Un ascenseur qui descend de 104 mm après l'appui sera-t-il jugé conforme ? Lecture non explicite. | Refus possible à l'homologation. | AVIS | match | mail | Question à la FAQ ; la solution AS-2 (ressort) règle le cas à vide. |
-| AS-4 | écart logiciel | Garde au sol de la pince : 3,06 mm en CAO (robot horizontal), mais le robot penche sur ses patins avant (MO-4) : −0,63 mm au bas de la plaque basse (Z ≈ 123), soit **≈ 2,4 mm**, moins encore si le pneu s'écrase (MO-5). L'ADR-063 voulait une butée mécanique à 3 mm et `down` 10 mm au-dessus ; `robot.yaml` met `bottom_z` = `floor_clearance` = 3,1 mm, `down` = 0, et la CAO n'a pas de butée. | La règle de l'ADR-063 (≥ 3 mm) n'est pas tenue et sa marge a disparu en silence. | CALCULÉ + MESURÉ (CAO) | match | < 1 h logiciel | `down` à 1 mm (rangées à 14 mm du pied des pierres) ; réécrire l'ADR-063 (butée = celle d'AS-2). |
+| AS-4 | écart logiciel | Garde au sol de la pince : 3,06 mm en CAO (robot horizontal), mais le robot penche sur ses appuis avant (README, « Contact au sol ») : −0,63 mm au bas de la plaque basse (Z ≈ 123), soit **≈ 2,4 mm**, moins encore si le pneu s'écrase (MO-5). L'ADR-063 voulait une butée mécanique à 3 mm et `down` 10 mm au-dessus ; `robot.yaml` met `bottom_z` = `floor_clearance` = 3,1 mm, `down` = 0, et la CAO n'a pas de butée. | La règle de l'ADR-063 (≥ 3 mm) n'est pas tenue et sa marge a disparu en silence. | CALCULÉ + MESURÉ (CAO) | match | < 1 h logiciel | `down` à 1 mm (rangées à 14 mm du pied des pierres) ; réécrire l'ADR-063 (butée = celle d'AS-2). |
 | AS-5 | sous-dimensionné | Pas-à-pas ST4118M1206-A : 24 N avec une pile, 0,12 N·m sur la poulie de 16 dents (r 5,09 mm). Marge ≈ 3 en statique. | Correct, à refaire avec le frottement réel des chariots (AS-1). | CALCULÉ (couple du moteur SUPPOSÉ) | confort | — | Rien. |
 | AS-6 | non vérifié | Pas de butée haute mécanique ; le haut de course (347,06 à L 104) ne tient que par le comptage de pas depuis le fin de course bas. | Un arbitre peut vouloir voir la butée ; perte de pas = plus bas, jamais plus haut, donc risque faible. | AVIS | confort | < 1 h | Butée haute à L 104,5 (déjà dans le « À faire » du README). |
 
@@ -164,7 +165,6 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 |---|---|---|---|---|---|---|---|
 | CA-1 | modèle CAO | Leviers de recalage arrière à **Z −112,99** (gauche, `patins_switch-2`) et **−111,99** (droit, `patins_switch_oppose-1`) : 1,00 mm d'écart. Même écart à l'avant (114,33 / 113,33). Dans la version `oppose`, le microswitch entre de 1,09 mm³ dans son support. | Telle que dessinée, la version `oppose` ne se monte pas ; recopiée, elle donne un biais de cap de 3,4 mrad (0,2°) au recalage, que `robot.yaml` (une seule `switch_y`, un seul `trigger_reach`) ne sait pas corriger. | MESURÉ (boîtes, détection d'interférences) | match | < 1 h | Corriger la contrainte du `patins_switch_oppose` ; étalonner chaque levier au banc. |
 | CA-2 | fragile | Dos en plexi à Z −109,35, **0,02 mm devant** le bord de la plaque (−109,33) et les coins (−109,30) ; leviers 2,6 et 3,6 mm devant. Au contact sans capteur (repli ADR-065) ou en dépassement, c'est le plexi de 3 mm qui pousse la bordure ; la surcourse des leviers n'est pas connue. | Plexi fendu aux trous M5, levier écrasé ; `trigger_reach` (2 mm) supposé. | MESURÉ | match | < 1 h | Deux tampons POM ou PETG sur le bord arrière de la plaque, 0,5 à 1 mm devant le dos, entre Y 10 et 60 ; essai 4. |
-| CA-3 | sur-dimensionné | Deux microswitchs sur les patins avant, sans usage logiciel (ADR-065 : seule la face arrière recale), leviers 3,7 mm devant les coins avant. | Pièces, câbles et entrées pour rien. | AVIS | confort | — | Les retirer ou les garder en réserve, sans câblage. |
 | CA-4 | mal pensé | Piliers du mât à **± 60° et 180°** de l'avant (`PILIERS = (30, 150, 270)` du script, retrouvés à ± 58–62° et 178–180° sur la pièce), r 43,5–46 mm, ≈ 6,5° d'ombre chacun. Un mât adverse de Ø 70 y disparaît au-delà de 0,62 m, soit la distance d'arrêt à 1 m/s et 0,8 m/s². Le pilier arrière aveugle la marche arrière. | Adversaire invisible pile quand il faudrait freiner. | MESURÉ (triangles de `mat_base`) + CALCULÉ | match | ½ j | Deux piliers à ± 90° (les côtés comptent le moins pour un différentiel) ; ou masquer ces secteurs dans la perception et y ralentir. |
 | CA-5 | règlement | Rien n'est prévu pour voir les PAMI (150 à 175 mm, sous le plan du LiDAR) ; `reglement-2027.md` en fait un P0 avant homologation. Que F.6 l'exige pour les PAMI est une lecture à confirmer. | Homologation. | AVIS | match | à décider | Réserver dès maintenant la place de capteurs bas (ToF ou ultrasons) dans les joues et le dos ; question à la FAQ. |
 | CA-6 | écart logiciel | 4ᵉ ToF de la plaque (bas gauche) non lu par le firmware. | Déjà documenté. | MESURÉ | confort | — | — |
@@ -230,7 +230,7 @@ n'y a rien à dire.
    avec la masse réelle (MO-2).
 2. Deux roues sur un axe, quatre patins à 0,5 mm : isostatique en roulis, **instable en tangage
    par construction**, le robot tombe sur un couple de patins. Avec le CdG devant, c'est toujours
-   l'avant (MO-4) ; les patins avant sont donc un appui permanent qui frotte.
+   l'avant ; ce sont désormais des billes porteuses, qui roulent (MO-4 traité, README « Contact au sol »).
 3. Garde des patins 0,5 mm = rayon de roue sous charge (MO-5) + planéité de plaque + table ; plaque
    à 2,5 mm.
 4. 44 N par roue (MO-1) ; arbre Ø 5 en flexion rotative 44 N × 17 mm = 0,75 N·m, σ ≈ 61 MPa (Ø 5
@@ -435,9 +435,9 @@ Basculement sur les patins avant (roues qui décollent) : à vide au-delà de 5,
 au-delà de 3,9 m/s² ; en virage, la roue intérieure décolle au-delà de 5,7 m/s² (les patins latéraux
 rattrapent ensuite). **Aucun risque au profil de `robot.yaml`**
 (CALCULÉ). Adhérence : μ ≈ 0,6 donne ≥ 13 N par roue dans le pire cas, plus que le couple moteur.
-Le vrai sujet est la traînée des patins et le couple (MO-2, MO-4). Si la pierre pèse 0,3 kg au lieu
+Le vrai sujet était la traînée des patins avant (réglée par les billes porteuses) et reste le couple (MO-2). Si la pierre pèse 0,3 kg au lieu
 de 0,5 (hypothèse de tout le dépôt), la pile n'ajoute que 0,9 kg et le CdG chargé passe à ≈ +26 mm :
-MO-2 et MO-4 s'adoucissent sans disparaître.
+MO-2 s'adoucit sans disparaître.
 
 **Chaînes de cotes.**
 
@@ -457,7 +457,7 @@ MO-2 et MO-4 s'adoucissent sans disparaître.
 
 | Fonction | Mode de défaillance | Cause | Vu avant le match ? | Effet | IDs |
 |---|---|---|---|---|---|
-| Rouler | décrochage chargé | couple, traînée des patins | non (seulement en charge) | pile lâchée en route, match perdu | MO-2, MO-4 |
+| Rouler | décrochage chargé | couple | non (seulement en charge) | pile lâchée en route, match perdu | MO-2 |
 | Rouler | patin ou vis qui accroche | pneu écrasé | oui, à la main | robot dévié | MO-5 |
 | Se localiser | biais de cap au recalage | leviers à 1 mm près | non | dérive des poses | CA-1, SW-7 |
 | Se localiser | plexi fendu, levier écrasé | contact sans capteur | oui (visuel) | recalage faux ou impossible | CA-2 |
@@ -483,7 +483,7 @@ retrait des ToF, course 0–104 et 0–140, `gripper.depth_x` 26,2. Écarts : SW
 | R1 | **Une seule batterie** : convertisseur 18 → 5 V 5 A (USB-PD ou entrée 5 V du Pi) branché avant le BAU, à la place de la batterie externe. | −0,28 kg, 110 × 70 × 30 libérés, un chargeur de moins, plus de câble USB-C qui croise l'ascenseur (AL-4), USB du Pi à 1,6 A. | ≈ 15 €, platine du Pi revue ; le Pi redémarre à chaque changement de batterie (≈ 30 s dans les 3 min). Remet en cause un choix du 15 novembre (README, « Batterie Einhell »). | AVIS, à trancher en équipe |
 | R2 | **Cadre d'ascenseur autonome** : les deux rails MGN9 sur deux montants propres reliés en haut et en bas (ou un rail guidant + un flottant), monté et réglé à l'établi, vissé au châssis comme un module. | Hyperstatisme fermé en atelier, toit libre, ascenseur et pince déposables d'un bloc. | ≈ 1–2 j CAO, ≈ +100 g, soutiens et supports à reprendre ; aucun logiciel. | AVIS |
 | R3 | **Platine électronique** : les trois cartes, les convertisseurs, le fusible et le relais de BAU sur une platine unique (par exemple côté droit, sous la traverse du bloc pompes, ou contre le dos), avec les connecteurs face à une trappe ou au dos. | Câblage court, maintenance, place réservée avant qu'elle disparaisse. | 1–2 j CAO + électronique. | à faire |
-| R4 | **Patins avant roulants** (billes porteuses Ø 12–16 sur la plaque, à 0,3–0,5 mm du sol). | Traînée chargée de ≈ 10 N à ≈ 1 N : marge de couple retrouvée (MO-2), pas de raclage. | ≈ 4 × 3 €, fenêtres de plaque revues (à décider avant la commande de la plaque). | AVIS |
+| R4 | **Patins avant roulants** (billes porteuses Ø 12–16 sur la plaque, à 0,3–0,5 mm du sol). | Traînée chargée de ≈ 10 N à ≈ 1 N : marge de couple retrouvée (MO-2), pas de raclage. | 9,79 € le lot de 5 CY-12H, passages Ø24 dans la plaque, deux supports imprimés. | **fait** (25 novembre 2026, README « Contact au sol ») |
 | R5 | **Visserie standard** : M5 × 10 partout sur les profilés (y compris berceaux), M3 × 8 dans les inserts, M2 seulement pour les AX-12 ; aujourd'hui une quinzaine de références (M2 × 6/8/12, M3 × 6/8/10/12/16, M4 × 10, M5 × 10/12/16/25/30, ISO 7380, DIN 7984, DIN 7991). | Une boîte de rechange, moins d'erreurs au montage. | ½ j de nomenclature. | à faire |
 | R6 | **Modèle CAO assaini** : moteurs, encodeurs et traverses contraints sur la plaque ; anciens composants supprimés ; modèles de microswitch et de MKS sans interférence ; une zone de tubes balayée. | La détection d'interférences redevient un contrôle. | 1–2 j CAO. | à faire |
 | R7 | **Une source pour l'enveloppe** (EN-1). | Les DXF découpés sont reproductibles. | 1 j. | à faire avant la découpe |
@@ -498,7 +498,7 @@ retrait des ToF, course 0–104 et 0–140, `gripper.depth_x` 26,2. Écarts : SW
 | 2 | Peser une pierre, les moteurs, pompes, AX-12, batterie | balance | SW-1, MO-2, PT-3 (toutes les hypothèses à 0,5 kg) |
 | 3 | Écrasement d'une roue Banebots sous 4,5 kg | roue, masse, comparateur ou réglet | MO-5, AS-4, jeu des patins |
 | 4 | Course d'un levier de microswitch : point de bascule et surcourse avant blocage | microswitch, pied à coulisse | CA-2, `trigger_reach` |
-| 5 | μ d'un patin POM et d'un patin PTFE sur une planche peinte | dynamomètre, masse de 4 kg | MO-4, R4 |
+| 5 | μ d'un patin POM et d'un patin PTFE sur une planche peinte | dynamomètre, masse de 4 kg | patins arrière |
 | 6 | Couple réel du moteur de propulsion à 2,6 et 4,4 tr/s sous 18 V (frein à ficelle ou robot qui tire un dynamomètre) | moteur, MKS, alimentation | MO-2, choix du moteur (chantier 5) |
 | 7 | Tenue de S3 sur deux D20, piqué du nez ≤ 1° jusqu'à E10 ; frottement en E3 | pierres, pompe, plaque imprimée | PT-3 (déjà au README) |
 | 8 | Raideur du tiroir sorti, paire au bout | tiroir imprimé, rail, patin | D7 (déjà au README) |
@@ -546,8 +546,8 @@ retrait des ToF, course 0–104 et 0–140, `gripper.depth_x` 26,2. Écarts : SW
 
 Proposés, non ajoutés :
 
-1. **Plaque avant commande** : faite ; restent CH-2 (reporté), CH-3 et R4 (fenêtres des patins, à décider avant la commande).
-2. **Masse et propulsion** : SW-1, MO-1, MO-2, MO-4, MO-5 (rejoint le chantier 5 « moteurs »).
+1. **Plaque avant commande** : faite ; restent CH-2 (reporté) et CH-3 ; billes porteuses avant (R4) faites, passages dans la plaque.
+2. **Masse et propulsion** : SW-1, MO-1, MO-2, MO-5 (rejoint le chantier 5 « moteurs »).
 3. **Ascenseur sûr** : AS-1, AS-2, AS-3, AS-4, AS-6 (et l'ADR-063 à réécrire côté logiciel).
 4. **Recalage arrière** : CA-1, CA-2, SW-7.
 5. **Électronique dans la CAO** : EL-1 à EL-6, R3 (rejoint le chantier 4 « Raspberry Pi »).

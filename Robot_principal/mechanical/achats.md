@@ -32,11 +32,16 @@ indiqué par les vendeurs) : si la roue patine, prendre du fil 0,7 mm
 
 Le berceau `moteur/moteur_berceau` est imprimé (PETG, voir le README).
 
-## Patins (4, `chassis/patins`)
+## Appuis au sol : billes porteuses à l'avant, patins à l'arrière (`chassis/patins`)
+
+Le centre de gravité est toujours devant l'axe des roues (≈ +9 mm à vide, ≈ +36 mm avec une pile,
+`audit_cao.md`, MO-4) : le robot repose en permanence sur ses appuis avant. Des billes y roulent
+(traînée ≈ 1 N avec une pile) là où des patins frotteraient (≈ 10 N).
 
 | Pièce | Spécification | Qté | Où chercher |
 |---|---|---|---|
-| Patin | 19 × 19 × 3 mm, matériau glissant : POM, ou ruban PTFE sur le patin | 4 (+ rechange) | à faire ou à découper |
+| Bille porteuse **CY-12H**, acier au carbone | bille Ø12, collerette Ø23 × 3,2, corps Ø18, hauteur 16 ; bille 6 mm sous la collerette ; charge 7 kg (admissible 10 kg), 30 g (plan du vendeur) ; ≈ 30 N par bille au pire (porte, robot arrêté) | 1 lot de 5 (2 montées, 3 de rechange) | [AliExpress 1005010294586890](https://fr.aliexpress.com/item/1005010294586890.html), Veekaft FA Store, **variante « CY-12H Carbon Steel »**, 9,79 € le lot de 5 (relevé le 25 novembre 2026) ; ne pas prendre la CY-8H (3 kg) |
+| Patin arrière | 19 × 19 × 3 mm, matériau glissant : POM, ou ruban PTFE sur le patin ; ne porte qu'au freinage | 2 (+ rechange) | à faire ou à découper |
 
 ## Plaque
 
