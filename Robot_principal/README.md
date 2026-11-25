@@ -60,9 +60,11 @@ Sous macOS, cette transmission ne vise pas XQuartz : utiliser
 
 Sans VS Code :
 
+Depuis la racine du dépôt (le dossier qui contient `Robot_principal/`) :
+
 ```bash
 docker build -t galileo-ros -f .devcontainer/Dockerfile .
-software/tools/run_docker.sh
+Robot_principal/software/tools/run_docker.sh
 ```
 
 `software/tools/run_docker.sh` bind-mounts le dépôt et forwarde X11 quand un
@@ -71,7 +73,7 @@ Gazebo. Sans display, il retombe silencieusement sur `gui:=false`. Pour un
 `docker run` minimal sans GUI :
 
 ```bash
-docker run --rm -it -v "$PWD:/workspace" -w /workspace galileo-ros
+docker run --rm -it -v "$PWD/Robot_principal:/workspace" -w /workspace galileo-ros
 ```
 
 Construire, dans le conteneur :
@@ -122,7 +124,7 @@ C'est la commande à lancer avant de pousser. Elle reproduit ce que fait la CI.
 
 ```bash
 docker build -t galileo-ci -f .devcontainer/Dockerfile .
-docker run --rm -v "$PWD:/workspace" -w /workspace/software/ros2_ws galileo-ci bash -lc '
+docker run --rm -v "$PWD/Robot_principal:/workspace" -w /workspace/software/ros2_ws galileo-ci bash -lc '
   source /opt/ros/lyrical/setup.bash
   rm -rf build install log
   colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release

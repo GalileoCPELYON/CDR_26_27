@@ -1,19 +1,19 @@
 name: ROS 2 foundation
 
 # One self-hosted x64 runner, one job at a time (ADR-056,
-# docs/reference/ci-runner.md): only a change to software/ (ROS workspace and
+# docs/reference/ci-runner.md): only a change to Robot_principal/software/ (ROS workspace and
 # firmware), their images or this workflow starts it. arm64 is tested
 # natively, off this runner.
 on:
   push:
     branches: [main]
     paths:
-      - 'software/**'
+      - 'Robot_principal/software/**'
       - '.devcontainer/**'
       - '.github/workflows/ros.yml'
   pull_request:
     paths:
-      - 'software/**'
+      - 'Robot_principal/software/**'
       - '.devcontainer/**'
       - '.github/workflows/ros.yml'
   workflow_dispatch:
@@ -61,7 +61,7 @@ jobs:
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-quality" \
             --cpu-shares 256 \
             -e ROS_DOMAIN_ID=81 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
-            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
+            -v "$PWD/Robot_principal:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
               set -eo pipefail
               source /opt/ros/lyrical/setup.bash
@@ -87,7 +87,7 @@ jobs:
           {
             echo '### Quality'
             echo '```'
-            cat software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
+            cat Robot_principal/software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -100,8 +100,8 @@ jobs:
           path: |
             tested-image-id.txt
             tested-packages.tsv
-            software/ros2_ws/log
-            software/ros2_ws/build/**/test_results
+            Robot_principal/software/ros2_ws/log
+            Robot_principal/software/ros2_ws/build/**/test_results
           if-no-files-found: ignore
 
   firmware:
@@ -126,7 +126,7 @@ jobs:
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-firmware" \
             --cpu-shares 256 \
             --user "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD:/workspace" -w /workspace/software/firmware/motors_g473 \
+            -v "$PWD/Robot_principal:/workspace" -w /workspace/software/firmware/motors_g473 \
             "$FIRMWARE_IMAGE" bash -c '
               set -eo pipefail
               mkdir -p build
@@ -147,7 +147,7 @@ jobs:
             echo '### Firmware'
             echo '```'
             grep -E "tests passed|tests failed|FAIL|checks? passed|Memory region|FLASH|RAM" \
-              software/firmware/motors_g473/build/ci-result.txt 2>/dev/null \
+              Robot_principal/software/firmware/motors_g473/build/ci-result.txt 2>/dev/null \
               || echo 'No result: the build failed.'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -177,7 +177,7 @@ jobs:
             --name "ci-${{ github.run_id }}-${{ github.run_attempt }}-acceptance" \
             --network none \
             -e ROS_DOMAIN_ID=82 -e BUILD_WORKERS -e CMAKE_BUILD_PARALLEL_LEVEL \
-            -v "$PWD:/workspace" -w /workspace/software/ros2_ws \
+            -v "$PWD/Robot_principal:/workspace" -w /workspace/software/ros2_ws \
             "$CI_IMAGE" bash -lc '
               set -eo pipefail
               source /opt/ros/lyrical/setup.bash
@@ -196,7 +196,7 @@ jobs:
           {
             echo '### Gazebo acceptance'
             echo '```'
-            cat software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
+            cat Robot_principal/software/ros2_ws/test-result.txt 2>/dev/null || echo 'No test result: the build failed.'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -209,6 +209,6 @@ jobs:
           path: |
             tested-image-id.txt
             tested-packages.tsv
-            software/ros2_ws/log
-            software/ros2_ws/build/galileo_sim_bringup/test_results
+            Robot_principal/software/ros2_ws/log
+            Robot_principal/software/ros2_ws/build/galileo_sim_bringup/test_results
           if-no-files-found: ignore

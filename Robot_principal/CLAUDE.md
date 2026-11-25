@@ -181,11 +181,12 @@ l’historique détaillé à Git.
 
 L'équipe travaille sous macOS, Linux et Windows : le conteneur est la voie commune, ne pas
 supposer `colcon` ou ROS installés sur l'hôte. Les commandes `docker` se lancent depuis la
-racine du dépôt (bash ou PowerShell). Détail : `README.md`.
+racine du dépôt, le dossier qui contient `Robot_principal/` et `PAMI/` (bash ou PowerShell) ;
+le conteneur monte `Robot_principal/` sur `/workspace`. Détail : `README.md`.
 
 - Tout, comme la CI (5 à 6 min) :
   `docker build -t galileo-ci -f .devcontainer/Dockerfile .` puis
-  `docker run --rm -v "$PWD:/workspace" -w /workspace/software/ros2_ws galileo-ci bash -lc 'source /opt/ros/lyrical/setup.bash && rm -rf build install log && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release && source install/setup.bash && colcon test && colcon test-result --verbose'`
+  `docker run --rm -v "$PWD/Robot_principal:/workspace" -w /workspace/software/ros2_ws galileo-ci bash -lc 'source /opt/ros/lyrical/setup.bash && rm -rf build install log && colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release && source install/setup.bash && colcon test && colcon test-result --verbose'`
 - Rapide, sans Gazebo : `colcon test --packages-skip galileo_sim_bringup`
 - Un paquet : `colcon test --packages-select <paquet>` ; un fichier : `python3 -m pytest src/<paquet>/test/<fichier>.py -q`
 - Firmware : dans `software/firmware/motors_g473` (et `actuators_g0b1`), `cmake --preset host && cmake --build --preset host && ctest --preset host`

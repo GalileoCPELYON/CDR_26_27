@@ -1,0 +1,10 @@
+.git
+.DS_Store
+PAMI
+Robot_principal/mechanical
+Robot_principal/electronics
+Robot_principal/software/ros2_ws/build
+Robot_principal/software/ros2_ws/install
+Robot_principal/software/ros2_ws/log
+**/__pycache__
+**/.pytest_cache
