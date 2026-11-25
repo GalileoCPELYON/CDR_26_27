@@ -33,7 +33,9 @@ plaque basse. Cotes en mm.
 
 Traités depuis l'audit (conclusions dans le README, « Plaque du châssis » et « Groupe moteur ») :
 CH-1 (perçages des montants et de la colonne du Graal), MO-3 (vis M5 × 10 aux berceaux), la plaque
-dans MD-2 et MD-3 (esquisses figées, matériau 5754), le 24 novembre 2026, branche `cao/plaque-chassis`.
+dans MD-2 et MD-3 (esquisses figées, matériau 5754), le 24 novembre 2026, branche `cao/plaque-chassis` ;
+PT-5 (servos tenus par 4 vis M2 au lieu de 10 M2 et écrous : ST3215 à la place des AX-12, README
+« Servomoteurs ST3215 »), le 25 novembre 2026.
 
 | Rang | ID | Constat (une ligne) | Preuve |
 |---|---|---|---|
@@ -115,7 +117,6 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 | PT-2 | difficile à fabriquer | `tiroir_chariot` : la propriété Procédé dit « dessus (face Y 21) sur le plateau », le README « couché sur le flanc (dents dans le plan des couches) ». | À plat, les dents et le tangage (D7) travaillent entre les couches. | MESURÉ (propriété) | match | < 1 h | Garder le flanc et corriger la propriété. |
 | PT-3 | non vérifié | Raideur D7, tenue de S3 en E3 à E10, pierre à 0,5 kg : simulés ou calculés seulement. | Déjà au README, bien posé ; c'est le plus gros risque de la porte. | MESURÉ (README) | match | banc | Essais 7 et 8. |
 | PT-4 | écart logiciel | Masse portée par l'ascenseur ≈ **0,91 kg** (tiroir mobile 0,43, pince fixe 0,30 avec la zone des tubes, profilé, chariots, accroche 0,17) contre 0,73 au README et `gripper: 0.4` dans `robot.yaml`. | Profil de l'ascenseur, chute au BAU (AS-2), simulation. | CALCULÉ (§ 3.12) | dette | < 1 h | Reporter dans `robot.yaml` et ADR-075. |
-| PT-5 | difficile à monter | AX-12 tenus par 10 × M2 + écrous chacun, dont les écrous du côté intérieur du chariot. | Changer un servo entre deux matchs prend trop longtemps. | AVIS | confort | < 1 h | 4 vis suffisent ; inserts M2 dans le chariot. |
 
 ### Bloc pompes, tubes et câbles qui suivent les mouvements
 
@@ -131,7 +132,7 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 | ID | Catégorie | Constat | Pourquoi c'est un problème | Preuve | Gravité | Effort | Proposition |
 |---|---|---|---|---|---|---|---|
 | GR-1 | mal pensé | Chaîne de centrage ouverte : l'encoche de la plaque laisse ± 2 mm au pied (X ± 34 pour ± 32), les dents n'ont que ± 1 mm dans les gorges (dents X 27–31, fond de gorge 26), la fente du dos ± 9 mm ; dents de 4 × 8 mm sans chanfrein d'entrée. | Au recul, la pointe d'une dent tape le Graal : 5 N latéraux sur une dent de 57 mm ≈ 13 MPa, entre les couches si elle est imprimée debout (orientation non donnée). | CALCULÉ (cotes CAO, boîtes MESURÉES) | match | < 1 h | Encoche à ± 32,5 avec chanfreins d'entrée ; pointes de dents en biseau ; fourche imprimée dents à plat. |
-| GR-2 | fragile | Fins de course **par calage du chariot MGN9H** : en bas il touche `support_poulie_graal`, en haut `support_ax12_graal` (contacts relevés par la détection d'interférences, fourche à 0 et à 206). | Les flasques plastique du chariot et ses billes encaissent le calage de l'AX-12 : jusqu'à ≈ 157 N à couple maxi (1,5 N·m / 9,55 mm). | MESURÉ + CALCULÉ | match | < 1 h | Butées sur la patte de la fourche ; limite de couple EEPROM ≤ 30 %. |
+| GR-2 | fragile | Fins de course **par calage du chariot MGN9H** : en bas il touche `support_poulie_graal`, en haut `support_ax12_graal` (contacts relevés par la détection d'interférences, fourche à 0 et à 206). | Les flasques plastique du chariot et ses billes encaissent le calage du servo : avec le ST3215 (25 novembre 2026), jusqu'à ≈ 300 N à couple maxi (≈ 2,9 N·m / 9,55 mm), deux fois plus qu'avec l'AX-12. | MESURÉ + CALCULÉ | match | < 1 h | Butées sur la patte de la fourche ; limite de couple du servo ≤ 30 % (≈ 90 N). |
 | GR-3 | non vérifié | Profilé de tenue haute de la colonne, serrage de courroie, adaptateur poulie–palonnier : pas dessinés. Courroie figée qui traverse l'oreille (66 mm³) en haut. | Déjà au README. | MESURÉ | dette | 1 j | — |
 | GR-4 | règlement | Gorges « libres de tout contrôle » (FAQ 318/339 sans réponse sur le glissement latéral), hauteur minimale (FAQ 300). | Déjà au README, bien posé. | MESURÉ (README) | match | mail | Mail aux arbitres (déjà prévu). |
 
@@ -155,7 +156,7 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 | EL-3 | règlement | BAU LA38 à câbler sur 18–20 V : son pouvoir de coupure en continu face aux pointes des MKS, des pompes et des AX-12 n'est pas vérifié. | Contacts qui collent : BAU inopérant. | AVIS | match | électronique | BAU dans le circuit de commande d'un relais ou contacteur de puissance ouvert au repos ; fusible au plus près de la batterie (F.4). |
 | EL-4 | mal pensé | Trou Ø 6,2 de la tirette à **X 90, Y 300** du dos : sur le profilé de tenue haute prévu pour la colonne du Graal (X 69–110, Y 285–305, Z −105…−85) et à ≈ 5 mm de `support_ax12_graal` (X ≤ 85, Y 276–310, Z −104…−82). Le jack n'est pas modélisé. | Collision au montage : l'un des deux doit bouger. | MESURÉ (trous du dos) | fab | < 1 h | Tirette à X −90 (côté droit : ≈ 10 mm derrière le bloc pompes, à vérifier) ; modéliser le jack. |
 | EL-5 | non vérifié | Anneau LED : 53 WS2812 (160 LED/m × 33 cm), jusqu'à 3,2 A sous 5 V en blanc plein ; alimentation non prévue. | Sur le 5 V du Pi, c'est une coupure. | CALCULÉ | confort | — | Luminosité plafonnée, 5 V dédié. |
-| EL-6 | sous-dimensionné | Six pompes, trois AX-12 (le Graal s'arrête par calage) et le 5 V sur le régulateur 12 V de la carte actionneurs (3,67 A) : `pince_tiroir.md` comptait 3,6 A avec deux AX-12. | Chute du 12 V, AX-12 qui décroche. | CALCULÉ (README) | match | logiciel + banc | Ne jamais caler le Graal pompes allumées ; mesurer au banc. |
+| EL-6 | sous-dimensionné | Six pompes, trois servos ST3215 (2,7 A chacun au calage ; le Graal s'arrête par calage) et le 5 V sur le régulateur 12 V de la carte actionneurs (3,67 A) : `pince_tiroir.md` comptait 3,6 A avec deux AX-12. | Chute du 12 V, servo qui décroche. | CALCULÉ (README) | match | logiciel + banc | Ne jamais caler le Graal pompes allumées ; mesurer au banc. |
 
 ### Capteurs (LiDAR et mât, ToF, fins de course)
 
@@ -284,7 +285,7 @@ n'y a rien à dire.
 4. Rotation de la paire : couple de pesanteur ≈ 0,22 N·m (paire 1 kg à 13 mm de l'axe, plaque
    0,17 kg à 55 mm) pour 1,5 N·m de calage de l'AX-12 : bien. Tiroir : 0,08 N·m (README).
 5. PT-2 ; plaque basse face avant à plat : bien.
-6. PT-5.
+6. Servos ST3215 tenus par 4 vis M2 chacun (README, « Servomoteurs ST3215 »).
 7. Tangage du tiroir (D7, simulé), tenue de S3 (banc) : PT-3.
 8. AVIS : la porte coûte une pince complexe pour 23 points une fois par match ; c'est une
    décision d'équipe déjà prise, je ne la remets pas en cause sans le banc de S3.
@@ -501,7 +502,7 @@ retrait des ToF, course 0–104 et 0–140, `gripper.depth_x` 26,2. Écarts : SW
 | 6 | Couple réel du moteur de propulsion à 2,6 et 4,4 tr/s sous 18 V (frein à ficelle ou robot qui tire un dynamomètre) | moteur, MKS, alimentation | MO-2, choix du moteur (chantier 5) |
 | 7 | Tenue de S3 sur deux D20, piqué du nez ≤ 1° jusqu'à E10 ; frottement en E3 | pierres, pompe, plaque imprimée | PT-3 (déjà au README) |
 | 8 | Raideur du tiroir sorti, paire au bout | tiroir imprimé, rail, patin | D7 (déjà au README) |
-| 9 | Monte-Graal en maquette : centrage au recul, entrée des dents, calage | fourche, Graal, rail MGN9, AX-12 | GR-1, GR-2 |
+| 9 | Monte-Graal en maquette : centrage au recul, entrée des dents, calage | fourche, Graal, rail MGN9, ST3215 | GR-1, GR-2 |
 | 10 | Ascenseur complet : chute au BAU avec et sans pile, effort de glissement sur toute la course toit posé et déposé | ascenseur monté | AS-1, AS-2, AS-3 |
 | 11 | Boucles de tubes sur toute la course (vrais tubes PU, rotation comprise) | maquette tiroir | PO-1 |
 
