@@ -184,7 +184,7 @@ z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
 | 1 × Ø5,5 fraisé | 59 ; −95 | colonne 2020 du monte-Graal, même vis | Ø5,5 | idem, bout bas de la colonne |
 | 8 × M5 | ±69,8 et ±25,8 ; ±47 | berceaux des moteurs (M5 × 10 + rondelle, voir « Groupe moteur ») | Ø4,2 (perçage du taraudage) | tarauder M5 |
 | 10 × M4 | portiques (8), support du moteur d'ascenseur (2) | — | Ø3,3 | tarauder M4 |
-| 2 × Ø24 | ±142,5 ; 95 | passage de la collerette des billes porteuses avant (`Passages billes avant`, en plus des fenêtres de 20 × 20 des anciens patins) | arc de 193,7° | — |
+| 2 × Ø24 | ±142,5 ; 95 | passage de la collerette des billes porteuses avant (`Passages billes avant`) ; les fenêtres de 20 × 20 des anciens patins avant sont retirées de `Esquisse4`, seules les arrière restent | cercle Ø24 | — |
 
 - Fraisure Ø10,4 × 90° sur Ø5,5 : profondeur 2,45 mm ; la tête d'une DIN 7991 M5 (Ø10 × 2,8)
   reste 0,2 mm sous la face du dessous : rien ne dépasse vers la table (2,5 mm). 11 mm de vis
