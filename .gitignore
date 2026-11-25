@@ -15,7 +15,7 @@ Thumbs.db
 desktop.ini
 
 # --------------------------------------------------------------------------
-#  ROS 2 / colcon (workspace software/ros2_ws/)
+#  ROS 2 / colcon (workspace Robot_principal/software/ros2_ws/)
 # --------------------------------------------------------------------------
 build/
 install/
@@ -75,9 +75,9 @@ compile_commands.json
 # --------------------------------------------------------------------------
 #  STM32 / firmware (STM32CubeIDE, Makefile, PlatformIO)
 # --------------------------------------------------------------------------
-software/firmware/**/Debug/
-software/firmware/**/Release/
-software/firmware/**/build/
+Robot_principal/software/firmware/**/Debug/
+Robot_principal/software/firmware/**/Release/
+Robot_principal/software/firmware/**/build/
 *.elf
 *.bin
 *.hex
@@ -120,7 +120,7 @@ sym-lib-table-bak
 # --------------------------------------------------------------------------
 .vscode/
 # Shared project config: tasks, presets and debug launch of the firmware.
-!software/firmware/motors_g473/.vscode/
+!Robot_principal/software/firmware/motors_g473/.vscode/
 .idea/
 *.swp
 *.swo

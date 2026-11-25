@@ -1,9 +1,0 @@
-.git
-.DS_Store
-mechanical
-electronics
-software/ros2_ws/build
-software/ros2_ws/install
-software/ros2_ws/log
-**/__pycache__
-**/.pytest_cache

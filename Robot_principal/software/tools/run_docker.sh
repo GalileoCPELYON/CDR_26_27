@@ -8,7 +8,8 @@
 #   software/tools/run_docker.sh ros2 launch galileo_sim_bringup robot.launch.py gui:=true
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
+# Robot project root (Robot_principal/ since the PAMI joined the repository).
+cd "$(dirname "$0")/../.."
 
 IMAGE=galileo-ros
 DOCKER_ARGS=(--rm -it -v "$PWD:/workspace" -w /workspace)

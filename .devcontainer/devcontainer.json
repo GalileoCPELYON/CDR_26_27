@@ -5,7 +5,7 @@
     "context": ".."
   },
   "workspaceFolder": "/workspace",
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceMount": "source=${localWorkspaceFolder}/Robot_principal,target=/workspace,type=bind",
   "remoteUser": "galileo",
   "updateRemoteUserUID": true,
   "initializeCommand": "mkdir -p /tmp/.X11-unix && (xhost +local:docker >/dev/null 2>&1 || true)",

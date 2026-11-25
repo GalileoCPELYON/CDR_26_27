@@ -134,8 +134,8 @@ des dimensions utiles au logiciel : une cote qui change là change ici.
 - *Références externes* : cocher « Rechercher les références externes dans les
   emplacements de fichiers ».
 - *Emplacements des fichiers* :
-  - *Documents référencés* : ajouter `<dépôt>\mechanical`.
-  - *Modèles de document* : mettre `<dépôt>\mechanical\_templates` en premier.
+  - *Documents référencés* : ajouter `<dépôt>\Robot_principal\mechanical`.
+  - *Modèles de document* : mettre `<dépôt>\Robot_principal\mechanical\_templates` en premier.
 
 ## Fabrication
 
