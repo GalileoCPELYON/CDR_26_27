@@ -63,15 +63,15 @@ de l'axe des roues (`base_footprint`). Unités : mm. L'arrière du robot est en 
 |---|---|---|
 | Le Graal est fabriqué par l'équipe, déposé dans la salle du trône pendant la préparation, entièrement dans la zone, **sans être sous le contrôle du robot** | thème E.2.b | Il part du **sol**, à un endroit que l'équipe choisit dans la salle du trône. Le robot ne peut pas le tenir au départ. |
 | Mêmes contraintes de construction qu'un PAMI, sauf la taille minimale : **plus grand qu'un cube de 60 mm** | E.2.b | Lecture prudente retenue : le Graal **contient** un cube de 60 mm (la FAQ 10, sur la forme des PAMI, va dans ce sens : un PAMI à moitié creux n'est pas « plus gros que le cube »). |
-| Hauteur minimale d'un PAMI (150 mm) héritée par le Graal ? | FAQ 300 | **Sans réponse officielle** (un avis non officiel dit 60 mm). Graal de **170 mm** : valide dans les deux lectures. |
+| Dimensions minimales du Graal | E.2.b et [réponse d’arbitre à la FAQ 300](https://www.eurobot.org/faq/300/clarification-regarding-sima-and-grail-height-requirements) | Le minimum de 150 mm concerne les PAMI. Pour le Graal, l’arbitre renvoie aux dimensions propres à l’action E.2. La variante courte est étudiée au § 10. |
 | Contraintes PAMI reprises dans `robot.yaml` (`rules`) | général F.7 | Périmètre ≤ 600 mm, masse ≤ 1,5 kg, hauteur ≤ 175 mm. |
 | Le Graal peut être inerte | FAQ 304 | Pas d'électronique, pas de BAU sur le Graal. |
 | Niveau 4 = **dépose sur le toit du robot (> 30 cm), libre de tout actionneur et moyen de fixation** | E.2.b, FAQ 183, 235 | Support à plus de 300 mm. La hauteur se mesure **sur le support** (FAQ 234). |
-| « Le toit du robot peut être **n'importe quelle surface** sur le robot au-dessus de 30 cm » | FAQ 318 | Le support n'a pas à être le plexi du toit : les dents d'une fourche à 310 mm conviennent. |
+| « Le toit du robot peut être **n'importe quelle surface** sur le robot au-dessus de 30 cm » | FAQ 318 | Le support n'a pas à être le plexi du toit : les dents à 310 mm respectent le critère de hauteur. La dépose en niche reste à confirmer (§ 5.4). |
 | « L'arbitre essaiera de bouger ou de retirer le Graal ; s'il ne peut pas, le Graal sera considéré comme contrôlé par le robot » | FAQ 318 | Le critère est **pratique** : l'arbitre doit pouvoir le bouger librement. |
 | « Tant que le Graal peut être bougé par l'arbitre sur la plateforme, il n'est pas sous contrôle d'un actionneur » | FAQ 339 (réponse arrivée après notre copie du 11 novembre) | **Une plateforme actionnée peut rester sous le Graal** en fin de match. Plus besoin de le transférer sur un support passif. |
 | « Rien ne doit fixer le Graal sur le robot, que l'on puisse le bouger sans contrainte » | FAQ 223 | Pas de logement qui l'emprisonne : il doit pouvoir glisser hors du robot (§ 5.4). Un rebord qui empêche seulement de glisser de côté : FAQ 318 n'a pas répondu à cette partie. |
-| « Doit être sur le toit » ; entièrement ou partiellement ? | FAQ 306 | Sans réponse nette, mais **sans objet** : le Graal est entièrement au-dessus du robot (§ 5). |
+| Le Graal peut-il être partiellement sur le toit ? | [FAQ 306](https://www.eurobot.org/faq/306/est-ce-que-le-graal-doit-entierement-etre-sur-le-toit-du-robot) | L’arbitre répond « Le règlement demande à ce que le Graal soit sur le toit du robot. » La relance sur une pose partielle reste ouverte. Dans la niche arrière, les dents sont à 310 mm, le Graal s’étend de 195 à 365 mm et seuls 24,5 mm dépassent du plexi (§ 8). |
 | Points : 5 si le Graal est dans le château, + 5 par niveau | E.2.c | Niveau 4 = 25 points au total, soit **+20** par rapport au Graal laissé au sol dans la salle du trône. |
 | La **cour du château comprend la salle du trône** | thème D.4 | Le Graal laissé sur place vaut déjà 5 points, sans rien faire. **[vérifié]** dans le PDF. |
 | Le Graal peut dépasser 350 mm **seulement** dans les zones de construction et les limites du château, sans bloquer une balise adverse | E.2.b | Le monter **à la fin**, une fois rentré dans la salle du trône, et rester sous 430 mm. |
@@ -266,7 +266,7 @@ Cotes en hauteur **depuis le bas du Graal** (h), posé à Y = 195 + h.
 | Coupe | 135 à 170 | ≤ ±23 | ≤ 46 mm : −105,35 à −59,35 | traverse l'encoche du toit ; 3,4 mm devant elle l'anneau LED (−55,9), 11 mm le mât (−48) |
 
 - Hors tout : **64 (X) × 61 (Z) × 170 (Y)** mm [à figer]. Périmètre 250 mm (≤ 600), hauteur
-  170 (≤ 175, et ≥ 150 si la FAQ 300 l'exige).
+  170 (≤ 175).
 - Creux, PETG, **≤ 100 g** ; centre de gravité sous le corps : au sol entre les bords du pied
   (Z −105 à −60), posé entre les deux dents et le long de leur portée.
 - Le haut en coupe, couleur selon la DA. **Inerte** (FAQ 304).
@@ -383,11 +383,9 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
 
 ## 8. Ce qu'il reste à décider, dans l'ordre
 
-1. **Mail aux arbitres** (referee@planete-sciences.org, comme le conseille la FAQ 277), avec un
-   croquis : « Graal posé sur une fourche à 310 mm, entièrement au-dessus du robot ; ses gorges
-   l'empêchent de glisser de côté, mais il se soulève et se retire librement vers l'arrière :
-   est-ce le niveau 4 ? » Si non : flancs lisses et deux appuis simples (le Graal glisse de
-   côté), le cube de 60 mm se loge alors autrement.
+1. **Avis des arbitres sur le niveau 4 en niche.** Joindre au [brouillon de mail](mail_arbitres_graal.md)
+   une coupe arrière cotée montrant le bas à 195 mm, les dents à 310 mm, le dessus du plexi à
+   340,5 mm et le sommet à 365 mm. Indiquer les gorges latérales et la sortie libre vers l’arrière.
 2. **Avec Ewen** : retirer l'ancien ascenseur du Graal ; figer le support de batterie à
    Z ≥ −37 au centre ; mettre les pièces de la batterie dans le dépôt.
 3. **Maquette** : imprimer un Graal et une fourche, monter à la main sur un rail ; valider le
@@ -400,5 +398,416 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
 
 - Jeu du pont avec le support de batterie : 3,35 mm, à garder en dessinant.
 - Rigidité de la plaque encochée.
-- Lecture exacte de « plus grand qu'un cube de 60 mm » (le Graal en contient un) et FAQ 300.
+- Vérifier sur la forme finie que le cube de 60 mm tient dans le Graal court, décors et tolérances compris (E.2.b, § 10).
 - Arrêt de l'AX-12 en butée par calage : à mesurer au banc.
+
+## 10. Graal court posé entièrement au-dessus du toit
+
+### Hauteur et emplacement de dépose
+
+**[calculé]** Avec un appui sous le pied à la cote Y, le sommet est à Y + hauteur du Graal.
+Pour viser le plan nominal de la balise à 430 mm ou plus bas, la hauteur disponible vaut
+430 − Y, soit **89 mm à 341**, **85 mm à 345** et **80 mm à 350**. Un Graal de 85 mm sur un
+appui à **343 mm** culmine à **428 mm**, avec 2,5 mm entre le bas du Graal et le plexi.
+Cet appui ferait office de plateforme dans l’ouverture. Pour une dépose directement sur
+le plexi existant, le pied serait à **340,5 mm** et le sommet à **425,5 mm**. Il faudrait
+alors prévoir un transfert depuis l’ouverture vers une partie porteuse du toit, ou un
+appui qui se referme sous le pied avant le retrait de la fourche.
+Ces cotes sont nominales. La cible de 430 mm est un choix de conception. Dans le château,
+le texte officiel impose de préserver la visibilité de la balise adverse et de respecter
+la limite des actionneurs pendant toute la montée. La cote finale seule ne valide ni la
+visibilité ni le débattement du mécanisme. [Règlement officiel, E.2.b, p. 12](https://www.eurobot.org/wp-content/uploads/2026/10/Eurobot2027_Rules_FR.pdf)
+
+**[mesuré]** Dans l’empreinte initiale de 64 × 61 mm, X +29 à +93 et Z −109 à −48,
+aucun triangle de pièce ne pénètre le volume entre Y 341 et 430. Le coin avant le plus
+proche du mât passe toutefois à **environ 0,1 mm** de l’anneau LED en projection horizontale.
+En décalant le Graal de **4 mm vers la gauche** (X +33 à +97), on obtient **environ 2,3 mm**
+côté anneau et **2,0 mm** côté interrupteur. Distances sur les contours triangulés projetés,
+arrondies au dixième. **[hypothèse]** Cette seconde position mérite un essai avec les jeux
+de guidage, les tolérances d’impression et la flexion en charge.
+
+### Trajet vertical depuis le sol
+
+**[mesuré]** Assemblage `ROBOT.SLDASM` de la révision `52c253b`, configuration `Default`,
+pose enregistrée. Ouverture en lecture seule. SolidWorks a signalé une reconstruction demandée
+(avertissement 32) ; la mesure porte sur la géométrie chargée. Sur 188 occurrences de pièces
+actives, 23 ont passé le préfiltre par boîte englobante avec marge de 1 mm. Les triangles des
+faces solides, transformés dans le repère du robot, ont été découpés suivant les six plans du
+prisme X [29, 93], Y [0, 430], Z [−109, −48]. Le tableau donne les bornes **de la portion
+interceptée** pour chaque pièce, en mm. Une même ligne peut regrouper plusieurs zones disjointes.
+
+| Pièce dans le trajet initial | X | Y | Z |
+|---|---:|---:|---:|
+| Plaque `chassis_base` | 29 à 93 | 2,50 à 7,50 | −109 à −48 |
+| Berceau moteur gauche | 29 à 78 | 7,50 à 12,50 | −55 à −48 |
+| Panneau de dos | 42 à 93 | 7,50 à 337,50 | −109 à −106,35 |
+| Plexi du toit | 29 à 93 | 337,50 à 340,50 | −109 à −48 |
+| Rail mobile MGN12 du tiroir | 66,02 à 77,98 | 166,22 à 174,22 | −79 à −48 |
+| Chariot du tiroir | 66 à 92 | 172,22 à 198,22 | −62,33 à −48 |
+| Colonne 2020 du monte-Graal | 49 à 69 | 7,70 à 307,70 | −105 à −85 |
+| Rail MGN9 du monte-Graal | 42,50 à 49 | 54 à 304 | −99,50 à −90,50 |
+| Chariot MGN9H | 39 à 47 | 55,68 à 96,32 | −105 à −85 |
+| Fourche | 29 à 42 | 56 à 105 | −105 à −48 |
+| Support de poulie basse | 39 à 69 | 44 à 90 | −104 à −54 |
+| Poulie basse | 34 à 44 | 63,50 à 86,50 | −77,50 à −54,50 |
+| Courroie | 36 à 42 | 64,37 à 325,63 | −76,68 à −55,32 |
+| Support haut `support_ax12_graal` | 39 à 85 | 276 à 310 | −104 à −53,60 |
+| Servo ST3215 | 41,65 à 84,09 | 279,89 à 325,11 | −78,36 à −53,64 |
+| Poulie haute | 34 à 44 | 303,50 à 326,50 | −77,50 à −54,50 |
+| Graal actuel, au sol (pièce remplacée dans la variante) | 29 à 32 | 0 à 135 | −105,35 à −48 |
+
+**[calculé à partir des triangles]** Une avance de **40 mm** du tiroir amène l’arrière du rail
+de Z −79 à −39, soit **9 mm** devant la limite du passage. Pour le chariot, la marge est de
+25,67 mm. Une seconde coupe sur X [33, 97], avec ces deux pièces translatées numériquement
+de +40 mm en Z, conserve les obstacles de la plaque, du berceau, du dos, du toit et du
+monte-Graal. Cette vérification porte sur les deux pièces et leur position finale. Le balayage
+de la pince complète, de ses câbles et du futur support reste à faire.
+
+**[hypothèse de conception]** Pour une montée rectiligne à cet endroit, il faudrait ouvrir
+la plaque, le dos et le toit, reprendre l’appui bas pour dégager le berceau, et déporter le
+guidage et la transmission du monte-Graal. Une avance temporaire du tiroir pourrait éviter
+de déplacer son rail. Il faudra réserver l’appui du pied en haut de course, vérifier que
+l’arbitre peut retirer le Graal, puis vérifier la rentrée du tiroir et la projection du robot
+dans la salle du trône. La position de dépose est disponible. Le mécanisme qui y amène le
+Graal reste à concevoir si l’équipe choisit cette variante.
+
+## 11. Dépose sur le plexi fixe avec un Graal compact
+
+**Proposition pour le robot principal.** Lever le Graal à l’extérieur du dos, le tirer vers
+l’avant juste au-dessus du plexi, le poser puis continuer à tirer les dents à vide. Le toit
+existant porte le poids. Le Graal se retire verticalement à la main. Cette trajectoire garde
+le tiroir rentré et évite d’ouvrir un puits de la taille du Graal à travers le robot.
+
+### Graal et fourche
+
+**[hypothèse de fabrication]** Enveloppe de **61,5 × 61,5 mm en plan et 66 mm de haut**.
+Une coque carrée évoquant un petit reliquaire donne une face identifiable au public.
+Le décor peut être affleurant. Sous la base, deux rainures ouvertes vers l’avant ont
+4,5 mm de hauteur et environ 9 mm de largeur. Les bandes de semelle de part et d’autre
+portent sur la table puis sur le plexi. Deux dents en acier de 6 × 2 mm entrent par l’avant.
+Un bossage de 0,7 mm sur une dent entre dans une empreinte de 0,9 mm lorsque la fourche
+prend le poids. Il entraîne le Graal pendant la translation et se dégage à la dépose.
+Une entrée chanfreinée et un gabarit de placement au départ sont à essayer.
+
+Au-dessus de l’empreinte la plus profonde, il reste **60,6 mm de hauteur** sur 61,5 mm de côté.
+Préserver le cube dans la silhouette extérieure après arrondis, retrait d’impression et décor.
+La FAQ 300 renvoie aux dimensions de l’action E.2. Le minimum de 150 mm des PAMI est levé
+pour ce choix de forme. [Règlement du thème, E.2.b](https://www.eurobot.org/wp-content/uploads/2026/10/Eurobot2027_Rules_FR.pdf) · [FAQ 300, réponse de Droop](https://www.eurobot.org/faq/300/clarification-regarding-sima-and-grail-height-requirements)
+
+### Cycle et mobilités
+
+Le robot garde la fourche rangée pendant le jeu des pierres et le recalage arrière.
+Dans la salle du trône, à distance du Graal, il ramène à vide la fourche en position basse.
+Il recule ensuite pour engager les dents sous le Graal et s’arrête. Tout le cycle chargé se
+déroule robot immobile. Les cotes ci-dessous sont des consignes nominales dans le repère ROBOT.
+Le dessus de dent exclut le bossage. X du centre du Graal vaut +66,2 mm.
+
+| Étape | Centre Z du Graal | Bas du Graal Y | Dessus des dents Y | Pointe des dents Z |
+|---|---:|---:|---:|---:|
+| Engager par recul | −143 | 0 | 3,5 | −160 |
+| Prendre le poids puis lever derrière le dos | −143 | 0 → 343 | 4,5 → 347,5 | −160 |
+| Rentrer horizontalement de 66,4 mm | −143 → −76,6 | 343 | 347,5 | −160 → −93,6 |
+| Descendre à Z constant | −76,6 | 343 → **340,5** | 347,5 → **343,8** | −93,6 |
+| Retirer les dents vers l’avant de 51,6 mm | −76,6 | **340,5** | 343,8 | −93,6 → **−42** |
+
+**[calculé]** Le Graal franchit le bord avec 2,5 mm de jeu dessous. Le point haut de la
+fourche proposée est à 348,2 mm, bossage compris. Le Graal touche le plexi quand le dessus
+des dents atteint 345 mm. La course supplémentaire de 1,2 mm dégage le bossage. Pendant le
+retrait, les dents passent à 1,3 mm au-dessus du plexi et le bossage à 0,5 mm sous le plafond
+de la rainure. À la fin, les pointes sont 3,85 mm devant la face avant du Graal. Son sommet
+est alors à **406,5 mm**, après un maximum de **409 mm** pendant le transfert.
+
+**Deux translations guidées, une seule coordonnée motrice possible.** Les glissières Y et Z
+gardent les dents horizontales. Une commande mécanique commune peut imposer leurs positions
+successives, avec un palier de hauteur pour la rentrée et un palier de profondeur pour la dépose.
+Une réalisation à étudier utilise le ST3215 existant, deux cames à rainure sur un arbre commun,
+deux galets et des transmissions par câbles en traction opposée. Exemple de loi sur un aller
+de l’arbre, avec accélération et décélération à chaque transition :
+
+| Angle de l’arbre | Sortie Y de la fourche | Sortie Z |
+|---|---|---|
+| 0 à 175° | monter de 344 mm | fixe |
+| 175 à 245° | palier haut | avancer de 66,4 mm |
+| 245 à 275° | descendre de 3,7 mm | fixe |
+| 275 à 330° | palier bas de dépose | avancer de 51,6 mm |
+
+L’arbre reste en fin d’aller pendant le match. La course inverse se fait à vide avant la
+prise suivante, après enlèvement du Graal. Les 206 mm du chariot actuel exigent une nouvelle
+transmission pour atteindre 344 mm en sortie (par exemple un étage télescopique mouflé 2:1
+sur 172 mm). Un chariot simple sur le rail actuel ne couvre pas la course. Les cames, rapports,
+rails, renvois, butées et fixation des gaines restent à implanter. Une variante à deux moteurs
+commande directement les mêmes glissières et permet de régler chaque cote au banc.
+La version à cames minimise le nombre d’axes commandés pour ce cycle imposé. Le choix industriel
+entre les deux dépend du jeu mesuré et du volume réel des transmissions.
+
+**[calculé, première estimation du couple]** Avec une loi de levée douce
+`3u² − 2u³` sur 175° et 250 g de masse verticale équivalente en sortie **[hypothèse]**,
+le couple gravitaire maximal ramené à l’arbre vaut
+`0,25 × 9,81 × 0,344 × 1,5 / (175π/180) ≈ 0,41 N·m`. Mesurer la masse mobile réelle,
+le rendement, le frottement et le courant avant de dimensionner le moteur et les cames.
+Le guidage télescopique doit garder tous ses éléments sous 350 mm, à la prise comme au sommet.
+
+### Contrôles sur le robot
+
+**[mesuré sur triangulation]** Même assemblage et avertissement d’ouverture qu’au § 10.
+Balayages par volumes continus, bornes incluses, sur les occurrences de pièces actives
+dans la configuration enregistrée. Pour la pose, test 0,01 mm au-dessus du plexi pour
+distinguer le contact voulu d’un obstacle. Le rectangle final a pour bornes X [35,45 ; 96,95],
+Z [−107,35 ; −45,85]. La face supérieure du plexi est présente sous les 3 721 points d’une
+grille de pas 1 mm centrée sur cette empreinte (±30 mm). En recherchant le meilleur jeu minimal
+dans la fenêtre arrière gauche au pas de 0,1 mm, avec anneau Ø112, interrupteur à X 99 et dos à
+Z −109,3, on obtient **environ 1,95 mm** de jeu minimal au placement retenu.
+
+| Volume balayé | Résultat |
+|---|---|
+| Graal derrière le dos pendant toute la levée, Z −173,75 à −112,25 | Libre. La face du Graal la plus proche du dos est à environ 2,9 mm du panneau. |
+| Graal pendant les 66,4 mm de translation puis la descente sur le toit | Libre jusqu’au contact prévu. Le mât, l’anneau LED et l’interrupteur restent hors du volume. |
+| Dents et pont pendant le transfert et le retrait sur le toit, majorant X 57 à 81, Y 341,8 à 348,2, Z −160 à +17 | Libre dans la CAO existante. |
+| Dents et pont pendant la levée, majorant X 57 à 81, Y 1,5 à 348,2, Z −160 à −101 | Recoupe le dos, ses vinyles, les bords de plaque et de toit et le profilé de l’ancien monte-Graal. Prévoir des passages locaux pour la fourche et reprendre la colonne. La forme exacte des passages dépend du pont et de sa liaison au guidage. |
+
+**[calculé sur la CAO]** Enveloppe convexe en plan des boîtes des pièces de ROBOT, ancien
+monte-Graal exclu, tiroir en position enregistrée. En ajoutant le rectangle de la nouvelle
+fourche, le majorant vaut **1 125,5 mm rangée** et **1 144,7 mm** sur toute la séquence de
+dépose (Graal exclu, général F.3 et FAQ 5). Dans cette séquence, le rectangle englobant
+mesure 330,2 × 309,2 mm hors Graal. Le positionnement dans la salle du trône doit aussi
+contenir le Graal pendant l’approche. Les limites de départ et déployée restent à contrôler
+avec tous les éléments du nouveau mécanisme et la pince principale dans ses autres positions.
+
+### Ce qui décide du prototype
+
+1. **Prise au sol.** Mesurer l’erreur relative à l’entrée puis essayer le centrage décrit
+   ci-dessous avant de figer la fourche ou les cames.
+2. **Transfert sous charge.** Reproduire le dernier tronçon à l’échelle 1 avec le plexi de 3 mm
+   et le Graal imprimé. Vérifier sur les semelles la reprise du poids par le toit, le
+   dégagement du bossage et le retrait complet sans entraîner le Graal. Les 0,5 mm de jeu
+   vertical et ~2 mm latéraux incluent le jeu des glissières, la flèche et les tolérances.
+3. **Implantation.** Vérifier la course du guidage, les câbles, le pont et ses découpes, la
+   tenue des appuis de toit et le centre de gravité par rapport aux dents. Refaire le balayage
+   de l’ensemble, le périmètre, les efforts et la hauteur de chaque pièce mobile sous charge.
+4. **Perception et fin de match.** Le Graal traverse le plan LiDAR à 379,8 mm. Vu du centre
+   du robot, son rectangle final sous-tend environ **46°** (de 18° à 65° depuis l’arrière
+   vers la gauche, calcul sur les coins). Mesurer le masque réel du capteur avec le Graal posé
+   et contrôler séparément la visibilité de la balise adverse.
+   La séquence chargée se termine après le retour, dans le château (thème E.2.b et E.3).
+
+### Tolérance de prise et position du Graal sur la fourche
+
+**[calculé]** Une dent de 6 mm centrée dans une rainure de 9 mm laisse **1,5 mm par côté**.
+La pointe entre d’environ 48 mm depuis la face avant du Graal. Avec les axes alignés à
+l’entrée et 2° de lacet relatif, l’écart atteint déjà 1,7 mm en bout d’engagement. Dans
+l’ancienne stratégie, un recalage trop tôt dans le tour avait laissé **24 mm latéraux**
+à l’enfourchage en simulation et le robot avait poussé la palette (ADR-060, amendement du
+29 octobre). Le premier relevé sur table doit porter sur l’écart **entre le Graal et la
+fourche au moment du recul**, après la pose au gabarit et le dernier recalage. Un seul mur
+donne une référence de cap et de distance normale. La position le long du mur reste à établir.
+
+**[hypothèse pour le banc]** Essayer **±25 mm de décentrage et ±5° de lacet combinés**.
+Pour le carré de 61,5 mm, l’ouverture libre minimale à l’entrée vaut alors
+`2 × 25 + 61,5 × (cos 5° + sin 5°) = 116,6 mm`. Retenir **120 mm entre les joues**
+pour la maquette. Cette cote laisse passer les coins au premier contact. La profondeur
+de guidage et le frottement sur le tapis déterminent si le Graal s’aligne ou fuit devant le robot.
+
+Placer les pointes en retrait dans deux joues évasées. Les joues prennent d’abord les flancs
+bas du Graal, puis une face latérale de référence et une butée de profondeur donnent son
+orientation et sa position par rapport aux dents. Une joue légèrement souple peut appliquer
+la pièce contre la référence. Tester aussi une prise avec le Graal préparé dos à la bordure,
+qui fournit une réaction au recul. Cette variante demande de vérifier la place pour les joues,
+la rotation de départ dans les deux camps et le retrait vertical sans coincement.
+Après centrage, la fourche doit conserver la position et le cap jusqu’au toit. Un contact
+de fond de prise déclenché par le Graal peut autoriser la levée après vérification au banc
+qu’une prise de travers ou sur une seule dent ne donne pas le même signal.
+
+**[budget d’essai]** Viser une erreur de centre dans le plan ≤ 0,5 mm et un lacet résiduel
+≤ 1° sur la fourche. À 1°, un coin se déplace d’au plus 0,76 mm par rotation. Avec 0,5 mm de
+translation, environ 0,69 mm des 1,95 mm de jeu nominal au toit restent pour les autres écarts
+dans le plan. Le jeu vertical au dégagement du bossage se vérifie séparément.
+
+Sur tapis réel, filmer de dessus les retours au Graal et mesurer décentrage, cap et profondeur.
+À la maquette, croiser les décalages (0, ±25 mm) et les angles (0, ±5°), répéter chaque cas
+dans les deux sens, puis lever de quelques millimètres. Relever les prises franches, les
+pièces poussées, les engagements sur une seule dent et la pose relative après la levée.
+Si le Graal fuit, revoir d’abord la butée ou son emplacement de départ. Si la capture réussit
+mais que la dispersion consomme le jeu du toit, rechercher une surface de dépose plus dégagée.
+Les guides élargis demandent leur propre contrôle de balayage, de périmètre et de recalage arrière.
+
+## 12. Audit de la prise à pion circulaire et tête flottante
+
+**Décision du 25 novembre 2026 : prototyper la prise et le lâcher sur table.** La géométrie
+corrigée admet le transfert d’un Graal tourné à n’importe quel angle autour de la verticale
+et sa dépose sur le plexi fixe. Trois points conditionnent le passage en CAO détaillée :
+l’engagement du pilote malgré les jeux, le centrage sur le tapis avec un Graal léger et
+le rangement des joues avant le recalage arrière. La fiabilité sur le robot reste à mesurer.
+
+L’audit porte sur cette variante du § 11. Il distingue les dimensions **proposées**, les
+résultats **calculés sur la CAO chargée** et les essais **à faire**. Toutes les cotes sont
+en mm, dans le repère ROBOT du § 0. La hauteur locale `h` part du dessous de la semelle.
+
+### 12.1 Corrections apportées à la proposition initiale
+
+| Vérification | Résultat de l’audit | Cote ou disposition retenue pour la maquette |
+|---|---|---|
+| Centrage avant emboîtement | Un col Ø12 poussé au fond d’un U de 15 peut finir à **1,5** du centre. Un pilote Ø20 n’entre dans Ø22 qu’à **1,0** du centre au plus. Le contact de fond peut donc être vrai pendant que le pilote monte sur la lèvre. | Garder une entrée évasée. Finir par une gorge de **13,2** et un fond demi-circulaire R6,6 concentrique au lamage. |
+| Retrait complet | Sur l’axe initial X 72, le flanc gauche de la selle de 34 de large descend à X 55. En fin de retrait, **la matière du flanc coupe l’anneau LED** dans la bande X [55, 56], Y [342,7, 344,7], Z [−2, 10]. Le Graal seul passait. | Axe de levée et de dépose à **X 74**, selle de **30** de large, X [59, 89] une fois centrée. Garder les grandes joues en bas. |
+| Erreur de cap pendant le recul | Sur 62 de guidage, un écart relatif de trajectoire de 5° peut ajouter 5,42 latéralement. Avec un décentrage de 25 à la bouche, on atteint **30,42**, au-delà de la course ±30 envisagée. | Glissière à **±34 utiles**, à vérifier après montage des butées. Conserver ±25 et ±5° combinés comme cible d’essai. |
+| Liaison au robot | Une liaison qui traverserait le dos en suivant tout le débattement latéral empiète aussi sur un montant 2020 du châssis. | Étudier un passage centré dans le dos et porter le débattement X côté extérieur. Dessiner la fixation et le rangement avant de découper. |
+
+### 12.2 Interface du Graal et de la selle
+
+**[hypothèse de fabrication]** Conserver le Graal compact. Son cube supérieur de 61,5 de
+côté commence à h 10,5, pour une hauteur totale de **72**. Arrondis, décors et retrait
+d’impression doivent préserver le gabarit du cube de 60. Toutes les surfaces qui orientent
+la prise sont circulaires. Le lacet du Graal est libre ; le cap du robot intervient encore
+dans sa trajectoire d’approche.
+
+| Pièce | Géométrie et fonction |
+|---|---|
+| Semelle | Disque Ø44, h 0 à 1,3, revêtement antidérapant sec **compris**. Seule surface portant le Graal sur le tapis puis le toit. |
+| Col, pilote et épaulement | Col Ø12 de h 1,3 à 5,2. Pilote Ø20 de h 5,2 à 6,2, entrée légèrement chanfreinée. Épaulement Ø32, face porteuse à h 6,2. Mesurer masse et position du centre de gravité avec le décor fini. |
+| Selle | Épaisseur 2, largeur extérieure 30, convention de balayage Z relatif [−22, +16] autour du centre du lamage. Entrée ouverte vers l’arrière, gorge terminale de 13,2 sur au moins les 12 derniers mm avant son centre, puis fond R6,6. Lamage Ø22 profond de 1,25 sur la face supérieure, concentrique au fond du U. |
+| Guides bas | Bouche de 80 au niveau du col. Pour le tracé d’essai, bords intérieurs du V de (±40, −62) à (±14, −20) en (X, Z) relatifs. Les joues passent entre semelle et pilote. Leur bord le plus proche de la semelle centrée se trouve à 24,4 de son axe, pour un rayon de semelle de 22. |
+
+**Budget d’emboîtement proposé pour la pièce réelle.** Avec gorge 13,2 ±0,1 et col 12 ±0,1,
+le décalage maximal au contact du fond arrondi vaut 0,70. Avec pilote 20 ±0,05 et lamage
+22 ±0,05, la désaxation admissible minimale vaut 0,95. Allouer au plus **0,10 au total**
+aux défauts radiaux de concentricité col/pilote et U/lamage. Il reste **0,15** pour la
+déformation et les autres écarts à l’emboîtement. Ce calcul suppose un col arrivé au fond.
+Relever les diamètres et les centres réels, y compris après ébavurage. Si ce budget est
+inaccessible à l’impression, essayer un pion rapporté usiné et une selle usinée avant
+d’augmenter le jeu de toute la prise.
+
+La charge verticale doit passer de l’épaulement à la **face supérieure** de la selle.
+Le pilote haut de 1 laisse 0,25 au fond du lamage. À titre de budget, pilote 1 ±0,05,
+profondeur 1,25 ±0,05 et épaisseur 2 ±0,05 donnent **0,15 minimum** au fond et **0,65
+minimum de matière** sous le lamage là où subsiste la lèvre. Contrôler au bleu le contact
+sur les deux plages porteuses, la lèvre après cycles et la hauteur utile du pilote après
+chanfrein. Sa retenue horizontale suppose l’épaulement en appui. Un choc vertical ou un
+appui sur une seule lèvre peut déchausser la pièce.
+
+### 12.3 Cycle, mobilités et jeux verticaux
+
+| État | Position et action | Preuve attendue |
+|---|---|---|
+| Jeu et recalage | Selle centrée, guides rangés. Sortir la station seulement pour la prise, tiroir rentré. | Les deux leviers arrière atteignent la bordure avant toute pièce de la station. |
+| Capture au sol | Recul lent. La bouche reçoit le col, la tête coulisse en X, le col atteint le fond du U. Selle entre h 2,2 et 4,2. | Contact de fond puis arrêt dans la course disponible. Vérifier qu’un choc sur une joue ne donne pas le même verdict. |
+| Prise de poids | Monter de 2 jusqu’à l’appui à h 6,2, puis faire un bref levage de contrôle à Z −157. | Confirmer que le pilote est engagé et le Graal porté, y compris lors d’un essai de faux siège. Choisir le témoin de présence/assise au banc. |
+| Recentrage et levée | Conserver le décalage X au décollage. Quand le bas de la semelle dépasse les joues (cible Y ≥ 6 si leur sommet est à 4,2), les rampes ramènent la selle à X 74. Monter jusqu’à **Y 342,5 sous la semelle**. | Le centrage atteint une butée connue avant la translation Z. La semelle traverse l’ouverture malgré les erreurs de centrage. |
+| Transfert | À hauteur constante, centre Z −157 → −64 (**93**). Dessus de selle à **348,7**, sommet du Graal à **414,5**. | Vérifier toutes les pièces mobiles et leurs fixations sous 350 en charge. |
+| Dépose | Descendre de **4** à Z constant. Après les 2 premiers mm, le pied porte à **340,5** sur le plexi et le sommet est à **412,5**. Descendre encore de 2 pour dégager le pilote. | Interdire le retrait horizontal tant que le pilote peut accrocher. |
+| Retrait et fin | Selle entre Y **342,7 et 344,7**. Avancer le centre du lamage de −64 à **+4**, soit **68**. La pointe finit à Z −18, à 2,51 devant le corps, même tourné à 45°. | Graal immobile, soulevable à la main, fourche libre et en position stable après extinction des actionneurs. |
+
+**[calculé]** À la prise et au retrait, les jeux nominaux sont **0,9 au-dessus de la semelle**
+et **1,0 sous le pilote**. Durant le transfert, le pied franchit le plexi avec **2,0** de jeu
+et la selle atteint **1,3 sous 350**. Affecter séparément à chaque jeu les variations du
+tapis ou du toit, l’assiette du robot, les tolérances, le jeu des glissières et la flèche en
+charge. À 157 du centre, **0,33° de tangage représente à lui seul 0,9** de variation
+verticale. Mesurer aux deux extrémités du débattement X et sur le robot chargé. Si nécessaire,
+référencer la hauteur d’entrée localement par un patin suiveur limité à la prise basse.
+
+La selle parcourt **344,5** verticalement depuis sa position d’entrée. Un mouflage 2:1
+demanderait 172,25 de course primaire, à comparer aux 206 disponibles dans la CAO actuelle.
+La tête a deux translations Y/Z séquencées et une translation X passive. Il faut aussi
+réaliser le maintien du décalage de départ, le centrage et le réarmement des joues rangées.
+Un seul moteur pour l’ensemble reste une hypothèse d’architecture. Mesurer les efforts,
+le jeu de transmission, la vitesse et la tenue hors tension avant de dimensionner les cames.
+
+**Efforts à mesurer.** Pour une masse verticale équivalente de 250 g et la loi de levée du
+§ 11 (344,5 mm sur 175°), la contribution maximale de la seule pesanteur à l’arbre commun
+serait de **0,415 N·m**. Ajouter frottements, accélération, rendement du mouflage et effort
+de recentrage. Pendant la phase de rampe, une résistance latérale mesurée `Fx` ajoute à la
+levée une force idéale `Fx × |dX/dY|`, avant frottement au galet. Comparer le couple et
+la durée en charge au fonctionnement continu mesuré du ST3215. Vérifier que le poids
+ne peut pas entraîner la descente lors d’une coupure. Au sol, une force horizontale `F`
+appliquée à la hauteur `h` doit conserver `F × h < m × g × (22 − e)`, avec les longueurs
+en mm et `e` le décentrage du centre de gravité vers le bord. En levée, utiliser le
+polygone d’appui réel de l’épaulement sur la selle et vérifier le basculement sous freinage.
+
+**Exemple de freinage [hypothèse].** À 40 mm/s, 50 ms de latence et 300 mm/s² de
+décélération, le robot parcourt encore **4,7 mm** après le signal
+(`v × latence + v²/(2a)`). Un simple contact déclenché en butée rigide reporterait cet
+effort sur le pion. Mesurer la latence réelle puis choisir une détection en amont, une
+course amortie ou une vitesse d’approche compatible avec la distance disponible.
+
+### 12.4 Vérification spatiale sur l’assemblage
+
+**[mesuré sur triangulation, 25 novembre]** `mechanical/ROBOT.SLDASM`, révision
+`52c253b`, configuration `Default`, pose enregistrée, ouverture silencieuse en lecture seule.
+Avertissement 32 (reconstruction demandée). Inventaire des **188 occurrences de pièces
+actives**, boîtes englobantes pour le préfiltre. Extraction de 35 353 triangles de 33
+occurrences dans les deux régions d’intérêt (arrière du robot et toit). Aucune erreur de
+lecture. Conserver les composants masqués actifs. Exclure l’ancien `monte_graal` du test de
+la variante et signaler séparément les pièces à remplacer. Les liaisons neuves, câbles,
+déformations et positions non enregistrées restent à modéliser.
+
+**Méthode pour refaire le contrôle.** Transformer les triangles dans ROBOT (§ 0). Pour un
+corps de révolution, couper suivant les hauteurs extrêmes, projeter en XZ, puis soustraire
+le rayon à la distance minimale entre les faces projetées et le segment parcouru par le
+centre. Le rayon **43,49 = 61,5/√2** enveloppe le carré à tout lacet. Pour la selle et les
+guides, couper les faces contre les six plans du prisme balayé. Un résultat libre sur un
+majorant continu couvre les positions intermédiaires du volume décrit.
+
+| Test, avec les cotes corrigées | Résultat nominal |
+|---|---|
+| Graal à Z −157, centre X de 40 à 108, toute la levée | Le carré garde **4,06** devant le vinyle du dos, la partie basse majorée par Ø44 garde **25,55**. Le mouvement X est couvert même avant le recentrage. |
+| Transfert et dépose à X 74, Z [−157, −64] | Corps carré, Y [351, 414,5] : **6,29** du vinyle du mât. Pied majoré par Ø44, Y [340,51, 353] : **3,04** de l’interrupteur. Le seuil 340,51 écarte le contact voulu avec le plexi. |
+| Surface porteuse, centre (74, −64) | Centre dans une face triangulée à Y 340,5. Sur l’union des faces supérieures coplanaires, l’arête de bord la plus proche est à **26,67**. Le disque entier Ø44 porte sur le plexi existant avec **4,67** de marge au bord ou à un évidement. Refaire le test après toute découpe. |
+| Selle mobile en levée, X [25, 123], Y [2,2, 348,7], Z [−179, −141] | Aucun triangle intercepté, pour toute la course X. |
+| Selle centrée sur le toit, X [59, 89], Y [342,7, 348,7], Z [−179, +20] | Aucun triangle intercepté. Jeu latéral au moins **3,02** côté anneau LED et **10** côté interrupteur dans cette bande. La selle initiale de 34 à X 72 heurtait l’anneau. |
+| Joues déployées au sol, majorant X [−3, 151], Y [2,2, 4,2], Z [−221, −176] | Libre vis-à-vis du robot existant. La sortie du pied entre les joues et le rangement à vide doivent être testés dans le nouvel assemblage. |
+| Liaison de principe entre selle et dos, Z [−141, −96] | Si la liaison suit X dans [35, 113] sous Y 55, le majorant intercepte le dos, la plaque et le montant arrière gauche. Avec un passage centré X [69, 79], sur toute la levée, restent le dos et ses vinyles, la plaque et le toit, ainsi que la colonne de l’ancien monte-Graal à reprendre. |
+| Volume pour étudier le coulisseau transversal bas à l’extérieur, X [−3, 151], Y [1,8, 8,5], Z [−134, −116] | Libre vis-à-vis des pièces existantes. Il reste à vérifier les attaches, la rigidité, le recouvrement avec les nouvelles pièces et la position repliée. |
+
+Le décalage améliore le retrait au prix de 2 mm côté pied/interrupteur (5,04 à X 72).
+Conserver **au moins 1 mm** après cumul des défauts en plan est une cible de banc :
+l’erreur totale de position et de forme doit alors rester sous **2,0** environ dans la
+direction critique. Inclure le jeu pilote/lamage sous traction, le centrage par rampe,
+le positionnement de l’interrupteur et le jeu du guidage. Mesurer le centre effectif du
+Graal après la translation chargée.
+
+### 12.5 Contraintes de match et intégration
+
+- **Règles.** E.2.b donne les dimensions minimales propres au Graal et la dépose sur le toit
+  au-dessus de 300, libre de contrôle ou de fixation. La selle quitte entièrement la prise.
+  Le Graal peut dépasser 350 dans les zones prévues si la balise adverse reste dégagée ;
+  les actionneurs restent sous 350. Peser la pièce finie et vérifier sa forme et les autres
+  contraintes de construction applicables (général F.7). [Thème officiel, E.2](../docs/reglement/Eurobot2027_Rules_FR.pdf) · [FAQ 300](https://www.eurobot.org/faq/300/clarification-regarding-sima-and-grail-height-requirements) · [FAQ 318](https://www.eurobot.org/faq/318/actuator-contact-passive-recess-and-roof-definition)
+- **Périmètre, départ et recalage.** Enveloppe convexe des coins des boîtes en plan des
+  188 occurrences, ancien monte-Graal exclu, tiroir rentré. Avec la seule selle rangée
+  (X [59, 89], Z [−18, 20]), le majorant vaut **1 125,5**. Avec le majorant déployé des
+  organes étudiés X [−3, 151], Z [−221, 20], il vaut **1 257,9**. Les limites sont 1 200
+  au départ et 1 400 déployé. Le guide bas atteint Z −221 alors que les palpeurs arrière
+  travaillent vers −113 : il doit se ranger pour le recalage. Refaire les périmètres avec
+  la station complète, ses fixations et les combinaisons accessibles du tiroir. [Général F.3](../docs/reglement/Eurobot_General_Rules_SR_FR.pdf)
+- **Placement.** Empreinte englobante pendant la dépose, dans la pose étudiée : **330,2 ×
+  370,1**, à placer dans la salle de 500 × 500. Le bout des guides descend en plan jusqu’à
+  64 derrière le centre du Graal. Laisser ce dégagement vers la bordure, plus la course de
+  freinage et les erreurs d’approche. Un Graal posé directement dos à la bordure empêcherait
+  ces guides longs d’atteindre le pion. Vérifier pour les deux camps le gabarit de préparation,
+  le dégagement de la séquence de départ, le recul et le retour complet (thème D.3, E.2 et E.3).
+- **Perception.** Le carré traverse le plan LiDAR à 379,8. Depuis le centre du mât,
+  son disque circonscrit à la pose sous-tend **52,8°** autour d’une direction à **49,1°**
+  de l’arrière vers la gauche. C’est un majorant du secteur occulté selon le lacet. Mesurer
+  le scan en charge et la visibilité de la balise adverse indépendamment. Effectuer la levée
+  après le retour, robot arrêté dans le château. [Règles et références F.6/E.2](../docs/reference/reglement-2027.md)
+- **Commande.** Le `robot.yaml` courant (schéma 7) décrit encore le robot sans ce mécanisme.
+  Prévoir les états rangé, prise confirmée, recentré, posé et retiré. Conserver le temps
+  d’arrêt et d’extinction à 100 s. Une prise manquée ne doit pas entraîner une levée à
+  l’aveugle ni compromettre le retour. Vérifier le comportement sur perte d’alimentation
+  ou arrêt d’urgence en haut et en cours de levée. [Configuration du robot](../software/ros2_ws/src/galileo_config/config/robot.yaml)
+
+### 12.6 Essais de décision
+
+| Risque | Essai, mesure à conserver | Critère proposé |
+|---|---|---|
+| Le pion pousse ou renverse le Graal | Mesurer sur le tapis l’effort de mise en glissement du Graal le plus léger et l’effort au pion pour déplacer la tête jusqu’aux deux butées, ressort, guides et câbles montés. Filmer le recul et l’arrêt. | L’effort transmis au Graal reste sous son seuil de glissement et de basculement avec la dispersion observée. Aucun déplacement qui empêche l’assise. |
+| Faux contact de fond ou coincement en Y | Mesurer les jeux d’entrée robot chargé sur le tapis. Essayer col à fond, pion sur une lèvre, contact sur une seule joue et arrivée en butée de X. Enregistrer contact, position de levée et présence réelle du Graal. | Seul un engagement complet autorise la montée au-delà du petit levage de contrôle. Arrêt et dégagement sur défaut, temps borné. |
+| Capture insuffisante ou freinage trop long | Combiner −25, 0, +25 de décentrage avec −5°, 0°, +5° de cap, angles du Graal 0°, 22,5° et 45° puis orientations libres. Répéter en changeant sens du jeu, pose au gabarit, masse et état du tapis. Comparer tête libre et bloquée. | Succès = prise, levée, recentrage, transfert et libération au premier passage. Consigner les échecs par phase. Mesurer la course à partir du déclenchement, y compris latence et freinage, et la comparer à la course réellement disponible. |
+| La semelle accroche une joue, la rampe force ou le pilote saute | Partir des deux butées X, mesurer l’altitude de sortie des joues, la position X finale, le courant, la flèche et les accélérations. Vérifier aussi la descente de réarmement à vide. | Sortie libre avant correction X, engagement conservé en charge, arrivée en butée de centrage avant rentrée Z. |
+| Selle déformée, lamage maté, Graal traîné au retrait | Cycles avec la masse maximale réelle sur un plexi de 3, outil de mesure de hauteur et gabarit 350. Relever le jeu résiduel, la portée de l’épaulement, la répétabilité finale et l’usure des lèvres. | Le toit reprend tout le poids, le pilote se dégage, la selle sort, la pièce reste en place et se retire librement à la main. Tous les mobiles respectent la hauteur pendant tout le cycle. |
+| Mécanisme incompatible avec le reste du robot | Balayage de la CAO reconstruite guides rangés/déployés, X aux limites et recentré, Y/Z chargés et retour à vide, tiroir et câbles dans leurs positions accessibles. Essai chronométré dans les deux salles, avec recalage et coupure de courant. | Périmètres, détection, libre accès au BAU, placement et délai de fin de match tenus avec le mécanisme complet. |
+
+**Validation de « quasiment toujours ».** Mesurer d’abord la distribution des poses d’arrivée
+sur le robot. Si l’équipe fixe la cible à **99 % au premier passage**, 299 cycles indépendants
+et représentatifs sans échec donnent une borne inférieure unilatérale à 95 % de 99 %
+(`0,05^(1/299)`). Les essais aux limites servent à faire apparaître les défauts et doivent
+être consignés séparément de cette campagne. Aucun essai physique de cette variante n’a
+encore été effectué.
