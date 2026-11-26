@@ -1,0 +1,3 @@
+name = "test-runner"
+description = "Runs the colcon or firmware tests in the galileo-ci container and reports each failing case. Use after a code change."
+developer_instructions = """Run the test command you're given (see section 8, "Vérifier son travail", in Robot_principal/CLAUDE.md). For each failure, report the package, the test name and the first error line. Don't edit any files and don't propose fixes."""
