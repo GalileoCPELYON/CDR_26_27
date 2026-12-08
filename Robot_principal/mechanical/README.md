@@ -167,7 +167,7 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/plaque_basse_structure` | 1 | PETG | 106,7 cm³, 204 × 136 mm ; face avant à plat, sans support |
 | `ascenseur/tete_linteau_structure` | 1 | PETG | 32,0 cm³, 244 × 30 mm ; face avant à plat ; + 4 inserts M3 |
 | `ascenseur/tete_linteau_montant` (`droite`, `gauche`) | 1 + 1 | PETG | 19,8 / 19,0 cm³ ; couchés sur le flanc |
-| `chassis/chassis_base` | 1 | **aluminium EN AW-5754 (ou 6082), découpe à commander** | 330 × 220 × 5 mm, seule pièce non imprimable ; DXF de découpe `chassis/dxf/chassis_base.dxf` ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) ; fixations des montants et de la colonne du Graal (voir « Plaque du châssis ») |
+| `chassis/chassis_base` | 1 | **aluminium EN AW-5754 (ou 6082), découpe à commander** | 330 × 220 × 5 mm, seule pièce non imprimable ; DXF de découpe `chassis/dxf/chassis_base.dxf` ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) ouverte en entonnoir (`Entonnoir du Graal`, bouche ±73, 45°) ; fixations des montants (voir « Plaque du châssis ») |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
 raideur (5 mm × ∛33), et le robot est à 2,5 mm du sol. Elle se fait découper
@@ -181,15 +181,27 @@ z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
 | Trous | Position (`ROBOT`, X ; Z) | Usage | Dans le DXF | À la main |
 |---|---|---|---|---|
 | 4 × Ø5,5 fraisés | ±120 ; −96,33 et +97,67 | un montant 2020 par trou, **M5 × 16 DIN 7991** par le dessous dans le bout taraudé du profilé | Ø5,5 | fraisure 90° Ø10,4 par le dessous ; tarauder M5 le bout bas des 4 montants |
-| 1 × Ø5,5 fraisé | 59 ; −95 | colonne 2020 du monte-Graal, même vis | Ø5,5 | idem, bout bas de la colonne |
 | 8 × M5 | ±69,8 et ±25,8 ; ±47 | berceaux des moteurs (M5 × 10 + rondelle, voir « Groupe moteur ») | Ø4,2 (perçage du taraudage) | tarauder M5 |
 | 10 × M4 | portiques (8), support du moteur d'ascenseur (2) | — | Ø3,3 | tarauder M4 |
 | 2 × Ø24 | ±142,5 ; 95 | passage de la collerette des billes porteuses avant (`Passages billes avant`) ; les fenêtres de 20 × 20 des anciens patins avant sont retirées de `Esquisse4`, seules les arrière restent | cercle Ø24 | — |
 
 - Fraisure Ø10,4 × 90° sur Ø5,5 : profondeur 2,45 mm ; la tête d'une DIN 7991 M5 (Ø10 × 2,8)
   reste 0,2 mm sous la face du dessous : rien ne dépasse vers la table (2,5 mm). 11 mm de vis
-  dans le profilé. Les cinq trous sont dans l'axe des alésages des profilés (écart 0,00 mm,
+  dans le profilé. Les quatre trous sont dans l'axe des alésages des profilés (écart 0,00 mm,
   mesuré dans `ROBOT`).
+- **Entonnoir du Graal** (8 décembre 2026, `ascenseur_graal.md` § 13) : l'encoche arrière
+  s'ouvre en V, bouche X ±73 au bord arrière (Z −109,33), flancs à 45° jusqu'à X ±34 à
+  Z −70,33, puis l'encoche droite d'avant (fond à Z −59,35, coins R2). Il centre un Graal posé
+  dos à la bordure et décalé jusqu'à ±40 mm. Fonction `Entonnoir du Graal` (enlèvement à travers
+  tout, deux triangles figés dans `Esquisse Entonnoir du Graal`, 7 605 mm³ retirés). Le trou
+  fraisé de la colonne du monte-Graal (59 ; −95) tombait sur le flanc du V : il est retiré des
+  esquisses de fixation, renommées `Fixation montants` et `Fraisures montants`.
+- Tenue de la plaque entaillée **[calculé]** : le V ne retire de la matière qu'en arrière de
+  Z −70,3. Largeur de matière, trous et fenêtres déduits : 243 mm au lieu de 262 à Z −80, 159 au
+  lieu de 206 au droit des montants arrière (Z −96,33), 145 au plus étroit (Z −106). Ces
+  sections ne portent que ce qui est derrière elles : montants arrière, patins et leviers
+  arrière, dos. 100 N sur les deux oreilles (choc) ne font que 1,6 MPa à Z −80 (bras de 16 mm) ;
+  l'aluminium 5754 en tient 80.
 - **Pas d'arrêt en rotation des montants** pour l'instant : une fois montés, joues, flancs, dos
   et toit les empêchent de tourner, en plus du serrage de la M5. Si l'essai de l'ascenseur montre
   qu'un montant avant tourne (rails MGN9 qui vrillent, voir `audit_cao.md`, CH-2 et AS-1), un trou
@@ -204,9 +216,13 @@ z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
   sans fonction (`Esquisse5` à `Esquisse8`) sont supprimées.
 - Contrôle (`ROBOT` rouvert en lecture seule) : aucune erreur de reconstruction ; 159
   interférences, ni nouvelles ni disparues par rapport à l'état d'avant.
-- Restent hors de la plaque : la colonne du monte-Graal flotte à 0,2 mm au-dessus (bas à
-  Y 7,7 dans `monte_graal`) ; le modèle `ascenseur/profile_2020` a un alésage central de Ø5,5, un
-  vrai profilé a Ø4,2 à tarauder.
+- Contrôle de l'entonnoir (`ROBOT` rouvert en lecture seule, reconstruit) : aucune erreur, ni
+  dans les fonctions ni dans les contraintes. Le DXF régénéré ne diffère de l'ancien que par les
+  deux flancs du V et le cercle Ø5,5 de la colonne ; contour fermé.
+- Restent hors de la plaque : la colonne du monte-Graal (X 49 à 69, Z −105 à −85), qui n'a plus
+  de trou et se trouve pour moitié au-dessus du V ; elle sera replacée avec le guide redessiné
+  (`ascenseur_graal.md` § 13.2, point 2). Le modèle `ascenseur/profile_2020` a un alésage
+  central de Ø5,5, un vrai profilé a Ø4,2 à tarauder.
 
 Calculs SolidWorks Simulation sur la pièce seule, réactions contrôlées à chaque fois.
 Matière supposée pleine : ne pas descendre sous le remplissage indiqué. Repères pour le
@@ -1520,6 +1536,10 @@ tracé figé en bas).
 - Encoches de la plaque (X ±34, Z −109,3 à −59,35, R2) et du toit (X ±25, Z −109,3 à −57,5,
   R3), fente du dos jusqu'en haut : faites (pièces, script, DXF) ; le script de l'enveloppe n'a
   toujours pas été réexécuté (CadQuery absent), comparer les DXF au premier `export.py`.
+- Graal dos à la bordure (`ascenseur_graal.md` § 13) : entonnoir de la plaque fait le
+  8 décembre 2026 (voir « Plaque du châssis ») ; la colonne, qui a perdu son trou, est pour
+  moitié au-dessus du V et le guide entier est dans le volume balayé par le Graal : à redessiner
+  dans la zone libre (X 72 à 108). Fente du dos à élargir à ±73 jusqu'à Y 172.
 - Détails : trous (rail sur la colonne, chariot M3, axe M5 de la poulie basse), serrage
   de courroie dans l'oreille, adaptateur poulie sur le palonnier du ST3215 (4 trous à r 7, lamage
   Ø7 × 2,5 pour la vis centrale : elle entre aujourd'hui de 43,8 mm³ dans la poulie), équerres de la

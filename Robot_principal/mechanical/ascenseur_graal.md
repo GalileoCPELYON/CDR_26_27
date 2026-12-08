@@ -376,7 +376,9 @@ mobiles (≤ 350) ; course réelle du chariot ; trajet de sortie du Graal vers l
 - Le Graal est posé, à la préparation, à un endroit fixe de la salle du trône (500 × 500)
   **qui n'est pas sur le chemin de la séquence de départ** (ADR-025). Un gabarit de pose rend sa
   position connue au millimètre ; le robot y revient après son recalage. Centrage à l'entrée :
-  ≈ ±8 mm de côté (fente du dos), à valider sur maquette.
+  ≈ ±8 mm de côté (fente du dos), à valider sur maquette. **Corrigé le 8 décembre (§ 13) :**
+  les dents entrent dans les gorges dès le plan du dos avec 1 mm de jeu par côté, c'est donc
+  ±1 mm qu'il faut à l'entrée.
 - Monter le Graal **seulement dans la salle du trône** (il dépasse 350).
 
 ---
@@ -811,3 +813,85 @@ et représentatifs sans échec donnent une borne inférieure unilatérale à 95 
 (`0,05^(1/299)`). Les essais aux limites servent à faire apparaître les défauts et doivent
 être consignés séparément de cette campagne. Aucun essai physique de cette variante n’a
 encore été effectué.
+
+## 13. Graal dos à la bordure : vérification sur la CAO (8 décembre 2026)
+
+**Idée vérifiée.** Prendre le Graal sans dépendre de l'odométrie. L'équipe le pose dos à la
+bordure ouest de la salle du trône (x de 0 à 0,5 m). En fin de match, le robot recule jusqu'à
+ce que ses deux leviers arrière touchent la bordure (recalage de l'ADR-065). La bordure fixe
+x, le cap du robot et l'orientation du Graal. Il ne reste que le décalage le long du mur,
+qu'un entonnoir en V dans l'encoche de la plaque doit absorber. Le monte-Graal du concept E
+reste à un seul axe.
+
+**Mesures.** `ROBOT.SLDASM` tel que dans la révision `69bac78` (dernière modification de
+ROBOT, branche `cao/graal-pose-toit`), configuration `Default`, ouvert en lecture seule
+(avertissement 32), jamais enregistré. 122 pièces actives dont la boîte touche l'arrière du
+robot. Triangles dans le repère ROBOT, découpés dans des boîtes (méthode du § 0). Les
+proximités sont relevées à environ 2 mm près.
+
+### 13.1 Ce qui marche
+
+| Contrôle | Résultat |
+|---|---|
+| Graal contre la bordure | **[mesuré]** Leviers jusqu'à Z −113,0 (gauche, X > 0) et −112,0 (droit), dos à −109,35 : le Graal occupe Z [−113 ; −52] à [−109,35 ; −48,35] selon l'enfoncement des leviers. Le pied (45 de profondeur) s'arrête de 5 à 8,65 mm avant le fond de l'encoche (−59,35) : il ne bute plus dessus, c'est la bordure qui le positionne. Le corps commence à h 21, au-dessus de la semelle des berceaux moteur (Y 7,5 à 12,5) : 8,5 mm. |
+| Entonnoir en V dans la plaque | **[calculé]** Bouche ±73 au bord arrière (Z −109,3), flancs à 45°, ±34 dès Z −70,3, puis l'encoche actuelle. Il capture un Graal décalé jusqu'à **±40 mm** (24 mm vus en simulation, amendement de l'ADR-060). Le contact se fait entre 2,5 et 7,5 mm du sol : il pousse le pied sans le faire basculer. |
+| Volume balayé par le Graal dans l'entonnoir (décalage ±40, pied, corps, coupe) | **[mesuré]** Libre, sauf la plaque (le V à découper), le panneau de dos et le monte-Graal (§ 13.2). Pas de vinyle du dos sous 172 mm. Le V de la plaque ne coupe que le trou fraisé de la colonne du monte-Graal (59 ; −95), retiré avec le V. |
+| Panneau de dos | **[mesuré]** Fente à élargir à ±73 jusqu'à Y 172. Les vis (X ±117 à 123, Y ≈ 80 et 300) et le trou de la tirette (X ≈ 90, Y ≈ 300) restent hors de la fente. En bas, chaque demi-panneau garde 54 mm de large entre la fente et l'encoche du patin (X 127). |
+| Montée du Graal poussé contre le mur (course de E, Graal posé de 195 à 365) | **[mesuré]** Libre. La coupe passe à environ 2 mm des bords de l'encoche du toit (±25), comme dans E ; son dos dépasse de 3,65 mm derrière le dos, par la fente ouverte jusqu'en haut. L'anneau LED n'est pas approché. |
+| Fourche et Graal de E en haut de course, depuis l'arrivée de la batterie Einhell | **[mesuré]** Aucun contact avec le support de batterie ni avec les autres pièces. |
+| Robot à la bordure en fin de match | **[calculé]** Robot de x 0 à 0,262 et de y 0,835 à 1,165 : entièrement dans la salle (10 points), tiroir rentré. |
+
+### 13.2 Ce qui bloque
+
+1. **La fourche de E ne tolère que ±1 mm.** **[mesuré]** Dents à X ±27 à 31, Y 96 à 104,
+   pointes à Z −105 (gauche) et −100 (droite), pont avant à Z −44,35 à −40,35 ; gorges du
+   Graal à ±26 (h 85 à 115). Les dents s'engagent dès que la face avant du Graal passe le
+   plan du dos, 7 à 12 mm **avant** que le pied ne touche le V, et le centrage par le V ne
+   s'achève qu'au contact de la bordure. Le V ne peut donc pas centrer le Graal à temps.
+   **[calculé] Correction à un seul axe : deux passes.**
+   - Passe 1 : fourche garée au-dessus du Graal (dents à Y ≥ 172, plus de marge vaut mieux).
+     Le robot recule jusqu'aux leviers ; le V centre le Graal à ±2 mm (pied de ±32 dans
+     l'encoche de ±34).
+   - Passe 2 : le robot avance tout droit de 70 mm (le Graal sort de la poche à partir de
+     65 mm), descend la fourche à Y 104, recule à nouveau jusqu'aux leviers, puis monte.
+     Sur 70 mm en ligne droite d'équerre au mur, l'écart latéral reste sous le millimètre
+     (0,6 mm pour 0,5° de cap).
+   - Gorges élargies : dents à X ±23 à 27 et cou du Graal à ±18 donnent **±5 mm** de jeu,
+     en gardant les épaulements à ±32. Le Graal posé bouge alors sur les dents, ce qui
+     renforce l'argument « libre de toute fixation ». Avec ce jeu, élargir l'encoche du toit
+     à environ ±29.
+   - Coût **[hypothèse]** : environ 5 s de plus que les 6 s de E.
+2. **Le guide du monte-Graal est dans le volume balayé.** **[mesuré]** Colonne (X 49 à 69),
+   rail, chariot, support de la poulie basse, poulie et courroie sont entre X 34 et 69, en plein
+   dans l'entonnoir. Place libre sur toute la hauteur, pour Z −109 à −85 : **X 72 à 108**
+   (à gauche) et X −72 à −108 (à droite). Une simple translation ne suffit pas : à +30 et
+   +32 mm, le support de la poulie basse reste de 4 et 2 mm dans le balayage, le support haut
+   heurte le profilé de coin (X 110), le ST3215 l'interrupteur KCD4, et la courroie le rail
+   et le chariot du tiroir (X 66 à 72, Y 172 à 183). À refaire : colonne vers X 85 à 105,
+   transmission derrière ou à côté de la colonne, servo ailleurs (en bas par exemple).
+3. **La séquence de départ recale à l'endroit du Graal.** **[mesuré]** Son contact ouest part
+   de (0,40 ; 1,0 ; 0) et touche la bordure à y = 1,0, là où le Graal doit être pour que le
+   robot finisse entièrement dans la salle. Deux possibilités : poser le Graal après la
+   séquence, dans les 76 mm laissés derrière le robot à sa pose de départ (avec un gabarit) ;
+   ou le poser avant, fourche garée, et laisser le contact ouest le centrer, ce qui le place
+   exactement là où le robot reviendra. **[calculé]** Rayon de pivotement 0,2224 m (coins
+   avant) : à la pose de départ (0,25 ; 1,0), un pivot balaierait jusqu'à x 0,028 et toucherait
+   le Graal (jusqu'à x 0,061). Il faut partir tout droit vers l'est sur au moins 34 mm avant de
+   tourner. `galileo_game` connaît le Graal une fois posé (`grail_placed`) ; non vérifié que
+   la navigation interdise ce pivot. En fin de match, la pose d'approche (0,40 ; 1,0 ; 0)
+   laisse le pivot à x ≥ 0,178.
+
+### 13.3 À faire, dans l'ordre
+
+1. Maquette sur table : planche découpée en V (bouche ±73, 45°), Graal imprimé, une bordure.
+   Décalages 0, ±20, ±40 mm et caps 0, ±5° ; vérifier que le Graal glisse sans basculer ni
+   coincer contre la bordure.
+2. ~~Le V dans `chassis_base` et son DXF, avant la commande de la plaque~~ : **fait le
+   8 décembre 2026** (fonction `Entonnoir du Graal`, DXF régénéré, `ROBOT` sans erreur). Trou de
+   la colonne retiré, tenue calculée : 1,6 MPa au plus dans les oreilles arrière (README,
+   « Plaque du châssis »).
+3. Guide du monte-Graal redessiné dans la zone libre (§ 13.2, point 2), avec un nouveau trou
+   pour la colonne dans la plaque ; fourche et Graal à ±5 mm de jeu, encoche du toit élargie,
+   fente du dos élargie à ±73 jusqu'à Y 172.
+4. Logiciel : séquence en deux passes (recalage ouest, avancer, descendre la fourche,
+   recalage ouest, monter), Graal remis dans `robot.yaml`, départ sans pivot près du Graal.
