@@ -63,6 +63,8 @@ def biellette(sw):
     x = LINK_X[0]
     p.box("Biellette", x - LINK_W / 2, x + LINK_W / 2, LINK_Y0, LINK_Y1, LINK_A_Z - 3, LINK_B_Z + 3, axis=1, r=2.9,
           holes=[(x, LINK_A_Z, 3.1), (x, LINK_B_Z, 3.1)])
+    p.axis2("Axe A", (0, x), (2, LINK_A_Z))
+    p.axis2("Axe B", (0, x), (2, LINK_B_Z))
     return p
 
 

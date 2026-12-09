@@ -81,13 +81,12 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
 ## Plan
 
 1. [x] Branche, journal, inventaire de `ROBOT`.
-2. [~] Pièces du commerce manquantes : rail MGN7 + chariot MGN7H, SCS0009, roulement 623,
-       poulies/courroie GT2 (réutiliser `ascenseur/poulie_bas`, `courroie_moteur` si possible),
-       rail MGN12 300 (configuration de `encodeurs/mgn12_rail`), NEMA 17
-       (`ascenseur/stepper_st4118m1206a`), STS3215 (`actionneurs/feetech_sts3215`),
-       ToF (`capteurs/pololu_3692`).
+2. [x] Pièces du commerce : neuves dans `commerce/` (`parts_commerce.py`) ; réutilisées :
+       `ascenseur/poulie_bas` (poulies GT2), `encodeurs/mgn12_rail` (configuration « 300 mm »),
+       `encodeurs/mgn12h_chariot`, `ascenseur/stepper_st4118m1206a`, `actionneurs/feetech_sts3215`,
+       `capteurs/pololu_3692`.
 3. [x] Pièces fabriquées de la tête (alu découpé, inox, PETG).
-4. [ ] Pièces fabriquées de la tenaille.
+4. [x] Pièces fabriquées de la tenaille (`parts_tenaille.py`).
 5. [ ] Assemblages `tete_redressement.SLDASM`, `tenaille.SLDASM` (gauche/droite),
        `prehenseur.SLDASM`, avec contraintes de mouvement (glissières, pivots, limites).
 6. [ ] Insertion dans `ROBOT` : ancienne pince désactivée, préhenseur contraint sur le châssis.

@@ -162,6 +162,19 @@ class Fab(Part):
         b = bbox(self.doc)
         return round((b[axis] + b[axis + 3]) / 2.0, 3)
 
+    def axis2(self, name, a, b):
+        """Reference axis at the intersection of two planes a, b = (axis, at)."""
+        na, nb = self.pl(*a), self.pl(*b)      # create both planes before selecting
+        self.doc.ClearSelection2(True)
+        self.select(na, "PLANE")
+        self.select(nb, "PLANE", True)
+        self.doc.InsertAxis2(True)
+        ax = last_feature(self.doc)
+        assert ax.GetTypeName2() == "RefAxis", name
+        ax.Name = name
+        self.doc.ClearSelection2(True)
+        return ax
+
     def axis_ref(self, name, p0, p1):
         """Reference axis through two model points (a 3D sketch line, then an axis on it)."""
         self.doc.ClearSelection2(True)

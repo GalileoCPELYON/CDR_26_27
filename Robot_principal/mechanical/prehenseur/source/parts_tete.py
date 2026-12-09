@@ -74,7 +74,7 @@ def flasque(sw):
     p = Fab(sw, "tete_flasque", "alu", ALU)
     holes = [(0, L, 7.0)] + [(dx, L + dy, 2.6) for dx, dy in ((7, 0), (-7, 0), (0, 7), (0, -7))]   # palonnier STS3215
     holes += [(sx * 19, L + 5, 2.2) for sx in (1, -1)]                                              # oreilles du pont
-    holes += [(sx * 49, L - 6, 2.2) for sx in (1, -1)]                                              # berceaux des micro-servos
+    holes += [(49, L - 6, 2.2), (-49, L + 6, 2.2)]                                              # berceaux (le second tourné de 180°)                                              # berceaux des micro-servos
     holes += [(sx * 6, L - 18.35, 2.2) for sx in (1, -1)] + [(35 + sx * 6, L + 1.3, 2.2) for sx in (1, -1)]  # ToF
     p.box("Flasque", -FL_X, FL_X, L + FL_DY0, L + FL_DY1, FL_Z0, FL_Z1, axis=2, r=4, holes=holes)
     return p
