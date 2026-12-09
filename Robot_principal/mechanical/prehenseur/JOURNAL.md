@@ -81,12 +81,12 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
 ## Plan
 
 1. [x] Branche, journal, inventaire de `ROBOT`.
-2. [ ] Pièces du commerce manquantes : rail MGN7 + chariot MGN7H, SCS0009, roulement 623,
+2. [~] Pièces du commerce manquantes : rail MGN7 + chariot MGN7H, SCS0009, roulement 623,
        poulies/courroie GT2 (réutiliser `ascenseur/poulie_bas`, `courroie_moteur` si possible),
        rail MGN12 300 (configuration de `encodeurs/mgn12_rail`), NEMA 17
        (`ascenseur/stepper_st4118m1206a`), STS3215 (`actionneurs/feetech_sts3215`),
        ToF (`capteurs/pololu_3692`).
-3. [ ] Pièces fabriquées de la tête (alu découpé, inox, PETG).
+3. [x] Pièces fabriquées de la tête (alu découpé, inox, PETG).
 4. [ ] Pièces fabriquées de la tenaille.
 5. [ ] Assemblages `tete_redressement.SLDASM`, `tenaille.SLDASM` (gauche/droite),
        `prehenseur.SLDASM`, avec contraintes de mouvement (glissières, pivots, limites).
@@ -98,13 +98,68 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
 
 ## Où on en est
 
-- **9 déc. 2026** — étape 1 faite. Prochaine action : étape 2.
+- **9 déc. 2026** — étape 1 faite (commit `f043e6e`).
+- **9 déc. 2026** — outillage : `source/swlib.py` (accès SolidWorks), `source/fab.py` (pièce dans le
+  repère ROBOT : prismes esquissés à mi-épaisseur, extrusion « plan milieu », esquisses entièrement
+  cotées par `alimentation/source/swpart.py`, contrôle du volume et d'un seul corps),
+  `source/geo.py` (**toutes les cotes**, source unique), `source/reset_sw.py` (ferme les pièces
+  neuves non enregistrées, coupe la boîte « Modifier »).
+- **9 déc. 2026** — étape 3 (tête) : `source/parts_tete.py` a produit les 13 pièces de la tête
+  dans `prehenseur/` : `tete_cloison`, `tete_pied`, `tete_cale_montant`, `tete_platine`,
+  `tete_bride_courroie`, `courroie_tete`, `tete_flasque`, `tete_patin`, `tete_oreille_pont`,
+  `tete_berceau_microservo`, `tete_pont`, `tete_doigt`, `tete_patin_doigt` (boîtes vérifiées).
+  Relancer une pièce : `py -I source/parts_tete.py <fonction>` (ex. `pont`).
+- **Prochaine action** : `source/parts_tenaille.py` (pièces du commerce neuves + tenaille, voir
+  « Tenaille, conception révisée »), puis les assemblages (étape 5).
 
-## Décisions et écarts
+## Pièges SolidWorks rencontrés
 
-- L'ancien ascenseur (rails MGN9 sur les montants, profilé mobile) est **entièrement remplacé**
-  par l'ascenseur central de la tête : sa course (104 mm) ne suffit pas (il faut 50 → 332 mm).
-  Le NEMA 17, les poulies et la courroie sont réutilisés (mêmes pièces CAO).
+- `AddDimension2` ouvre la boîte « Modifier » et bloque le script : `SetUserPreferenceToggle(10,
+  False)` (fait par `fab.app()` ; si un script reste bloqué, l'arrêter puis `py -I source/reset_sw.py`).
+- `py -I` n'ajoute pas le dossier du script à `sys.path` : chaque script l'ajoute lui-même.
+- Le premier lancement génère le cache pywin32 (`EnsureModule`), un peu long.
+
+## Décisions et écarts par rapport à la page Three.js
+
+- L'ancien ascenseur est **entièrement remplacé** par l'ascenseur central de la tête (course
+  utile 90 → 334 mm d'axe ; l'ancien n'a que 104 mm).
+- **Bloc batterie** (X 28,5 à 149,5, Z ≤ 50, Y ≥ 128) : la tête passe devant (cloison à Z 57).
+  Le **NEMA 17 passe à droite** (axe X −29, Y 314, derrière la cloison), poulie folle en bas
+  (Y 20) ; courroie dans le plan Z 62–68, brins à X −22 et −36 ; bride sur la platine.
+- Cloison en T : fût X ±55, bande haute X ±128 (Y 296–336) vissée par 2 cales PETG
+  (`tete_cale_montant`, X 110–128, Z 61–87,67) sur la face arrière des montants avant ;
+  `tete_pied` sur la plaque (2 trous M4 à tarauder dans `chassis_base`, à faire).
+- Chaîne de la tête recotée sur les vraies pièces : chariot MGN12H dessus à Z 74,07, platine
+  74,07–78,07, STS3215 dos sur la platine, **palonnier à Z 115,87**, flasque 115,87–119,87,
+  patin → **face de prise à Z 123,87** (120 dans la page : +3,9 mm, périmètre ≈ +8 mm).
+- **Micro-servos** : dans la page ils heurtaient le corps du servo de roulis à −90° (rayon
+  37,2 mm) ; ils sont à X 41–66 (rayon ≥ 41), axe vers l'extérieur, sur des berceaux PETG ; le
+  second = le premier tourné de 180° autour de l'axe de roulis (au-dessus du plan du pont, mais
+  derrière le flasque, jamais au-dessus d'une pierre). Biellettes et tringle **pas encore dessinées**.
+- Pont : charnière Ø5 à (Y L+9, Z 122,87), oreilles PETG X ±17–21 ; patin de tête X ±15,
+  Y L−12…L+6 (dégage la charnière) ; pont jusqu'à Z 234,37, pattes du doigt X ±10,5–12,5 ;
+  doigt X ±10, axe (Y L+9,5, Z 238,37), ouvert il reste au-dessus du plan de contact.
+- Pièces mobiles modélisées à L_REF = 200 (axe de roulis), pont à plat, doigt fermé.
+
+## Tenaille, conception révisée (à modéliser)
+
+La page dessinait une plaque de came dans un plan vertical : elle peut lever le bras, **pas le
+serrer** (le serrage est suivant X). Et un coulisseau entre chariot et bras heurte le chariot dès
+que le bras rentre. Retenu :
+- **Guidage du bras par 4 cordes à piano Ø1** (X 177/181, Y 101,5/124,5, de Z −23 à +26 par
+  rapport au bout du chariot) entre un bloc PETG sur le chariot (`tenaille_coulisseau`,
+  X 173–183, Y 100–126, Z −28…−18) et le dos du bras (déplacé à Z 22–30) : souple en X et en Y,
+  ≈ 2 N/mm en tout, rappel naturel à l'ouverture ; à 8 mm, ≈ 1300 MPa dans la corde (acier à
+  ressort ≈ 2000 MPa) : à vérifier au banc.
+- **Galet** 623 d'axe Y sur un bras alu (`tenaille_bras_galet`, au-dessus du galet) ; **rampe de
+  serrage** (8 mm sur 20 mm de course) et **rampe de levée** (4 mm, glissement sous le galet) sur un
+  bloc PETG fixe `tenaille_rampe`, porté par une barre alu `tenaille_came` X 192–196 tenue à
+  l'arrière par `tenaille_patte_came` (X 165–192, Y 135–143, Z −38…−33, au-dessus de la courroie).
+- Rail MGN7 de 150 mm (Z −32 à 118), chariot MGN7H dessus à X 173 ; courroie au-dessus du chariot
+  (poulies Y 126) ; plus d'équerre avant (elle heurtait le coin plexi avant) ; contre-plaque
+  intérieure limitée à Z ≤ 92.
+- Côté droit : les pièces planes extrudées suivant X sont reprises telles quelles (translation) ;
+  les autres sont tournées de 180° autour de Z avec un décalage en Y (pièces symétriques en Y).
 
 ## Problèmes ouverts
 
