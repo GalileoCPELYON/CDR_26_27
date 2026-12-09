@@ -928,8 +928,8 @@ tiroir derrière le profilé (elle y est en porte-à-faux sur 80 mm).
 - `ascenseur_module_ventouse` : `support_dynamixel-1` et `ventouse_ascenseur-3` **désactivés**,
   `pince_tiroir-1` inséré, **flexible**, par trois coïncidences sur le profilé (`Pince tiroir
   avant-arriere`, `hauteur`, `lateral`, mêmes plans que l'ancienne zone : transformations
-  identiques). `zone_tiroir` : ses 7 volumes sont devenus des pièces réelles, fonctions
-  désactivées dans la pièce et composant désactivé dans le module.
+  identiques). `zone_tiroir` : ses 7 volumes sont devenus des pièces réelles ; la pièce, vide,
+  a été retirée du module et du dépôt (décembre 2026).
 - `tiroir` est flexible dans `pince_tiroir` ; `zone_tuyaux_tiroir` exclu de la nomenclature.
 - Montage : (1) patin sous le berceau (4 × M3 fraisées), poser le berceau (2 × M5, la vis de
   gauche plus longue avec le pied du montant gauche), patte arrière (M5 dans la rainure
