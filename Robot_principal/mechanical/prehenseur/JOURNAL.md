@@ -109,8 +109,12 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
   `tete_bride_courroie`, `courroie_tete`, `tete_flasque`, `tete_patin`, `tete_oreille_pont`,
   `tete_berceau_microservo`, `tete_pont`, `tete_doigt`, `tete_patin_doigt` (boîtes vérifiées).
   Relancer une pièce : `py -I source/parts_tete.py <fonction>` (ex. `pont`).
-- **Prochaine action** : `source/parts_tenaille.py` (pièces du commerce neuves + tenaille, voir
-  « Tenaille, conception révisée »), puis les assemblages (étape 5).
+- **9 déc. 2026** — `source/parts_commerce.py` : `commerce/mgn7_rail`, `mgn7h_chariot`,
+  `feetech_sts3032` (aussi pour les 2 micro-servos de la tête, au lieu du SCS0009 trop faible),
+  `n20_moteur_codeur`, axes `axe_d3_l40`, `axe_d3_l8`, `axe_pont`, `axe_doigt`.
+  `source/parts_tenaille.py` : `tenaille_biellette`, `courroie_tenaille`, et par côté
+  `tenaille_base_*`, `tenaille_chape_*`, `tenaille_machoire_*`, `tenaille_patin_*`.
+- **Prochaine action** : assemblages (étape 5) avec `source/assemble.py`.
 
 ## Pièges SolidWorks rencontrés
 
@@ -141,25 +145,29 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
   doigt X ±10, axe (Y L+9,5, Z 238,37), ouvert il reste au-dessus du plan de contact.
 - Pièces mobiles modélisées à L_REF = 200 (axe de roulis), pont à plat, doigt fermé.
 
-## Tenaille, conception révisée (à modéliser)
+## Tenaille, conception révisée (servo par bras, choisie par l'équipe le 9 déc. 2026)
 
-La page dessinait une plaque de came dans un plan vertical : elle peut lever le bras, **pas le
-serrer** (le serrage est suivant X). Et un coulisseau entre chariot et bras heurte le chariot dès
-que le bras rentre. Retenu :
-- **Guidage du bras par 4 cordes à piano Ø1** (X 177/181, Y 101,5/124,5, de Z −23 à +26 par
-  rapport au bout du chariot) entre un bloc PETG sur le chariot (`tenaille_coulisseau`,
-  X 173–183, Y 100–126, Z −28…−18) et le dos du bras (déplacé à Z 22–30) : souple en X et en Y,
-  ≈ 2 N/mm en tout, rappel naturel à l'ouverture ; à 8 mm, ≈ 1300 MPa dans la corde (acier à
-  ressort ≈ 2000 MPa) : à vérifier au banc.
-- **Galet** 623 d'axe Y sur un bras alu (`tenaille_bras_galet`, au-dessus du galet) ; **rampe de
-  serrage** (8 mm sur 20 mm de course) et **rampe de levée** (4 mm, glissement sous le galet) sur un
-  bloc PETG fixe `tenaille_rampe`, porté par une barre alu `tenaille_came` X 192–196 tenue à
-  l'arrière par `tenaille_patte_came` (X 165–192, Y 135–143, Z −38…−33, au-dessus de la courroie).
-- Rail MGN7 de 150 mm (Z −32 à 118), chariot MGN7H dessus à X 173 ; courroie au-dessus du chariot
-  (poulies Y 126) ; plus d'équerre avant (elle heurtait le coin plexi avant) ; contre-plaque
-  intérieure limitée à Z ≤ 92.
-- Côté droit : les pièces planes extrudées suivant X sont reprises telles quelles (translation) ;
-  les autres sont tournées de 180° autour de Z avec un décalage en Y (pièces symétriques en Y).
+La tenaille de la page Three.js ne tenait pas : came et galet à l'extérieur du bras (X ≈ 190–194,
+**périmètre de départ > 1200 mm**), came fixe impossible à tenir sans couper le passage du bras, et
+bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer à plat. Retenu :
+- Rail MGN7 150 mm sur le flanc (X 165–169,8, Y 106,5–113,5, Z −32…118), chariot MGN7H ;
+  courroie GT2 au-dessus du chariot (poulies Y 127,5 : N20 à codeur à Z −80 dans la caisse,
+  poulie folle à Z 96 sur une vis M3 dans le flanc) ; bride de courroie dans `tenaille_base`.
+- `tenaille_base` (PETG) vissée sur le chariot : chape fixe des pivots A, montant, barre basse,
+  appuis du servo, bride de courroie.
+- **Deux biellettes parallèles** (`tenaille_biellette`, PETG, entraxe 28 mm suivant Z, pivots
+  verticaux A à Z −22 et B à Z 6, X 176 et 186, axes Ø3) : la mâchoire **translate** de 8 mm
+  (16,6°) en restant parallèle. La biellette X 176 est montée sur la cannelure d'un **Feetech
+  STS3032** (4,5 kg·cm, bus TTL) logé sous la base : serrage ≈ 15 N, prise détectée par la
+  position et la charge lues sur le bus.
+- `tenaille_chape` (PETG) relie les pivots B à `tenaille_machoire` (alu 4, X 176,5–180,5,
+  Y 10–326, Z 14–108) ; trois `tenaille_patin` EVA 9 mm (Y 20–90, 136–206, 240–310, chanfreins).
+- **Plus de levée de 4 mm** : la pile reste posée et glisse légèrement (≈ 2 N de frottement).
+- Largeur au départ : mâchoire à X 180,5 sur toute sa longueur, chape/base/biellette folle jusqu'à
+  X 190 sur 60 mm seulement : périmètre à vérifier dans la CAO (étape 7).
+- Une version de chaque pièce fabriquée par côté (`_gauche`, `_droite`, symétrie X → −X par
+  `parts_tenaille.py`) ; biellette, courroie, servo, rail, chariot, N20 et poulies : même pièce,
+  placée par transformation.
 
 ## Problèmes ouverts
 

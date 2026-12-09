@@ -43,19 +43,45 @@ MS_X0, MS_X1 = 41.0, 66.25           # micro-servos SCS0009 (sortie d'axe vers l
 MS_Z0, MS_Z1 = HORN - 2.0 - 23.2, HORN - 2.0
 MS_DY0, MS_DY1 = -10.0, 2.1
 # ---------------------------------------------------------------- tenaille (côté gauche, X > 0)
+# Révisée le 9 déc. 2026 (voir JOURNAL.md) : mâchoire sur deux biellettes parallèles d'axes verticaux,
+# la biellette avant entraînée par un micro-servo Feetech STS3032 porté par le chariot ; pas de came,
+# pas de levée. Cotes Z données chariot au bout arrière (xc = 0 : bout avant du chariot à Z 0),
+# bras ouvert (biellettes suivant Z). Serré : biellettes tournées de PHI_CLAMP vers l'intérieur.
 FLANK_X = 165.0              # face extérieure du flanc plexi
 R7_Z0, R7_Z1 = -32.0, 118.0  # rail MGN7 de 150 mm
 R7_Y0, R7_Y1 = 106.5, 113.5
-R7_H = 4.8
-C7_L, C7_H, C7_W = 30.8, 8.0, 17.0   # chariot MGN7H (longueur, hauteur depuis le bas du rail, largeur)
+R7_X1 = FLANK_X + 4.8
+C7_X0, C7_X1 = FLANK_X + 1.5, FLANK_X + 8.0      # chariot MGN7H
+C7_Y0, C7_Y1 = 101.5, 118.5
+C7_Z0, C7_Z1 = -30.8, 0.0
+C7_HOLES = [(y, z) for y in (104.0, 116.0) for z in (-21.9, -8.9)]   # M2, B 12 × C 13
 XC_MIN, XC_MAX = -1.0, 118.0         # course du bout avant du chariot
-JAW_X0 = 176.5                       # dos des mâchoires (face intérieure, bras desserré)
-PAD_T = 9.0                          # patins EVA
-PAD_X0 = JAW_X0 - PAD_T              # face des patins, bras desserré (167,5) ; serré : −8
-CLAMP, LIFT = 8.0, 4.0
-CAM_X0, CAM_X1 = 182.5, 186.5        # plaque de came alu 4 mm
-PULLEY_Z_REAR, PULLEY_Z_FRONT = -48.0, 112.0
-PULLEY_X, PULLEY_Y = 168.5, 126.0    # courroie au-dessus du chariot
-BELT_R0, BELT_R1 = 6.5, 7.9          # courroie GT2 représentée en bande lisse autour des poulies (Ø13)
-PATTE_Y0, PATTE_Y1 = 134.0, 142.0    # patte de la came, au-dessus de la courroie
-PATTE_Z0, PATTE_Z1 = -38.0, -33.0
+# courroie GT2 6 mm : moteur N20 à l'arrière (dans la caisse), poulie folle à l'avant (vis M3 dans le flanc)
+PULLEY_X, PULLEY_Y = 168.5, 127.5
+PULLEY_Z_REAR, PULLEY_Z_FRONT = -80.0, 96.0
+BELT_R0, BELT_R1 = 6.5, 7.9
+BELT_X0, BELT_X1 = PULLEY_X - 3.0, PULLEY_X + 3.0
+N20_X0, N20_X1 = 124.9, 161.9        # N20 à codeur : réducteur contre le flanc (intérieur), axe suivant X
+# biellettes : pivots fixes A (sur la base), mobiles B (sur la chape), entraxe 28 mm suivant Z
+LINK_A_Z, LINK_B_Z = -22.0, 6.0
+LINK_X = (176.0, 186.0)              # biellette motrice (sur le servo), biellette folle
+LINK_Y0, LINK_Y1 = 62.5, 95.5
+LINK_W = 6.0
+CLAMP = 8.0
+PHI_CLAMP = 16.6                     # degrés : 28 · sin(16,6°) = 8 mm
+# servo STS3032 sous la base, axe vertical sur le pivot A de la biellette motrice
+SV_TOP = 59.0                        # dessus du boîtier ; cannelure jusqu'à 62,25
+# base (PETG) : plaque vissée sur le chariot, chape fixe des pivots A, berceau du servo, bride de courroie
+KN_Y0, KN_Y1 = 96.0, 100.0           # chape haute des pivots A
+BAR_Y0, BAR_Y1 = 59.5, 62.0          # barre basse (pivot A de la biellette folle, trou du servo)
+POST_Z0, POST_Z1 = -47.0, -29.0
+BASE_X1 = 190.0
+BRIDE = (166.0, 176.0, 117.5, 124.5, -45.0, -31.0)
+# chape mobile (PETG) et mâchoire (alu 4)
+CH_Y0, CH_Y1 = 59.0, 99.0
+JAW_X0, JAW_X1 = 176.5, 180.5
+JAW_Y0, JAW_Y1 = 10.0, 326.0
+JAW_Z0, JAW_Z1 = 14.0, 108.0
+PAD_X0 = 167.5                       # face des patins EVA 9 mm, bras ouvert (159,5 serré)
+PADS = [(20.0, 90.0), (136.0, 206.0), (240.0, 310.0)]   # un patin par pierre, entre rail et courroie
+PAD_Z0, PAD_Z1 = 14.0, 104.0
