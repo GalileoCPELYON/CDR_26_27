@@ -268,6 +268,24 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
   Contrôles (7 poses) : toujours **aucune interférence** ; au départ et aux poses à XC_MIN, le galet
   et le bout du levier (rigides dans le modèle) entrent dans la came : comptés comme voulus.
 
+## Banc Gazebo (10 déc. 2026)
+
+`software/description/prehenseur_bench` : ROBOT extrait par sw2robot. L'arbre cinématique de la
+tête et des tenailles est posé depuis `geo.py` et joué dans Gazebo (conteneur `galileo-ci`). Les
+scénarios sont la prise d'un mur et le pilier de porte. Détail et commandes dans son README.
+- Prise du mur conforme : les biellettes calent sur la pile à 15,5° (course de 8 mm à 16,6°).
+- **La pierre du bas n'est poussée par rien** : à L = 200, la tête ne touche que S2 et S3, et il
+  y a 13 mm de vide jusqu'au châssis (Z 110,7). En transport, S1 recule et le haut de la pile
+  bascule. Deux **butées fixes** à la face de prise (|X| 40–150, Y 20–90) le règlent dans le banc.
+  Elles restent à dessiner.
+- **Doigt ouvert sous le plan de contact** : pont à plat, doigt à 100°, il descend 8 mm sous L + 8
+  et son moyeu 3 mm, quel que soit l'angle (axe à FAR + 10,5 ; la note de l'étape 10 ne tient
+  plus). Séquence retenue : approche la tête 12 mm plus haut, arrêt au contact sans appui, serrage,
+  puis descente sur S3. Ainsi, S3 est prise, levée et suit le robot.
+- Quart de tour chargé et roulis de la pierre dans la tête : non jugeables dans DART (un point de
+  contact par patin, pas de frottement de torsion ; la pile décroche même sur une table sans
+  frottement). À essayer sur des pierres en carton.
+
 ## Problèmes ouverts
 
 - **Alimentation des servos** : les STS3032 (6 V au plus) et les ST3215 (12 V) partagent la ligne
@@ -295,3 +313,9 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
 - **Logiciel non suivi** : `robot.yaml`, l'URDF, le HAL et le catalogue CAN décrivent toujours la
   pince à ventouses ; passer à ce préhenseur demande une ADR (actionneurs, verrous, séquences).
 - Le N20 retenu doit tenir en 31 mm (réducteur court) : à mesurer à réception.
+- **Butées de la pierre du bas** (banc Gazebo) : à dessiner sur le châssis à la face de prise.
+- **Pile qui flotte entre les tenailles** : les deux servos poussent à leur calage, donc un effort
+  latéral la déplace. Mesurer le frottement interne du STS3032 ; sinon, consigne au contact
+  mesuré + 1° au lieu de 22°.
+- **ROBOT.SLDASM s'ouvre avec l'avertissement 32** (reconstruction demandée) malgré trois cycles
+  reconstruire + enregistrer ; aucune erreur, toutes les références trouvées.

@@ -1,0 +1,4 @@
+# résultats des essais et variante régénérée (export_bench.py --butees)
+out*/
+model_butees/
+__pycache__/
