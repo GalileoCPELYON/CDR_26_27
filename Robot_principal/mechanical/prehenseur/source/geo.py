@@ -54,7 +54,7 @@ LEVER_X = (71.0, 74.0)              # jambe du levier du pont
 # pas de levée. Cotes Z données chariot au bout arrière (xc = 0 : bout avant du chariot à Z 0),
 # bras ouvert (biellettes suivant Z). Serré : biellettes tournées de PHI_CLAMP vers l'intérieur.
 FLANK_X = 165.0              # face extérieure du flanc plexi
-R7_Z0, R7_Z1 = -32.0, 118.0  # rail MGN7 de 150 mm
+R7_Z0, R7_Z1 = -47.0, 118.0  # rail MGN7 de 165 mm : 15 mm derrière le chariot à XC_MIN (butée sur le fin de course)
 R7_Y0, R7_Y1 = 106.5, 113.5
 R7_X1 = FLANK_X + 4.8
 C7_X0, C7_X1 = FLANK_X + 1.5, FLANK_X + 8.0      # chariot MGN7H
@@ -85,6 +85,18 @@ BAR_Y0, BAR_Y1 = 59.5, 62.0          # barre basse (pivot A de la biellette foll
 POST_Z0, POST_Z1 = -47.0, -29.0
 BASE_X1 = 190.0
 BRIDE = (166.0, 176.0, 117.5, 124.5, -45.0, -31.0)
+# fin de course de tenaille (référence du codeur du N20) : microswitch à galet `capteurs/microswitch`, corps
+# contre le flanc sous le rail, derrière le chariot (repère de la pièce : X longueur → Y, Y vers le galet → Z,
+# Z épaisseur → X). Une came de la base appuie sur le galet en reculant : galet libre touché à xc = +1,
+# enfoncé de 2 mm à XC_MIN ; au-delà, la came bute sur le corps (xc ≈ −5) avant que le chariot quitte le rail.
+LS_ROLLER_Y = 96.0                    # axe du galet
+LS_TOP_Z = POST_Z0 + 1.0              # sommet du galet libre
+LS_DX = (16.9, 23.1)                  # épaisseur du corps (Z de la pièce)
+LS_T = (FLANK_X - LS_DX[0], LS_ROLLER_Y - 4.281, LS_TOP_Z - 16.448)   # origine de la pièce, côté gauche
+LS_BODY_TOP = LS_T[2] + 10.244        # dessus du corps (Z)
+LS_HOLES = [(LS_T[1] + x, LS_T[2] + 2.144) for x in (-10.523, -0.523)]   # (Y, Z) : 2 × M2 à travers le flanc
+LS_WIRE = (86.0, LS_T[2] - 11.0, 6.0)  # (Y, Z, Ø) : passage des fils dans le flanc
+CAM = (FLANK_X + 1.0, 170.5, 78.0, KN_Y1, POST_Z0, POST_Z0 + 8.0)   # came de la base (X, Y, Z), xc = 0
 # chape mobile (PETG) et mâchoire (alu 4)
 CH_Y0, CH_Y1 = 59.0, 99.0
 JAW_X0, JAW_X1 = 176.5, 180.5
@@ -97,6 +109,8 @@ PAD_Z0, PAD_Z1 = 14.0, 104.0
 # ---------------------------------------------------------------- dérivées, contrôles
 import math as _m  # noqa: E402
 assert LINK_Y0 == HORN_Y1
+assert POST_Z0 + XC_MIN < LS_TOP_Z < POST_Z0 + XC_MIN + 2.5          # galet enfoncé (≤ 2,5 mm) au départ
+assert C7_Z0 + (LS_BODY_TOP - POST_Z0) > R7_Z0 + 5.0               # butée sur le corps : chariot encore sur le rail
 _a = _m.radians(CRANK_PHI0)
 CRANK_PIN = (MS_AX_DY + CRANK_R * _m.sin(_a), MS_AX_Z + CRANK_R * _m.cos(_a))   # (y − L, z) du maneton, pont à plat
 LEVER_PIN = (CRANK_PIN[0] + HINGE_DY - MS_AX_DY, CRANK_PIN[1] + HINGE_Z - MS_AX_Z)   # parallélogramme : bielle = entraxe servo–charnière

@@ -15,8 +15,8 @@ L = L_REF
 
 
 def mgn7_rail(sw):
-    p = Fab(sw, "mgn7_rail", "acier", {"Référence fournisseur": "rail MGN7 150 mm", "Matériau": "acier"})
-    holes = [(110.0, R7_Z0 + 7.5 + 15 * k, 2.4) for k in range(10)]
+    p = Fab(sw, "mgn7_rail", "acier", {"Référence fournisseur": "rail MGN7 165 mm (200 recoupé)", "Matériau": "acier"})
+    holes = [(110.0, R7_Z0 + 7.5 + 15 * k, 2.4) for k in range(round((R7_Z1 - R7_Z0) / 15))]
     p.box("Rail", FLANK_X, R7_X1, R7_Y0, R7_Y1, R7_Z0, R7_Z1, axis=0, holes=holes)
     return p
 

@@ -96,7 +96,7 @@ def loc(cols, origin):
 
 
 # ---------------------------------------------------------------- plexi
-PRE_RAIL_Z = [-24.5 + 15 * k for k in range(9)]   # trous du rail MGN7 de la tenaille sur le flanc
+PRE_RAIL_Z = [-39.5 + 15 * k for k in range(10)]  # trous du rail MGN7 (165 mm) de la tenaille sur le flanc
 
 
 def flanc(cote):
@@ -127,10 +127,11 @@ def flanc(cote):
         p = p.edges("|Z").edges(cq.selectors.BoxSelector((ua - 0.1, v0 - 0.1, -1), (ub + 0.1, v0 + 0.1, T + 1))).fillet(TRAPPE_R)
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
             [(s * MONTANT_VIS_Z, y) for y in MONTANT_VIS_Y]).hole(3.4)
-    # préhenseur (prehenseur/source/geo.py, percages.py) : rail MGN7 (9 × M2), poulie folle (M3),
-    # N20 (arbre Ø5, 2 × M1,6) de la tenaille
+    # préhenseur (prehenseur/source/geo.py, percages.py) : rail MGN7 (10 × M2), poulie folle (M3),
+    # N20 (arbre Ø5, 2 × M1,6), fin de course (2 × M2) et passage de ses fils (Ø6) de la tenaille
     pre = [(s * z, 110.0, 2.4) for z in PRE_RAIL_Z] + [(s * 96.0, 127.5, 3.4), (s * -92.0, 127.5, 5.0)]
     pre += [(s * -92.0, y, 1.8) for y in (123.0, 132.0)]
+    pre += [(s * -60.304, y, 2.4) for y in (81.196, 91.196)] + [(s * -73.448, 86.0, 6.0)]
     for u, v, d in pre:
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(u, v)]).hole(d)
     if cote > 0:

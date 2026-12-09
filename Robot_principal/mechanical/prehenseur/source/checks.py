@@ -21,6 +21,7 @@ P = "prehenseur-1/"
 SKIP = ("enveloppe",)
 SKIP_INT = ("vinyle",)       # interférences : tout sauf les vinyles collés sur le plexi
 PRESS_FIT = 6.0               # mm3 : un axe Ø3 dans un trou Ø2,9 de quelques mm de long
+ROLLER = 30.0                 # mm3 : galet d'un fin de course enfoncé par la came de la tenaille (≤ 2,5 mm)
 POSES = {
     #          L     roulis pont doigt  xc    serrage (deg)   limite de périmètre
     "depart": (L_MIN, 0, 90, 0, XC_MIN, 0.0, 1200),
@@ -130,8 +131,12 @@ def interferences(r):
         if not any(n.startswith(P) for n in names) or any(s in n for n in names for s in SKIP_INT):
             continue
         vol = it.Volume * 1e9
+        if all("/microswitch-" in n for n in names):
+            continue                        # défauts du modèle du microswitch (axe, levier, corps), hors préhenseur
         if any("/axe_" in n for n in names) and vol < PRESS_FIT:
             press += 1                      # axe Ø3 chassé dans un trou Ø2,9 : voulu
+        elif any("microswitch_petit_axe" in n or "microswitch_languette" in n for n in names)                 and any("tenaille_base" in n for n in names) and vol < ROLLER:
+            press += 1                      # galet du fin de course enfoncé ; le levier du modèle, rigide, ne le suit pas : voulu
         elif vol > 1.0:
             out.append((round(vol, 1), names))
     idm.Done()
@@ -155,7 +160,7 @@ def report(r, name, pose):
         name, top[0], top[2].split("/")[-1], low[1], low[2].split("/")[-1], per, pose[6],
         "" if top[0] <= 350 and low[1] >= 3 and per <= pose[6] else "  <-- HORS LIMITE"))
     found, press = interferences(r)
-    print("   %d ajustements serrés d'axes (voulus)" % press)
+    print("   %d ajustements serrés d'axes et galets enfoncés (voulus)" % press)
     for vol, names in found:
         print("   interférence %7.1f mm3 : %s" % (vol, " / ".join(n.replace(P, "") for n in names)), flush=True)
 

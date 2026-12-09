@@ -6,8 +6,8 @@ volume, puis complète les DXF de découpe (cercles sur le calque DECOUPE). Rejo
 déjà présente est supprimée et refaite, un cercle déjà dans le DXF n'est pas ajouté deux fois.
 
 - chassis_base : 2 × M4 (Ø3,3 à tarauder) sous la semelle de tete_pied ;
-- flancs plexi (gauche et droit) : rail MGN7 (9 × M2, Ø2,4), axe de la poulie folle (M3, Ø3,4),
-  arbre (Ø5) et 2 vis (M1,6, Ø1,8) du N20 ;
+- flancs plexi (gauche et droit) : rail MGN7 (10 × M2, Ø2,4), axe de la poulie folle (M3, Ø3,4),
+  arbre (Ø5) et 2 vis (M1,6, Ø1,8) du N20, fin de course de la tenaille (2 × M2, Ø2,4) et ses fils (Ø6) ;
 - coins avant (PETG) : la vis de la poulie folle et la dernière vis du rail traversent la lèvre collée
   derrière le flanc (Ø3,4, Ø2,4) ;
 - coins arrière (PETG) : encoche de la lèvre pour la face du N20 ;
@@ -24,7 +24,7 @@ from swpart import Part, Sketch, typed, mod, volume, bbox  # noqa: E402
 from geo import *  # noqa: E402,F401,F403
 
 SAVE = "--no-save" not in sys.argv
-RAIL_Z = [R7_Z0 + 7.5 + 15 * k for k in range(10)]
+RAIL_Z = [R7_Z0 + 7.5 + 15 * k for k in range(round((R7_Z1 - R7_Z0) / 15))]
 RAIL_Z = [z for z in RAIL_Z if z <= 100.7 - 3.0]          # le dernier trou du rail est au-delà du flanc
 RAIL_HOLE_Y = 110.0                                       # trous du rail MGN7 (pièce commerce/mgn7_rail)
 N20_VIS_DY = 4.5                                          # M1,6 de la face du réducteur, entraxe 9
@@ -113,6 +113,7 @@ def flanc_pts(u):
     pts = [(u(z), RAIL_HOLE_Y, 2.4) for z in RAIL_Z]
     pts += [(u(PULLEY_Z_FRONT), PULLEY_Y, 3.4), (u(PULLEY_Z_REAR), PULLEY_Y, 5.0)]
     pts += [(u(PULLEY_Z_REAR), PULLEY_Y + dy, 1.8) for dy in (-N20_VIS_DY, N20_VIS_DY)]
+    pts += [(u(z), y, 2.4) for y, z in LS_HOLES] + [(u(LS_WIRE[1]), LS_WIRE[0], LS_WIRE[2])]
     return pts
 
 

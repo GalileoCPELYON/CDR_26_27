@@ -27,8 +27,9 @@ notée seulement quand le générique pose problème.
 
 | Pièce | Spécification | Qté | Où | Prix relevé |
 |---|---|---|---|---|
-| Rail MGN7 + patin MGN7H | rail **150 mm**, patin long | 2 + 2 | [AliExpress 32880801484](https://www.aliexpress.com/item/32880801484.html), variante 150 mm + MGN7H | ≈ 8 $ le rail avec patin |
+| Rail MGN7 + patin MGN7H | rail **165 mm** (11 trous au pas de 15 ; prendre 200 mm et recouper si la longueur n'est pas proposée), patin long | 2 + 2 | [AliExpress 32880801484](https://www.aliexpress.com/item/32880801484.html), variante 200 mm + MGN7H | ≈ 8 $ le rail avec patin |
 | Moto-réducteur N20 à codeur | **6 V, ≈ 300 tr/min** (course de 119 mm en < 1 s avec une poulie de 16 dents), codeur Hall, arbre Ø3 à méplat ; réducteur court : le tout tient en 31 mm entre le flanc et le montant 2020 | 2 | [AliExpress 1005012076110619](https://www.aliexpress.com/item/1005012076110619.html), variante 6 V / 300 rpm | ≈ 7,7 $ |
+| Microswitch à galet | fin de course de référence de chaque tenaille, **même modèle que celui de l'ascenseur** (`capteurs/microswitch`, corps 20 × 6,2, trous Ø2,5 au pas de 10) ; câblé **NF** (fil coupé = défaut) | 2 (+ 1) | idem `../achats.md` | — |
 | Poulie GT2 16 dents | alésage **3**, courroie 6 mm, vis pointeau (sur l'arbre du N20) | 2 | [AliExpress 1005002998414589](https://www.aliexpress.com/item/1005002998414589.html), variante 16T / 3 mm / 6 mm | dès 0,36 $ |
 | Poulie folle GT2 16 dents à roulement | alésage **3** (vis M3 dans le flanc), dentée | 2 | [AliExpress 32817328238](https://www.aliexpress.com/item/32817328238.html), variante 16T / 3 mm / dentée | 0,71–0,97 $ |
 | Servomoteur Feetech **STS3032** (serrage) | idem tête, sur le pivot A de la biellette | 2 | idem | ≈ 11 $ pièce |
@@ -46,7 +47,7 @@ notée seulement quand le générique pose problème.
 | Plaques aluminium | EN AW-5754 4 mm : `tete_cloison`, `tete_platine`, `tete_flasque`, `tenaille_machoire_gauche/droite` | 1 lot | sous-traitant de découpe, sur les DXF (étape 9) | — |
 | Inox 304 2 mm | `tete_pont`, découpe laser, pliage de la patte du doigt, 4 fraisures M2 par-dessous | 1 | sous-traitant | — |
 | PETG noir | `tete_pied`, `tete_cale_montant` (2), `tete_bride_courroie`, `tete_oreille_pont` (2), `tete_berceau_microservo`, `tete_levier_pont`, `tete_bielle_pont`, `tete_support_servo_doigt`, `tete_doigt`, `tenaille_base_*`, `tenaille_chape_*`, `tenaille_biellette` (2), `tenaille_biellette_motrice` (2) | ≈ 170 g | bobine de `../achats.md` | — |
-| Vis | M2 : STS3215 sur la platine, oreilles des STS3032 (autotaraudeuses × 6), bride (× 2), berceau (× 2), levier et support sur le pont (FHC fraisées × 4), bielle du pont (× 2 + écrous frein), palonniers (× 2 + 2 × 35 mm sous les biellettes motrices, 2 × 25 mm dans le doigt), rails MGN7 (9 par flanc, écrous derrière le plexi) ; M1,6 × 4 (N20 sur le flanc) ; M3 (patin MGN12H, rail MGN12, poulies folles) ; M4 × 2 (`tete_pied` → plaque, à tarauder) et M4 × 2 (cloison → inserts des cales) ; M5 × 2 (cales → rainure des montants, écrou en T) | — | kit inox M2–M5 de `../achats.md` | — |
+| Vis | M2 : STS3215 sur la platine, oreilles des STS3032 (autotaraudeuses × 6), bride (× 2), berceau (× 2), levier et support sur le pont (FHC fraisées × 4), bielle du pont (× 2 + écrous frein), palonniers (× 2 + 2 × 35 mm sous les biellettes motrices, 2 × 25 mm dans le doigt), rails MGN7 (10 par flanc, écrous derrière le plexi), fins de course des tenailles (M2 × 12 + écrou, 2 par flanc) ; M1,6 × 4 (N20 sur le flanc) ; M3 (patin MGN12H, rail MGN12, poulies folles) ; M4 × 2 (`tete_pied` → plaque, à tarauder) et M4 × 2 (cloison → inserts des cales) ; M5 × 2 (cales → rainure des montants, écrou en T) | — | kit inox M2–M5 de `../achats.md` | — |
 
 ## Ce qui ne s'achète plus
 

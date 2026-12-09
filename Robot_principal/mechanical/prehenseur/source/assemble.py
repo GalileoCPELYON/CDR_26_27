@@ -41,6 +41,7 @@ R_HP, T_HP = horn_on(R_MS, T_MS, math.degrees(math.atan2(-math.sin(math.radians(
 R_HD, T_HD = horn_on(R_FS, T_FS, 90)                # palonnier du doigt : bras vers −Y (doigt fermé)
 
 R_PUL_X = ((0, 0, -1), (0, 1, 0), (1, 0, 0))        # poulie_bas : axe Z de la pièce suivant X
+R_LS = ((0, 1, 0), (0, 0, 1), (1, 0, 0))           # microswitch : longueur suivant Y, galet vers +Z, épaisseur suivant X
 RZ180 = rot(2, 180)
 RY180 = rot(1, 180)
 SIDES = {"gauche": 1, "droite": -1}
@@ -118,6 +119,8 @@ def tenaille_fixe(sw, side, sx):
     for k, z in (("poulie motrice", PULLEY_Z_REAR), ("poulie folle", PULLEY_Z_FRONT)):
         a.add("ascenseur/poulie_bas.SLDPRT", k, R_PUL_X, (sx * PULLEY_X, PULLEY_Y, z), fix=True)
     a.add(P + "courroie_tenaille.SLDPRT", "courroie", I3, (0, 0, 0) if left else (-2 * PULLEY_X, 0, 0), fix=True)
+    a.add("capteurs/microswitch.SLDASM", "fin de course", R_LS,
+          (LS_T[0] if left else -FLANK_X - LS_DX[1], LS_T[1], LS_T[2]), fix=True)
     return a
 
 

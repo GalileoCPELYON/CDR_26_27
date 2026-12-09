@@ -51,6 +51,7 @@ def base(sw, side, S):
     bx0, bx1, by0, by1, bz0, bz1 = BRIDE
     S.box(p, "Colonne bride", C7_X1, C7_X1 + 3, KN_Y1 - 1, by0 + 0.5, bz0, bz1, axis=1, dv=None)
     S.box(p, "Bride", bx0, bx1, by0, by1, bz0, bz1, axis=1, dv=None)
+    S.box(p, "Came du fin de course", *CAM, axis=1, dv=None)
     S.box(p, "Fente courroie", bx0 - 0.5, BELT_X1 + 0.1, PULLEY_Y - BELT_R1 - 0.2, PULLEY_Y - BELT_R0 + 0.2, bz0, bz1, axis=1,
           cut=True, dv=None)
     S.holes(p, "Pivots A", 1, [(LINK_X[0], LINK_A_Z), (LINK_X[1], LINK_A_Z)], 2.9)      # axes chassés

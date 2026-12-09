@@ -231,7 +231,8 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
 La tenaille de la page Three.js ne tenait pas : came et galet à l'extérieur du bras (X ≈ 190–194,
 **périmètre de départ > 1200 mm**), came fixe impossible à tenir sans couper le passage du bras, et
 bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer à plat. Retenu :
-- Rail MGN7 150 mm sur le flanc (X 165–169,8, Y 106,5–113,5, Z −32…118), chariot MGN7H ;
+- Rail MGN7 sur le flanc (X 165–169,8, Y 106,5–113,5, Z −47…118 : 165 mm depuis l'ajout du fin de
+  course, 150 mm avant), chariot MGN7H ;
   courroie GT2 au-dessus du chariot (poulies Y 127,5 : N20 à codeur à Z −92 dans la caisse,
   poulie folle à Z 96 sur une vis M3 dans le flanc) ; bride de courroie dans `tenaille_base`.
 - `tenaille_base` (PETG) vissée sur le chariot : chape fixe des pivots A, montant, barre basse,
@@ -249,6 +250,19 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
 - Une version de chaque pièce fabriquée par côté (`_gauche`, `_droite`, symétrie X → −X par
   `parts_tenaille.py`) ; biellette, courroie, servo, rail, chariot, N20 et poulies : même pièce,
   placée par transformation.
+- **Position de la tenaille** (ajouté le 9 déc. 2026) : le codeur du N20 ne mesure qu'un
+  déplacement ; un **microswitch à galet** par tenaille (`capteurs/microswitch`, le modèle de
+  l'ascenseur, dans `tenaille_*_fixe`) donne le zéro. Corps vissé contre le flanc sous le rail
+  (2 × M2 traversants, X 165–171,2, Y 76–98,5, Z −67,8…−52,2), galet à Y 96 ; la **came** de
+  `tenaille_base` (X 166–170,5, Y 78–100, sous le rail) appuie dessus en reculant : galet touché à
+  xc = +1, enfoncé de 2 mm à XC_MIN (départ). Au-delà, la came bute sur le corps (xc ≈ −5,2) :
+  le rail est allongé de 15 mm vers l'arrière (165 mm, 11 trous au pas de 15) pour que le chariot
+  reste dessus. Fils par un Ø6 du flanc (Y 86, Z −73,4). Câblage NF, comme l'ascenseur (ADR-069).
+  Référencement : reculer lentement jusqu'au déclic, prendre ce point pour zéro du codeur, puis
+  tout en position codeur ; blocage = codeur immobile sous commande (le N20 ne pousse qu'environ
+  8 N sur la courroie : la came peut buter sans rien casser).
+  Contrôles (7 poses) : toujours **aucune interférence** ; au départ et aux poses à XC_MIN, le galet
+  et le bout du levier (rigides dans le modèle) entrent dans la came : comptés comme voulus.
 
 ## Problèmes ouverts
 
@@ -266,6 +280,10 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
   fente de la barre, enfin le servo par dessous.
 - **Poulie arrière de tenaille** : décalée de 2 mm vers l'extérieur (X 166–175), l'arbre du N20 n'y
   entre plus que d'environ 6 mm sur 9 : vis de pression côté flanc, à vérifier à réception.
+- **Tenailles côté logiciel** : la carte actionneurs (G0B1) doit piloter les deux N20 (pont en H,
+  PWM), lire leurs codeurs (deux timers en mode codeur, 4 broches) et les deux fins de course ;
+  ni le catalogue CAN, ni le firmware, ni le HAL ne les portent encore. Zéro réglé par le déclic,
+  décalage déclic → XC_MIN à mesurer une fois sur le robot.
 - **`enveloppe.py` non exécuté** : les perçages et la fente du toit y sont reportés mais la source
   CadQuery n'a pas pu tourner sur ce poste ; les pièces SolidWorks, DXF et STL sont à jour.
 - **À vérifier au banc** : lacet et raideur de la mâchoire (biellettes PETG), effort de serrage réel
