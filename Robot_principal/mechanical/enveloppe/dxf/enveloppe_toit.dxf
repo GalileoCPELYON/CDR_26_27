@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461353.9549537036
+2461384.726226852
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461353.9549537036
+2461384.726226852
   9
 $TDUUPDATE
  40
@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-E2
+E9
   9
 $SURFTAB1
  70
@@ -933,7 +933,7 @@ $FINGERPRINTGUID
   9
 $VERSIONGUID
   2
-{EE8DABF1-F3EB-4E97-B67B-CB99FEED6022}
+{ECD692C5-C153-41C0-96AD-CBA561C48F95}
   9
 $EXTNAMES
 290
@@ -5259,30 +5259,6 @@ ENTITIES
   0
 LINE
   5
-91
-330
-17
-100
-AcDbEntity
-  8
-DECOUPE
-100
-AcDbLine
- 10
--126.0
- 20
--107.7
- 30
-0.0
- 11
-126.0
- 21
--107.7
- 31
-0.0
-  0
-LINE
-  5
 92
 330
 17
@@ -6056,6 +6032,178 @@ AcDbCircle
 0.0
  40
 2.75
+  0
+LINE
+  5
+E2
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+-126.0
+ 20
+-107.7
+ 30
+0.0
+ 11
+-64.0
+ 21
+-107.7
+ 31
+0.0
+  0
+LINE
+  5
+E3
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+-64.0
+ 20
+-107.7
+ 30
+0.0
+ 11
+-64.0
+ 21
+-75.0
+ 31
+0.0
+  0
+ARC
+  5
+E4
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-61.0
+ 20
+-75.0
+ 30
+0.0
+ 40
+3.0
+100
+AcDbArc
+ 50
+90.0
+ 51
+180.0
+  0
+LINE
+  5
+E5
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+-61.0
+ 20
+-72.0
+ 30
+0.0
+ 11
+61.0
+ 21
+-72.0
+ 31
+0.0
+  0
+ARC
+  5
+E6
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+61.0
+ 20
+-75.0
+ 30
+0.0
+ 40
+3.0
+100
+AcDbArc
+ 50
+0.0
+ 51
+90.0
+  0
+LINE
+  5
+E7
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+64.0
+ 20
+-75.0
+ 30
+0.0
+ 11
+64.0
+ 21
+-107.7
+ 31
+0.0
+  0
+LINE
+  5
+E8
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbLine
+ 10
+64.0
+ 20
+-107.7
+ 30
+0.0
+ 11
+126.0
+ 21
+-107.7
+ 31
+0.0
   0
 ENDSEC
   0
@@ -7871,7 +8019,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-11-08T21:55:08.957270+00:00
+1.4.5 @ 2026-12-09T16:25:46.038021+00:00
   0
 ENDSEC
   0

@@ -4,8 +4,8 @@ Usage : py -I export_fab.py [nom ...]
   - pièces imprimées (PETG)            -> fab/stl/<pièce>.stl
   - plaques découpées (alu 4 et 3 mm)  -> fab/dxf/<pièce>.dxf (plus grande face plane, vraie grandeur)
                                           et fab/step/<pièce>.step
-  - pont inox plié, doigt usiné        -> fab/step/<pièce>.step (pas de DXF : le pont n'est pas une tôlerie,
-                                          développé chez le sous-traitant ; le doigt est percé dans sa tranche)
+  - pont inox plié                     -> fab/step/<pièce>.step (pas de DXF : le pont n'est pas une tôlerie,
+                                          développé chez le sous-traitant)
 Les pièces se lisent sur disque ; rien n'est modifié.
 """
 import os
@@ -14,11 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from swasm import app, typed, mod, OUT  # noqa: E402
 
 PETG = ["tete_pied", "tete_cale_montant", "tete_bride_courroie", "tete_oreille_pont", "tete_berceau_microservo",
+        "tete_levier_pont", "tete_bielle_pont", "tete_support_servo_doigt", "tete_doigt",
         "tenaille_base_gauche", "tenaille_base_droite", "tenaille_chape_gauche", "tenaille_chape_droite",
-        "tenaille_biellette"]
+        "tenaille_biellette", "tenaille_biellette_motrice"]
 PLATES = ["tete_cloison", "tete_platine", "tete_flasque", "tenaille_machoire_gauche",
           "tenaille_machoire_droite"]
-STEP_ONLY = ["tete_pont", "tete_doigt"]   # pont plié ; doigt usiné (alésage de charnière dans la tranche)
+STEP_ONLY = ["tete_pont"]   # pont plié
 FAB = os.path.join(OUT, "fab")
 
 

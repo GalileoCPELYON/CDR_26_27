@@ -96,6 +96,9 @@ def loc(cols, origin):
 
 
 # ---------------------------------------------------------------- plexi
+PRE_RAIL_Z = [-24.5 + 15 * k for k in range(9)]   # trous du rail MGN7 de la tenaille sur le flanc
+
+
 def flanc(cote):
     """cote = +1 : flanc gauche (x+, écran) ; -1 : flanc droit (x-, zone autocollant).
     À plat : u = -z (gauche) ou z (droit), v = y."""
@@ -124,6 +127,12 @@ def flanc(cote):
         p = p.edges("|Z").edges(cq.selectors.BoxSelector((ua - 0.1, v0 - 0.1, -1), (ub + 0.1, v0 + 0.1, T + 1))).fillet(TRAPPE_R)
         p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints(
             [(s * MONTANT_VIS_Z, y) for y in MONTANT_VIS_Y]).hole(3.4)
+    # préhenseur (prehenseur/source/geo.py, percages.py) : rail MGN7 (9 × M2), poulie folle (M3),
+    # N20 (arbre Ø5, 2 × M1,6) de la tenaille
+    pre = [(s * z, 110.0, 2.4) for z in PRE_RAIL_Z] + [(s * 96.0, 127.5, 3.4), (s * -92.0, 127.5, 5.0)]
+    pre += [(s * -92.0, y, 1.8) for y in (123.0, 132.0)]
+    for u, v, d in pre:
+        p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(u, v)]).hole(d)
     if cote > 0:
         L = loc(((0, 0, -1), (0, 1, 0), (1, 0, 0)), (X_FLANC, 0, 0))
     else:
@@ -185,6 +194,10 @@ def toit():
     p = p.faces(">Z").workplane(origin=(0, 0, T)).pushPoints([(MAT_X + 53, -MAT_Z)]).hole(4)   # fils LED
     p = (p.faces(">Z").workplane(origin=(0, 0, T)).center(INTER_X, -INTER_Z)
          .rect(INTER_W, INTER_H).cutThruAll())
+    # fente de la tête du préhenseur (prehenseur/source/percages.py) : platine, servo de roulis et
+    # berceau passent au-dessus du toit quand la tête monte (L > 325 mm) ; coins intérieurs R3
+    p = p.cut(cq.Workplane("XY").center(0, (-111.0 - 72.0) / 2).rect(128.0, 111.0 - 72.0).extrude(T))
+    p = p.edges("|Z").edges(cq.selectors.BoxSelector((-64.1, -72.1, -1), (64.1, -71.9, T + 1))).fillet(3.0)
     # encoche du Graal : v de -GRAAL_TOIT_Z jusqu'au-delà du bord arrière (v_ar)
     v0, v1 = -GRAAL_TOIT_Z, v_ar + 5.0
     p = p.cut(cq.Workplane("XY").center(0, (v0 + v1) / 2).rect(2 * GRAAL_TOIT_X, v1 - v0).extrude(T))
@@ -228,6 +241,11 @@ def coin(cote, avant):
         p = p.cut(boite(129, X_FLANC + 0.1, y - 10.3, y + 10.3, Z_DOS - 0.1, PROF_ZAR + 17.7 + 0.3).cut(garde))
     if avant:   # symétrie avant/arrière : centre de l'arrondi avant en z = +100,7
         p = p.mirror("XY").translate((0, 0, PLAQUE_ZAV + PLAQUE_ZAR))
+        # préhenseur : vis de la poulie folle et dernière vis du rail de la tenaille à travers la lèvre
+        for y, z, d in ((127.5, 96.0, 3.4), (110.0, 95.5, 2.4)):
+            p = p.cut(cq.Workplane("XY").add(cq.Solid.makeCylinder(d / 2, 10, cq.Vector(155.0, y, z), cq.Vector(1, 0, 0))))
+    else:       # préhenseur : encoche de la lèvre pour la face du N20 de la tenaille
+        p = p.cut(boite(159.0, 163.0, 121.0, 134.0, -97.5, -86.0))
     if cote < 0:
         p = p.mirror("YZ")
     return p

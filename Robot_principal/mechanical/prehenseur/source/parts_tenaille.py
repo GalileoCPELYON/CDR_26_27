@@ -44,28 +44,35 @@ def base(sw, side, S):
     S.box(p, "Chape fixe", C7_X1, BASE_X1, KN_Y0, KN_Y1, LINK_A_Z - 7, LINK_A_Z + 7, axis=1, dv=None)
     S.box(p, "Montant", 170.0, BASE_X1, BAR_Y0, KN_Y1, POST_Z0, POST_Z1, axis=1, dv=None)
     S.box(p, "Barre", 170.0, BASE_X1, BAR_Y0, BAR_Y1, POST_Z0, -8.4, axis=1, dv=None)
+    # le servo monte par-dessous ; ses oreilles se plaquent sous les semelles et s'y vissent par-dessous (M2 autotaraudeuses)
     for nm, z0, z1, z2, z3 in (("arriere", POST_Z0, -44.0, -44.0, -39.5), ("avant", -11.2, -8.4, -15.9, -11.2)):
-        S.box(p, "Appui " + nm, 170.0, 182.0, SV_TOP - 10.0, BAR_Y0 + 0.5, z0, z1, axis=1, dv=None)
-        S.box(p, "Semelle " + nm, 170.0, 182.0, SV_TOP - 10.0, SV_TOP - 6.5, z2, z3, axis=1, dv=None)
+        S.box(p, "Appui " + nm, 170.0, 184.0, SV_TOP - 4.8, BAR_Y0 + 0.5, z0, z1, axis=1, dv=None)
+        S.box(p, "Semelle " + nm, 170.0, 182.0, SV_TOP - 4.8, SV_TOP - 1.3, z2, z3, axis=1, dv=None)
     bx0, bx1, by0, by1, bz0, bz1 = BRIDE
     S.box(p, "Colonne bride", C7_X1, C7_X1 + 3, KN_Y1 - 1, by0 + 0.5, bz0, bz1, axis=1, dv=None)
     S.box(p, "Bride", bx0, bx1, by0, by1, bz0, bz1, axis=1, dv=None)
     S.box(p, "Fente courroie", bx0 - 0.5, BELT_X1 + 0.1, PULLEY_Y - BELT_R1 - 0.2, PULLEY_Y - BELT_R0 + 0.2, bz0, bz1, axis=1,
           cut=True, dv=None)
-    S.holes(p, "Pivots A", 1, [(LINK_X[0], LINK_A_Z), (LINK_X[1], LINK_A_Z)], 3.1)
-    S.box(p, "Passage du servo", LINK_X[0] - 4, LINK_X[0] + 4, BAR_Y0, BAR_Y1, LINK_A_Z - 4, LINK_A_Z + 4, axis=1, cut=True, dv=None)
+    S.holes(p, "Pivots A", 1, [(LINK_X[0], LINK_A_Z), (LINK_X[1], LINK_A_Z)], 2.9)      # axes chassés
+    S.box(p, "Passage du palonnier", LINK_X[0] - 6.5, LINK_X[0] + 4.5, BAR_Y0, BAR_Y1, LINK_A_Z - 4, -7.9, axis=1, cut=True, dv=None)
     S.holes(p, "Vis des oreilles", 1, [(LINK_X[0], LINK_A_Z - 19.6), (LINK_X[0], LINK_A_Z + 8.2)], 1.8)
     return p
 
 
-def biellette(sw):
-    p = Fab(sw, "tenaille_biellette", "petg", PETG)
+def biellette(sw, motrice=False):
+    p = Fab(sw, "tenaille_biellette" + ("_motrice" if motrice else ""), "petg", PETG)
     x = LINK_X[0]
     p.box("Biellette", x - LINK_W / 2, x + LINK_W / 2, LINK_Y0, LINK_Y1, LINK_A_Z - 3, LINK_B_Z + 3, axis=1, r=2.9,
           holes=[(x, LINK_A_Z, 3.1), (x, LINK_B_Z, 3.1)])
+    if motrice:   # palonnier du servo vissé dessous (2 M2 × 35 par le haut, avant la pose dans la base)
+        p.holes("Vis du palonnier", 1, [(x, LINK_A_Z + r) for r in HORN_HOLES], 2.2)
     p.axis2("Axe A", (0, x), (2, LINK_A_Z))
     p.axis2("Axe B", (0, x), (2, LINK_B_Z))
     return p
+
+
+def biellette_motrice(sw):
+    return biellette(sw, True)
 
 
 def chape(sw, side, S):
@@ -74,7 +81,7 @@ def chape(sw, side, S):
     S.box(p, "Poche des biellettes", JAW_X1, BASE_X1, LINK_Y0 - 0.5, LINK_Y1 + 0.5, 2.0, LINK_B_Z + 4, axis=1, cut=True)
     for nm, y0, y1 in (("basse", CH_Y0, LINK_Y0 - 0.5), ("haute", LINK_Y1 + 0.5, CH_Y1)):
         S.box(p, "Chape B1 " + nm, LINK_X[0] - 3.5, JAW_X1 + 0.5, y0, y1, LINK_B_Z - 3.5, LINK_B_Z + 4, axis=1, dv=None)
-    S.holes(p, "Pivots B", 1, [(LINK_X[0], LINK_B_Z), (LINK_X[1], LINK_B_Z)], 3.1)
+    S.holes(p, "Pivots B", 1, [(LINK_X[0], LINK_B_Z), (LINK_X[1], LINK_B_Z)], 2.9)      # axes chassés
     p.holes("Vis de la machoire", 0, [(70.0, JAW_Z0 + 3), (88.0, JAW_Z0 + 3)], 3.4)
     return p
 
@@ -106,7 +113,7 @@ def courroie(sw):
 
 
 PER_SIDE = [base, chape, machoire, patin]
-SINGLE = [biellette, courroie]
+SINGLE = [biellette, biellette_motrice, courroie]
 
 if __name__ == "__main__":
     args = sys.argv[1:]

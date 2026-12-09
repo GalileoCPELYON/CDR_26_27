@@ -13,7 +13,7 @@ import math
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from swasm import Asm, app, I3, rot, about, compose, BASE, DISTANCE, ANGLE  # noqa: E402
+from swasm import Asm, app, I3, rot, about, compose, BASE, DISTANCE, ANGLE, COINCIDENT  # noqa: E402
 from geo import *  # noqa: E402,F401,F403
 
 L = L_REF
@@ -25,6 +25,21 @@ R_STS15 = ((0, -1, 0), (0, 0, 1), (-1, 0, 0))
 R_NEMA = rot(2, 180)                                # arbre suivant +Z, connecteur vers le bas ; face de fixation à Z 24,25 de la pièce
 R_MS = ((0, -1, 0), (1, 0, 0), (0, 0, 1))
 T_MS = (4.0, 372.05, 125.52)     # oreilles du servo juste sous la patte du berceau (Z 113,87)
+R_FS = ((0, -1, 0), (-1, 0, 0), (0, 0, -1))         # servo du doigt : sortie suivant −X, boîtier vers l'avant
+T_FS = (SV_TOP + FS_X0, LINK_X[0] + L + 9.5, FG_Z + LINK_A_Z)
+HORN_C = (LINK_X[0], 0, LINK_A_Z)                   # axe du palonnier tel que dessiné (servo de la tenaille gauche)
+
+
+def horn_on(R, t, deg):
+    """Palonnier tourné de deg autour de son axe (bras +Z → ...), puis posé comme le servo (R, t)."""
+    Rh = rot(1, deg)
+    return compose(R, t, Rh, about(Rh, HORN_C))
+
+
+# bras du palonnier du pont : +Z de la pièce → (x sin d, z cos d) → par R_MS (Y −sin d, Z cos d) = angle CRANK_PHI0 dans (z, y)
+R_HP, T_HP = horn_on(R_MS, T_MS, math.degrees(math.atan2(-math.sin(math.radians(CRANK_PHI0)), math.cos(math.radians(CRANK_PHI0)))))
+R_HD, T_HD = horn_on(R_FS, T_FS, 90)                # palonnier du doigt : bras vers −Y (doigt fermé)
+
 R_PUL_X = ((0, 0, -1), (0, 1, 0), (1, 0, 0))        # poulie_bas : axe Z de la pièce suivant X
 RZ180 = rot(2, 180)
 RY180 = rot(1, 180)
@@ -59,26 +74,27 @@ def tete_roulis(sw):
     for n in ("tete_flasque", "tete_patin", "tete_oreille_pont", "tete_berceau_microservo"):
         a.add(P + n + ".SLDPRT", n, fix=True)
     a.add(P + "tete_oreille_pont.SLDPRT", "oreille 2", t=(-38, 0, 0), fix=True)
-    t2 = about(RZ180, (0, L, 0))
-    a.add(P + "tete_berceau_microservo.SLDPRT", "berceau 2", RZ180, t2, fix=True)
-    a.add(C + "feetech_sts3032.SLDPRT", "micro-servo 1", R_MS, T_MS, fix=True)
-    R2, tt2 = compose(RZ180, t2, R_MS, T_MS)
-    a.add(C + "feetech_sts3032.SLDPRT", "micro-servo 2", R2, tt2, fix=True)
-    a.check("micro-servo 1", [MS_X0, L + MS_DY0, MS_Z1 - 32.1, MS_X1, L + MS_DY1, MS_Z1])
+    a.add(C + "feetech_sts3032.SLDPRT", "micro-servo du pont", R_MS, T_MS, fix=True)
+    a.check("micro-servo du pont", [MS_X0, L + MS_DY0, MS_Z1 - 32.1, MS_X1, L + MS_DY1, MS_Z1])
     a.add("capteurs/pololu_3692.SLDPRT", "tof distance", I3, (0, L - 18.35, FL_Z1), fix=True)
     a.add("capteurs/pololu_3692.SLDPRT", "tof hauteur", I3, (35, L + 1.3, FL_Z1), fix=True)
     a.add(C + "axe_pont.SLDPRT", "axe_pont", fix=True)
     a.axis("Axe de roulis", (0, 0), (1, L))
     a.axis("Axe du pont", (1, L + HINGE_DY), (2, HINGE_Z))
     a.angled_plane("Plan pont 45", "Axe du pont", BASE[2], 45, (0, math.sin(math.radians(45)), math.cos(math.radians(45))))
+    a.axis("Axe servo pont", (1, L + MS_AX_DY), (2, MS_AX_Z))
+    a.plane(0, T_HP[0], "Plan palonnier")            # plan de base du palonnier (Y = 0 de la pièce)
     return a
 
 
 def tete_pont(sw):
     a = Asm(sw, "tete_pont")
-    a.add(P + "tete_pont.SLDPRT", "tete_pont", fix=True)
-    a.add(C + "axe_doigt.SLDPRT", "axe_doigt", fix=True)
+    for n in ("tete_pont", "tete_levier_pont", "tete_support_servo_doigt"):
+        a.add(P + n + ".SLDPRT", n, fix=True)
+    a.add(C + "feetech_sts3032.SLDPRT", "servo du doigt", R_FS, T_FS, fix=True)
+    a.check("servo du doigt", [FS_X0 - 3.25, L + 3.45, FG_Z - 10.35, FS_X0 + 22, L + 15.55, FG_Z + 21.75])
     a.axis("Axe du pont", (1, L + HINGE_DY), (2, HINGE_Z))
+    a.axis("Axe levier", (1, L + LEVER_PIN[0]), (2, LEVER_PIN[1]))
     a.axis("Axe du doigt", (1, L + 9.5), (2, FG_Z))
     a.angled_plane("Plan doigt 50", "Axe du doigt", BASE[2], 50, (0, math.sin(math.radians(50)), math.cos(math.radians(50))))
     return a
@@ -88,6 +104,8 @@ def tete_doigt(sw):
     a = Asm(sw, "tete_doigt")
     for n in ("tete_doigt", "tete_patin_doigt"):
         a.add(P + n + ".SLDPRT", n, fix=True)
+    a.add(C + "axe_doigt.SLDPRT", "axe_doigt", fix=True)
+    a.add(C + "palonnier_sts3032.SLDPRT", "palonnier du doigt", R_HD, T_HD, fix=True)
     a.axis("Axe du doigt", (1, L + 9.5), (2, FG_Z))
     return a
 
@@ -151,6 +169,28 @@ def prehenseur(sw):
     a.concentric(("tete_doigt", "Axe du doigt"), ("tete_pont", "Axe du doigt"), "Doigt")
     a.coincident(("tete_doigt", BASE[0]), ("tete_pont", BASE[0]), "Doigt X")
     a.mate(ANGLE, ("tete_doigt", BASE[2]), ("tete_pont", "Plan doigt 50"), "Doigt (0 serré, 100 couché)", ang=50, amin=-50, amax=50)
+    # parallélogramme du pont : palonnier du micro-servo, bielle, levier vissé sur le pont
+    a.add(C + "palonnier_sts3032.SLDPRT", "palonnier du pont", R_HP, T_HP)
+    a.concentric(("palonnier du pont", "Axe"), ("tete_roulis", "Axe servo pont"), "Palonnier du pont pivot")
+    a.coincident(("palonnier du pont", BASE[1]), ("tete_roulis", "Plan palonnier"), "Palonnier du pont X")
+    a.add(P + "tete_bielle_pont.SLDPRT", "bielle du pont")
+    a.coincident(("bielle du pont", BASE[0]), ("tete_roulis", BASE[0]), "Bielle du pont X")
+    # la bielle et le palonnier tournent librement tant que la boucle n'est pas fermée : le solveur les
+    # déplace en posant les pivots ; la pose finale est contrôlée par les boîtes
+    fixed = [a.comps[k] for k in ("tete_chariot", "tete_roulis", "tete_pont")]
+    for c in fixed:                         # pont tenu à plat le temps de fermer la boucle
+        a.doc.ClearSelection2(True)
+        c.Select4(False, None, False)
+        a.adoc.FixComponent()
+    a.mate(COINCIDENT, ("bielle du pont", "Axe A"), ("palonnier du pont", "Axe bras 12"), "Bielle du pont maneton", keep=False)
+    a.mate(COINCIDENT, ("bielle du pont", "Axe B"), ("tete_pont", "Axe levier"), "Bielle du pont levier", keep=False)
+    for c in fixed:
+        a.doc.ClearSelection2(True)
+        c.Select4(False, None, False)
+        a.adoc.UnfixComponent()
+    a.doc.ClearSelection2(True)
+    a.doc.ForceRebuild3(False)
+    a.check("bielle du pont", [BIELLE_X[0], 181.37 + L - L_REF, 98.08, BIELLE_X[1], 200.21 + L - L_REF, 123.32], tol=0.5)
     zref = a.plane(2, -100)
     for side, sx in SIDES.items():
         f, ch, br = ("tenaille_%s_%s" % (side, k) for k in ("fixe", "chariot", "bras"))
@@ -162,11 +202,16 @@ def prehenseur(sw):
         a.mate(DISTANCE, (ch, BASE[2]), zref, "Chariot %s (course xc + 100)" % side, dist=100, dmin=100 + XC_MIN, dmax=100 + XC_MAX)
         for k, x in ((1, LINK_X[0]), (2, LINK_X[1])):
             key = "biellette %s %d" % (side, k)
-            a.add(P + "tenaille_biellette.SLDPRT", key, I3, (sx * x - LINK_X[0], 0, 0))
+            a.add(P + ("tenaille_biellette_motrice.SLDPRT" if k == 1 else "tenaille_biellette.SLDPRT"), key, I3, (sx * x - LINK_X[0], 0, 0))
             a.concentric((key, "Axe A"), (ch, "Axe A%d" % k), "Biellette %s %d pivot A" % (side, k))
             a.coincident((key, BASE[1]), (ch, BASE[1]), "Biellette %s %d Y" % (side, k))
         a.mate(ANGLE, ("biellette %s 1" % side, BASE[0]), (ch, "Plan mi-serrage"), "Serrage %s (0 ouvert, 16,6 serré)" % side,
                ang=PHI_CLAMP / 2, amin=-PHI_CLAMP / 2, amax=PHI_CLAMP / 2)
+        hk = "palonnier %s" % side           # vissé sous la biellette motrice, sur la cannelure du servo
+        a.add(C + "palonnier_sts3032.SLDPRT", hk, I3, (sx * LINK_X[0] - LINK_X[0], 0, 0))
+        a.concentric((hk, "Axe"), (ch, "Axe A1"), "Palonnier %s pivot" % side)
+        a.coincident((hk, BASE[1]), (ch, BASE[1]), "Palonnier %s Y" % side)
+        a.coincident((hk, BASE[0]), ("biellette %s 1" % side, BASE[0]), "Palonnier %s sur la biellette" % side)
         a.add(P + br + ".SLDASM", br)
         a.concentric((br, "Axe B1"), ("biellette %s 1" % side, "Axe B"), "Bras %s pivot B1" % side)
         a.concentric((br, "Axe B2"), ("biellette %s 2" % side, "Axe B"), "Bras %s pivot B2" % side)

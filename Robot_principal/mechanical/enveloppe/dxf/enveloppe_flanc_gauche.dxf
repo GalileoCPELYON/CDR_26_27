@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461361.6826041667
+2461384.726215278
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461361.6826041667
+2461384.726215278
   9
 $TDUUPDATE
  40
@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-17A
+187
   9
 $SURFTAB1
  70
@@ -933,7 +933,7 @@ $FINGERPRINTGUID
   9
 $VERSIONGUID
   2
-{7C9E97EF-7181-4197-8DE9-0D7160109CA8}
+{F2079A7A-42C5-4C90-AA0F-D5E68A96FB42}
   9
 $EXTNAMES
 290
@@ -5947,6 +5947,266 @@ AcDbCircle
  40
 1.7
   0
+CIRCLE
+  5
+17A
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+24.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+17B
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+9.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+17C
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-5.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+17D
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-20.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+17E
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-35.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+17F
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-50.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+180
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-65.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+181
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-80.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+182
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-95.5
+ 20
+110.0
+ 30
+0.0
+ 40
+1.2
+  0
+CIRCLE
+  5
+183
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+-96.0
+ 20
+127.5
+ 30
+0.0
+ 40
+1.7
+  0
+CIRCLE
+  5
+184
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+92.0
+ 20
+127.5
+ 30
+0.0
+ 40
+2.5
+  0
+CIRCLE
+  5
+185
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+92.0
+ 20
+123.0
+ 30
+0.0
+ 40
+0.9
+  0
+CIRCLE
+  5
+186
+330
+17
+100
+AcDbEntity
+  8
+DECOUPE
+100
+AcDbCircle
+ 10
+92.0
+ 20
+132.0
+ 30
+0.0
+ 40
+0.9
+  0
 ENDSEC
   0
 SECTION
@@ -7761,7 +8021,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-11-16T15:22:57.934192+00:00
+1.4.5 @ 2026-12-09T16:25:45.993045+00:00
   0
 ENDSEC
   0

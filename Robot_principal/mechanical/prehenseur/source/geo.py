@@ -29,8 +29,7 @@ MOTOR_Y, IDLER_Y = 314.0, 20.0
 NEMA_FACE = 48.0             # face du NEMA 17 sur 4 entretoises de 9 mm derrière la cloison : arbre (24 mm) jusqu'à Z 72, sous la platine
 # ---------------------------------------------------------------- tête : groupe de roulis
 FL_Z0, FL_Z1 = HORN, HORN + 4.0      # flasque alu 4 mm
-PAD_Z1 = FL_Z1 + 4.0                 # patin EVA 4 mm : face de prise
-GRIP = PAD_Z1                        # face proche de la pierre tenue
+GRIP = FL_Z1 + 4.0                   # patin EVA 4 mm de la tête : face proche de la pierre tenue
 FL_X = 57.0
 FL_DY0, FL_DY1 = -25.0, 10.0
 HINGE_DY, HINGE_Z = 9.0, FL_Z1 + 3.0   # axe du pont (suivant X)
@@ -38,11 +37,17 @@ BR_X = 16.0                          # demi-largeur du pont
 BR_DY0, BR_DY1 = 8.0, 10.0           # pont inox 2 mm ; dessous = plan de contact (L + 8)
 STONE = 110.0
 FAR = GRIP + STONE                   # face arrière de la pierre tenue
-FG_Z = FAR + 4.5                     # axe du doigt
+FG_Z = FAR + 10.5                    # axe du doigt : servo STS3032 coaxial, boîtier au-delà de la face arrière de la pierre
+FS_X0 = 13.75                        # face du boîtier du servo du doigt (cannelure vers −X jusqu'à 10,5)
 FG_X = 10.0                          # demi-largeur du doigt
 MS_X0, MS_X1 = 41.0, 66.25           # micro-servos SCS0009 (sortie d'axe vers l'extérieur)
 MS_Z0, MS_Z1 = HORN - 2.0 - 23.2, HORN - 2.0
 MS_DY0, MS_DY1 = -10.0, 2.1
+MS_AX_DY, MS_AX_Z = -3.95, 103.52   # axe de sortie du micro-servo du pont (suivant +X, cannelure jusqu'à X 66,25)
+CRANK_R, CRANK_PHI0 = 12.0, 258.0   # manivelle du pont (palonnier, trou à 12 mm) : angle dans le plan (z, y), pont à plat
+HORN_MS_X0 = 64.75                  # face du palonnier du pont (sur le bossage du micro-servo)
+BIELLE_X = (67.5, 70.5)             # bielle du pont (PETG 3 mm), entre palonnier et levier
+LEVER_X = (71.0, 74.0)              # jambe du levier du pont
 # ---------------------------------------------------------------- tenaille (côté gauche, X > 0)
 # Révisée le 9 déc. 2026 (voir JOURNAL.md) : mâchoire sur deux biellettes parallèles d'axes verticaux,
 # la biellette avant entraînée par un micro-servo Feetech STS3032 porté par le chariot ; pas de came,
@@ -58,7 +63,7 @@ C7_Z0, C7_Z1 = -30.8, 0.0
 C7_HOLES = [(y, z) for y in (104.0, 116.0) for z in (-21.9, -8.9)]   # M2, B 12 × C 13
 XC_MIN, XC_MAX = -1.0, 118.0         # course du bout avant du chariot
 # courroie GT2 6 mm : moteur N20 à l'arrière (dans la caisse), poulie folle à l'avant (vis M3 dans le flanc)
-PULLEY_X, PULLEY_Y = 168.5, 127.5
+PULLEY_X, PULLEY_Y = 170.5, 127.5   # poulies de 9 mm (X 166–175) : 1 mm du flanc
 PULLEY_Z_REAR, PULLEY_Z_FRONT = -92.0, 96.0   # N20 derrière le bloc batterie (Z ≥ −86,3)
 BELT_R0, BELT_R1 = 6.5, 7.9
 BELT_X0, BELT_X1 = PULLEY_X - 3.0, PULLEY_X + 3.0
@@ -66,12 +71,14 @@ N20_X0, N20_X1 = 130.9, 161.9        # N20 à codeur court (≤ 31 mm) : entre l
 # biellettes : pivots fixes A (sur la base), mobiles B (sur la chape), entraxe 28 mm suivant Z
 LINK_A_Z, LINK_B_Z = -22.0, 6.0
 LINK_X = (176.0, 186.0)              # biellette motrice (sur le servo), biellette folle
-LINK_Y0, LINK_Y1 = 62.5, 95.5
+LINK_Y0, LINK_Y1 = 63.0, 95.5        # biellettes posées sur le palonnier (LINK_Y0 = HORN_Y1)
 LINK_W = 6.0
 CLAMP = 8.0
 PHI_CLAMP = 16.6                     # degrés : 28 · sin(16,6°) = 8 mm
 # servo STS3032 sous la base, axe vertical sur le pivot A de la biellette motrice
 SV_TOP = 59.0                        # dessus du boîtier ; cannelure jusqu'à 62,25
+HORN_Y0, HORN_Y1 = SV_TOP + 1.75, SV_TOP + 4.0   # palonnier simple du STS3032 (sur le bossage), repère du servo de la tenaille gauche
+HORN_L, HORN_W, HORN_HOLES = 13.5, 4.0, (6.0, 12.0)   # bras du palonnier : longueur, largeur, trous (rayons)
 # base (PETG) : plaque vissée sur le chariot, chape fixe des pivots A, berceau du servo, bride de courroie
 KN_Y0, KN_Y1 = 96.0, 100.0           # chape haute des pivots A
 BAR_Y0, BAR_Y1 = 59.5, 62.0          # barre basse (pivot A de la biellette folle, trou du servo)
@@ -86,3 +93,10 @@ JAW_Z0, JAW_Z1 = 14.0, 108.0
 PAD_X0 = 167.5                       # face des patins EVA 9 mm, bras ouvert (159,5 serré)
 PADS = [(20.0, 90.0), (136.0, 206.0), (240.0, 310.0)]   # un patin par pierre, entre rail et courroie
 PAD_Z0, PAD_Z1 = 14.0, 104.0
+
+# ---------------------------------------------------------------- dérivées, contrôles
+import math as _m  # noqa: E402
+assert LINK_Y0 == HORN_Y1
+_a = _m.radians(CRANK_PHI0)
+CRANK_PIN = (MS_AX_DY + CRANK_R * _m.sin(_a), MS_AX_Z + CRANK_R * _m.cos(_a))   # (y − L, z) du maneton, pont à plat
+LEVER_PIN = (CRANK_PIN[0] + HINGE_DY - MS_AX_DY, CRANK_PIN[1] + HINGE_Z - MS_AX_Z)   # parallélogramme : bielle = entraxe servo–charnière

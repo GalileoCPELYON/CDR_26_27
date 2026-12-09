@@ -20,6 +20,28 @@ TEMPLATE = os.path.join(MECH, "_templates", "Piece.PRTDOT")
 COL = dict(alu=(196, 200, 205), petg=(28, 28, 30), eva=(63, 138, 143), inox=(150, 155, 160),
            acier=(120, 124, 130), servo=(20, 20, 24), courroie=(14, 14, 15), pcb=(30, 90, 160))
 AUTHOR = "Galileo CPE Lyon (préhenseur mécanique, Claude Code)"
+# règle du README mécanique : pièce imprimée = plastique texturé teinté RGB (28, 28, 30), au niveau de la pièce
+TEXTURE = os.path.join(r"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\data\graphics\Materials", "plastic", "textured",
+                       "white-pw-mt11050.p2m")
+
+
+def textured(doc, rgb=COL["petg"]):
+    """Remplace les apparences de la pièce par le plastique texturé teinté, dans tous les états d'affichage."""
+    ext = typed(doc.Extension, mod.IModelDocExtension)
+    for m in ext.GetRenderMaterials2(2, None) or []:
+        ids = typed(m, mod.IRenderMaterial).GetMaterialIds()
+        ext.DeleteDisplayStateSpecificRenderMaterial(ids[0], ids[1])
+    rm = typed(ext.CreateRenderMaterial(TEXTURE), mod.IRenderMaterial)
+    if rm is None:
+        raise RuntimeError("apparence " + TEXTURE)
+    rm.ColorForm = 2                      # sans lui la teinte est ignorée à l'ajout (texture blanche)
+    rm.PrimaryColor = rgb[0] | rgb[1] << 8 | rgb[2] << 16
+    rm.AddEntity(doc)
+    r = ext.AddDisplayStateSpecificRenderMaterial(rm, 2, None)
+    if not (r[0] if isinstance(r, tuple) else r):
+        raise RuntimeError("apparence non appliquée")
+    files = [typed(m, mod.IRenderMaterial).FileName.lower() for m in ext.GetRenderMaterials2(2, None) or []]
+    return files
 
 
 def app():
@@ -36,6 +58,7 @@ class Fab(Part):
     def __init__(self, sw, name, color, props):
         super().__init__(sw, TEMPLATE)
         self.name = name
+        self.color = color
         self.planes = {}
         self.body_color(COL[color])
         p = {"Auteur": AUTHOR, "Description": name}
@@ -195,6 +218,8 @@ class Fab(Part):
         return ax
 
     def finish(self, folder=""):
+        if self.color == "petg":
+            textured(self.doc)
         self.hide_planes()
         self.doc.ForceRebuild3(False)
         path = self.save(os.path.join("prehenseur", folder, self.name + ".SLDPRT"))

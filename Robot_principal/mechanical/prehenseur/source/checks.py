@@ -19,6 +19,8 @@ from geo import *  # noqa: E402,F401,F403
 
 P = "prehenseur-1/"
 SKIP = ("enveloppe",)
+SKIP_INT = ("vinyle",)       # interférences : tout sauf les vinyles collés sur le plexi
+PRESS_FIT = 6.0               # mm3 : un axe Ø3 dans un trou Ø2,9 de quelques mm de long
 POSES = {
     #          L     roulis pont doigt  xc    serrage (deg)   limite de périmètre
     "depart": (L_MIN, 0, 90, 0, XC_MIN, 0.0, 1200),
@@ -73,7 +75,7 @@ def hull_perimeter(pts):
 
 def set_pose(r, pose):
     """Pose les contraintes d'essai dans le préhenseur ouvert en mémoire (son repère est celui de
-    ROBOT), que ROBOT reprend puisqu'il y est flexible : depuis ROBOT, une contrainte entre pièces
+    ROBOT), que ROBOT reprend en le passant rigide : depuis ROBOT, une contrainte entre pièces
     du sous-assemblage est refusée ou ne se résout pas."""
     L, roll, pont, doigt, xc, clamp, _ = pose
     L = min(max(L, L_MIN + 0.05), L_MAX - 0.05)        # une contrainte au bord exact d'une limite est insoluble
@@ -83,10 +85,10 @@ def set_pose(r, pose):
     m = lambda *a, **k: made.append((sub, sub.mate(*a, keep=False, **k)))  # noqa: E731
     # Ordre qui se résout : serrage avant la course, puis pont, doigt, hauteur et roulis en dernier.
     z = sub.plane(2, -100.0, "Plan essai Z")
-    for side, k in (("gauche", 1), ("droite", 3)):
+    for side, k in (("gauche", 1), ("droite", 2)):      # biellettes motrices (celles qui portent la limite de serrage)
         ch = "tenaille_%s_chariot-1" % side
         if clamp > 0:     # ouvert : les biellettes restent à 0 (bord de la limite, une contrainte y serait insoluble)
-            m(ANGLE, ("tenaille_biellette-%d" % k, BASE[0]), (ch, BASE[0]), "essai serrage " + side, ang=clamp)
+            m(ANGLE, ("tenaille_biellette_motrice-%d" % k, BASE[0]), (ch, BASE[0]), "essai serrage " + side, ang=clamp)
         m(DISTANCE, (ch, BASE[2]), z, "essai xc " + side, dist=100 + xc)
     m(ANGLE, ("tete_pont-1", BASE[2]), ("tete_roulis-1", BASE[2]), "essai pont", ang=min(max(pont, 0.05), 89.95))
     m(ANGLE, ("tete_doigt-1", BASE[2]), ("tete_pont-1", BASE[2]), "essai doigt", ang=min(max(doigt, 0.05), 99.95))
@@ -102,6 +104,14 @@ def set_pose(r, pose):
         m(ANGLE, *rr, "essai roulis", ang=abs(roll), combos=[(2, roll < 0)])
     sub.doc.EditRebuild3()
     r.sw.ActivateDoc3(r.doc.GetTitle(), False, 0, 0)
+    # Préhenseur rigide dans ROBOT le temps du contrôle : flexible, ROBOT ne reprend pas un serrage
+    # des tenailles (aucune erreur, pièces laissées où elles étaient). Rigide, il reprend la pose résolue
+    # dans le préhenseur ouvert. Rien n'est enregistré.
+    pc = typed(r.adoc.GetComponentByName("prehenseur-1"), mod.IComponent2)
+    pc.Select4(False, None, False)
+    if not r.adoc.CompConfigProperties4(2, 0, True, False, "", False):
+        raise RuntimeError("préhenseur rigide refusé")
+    r.doc.ClearSelection2(True)
     r.doc.ForceRebuild3(False)
     return made
 
@@ -113,17 +123,19 @@ def interferences(r):
     idm.IncludeMultibodyPartInterferences = False
     idm.IgnoreHiddenBodies = True
     idm.ShowIgnoredInterferences = False
-    out = []
+    out, press = [], 0
     for it in idm.GetInterferences() or []:
         it = typed(it, mod.IInterference)
         names = [typed(c, mod.IComponent2).Name2 for c in it.Components]
-        if not any(n.startswith(P) for n in names) or any(s in n for n in names for s in SKIP):
+        if not any(n.startswith(P) for n in names) or any(s in n for n in names for s in SKIP_INT):
             continue
         vol = it.Volume * 1e9
-        if vol > 1.0:
+        if any("/axe_" in n for n in names) and vol < PRESS_FIT:
+            press += 1                      # axe Ø3 chassé dans un trou Ø2,9 : voulu
+        elif vol > 1.0:
             out.append((round(vol, 1), names))
     idm.Done()
-    return out
+    return out, press
 
 
 def report(r, name, pose):
@@ -142,8 +154,10 @@ def report(r, name, pose):
     print("== %s : sommet %.1f (%s), plus bas %.1f (%s), périmètre ≤ %.0f (limite %d)%s" % (
         name, top[0], top[2].split("/")[-1], low[1], low[2].split("/")[-1], per, pose[6],
         "" if top[0] <= 350 and low[1] >= 3 and per <= pose[6] else "  <-- HORS LIMITE"))
-    for vol, names in interferences(r):
-        print("   interférence %7.1f mm3 : %s" % (vol, " / ".join(n.replace(P, "") for n in names)))
+    found, press = interferences(r)
+    print("   %d ajustements serrés d'axes (voulus)" % press)
+    for vol, names in found:
+        print("   interférence %7.1f mm3 : %s" % (vol, " / ".join(n.replace(P, "") for n in names)), flush=True)
 
 
 if __name__ == "__main__":

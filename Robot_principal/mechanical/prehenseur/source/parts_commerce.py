@@ -41,6 +41,24 @@ def feetech_sts3032(sw):
     return p
 
 
+def palonnier_sts3032(sw):
+    """Palonnier simple livré avec le STS3032, sur la cannelure du servo de la tenaille gauche, bras suivant +Z.
+
+    Trous du bras à 6 et 12 mm (vis M2 autotaraudeuses) ; empreinte cannelée représentée par un Ø4,8."""
+    p = Fab(sw, "palonnier_sts3032", "servo", {"Référence fournisseur": "palonnier simple Feetech (livré avec le STS3032)",
+                                               "Matériau": "POM"})
+    cx, cz = LINK_X[0], LINK_A_Z
+    yc, t = (HORN_Y0 + HORN_Y1) / 2, HORN_Y1 - HORN_Y0
+    p.cyl("Moyeu", 1, (cx, yc, cz), 7.0, t)
+    p.box("Bras", cx - HORN_W / 2, cx + HORN_W / 2, HORN_Y0, HORN_Y1, cz, cz + HORN_L - HORN_W / 2, axis=1, dv=None)
+    p.cyl("Bout du bras", 1, (cx, yc, cz + HORN_L - HORN_W / 2), HORN_W, t, dv=None)
+    p.holes("Empreinte cannelee", 1, [(cx, cz)], 4.8)
+    p.holes("Trous du bras", 1, [(cx, cz + r) for r in HORN_HOLES], 1.6)
+    p.axis2("Axe", (0, cx), (2, cz))
+    p.axis2("Axe bras 12", (0, cx), (2, cz + HORN_HOLES[1]))
+    return p
+
+
 def n20_moteur_codeur(sw):
     p = Fab(sw, "n20_moteur_codeur", "acier", {"Référence fournisseur": "moto-réducteur N20 6 V à codeur magnétique"})
     zc, yc = PULLEY_Z_REAR, PULLEY_Y
@@ -71,10 +89,10 @@ def axe_pont(sw):
 
 
 def axe_doigt(sw):
-    return axe(sw, "axe_doigt", 3.0, 25.0, axis=0, c=(0.0, L + 9.5, FG_Z))
+    return axe(sw, "axe_doigt", 3.0, 12.0, axis=0, c=(-8.0, L + 9.5, FG_Z))   # chassé dans le doigt, libre dans la patte du pont
 
 
-PARTS = [mgn7_rail, mgn7h_chariot, feetech_sts3032, n20_moteur_codeur, axe_d3_l40, axe_d3_l8, axe_pont, axe_doigt]
+PARTS = [mgn7_rail, mgn7h_chariot, feetech_sts3032, palonnier_sts3032, n20_moteur_codeur, axe_d3_l40, axe_d3_l8, axe_pont, axe_doigt]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

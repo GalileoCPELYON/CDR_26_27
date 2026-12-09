@@ -96,6 +96,9 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
        périmètre ≤ 1200 au départ / ≤ 1400 déployé, découpes de l'enveloppe nécessaires.
 8. [x] Nomenclature AliExpress (`achats.md`) : moins cher qui convient, lien, prix, date.
 9. [x] Fichiers de fabrication (DXF alu, STL PETG), README mécanique mis à jour.
+10. [x] Revue « tout dessiné, tout montable, robot joli » : tringleries des micro-servos et
+        palonniers dessinés, vis et accès revus, perçages faits dans le châssis et l'enveloppe,
+        apparence PETG du README, contrôles repris (préhenseur rigide), rendus.
 
 ## Où on en est
 
@@ -138,6 +141,36 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
 - **9 déc. 2026** — étape 9 : `py -I source/export_fab.py` → `fab/stl` (10 pièces PETG),
   `fab/dxf` (5 plaques alu 4 mm, en mm), `fab/step` (+ pont inox plié et doigt usiné) ;
   README mécanique (tableau des dossiers et « Fabrication »).
+- **9 déc. 2026** — étape 10 (revue) :
+  - **Pièces ajoutées** : `commerce/palonnier_sts3032` (palonnier fourni avec le servo, bras
+    r 13,5, trous à r 6 et r 12) ; `tete_levier_pont` (vissé sous le pont par 2 M2 fraisées),
+    `tete_bielle_pont` (entraxe 23,3) : parallélogramme palonnier du micro-servo (r 12, 258°) →
+    bielle → levier ; `tete_support_servo_doigt` : le STS3032 du doigt est sur le pont, coaxial à
+    la charnière du doigt ; `tete_doigt` devient un **crochet PETG** (palonnier dans une poche,
+    vissé par −X, axe Ø3 × 12 chassé dans le doigt, libre dans la patte du pont) ;
+    `tenaille_biellette_motrice` (2 trous M2 pour le palonnier vissé dessous).
+  - **Pièces revues** : un seul micro-servo et un seul berceau sur la tête (le second servait la
+    tringle du doigt, remplacée) ; berceau = cadre qui tient le servo par ses oreilles, vissé
+    derrière le flasque par 2 M2 ; pont à une seule patte (−X) ; servo de tenaille **inséré par
+    dessous**, vissé dans les semelles par dessous, passage du palonnier dans la barre ;
+    **axes Ø3 chassés** (trou Ø2,9) côté fixe, libres (Ø3,1–3,2) côté mobile : plus de circlips.
+  - **Défauts trouvés par les contrôles et corrigés** : `tete_patin` prenait l'épaisseur des patins
+    de tenaille (même nom de constante `PAD_Z1`, 15,9 mm au lieu de 4 : renommé `GRIP`) ; poulies
+    de tenaille dans le flanc de 1 mm (`PULLEY_X` 168,5 → 170,5) ; tête en haut (L > 325) dans le
+    toit : **fente de 128 mm** à l'avant du toit (`percages.py toit`).
+  - **Perçages** (`source/percages.py`, reportés dans les DXF) : 2 × Ø3,3 dans `chassis_base`
+    (pied de la tête) ; dans chaque flanc 9 × Ø2,4 (rail MGN7), Ø3,4 (poulie folle), Ø5 + 2 × Ø1,8
+    (N20) ; coins avant : vis de la poulie et du rail dans la lèvre ; coins arrière : encoche pour
+    la face du N20 ; toit : fente de la tête. Mêmes trous ajoutés à `enveloppe/source/enveloppe.py`
+    (**non exécuté** : CadQuery absent du poste) ; STL des 4 coins régénérés depuis SolidWorks.
+  - **Apparence** : les 15 pièces PETG ont la règle du README (`white-pw-mt11050.p2m` teinté
+    28, 28, 30) ; `fab.textured()` l'applique à chaque reconstruction.
+  - **Contrôles** (7 poses, préhenseur rendu rigide dans ROBOT le temps du contrôle) : **aucune
+    interférence**, y compris avec l'enveloppe (17 ajustements serrés d'axes, voulus, comptés à
+    part) ; sommet 349,6 (STS3032 du doigt, tête en haut), garde au sol 7,7 ; périmètre ≤ 1152 au
+    départ, ≤ 1384 déployé.
+  - **Fabrication** réexportée (15 STL PETG, 5 DXF + STEP alu, STEP du pont) ; `rendu_robot.jpg`
+    (départ, prise d'un mur, tête en haut).
 - **Toutes les étapes du plan sont faites.** Suite : voir « Problèmes ouverts ».
 
 ## Pièges SolidWorks rencontrés
@@ -155,6 +188,19 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
   poses d'essai aux plans de ROBOT ; poser les tenailles avant la tête.
 - `SaveAs3` échoue (err 1) si le document cible est encore chargé : `reset_sw.py` ferme tout le
   préhenseur ; `CompConfigProperties6(2, 1, …)` rend un sous-assemblage flexible.
+- **Flexible, ROBOT ne reprend pas un serrage des tenailles** : aucune erreur, les pièces restent où
+  elles étaient (contrôles faussement verts). `checks.py` rend le préhenseur **rigide** le temps du
+  contrôle (`CompConfigProperties4(2, 0, …)`, rien n'est enregistré) : ROBOT reprend alors la pose
+  résolue dans le préhenseur ouvert.
+- Apparence : `CreateRenderMaterial` + `PrimaryColor` donne une texture **blanche** tant que
+  `ColorForm` n'est pas mis à 2 ; ancienne apparence retirée par `GetMaterialIds` puis
+  `DeleteDisplayStateSpecificRenderMaterial`.
+- Après une longue série de contrôles, un export peut produire des STL de composants d'assemblage
+  (« pièce - composant.STL ») ou échouer : `sw.CloseAllDocuments(True)` avant d'exporter. SolidWorks
+  peut aussi se fermer seul : le relancer, `GetActiveObject` ne le démarre pas.
+- Pièces de l'enveloppe : les flancs sont dans un repère propre (x = ∓Z, y = Y, épaisseur en z) ;
+  les coins sont des imports multi-corps translatés (pièce = ROBOT − (±155 ; 7,5 ; 100,7 ou −99,3)) :
+  une coupe y doit garder le nombre de corps (`percages.cut_multi`).
 
 ## Décisions et écarts par rapport à la page Three.js
 
@@ -172,7 +218,9 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
 - **Micro-servos** : dans la page ils heurtaient le corps du servo de roulis à −90° (rayon
   37,2 mm) ; ils sont à X 41–66 (rayon ≥ 41), axe vers l'extérieur, sur des berceaux PETG ; le
   second = le premier tourné de 180° autour de l'axe de roulis (au-dessus du plan du pont, mais
-  derrière le flasque, jamais au-dessus d'une pierre). Biellettes et tringle **pas encore dessinées**.
+  derrière le flasque, jamais au-dessus d'une pierre). **Révisé à l'étape 10** : un seul
+  micro-servo (le pont, par parallélogramme palonnier–bielle–levier) ; le servo du doigt est porté
+  par le pont, coaxial à la charnière du doigt (plus de tringle).
 - Pont : charnière Ø5 à (Y L+9, Z 122,87), oreilles PETG X ±17–21 ; patin de tête X ±15,
   Y L−12…L+6 (dégage la charnière) ; pont jusqu'à Z 234,37, pattes du doigt X ±10,5–12,5 ;
   doigt X ±10, axe (Y L+9,5, Z 238,37), ouvert il reste au-dessus du plan de contact.
@@ -184,7 +232,7 @@ La tenaille de la page Three.js ne tenait pas : came et galet à l'extérieur du
 **périmètre de départ > 1200 mm**), came fixe impossible à tenir sans couper le passage du bras, et
 bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer à plat. Retenu :
 - Rail MGN7 150 mm sur le flanc (X 165–169,8, Y 106,5–113,5, Z −32…118), chariot MGN7H ;
-  courroie GT2 au-dessus du chariot (poulies Y 127,5 : N20 à codeur à Z −80 dans la caisse,
+  courroie GT2 au-dessus du chariot (poulies Y 127,5 : N20 à codeur à Z −92 dans la caisse,
   poulie folle à Z 96 sur une vis M3 dans le flanc) ; bride de courroie dans `tenaille_base`.
 - `tenaille_base` (PETG) vissée sur le chariot : chape fixe des pivots A, montant, barre basse,
   appuis du servo, bride de courroie.
@@ -208,10 +256,18 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
   de données mais pas l'alimentation : abaisseur 12 → 6 V prévu dans `achats.md`, à câbler.
 - **Serrage interdit tant que la tenaille est rentrée** (xc < ≈ 95 mm) : la mâchoire serrerait sur
   le flanc plexi. À verrouiller dans le HAL comme les verrous de la pince (ADR-068).
-- **Tringlerie des micro-servos** (pont, doigt) non dessinée : palonniers, biellettes, tringle.
-- **Perçages à faire** : 2 × M4 dans `chassis_base` pour `tete_pied` ; dans les flancs plexi :
-  fixations du N20 (M1,6), axe M3 de la poulie folle, rail MGN7 (M2). `chassis/dxf` et
-  `enveloppe/dxf` ne sont pas encore mis à jour.
+- **Mâchoire gauche devant l'écran et la trappe batterie au départ** (mâchoire Z 14–54 sur le
+  flanc) : prévoir une **position de service** (tenaille sortie, xc ≈ 60) commandée depuis l'écran
+  ou le HAL ; elle ne peut pas être la position de départ (périmètre).
+- **Palonniers** : ceux livrés avec les STS3032 (cannelure) sont modélisés et percés à r 6 / r 12 ;
+  les garder, ne pas les remplacer par des palonniers génériques.
+- **Ordre de montage de la tenaille** : visser le palonnier sous la biellette motrice (2 M2 × 35
+  par le dessus) avant de la mettre en place, puis glisser biellette et palonnier par l'avant dans la
+  fente de la barre, enfin le servo par dessous.
+- **Poulie arrière de tenaille** : décalée de 2 mm vers l'extérieur (X 166–175), l'arbre du N20 n'y
+  entre plus que d'environ 6 mm sur 9 : vis de pression côté flanc, à vérifier à réception.
+- **`enveloppe.py` non exécuté** : les perçages et la fente du toit y sont reportés mais la source
+  CadQuery n'a pas pu tourner sur ce poste ; les pièces SolidWorks, DXF et STL sont à jour.
 - **À vérifier au banc** : lacet et raideur de la mâchoire (biellettes PETG), effort de serrage réel
   (≈ 15 N calculé), glissement de la pile sans levée.
 - **Logiciel non suivi** : `robot.yaml`, l'URDF, le HAL et le catalogue CAN décrivent toujours la
