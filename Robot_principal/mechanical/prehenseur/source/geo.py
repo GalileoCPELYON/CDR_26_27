@@ -26,6 +26,7 @@ BELT_X = -29.0               # axe des poulies
 BELT_Z0, BELT_Z1 = 62.0, 68.0
 BELT_PR = 6.37               # rayon primitif d'une poulie GT2 de 20 dents
 MOTOR_Y, IDLER_Y = 314.0, 20.0
+NEMA_FACE = 48.0             # face du NEMA 17 sur 4 entretoises de 9 mm derrière la cloison : arbre (24 mm) jusqu'à Z 72, sous la platine
 # ---------------------------------------------------------------- tête : groupe de roulis
 FL_Z0, FL_Z1 = HORN, HORN + 4.0      # flasque alu 4 mm
 PAD_Z1 = FL_Z1 + 4.0                 # patin EVA 4 mm : face de prise
@@ -58,10 +59,10 @@ C7_HOLES = [(y, z) for y in (104.0, 116.0) for z in (-21.9, -8.9)]   # M2, B 12 
 XC_MIN, XC_MAX = -1.0, 118.0         # course du bout avant du chariot
 # courroie GT2 6 mm : moteur N20 à l'arrière (dans la caisse), poulie folle à l'avant (vis M3 dans le flanc)
 PULLEY_X, PULLEY_Y = 168.5, 127.5
-PULLEY_Z_REAR, PULLEY_Z_FRONT = -80.0, 96.0
+PULLEY_Z_REAR, PULLEY_Z_FRONT = -92.0, 96.0   # N20 derrière le bloc batterie (Z ≥ −86,3)
 BELT_R0, BELT_R1 = 6.5, 7.9
 BELT_X0, BELT_X1 = PULLEY_X - 3.0, PULLEY_X + 3.0
-N20_X0, N20_X1 = 124.9, 161.9        # N20 à codeur : réducteur contre le flanc (intérieur), axe suivant X
+N20_X0, N20_X1 = 130.9, 161.9        # N20 à codeur court (≤ 31 mm) : entre le flanc et le montant 2020 arrière (X ≤ 130)
 # biellettes : pivots fixes A (sur la base), mobiles B (sur la chape), entraxe 28 mm suivant Z
 LINK_A_Z, LINK_B_Z = -22.0, 6.0
 LINK_X = (176.0, 186.0)              # biellette motrice (sur le servo), biellette folle

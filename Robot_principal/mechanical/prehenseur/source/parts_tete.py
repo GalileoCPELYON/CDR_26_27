@@ -48,6 +48,7 @@ def platine(sw):
     holes = [(sx * 10, cy + sy * 10, 3.4) for sx in (1, -1) for sy in (1, -1)]                 # chariot MGN12H (M3 fraisées)
     holes += [(sx * 10.2, L - xs, 2.2) for sx in (1, -1) for xs in (8.3, 32.8)]               # dos du STS3215 (M2)
     holes += [(-36, L + PL_DY0 + 6, 3.4)]                                                     # bride de courroie
+    holes += [(0, L, 8.0)]                                                                    # dégagement du bossage arrière du STS3215 (Ø6,3 × 2,3)
     p.box("Platine", PL_X0, PL_X1, L + PL_DY0, L + PL_DY1, PL_Z0, PL_Z1, axis=2, r=3, holes=holes)
     return p
 
@@ -109,6 +110,7 @@ def pont(sw):
         x0, x1 = sorted((sx * (FG_X + 0.5), sx * (FG_X + 2.5)))
         p.box("Patte doigt " + ("gauche" if sx > 0 else "droite"), x0, x1, L + BR_DY0 - 2, L + 12, FAR, FG_Z + 3, axis=0, dv=None,
               holes=[(L + 9.5, FG_Z, 3.2)])
+    p.holes("Alesage charniere", 0, [(L + HINGE_DY, HINGE_Z)], 3.2)
     return p
 
 
@@ -116,6 +118,7 @@ def doigt(sw):
     p = Fab(sw, "tete_doigt", "alu", {"Matériau": "Aluminium 3 mm", "Procédé": "découpe, perçage"})
     p.box("Doigt", -FG_X, FG_X, L - 16, L + 8, FG_Z - 1.5, FG_Z + 1.5, axis=2)
     p.cyl("Charniere doigt", 0, (0, L + 9.5, FG_Z), 5.0, 2 * FG_X, dv=None, bore=3.2)
+    p.holes("Alesage charniere", 0, [(L + 9.5, FG_Z)], 3.2)
     return p
 
 

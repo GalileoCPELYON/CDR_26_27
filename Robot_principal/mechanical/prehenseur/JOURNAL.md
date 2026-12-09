@@ -87,9 +87,11 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
        `capteurs/pololu_3692`.
 3. [x] Pièces fabriquées de la tête (alu découpé, inox, PETG).
 4. [x] Pièces fabriquées de la tenaille (`parts_tenaille.py`).
-5. [ ] Assemblages `tete_redressement.SLDASM`, `tenaille.SLDASM` (gauche/droite),
-       `prehenseur.SLDASM`, avec contraintes de mouvement (glissières, pivots, limites).
-6. [ ] Insertion dans `ROBOT` : ancienne pince désactivée, préhenseur contraint sur le châssis.
+5. [x] Assemblages (`source/assemble.py`) : `tete_fixe`, `tete_chariot`, `tete_roulis`,
+       `tete_pont`, `tete_doigt`, `tenaille_<côté>_fixe`, `tenaille_<côté>_chariot`,
+       `tenaille_<côté>_bras`, et `prehenseur.SLDASM` (42 contraintes, glissières, pivots, limites).
+6. [x] Insertion dans `ROBOT` (`source/robot_insert.py`) : ancienne pince désactivée (pas supprimée),
+       préhenseur contraint par ses 3 plans, **flexible** (ses mouvements se manipulent dans ROBOT).
 7. [ ] Contrôles : interférences (positions clés des séquences), hauteur ≤ 350, garde au sol ≥ 3,
        périmètre ≤ 1200 au départ / ≤ 1400 déployé, découpes de l'enveloppe nécessaires.
 8. [ ] Nomenclature AliExpress (`achats.md`) : moins cher qui convient, lien, prix, date.
@@ -113,7 +115,18 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
   `n20_moteur_codeur`, axes `axe_d3_l40`, `axe_d3_l8`, `axe_pont`, `axe_doigt`.
   `source/parts_tenaille.py` : `tenaille_biellette`, `courroie_tenaille`, et par côté
   `tenaille_base_*`, `tenaille_chape_*`, `tenaille_machoire_*`, `tenaille_patin_*`.
-- **Prochaine action** : assemblages (étape 5) avec `source/assemble.py`.
+- **9 déc. 2026** — étape 5 : `source/swasm.py` (classe `Asm` : insertion, plans, axes, contraintes
+  qui essaient chaque alignement et refusent celle qui déplace une pièce), `source/assemble.py`
+  (`py -I source/assemble.py [noms]`, sous-assemblages puis `prehenseur`), `source/boxes.py`
+  (boîtes des composants), `source/pose.py` (contraintes, essai de poses).
+- **9 déc. 2026** — étape 6 : `py -I source/robot_insert.py` (ré-exécutable). Désactivés :
+  `ascenseur_module_ventouse-1`, `pompes_pince-1`, `profile_2020-1` (l'ancien `ascenseur_graal-1`
+  l'était déjà). Préhenseur `prehenseur-1` à l'origine (base_footprint).
+- **9 déc. 2026** — étape 7 : `py -I source/checks.py [pose]` (une pose ≈ 1 à 2 min, rien
+  d'enregistré, ROBOT rouvert depuis le disque à chaque pose). Corrigé grâce à lui : N20 derrière
+  la batterie et entre flanc et montant 2020 (réducteur court, poulie arrière à Z −92), NEMA 17 sur
+  entretoises de 9 mm (arbre suivant +Z, face à Z 48), alésages Ø3,2 des charnières du pont et du
+  doigt, dégagement Ø8 dans la platine pour le bossage arrière du STS3215.
 
 ## Pièges SolidWorks rencontrés
 
@@ -121,6 +134,15 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
   False)` (fait par `fab.app()` ; si un script reste bloqué, l'arrêter puis `py -I source/reset_sw.py`).
 - `py -I` n'ajoute pas le dossier du script à `sys.path` : chaque script l'ajoute lui-même.
 - Le premier lancement génère le cache pywin32 (`EnsureModule`), un peu long.
+- `FeatureByName` est sur IAssemblyDoc/IPartDoc ; `InsertRefPlane` ne rend pas un IFeature :
+  repérer le nouveau plan par différence des noms (`Asm.names`), jamais par position dans l'arbre.
+- Deux axes : contrainte COINCIDENT (CONCENTRIC refusée). Les limites d'angle sont **signées** :
+  plan médian + limites ±, sinon la pièce part du mauvais côté.
+- Une contrainte posée au bord exact d'une limite est insoluble (erreur 46/47) : viser 0,05 dedans.
+- Dans ROBOT, une contrainte entre deux pièces du même sous-assemblage est refusée : rapporter les
+  poses d'essai aux plans de ROBOT ; poser les tenailles avant la tête.
+- `SaveAs3` échoue (err 1) si le document cible est encore chargé : `reset_sw.py` ferme tout le
+  préhenseur ; `CompConfigProperties6(2, 1, …)` rend un sous-assemblage flexible.
 
 ## Décisions et écarts par rapport à la page Three.js
 

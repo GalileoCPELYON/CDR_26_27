@@ -17,7 +17,7 @@ ARR = pythoncom.VT_ARRAY | pythoncom.VT_R8
 TEMPLATE = os.path.join(MECH, "_templates", "Assemblage.ASMDOT")
 OUT = os.path.join(MECH, "prehenseur")
 BASE = {0: "Right Plane", 1: "Top Plane", 2: "Front Plane"}
-COINCIDENT, CONCENTRIC, DISTANCE, ANGLE = 0, 1, 5, 6
+COINCIDENT, CONCENTRIC, PARALLEL, DISTANCE, ANGLE = 0, 1, 3, 5, 6
 
 I3 = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
 
@@ -101,13 +101,25 @@ class Asm:
 
     def last(self, kind):
         """Last feature of a type (the Mates folder always comes last in an assembly)."""
-        for k in range(400):
+        for k in range(100000):
             f = typed(self.doc.FeatureByPositionReverse(k), mod.IFeature)
             if f is None:
                 break
             if f.GetTypeName2() == kind:
                 return f
         return None
+
+    def names(self, kind):
+        out, f = set(), typed(self.doc.FirstFeature(), mod.IFeature)
+        while f is not None:
+            if f.GetTypeName2() == kind:
+                out.add(f.Name)
+            f = typed(f.GetNextFeature(), mod.IFeature)
+        return out
+
+    def new_feature(self, kind, before):
+        new = self.names(kind) - before
+        return typed(self.adoc.FeatureByName(new.pop()), mod.IFeature) if len(new) == 1 else None
 
     def plane(self, axis, at, name=None):
         at = round(at, 4)
@@ -119,11 +131,10 @@ class Asm:
         for opt in (8, 8 | 256):
             self.doc.ClearSelection2(True)
             self.top(BASE[axis]).Select2(False, 0)
-            before = self.last("RefPlane")
-            before = before.Name if before is not None else None
+            before = self.names("RefPlane")
             self.fm.InsertRefPlane(opt, abs(at) / 1000.0, 0, 0, 0, 0)
-            f = self.last("RefPlane")
-            if f is not None and f.Name != before:
+            f = self.new_feature("RefPlane", before)
+            if f is not None:
                 org = list(typed(typed(f.GetSpecificFeature2(), mod.IRefPlane).Transform, mod.IMathTransform).ArrayData)[9:12]
                 if abs(org[axis] * 1000 - at) < 1e-6:
                     f.Name = name
@@ -140,8 +151,9 @@ class Asm:
         self.doc.ClearSelection2(True)
         self.top(na).Select2(False, 0)
         self.top(nb).Select2(True, 0)
+        before = self.names("RefAxis")
         self.doc.InsertAxis2(True)
-        f = self.last("RefAxis")
+        f = self.new_feature("RefAxis", before)
         assert f is not None, name
         f.Name = name
         self.doc.ClearSelection2(True)
@@ -150,14 +162,13 @@ class Asm:
     def angled_plane(self, name, axis_name, base, deg, want):
         """Plane through a reference axis at deg from a base plane; its normal must be parallel to want."""
         for opt in (16, 16 | 256):
-            before = self.last("RefPlane")
-            before = before.Name if before is not None else None
+            before = self.names("RefPlane")
             self.doc.ClearSelection2(True)
             self.top(axis_name).Select2(False, 0)
             self.top(base).Select2(True, 1)
             self.fm.InsertRefPlane(4, 0, opt, math.radians(deg), 0, 0)
-            f = self.last("RefPlane")
-            if f is None or f.Name == before:
+            f = self.new_feature("RefPlane", before)
+            if f is None:
                 continue
             d = list(typed(typed(f.GetSpecificFeature2(), mod.IRefPlane).Transform, mod.IMathTransform).ArrayData)
             n = d[6:9]
@@ -193,13 +204,13 @@ class Asm:
             sub = typed(sub.GetNextSubFeature(), mod.IFeature)
         return last
 
-    def mate(self, kind, a, b, name, dist=0.0, dmin=0.0, dmax=0.0, ang=0.0, amin=0.0, amax=0.0, keep=True):
+    def mate(self, kind, a, b, name, dist=0.0, dmin=0.0, dmax=0.0, ang=0.0, amin=0.0, amax=0.0, keep=True, combos=None):
         """Add a mate that holds the current pose: every (alignment, flip) is tried and a mate that
         moves any component, or does not solve, is deleted."""
-        before = self.poses()
+        before = self.poses() if keep else {}
         tried = []
-        for al in (0, 1, 2):
-            for fl in (False, True):
+        for al, fl in combos or [(al, fl) for al in (0, 1, 2) for fl in (False, True)]:
+            if True:
                 self.doc.ClearSelection2(True)
                 assert self.ent(a).Select2(False, 1), (name, a)
                 assert self.ent(b).Select2(True, 1), (name, b)
@@ -212,8 +223,8 @@ class Asm:
                 self.doc.EditRebuild3()
                 f = self.last_mate()
                 code = f.GetErrorCode2()[0] if f is not None else -1
-                after = self.poses()
-                moved = max(abs(x - y) for k in before for x, y in zip(before[k], after[k]))
+                after = self.poses() if keep else {}
+                moved = max([abs(x - y) for k in before for x, y in zip(before[k], after[k])] or [0.0])
                 if code == 0 and (moved < 1e-7 or not keep):
                     f.Name = name
                     self.doc.ClearSelection2(True)
@@ -222,7 +233,7 @@ class Asm:
                 self.doc.ClearSelection2(True)
                 f.Select2(False, 0)
                 self.ext.DeleteSelection2(0)
-                for k, c in self.comps.items():
+                for k, c in (self.comps.items() if keep else []):
                     if not c.IsFixed():
                         c.Transform2 = typed(self.mu.CreateTransform(VARIANT(ARR, before[k])), mod.IMathTransform)
                 self.doc.EditRebuild3()

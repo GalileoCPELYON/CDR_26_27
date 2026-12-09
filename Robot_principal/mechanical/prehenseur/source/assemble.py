@@ -22,7 +22,7 @@ C = "prehenseur/commerce/"
 STS15 = "actionneurs/feetech_sts3215.SLDPRT"
 R_RAIL12 = ((-1, 0, 0), (0, 0, 1), (0, 1, 0))
 R_STS15 = ((0, -1, 0), (0, 0, 1), (-1, 0, 0))
-R_NEMA = ((1, 0, 0), (0, -1, 0), (0, 0, -1))
+R_NEMA = rot(2, 180)                                # arbre suivant +Z, connecteur vers le bas ; face de fixation à Z 24,25 de la pièce
 R_MS = ((0, -1, 0), (1, 0, 0), (0, 0, 1))
 T_MS = (4.0, 372.05, 125.52)     # oreilles du servo juste sous la patte du berceau (Z 113,87)
 R_PUL_X = ((0, 0, -1), (0, 1, 0), (1, 0, 0))        # poulie_bas : axe Z de la pièce suivant X
@@ -38,7 +38,7 @@ def tete_fixe(sw):
     a.add(P + "tete_cale_montant.SLDPRT", "cale 2", t=(-238, 0, 0), fix=True)
     a.add("encodeurs/mgn12_rail.SLDPRT", "rail", R_RAIL12, (0, (R12_Y0 + R12_Y1) / 2, CL_Z1 + 5.57), config="300 mm", fix=True)
     a.check("rail", [-5.98, R12_Y0, CL_Z1, 5.98, R12_Y1, CL_Z1 + R12_H])
-    a.add("ascenseur/stepper_st4118m1206a.SLDPRT", "nema", R_NEMA, (BELT_X, MOTOR_Y, CL_Z0), fix=True)
+    a.add("ascenseur/stepper_st4118m1206a.SLDPRT", "nema", R_NEMA, (BELT_X, MOTOR_Y, NEMA_FACE - 24.25), fix=True)
     for k, y in (("poulie moteur", MOTOR_Y), ("poulie folle", IDLER_Y)):
         a.add("ascenseur/poulie_bas.SLDPRT", k, I3, (BELT_X, y, CL_Z1 + 4.5), fix=True)
     return a
