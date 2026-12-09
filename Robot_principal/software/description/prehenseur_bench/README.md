@@ -37,6 +37,16 @@ Passer le logiciel à ce préhenseur demandera une ADR.
    pour essayer les butées proposées. Résultats dans `out/` : `<scénario>.csv` (articulations et
    pierres pas à pas), `<scénario>.json` (instantanés et verdicts). La commande sort en erreur si
    un contrôle échoue.
+   **Vue Gazebo en direct** (Windows avec Docker Desktop et WSL2, affichage par WSLg) :
+
+   ```powershell
+   docker run --rm -e BENCH_GUI=1 -e DISPLAY=:0 -e WAYLAND_DISPLAY=wayland-0 -e XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir -v /run/desktop/mnt/host/wslg/.X11-unix:/tmp/.X11-unix -v /run/desktop/mnt/host/wslg:/mnt/wslg -v "${PWD}/Robot_principal:/workspace" -w /workspace/software/description/prehenseur_bench galileo-ci bash -lc 'source /opt/ros/lyrical/setup.bash && python3 run_bench.py porte'
+   ```
+
+   La fenêtre s'ouvre et la séquence part 20 s plus tard. Le banc attend ensuite qu'on la ferme
+   avant de passer au scénario suivant. Le rendu est logiciel : la simulation ralentit, mais elle
+   reste en temps simulé, donc les verdicts ne changent pas. Sous Linux, remplacer les montages
+   WSLg par `-e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix`.
 4. **Images** (Windows) : `py render_bench.py out/mur.json` écrit `out/mur.png`, une vue par
    instantané.
 

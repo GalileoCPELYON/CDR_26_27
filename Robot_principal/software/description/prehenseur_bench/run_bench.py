@@ -11,7 +11,8 @@ l'effort est borné au serrage du servo (15,7 N) ; les biellettes suivent l'avan
 
 Hypothèses : pierre de 0,1 kg (comme stone.sdf), frottement carton/table 0,5, EVA/carton 0,8.
 Variables : BENCH_MODEL (model par défaut, model_butees pour la proposition de butées de
-export_bench.py --butees), BENCH_OUT (dossier des résultats, out par défaut).
+export_bench.py --butees), BENCH_OUT (dossier des résultats, out par défaut), BENCH_GUI (ouvre
+la fenêtre Gazebo, joue la séquence 20 s après, attend qu'on la ferme).
 """
 
 from __future__ import annotations
@@ -37,6 +38,8 @@ from kinematics import Chain
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, os.environ.get('BENCH_OUT', 'out'))
+GUI = bool(os.environ.get('BENCH_GUI'))            # fenêtre Gazebo (affichage transmis au conteneur)
+GUI_DELAY = 20.0                                   # temps laissé à la fenêtre pour s'ouvrir (s)
 MODEL = os.environ.get('BENCH_MODEL', 'model')     # model, ou model_butees (export_bench --butees)
 CHAIN = Chain(os.path.join(HERE, MODEL))
 STONE = (0.110, 0.320, 0.110)            # x (profondeur), y (longueur), z
@@ -421,6 +424,7 @@ def run(name: str) -> dict:
         f.write(world_sdf())
     env = dict(os.environ, GZ_SIM_RESOURCE_PATH=HERE)
     gz = subprocess.Popen(['gz', 'sim', '-s', '-r', '-v', '2', world], env=env)
+    gui = subprocess.Popen(['gz', 'sim', '-g', '-v', '1'], env=env) if GUI else None
     bridges = ['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
                '/world/bench/model/galileo_prehenseur/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model']
     bridges += [f'/model/{s}/pose@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V' for s in ('S1', 'S2', 'S3')]
@@ -438,6 +442,9 @@ def run(name: str) -> dict:
         if time.time() - t0 > 60:
             raise RuntimeError(f'pas de données de Gazebo : liens {sorted(b.poses)}, articulations {sorted(b.q)}')
         time.sleep(0.1)
+    if gui:
+        b.get_logger().info(f'fenêtre Gazebo : séquence dans {GUI_DELAY:.0f} s')
+        time.sleep(GUI_DELAY)
     try:
         SCENARIOS[name](b)
     except Exception as exc:  # noqa: BLE001 - le verdict doit sortir quoi qu'il arrive
@@ -451,6 +458,9 @@ def run(name: str) -> dict:
             f.write(','.join(head) + '\n')
             for row in b.rows:
                 f.write(','.join(map(str, row)) + '\n')
+        if gui:
+            b.get_logger().info('fermer la fenêtre Gazebo pour continuer')
+            gui.wait()
         ex.shutdown()
         b.destroy_node()
         bridge.terminate()
