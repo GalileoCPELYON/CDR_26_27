@@ -261,6 +261,10 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
   Référencement : reculer lentement jusqu'au déclic, prendre ce point pour zéro du codeur, puis
   tout en position codeur ; blocage = codeur immobile sous commande (le N20 ne pousse qu'environ
   8 N sur la courroie : la came peut buter sans rien casser).
+  **Capot** `tenaille_capot_*` (PETG, X 165–173,6, Y 74–98,4, Z −79…−52,2, coins arrondis r 2) :
+  cache le corps, les cosses et le trou des fils, ouvert côté flanc et vers l'avant (levier, galet,
+  came), affleure le dessus du corps (butée commune), tenu par les 2 M2 du microswitch (M2 × 16).
+  Came prolongée sur toute la hauteur du montant (Z −47…−29) et chanfreinée 3 mm en bas.
   Contrôles (7 poses) : toujours **aucune interférence** ; au départ et aux poses à XC_MIN, le galet
   et le bout du levier (rigides dans le modèle) entrent dans la came : comptés comme voulus.
 

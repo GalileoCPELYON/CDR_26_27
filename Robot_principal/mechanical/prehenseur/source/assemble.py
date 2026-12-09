@@ -121,6 +121,7 @@ def tenaille_fixe(sw, side, sx):
     a.add(P + "courroie_tenaille.SLDPRT", "courroie", I3, (0, 0, 0) if left else (-2 * PULLEY_X, 0, 0), fix=True)
     a.add("capteurs/microswitch.SLDASM", "fin de course", R_LS,
           (LS_T[0] if left else -FLANK_X - LS_DX[1], LS_T[1], LS_T[2]), fix=True)
+    a.add(P + "tenaille_capot_%s.SLDPRT" % side, "capot du fin de course", fix=True)
     return a
 
 

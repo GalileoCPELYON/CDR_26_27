@@ -51,12 +51,22 @@ def base(sw, side, S):
     bx0, bx1, by0, by1, bz0, bz1 = BRIDE
     S.box(p, "Colonne bride", C7_X1, C7_X1 + 3, KN_Y1 - 1, by0 + 0.5, bz0, bz1, axis=1, dv=None)
     S.box(p, "Bride", bx0, bx1, by0, by1, bz0, bz1, axis=1, dv=None)
-    S.box(p, "Came du fin de course", *CAM, axis=1, dv=None)
+    p.poly("Came du fin de course", 0, *S.x(*CAM_X), CAM_PTS, dv=None)   # recouvre le montant sur 0,5 mm
     S.box(p, "Fente courroie", bx0 - 0.5, BELT_X1 + 0.1, PULLEY_Y - BELT_R1 - 0.2, PULLEY_Y - BELT_R0 + 0.2, bz0, bz1, axis=1,
           cut=True, dv=None)
     S.holes(p, "Pivots A", 1, [(LINK_X[0], LINK_A_Z), (LINK_X[1], LINK_A_Z)], 2.9)      # axes chassés
     S.box(p, "Passage du palonnier", LINK_X[0] - 6.5, LINK_X[0] + 4.5, BAR_Y0, BAR_Y1, LINK_A_Z - 4, -7.9, axis=1, cut=True, dv=None)
     S.holes(p, "Vis des oreilles", 1, [(LINK_X[0], LINK_A_Z - 19.6), (LINK_X[0], LINK_A_Z + 8.2)], 1.8)
+    return p
+
+
+def capot(sw, side, S):
+    p = Fab(sw, "tenaille_capot_" + side, "petg", PETG)
+    S.box(p, "Capot", CAP_X[0], CAP_X[2], CAP_Y[0], CAP_Y[3], CAP_Z[0], CAP_Z[2], axis=0, r=2.0,
+          holes=[(y, z, 2.4) for y, z in LS_HOLES])
+    S.box(p, "Logement", CAP_X[0], CAP_X[1], CAP_Y[1], CAP_Y[2], CAP_Z[1], CAP_Z[2] + 1.0, axis=0, cut=True, dv=None)
+    S.box(p, "Degagement du galet", CAP_X[0], CAP_X[1], CAP_Y[2] - 0.1, CAP_Y[3] + 1.0, CAP_ROLLER_Z, CAP_Z[2] + 1.0,
+          axis=0, cut=True, dv=None)
     return p
 
 
@@ -113,7 +123,7 @@ def courroie(sw):
     return p
 
 
-PER_SIDE = [base, chape, machoire, patin]
+PER_SIDE = [base, chape, machoire, patin, capot]
 SINGLE = [biellette, biellette_motrice, courroie]
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ from swasm import app, typed, mod, OUT  # noqa: E402
 PETG = ["tete_pied", "tete_cale_montant", "tete_bride_courroie", "tete_oreille_pont", "tete_berceau_microservo",
         "tete_levier_pont", "tete_bielle_pont", "tete_support_servo_doigt", "tete_doigt",
         "tenaille_base_gauche", "tenaille_base_droite", "tenaille_chape_gauche", "tenaille_chape_droite",
-        "tenaille_biellette", "tenaille_biellette_motrice"]
+        "tenaille_biellette", "tenaille_biellette_motrice", "tenaille_capot_gauche", "tenaille_capot_droite"]
 PLATES = ["tete_cloison", "tete_platine", "tete_flasque", "tenaille_machoire_gauche",
           "tenaille_machoire_droite"]
 STEP_ONLY = ["tete_pont"]   # pont plié

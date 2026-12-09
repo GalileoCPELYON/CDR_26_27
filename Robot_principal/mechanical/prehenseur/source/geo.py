@@ -96,7 +96,14 @@ LS_T = (FLANK_X - LS_DX[0], LS_ROLLER_Y - 4.281, LS_TOP_Z - 16.448)   # origine 
 LS_BODY_TOP = LS_T[2] + 10.244        # dessus du corps (Z)
 LS_HOLES = [(LS_T[1] + x, LS_T[2] + 2.144) for x in (-10.523, -0.523)]   # (Y, Z) : 2 × M2 à travers le flanc
 LS_WIRE = (86.0, LS_T[2] - 11.0, 6.0)  # (Y, Z, Ø) : passage des fils dans le flanc
-CAM = (FLANK_X + 1.0, 170.5, 78.0, KN_Y1, POST_Z0, POST_Z0 + 8.0)   # came de la base (X, Y, Z), xc = 0
+CAM_X = (FLANK_X + 1.0, 170.5)       # came de la base, entre flanc et montant, xc = 0 : profil (Y, Z) chanfreiné
+CAM_PTS = [(78.0, POST_Z0 + 3.0), (81.0, POST_Z0), (KN_Y1, POST_Z0), (KN_Y1, POST_Z1), (81.0, POST_Z1), (78.0, POST_Z1 - 3.0)]
+# capot PETG du fin de course : cache corps, cosses et passage des fils ; ouvert vers l'avant (levier, galet,
+# came) et côté flanc ; tenu par les 2 vis M2 du microswitch (M2 × 16)
+CAP_X = (FLANK_X, FLANK_X + LS_DX[1] - LS_DX[0] + 0.4, FLANK_X + LS_DX[1] - LS_DX[0] + 2.4)   # flanc, logement, extérieur
+CAP_Y = (74.0, 76.0, 96.4, 98.4)      # dessous, logement, dessus (le corps occupe 76,2–96,2)
+CAP_Z = (LS_WIRE[1] - 5.6, LS_WIRE[1] - 3.6, LS_BODY_TOP)   # arrière, logement, avant (affleure le corps : butée)
+CAP_ROLLER_Z = LS_BODY_TOP - 2.3      # dessus du capot dégagé devant cette cote (galet enfoncé jusqu'à −53,5)
 # chape mobile (PETG) et mâchoire (alu 4)
 CH_Y0, CH_Y1 = 59.0, 99.0
 JAW_X0, JAW_X1 = 176.5, 180.5
