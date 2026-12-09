@@ -92,10 +92,10 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
        `tenaille_<côté>_bras`, et `prehenseur.SLDASM` (42 contraintes, glissières, pivots, limites).
 6. [x] Insertion dans `ROBOT` (`source/robot_insert.py`) : ancienne pince désactivée (pas supprimée),
        préhenseur contraint par ses 3 plans, **flexible** (ses mouvements se manipulent dans ROBOT).
-7. [ ] Contrôles : interférences (positions clés des séquences), hauteur ≤ 350, garde au sol ≥ 3,
+7. [x] Contrôles : interférences (positions clés des séquences), hauteur ≤ 350, garde au sol ≥ 3,
        périmètre ≤ 1200 au départ / ≤ 1400 déployé, découpes de l'enveloppe nécessaires.
-8. [ ] Nomenclature AliExpress (`achats.md`) : moins cher qui convient, lien, prix, date.
-9. [ ] Fichiers de fabrication (DXF alu, STL PETG), README mécanique mis à jour.
+8. [x] Nomenclature AliExpress (`achats.md`) : moins cher qui convient, lien, prix, date.
+9. [x] Fichiers de fabrication (DXF alu, STL PETG), README mécanique mis à jour.
 
 ## Où on en est
 
@@ -127,6 +127,18 @@ Valeurs, contrôles et séquences : `prehenseur_mecanique/index.html` (tableaux 
   la batterie et entre flanc et montant 2020 (réducteur court, poulie arrière à Z −92), NEMA 17 sur
   entretoises de 9 mm (arbre suivant +Z, face à Z 48), alésages Ø3,2 des charnières du pont et du
   doigt, dégagement Ø8 dans la platine pour le bossage arrière du STS3215.
+  Résultat (7 poses : départ, prise d'un mur serré au bout de la course, tête en haut, roulis ±90°
+  et 180°, tête en bas pont à plat et doigt ouvert) : **aucune interférence** avec ROBOT, sommet
+  ≤ 346,9 (tête en haut), garde au sol 7,7, périmètre ≤ 1151 au départ et ≤ 1378 déployé
+  (majorants : enveloppe convexe des boîtes des pièces). Les contraintes d'essai se posent dans le
+  préhenseur ouvert en mémoire, que ROBOT reprend (flexible) ; ordre : serrage, course, pont,
+  doigt, hauteur, roulis.
+- **9 déc. 2026** — étape 8 : `achats.md` (AliExpress bloqué dans le navigateur du poste : liens et
+  prix relevés par recherche web, à vérifier avant commande).
+- **9 déc. 2026** — étape 9 : `py -I source/export_fab.py` → `fab/stl` (10 pièces PETG),
+  `fab/dxf` (5 plaques alu 4 mm, en mm), `fab/step` (+ pont inox plié et doigt usiné) ;
+  README mécanique (tableau des dossiers et « Fabrication »).
+- **Toutes les étapes du plan sont faites.** Suite : voir « Problèmes ouverts ».
 
 ## Pièges SolidWorks rencontrés
 
@@ -192,4 +204,16 @@ bras poussé en un seul point à l'arrière, donc qui pivote au lieu de serrer �
 
 ## Problèmes ouverts
 
-- (aucun pour l'instant)
+- **Alimentation des servos** : les STS3032 (6 V au plus) et les ST3215 (12 V) partagent la ligne
+  de données mais pas l'alimentation : abaisseur 12 → 6 V prévu dans `achats.md`, à câbler.
+- **Serrage interdit tant que la tenaille est rentrée** (xc < ≈ 95 mm) : la mâchoire serrerait sur
+  le flanc plexi. À verrouiller dans le HAL comme les verrous de la pince (ADR-068).
+- **Tringlerie des micro-servos** (pont, doigt) non dessinée : palonniers, biellettes, tringle.
+- **Perçages à faire** : 2 × M4 dans `chassis_base` pour `tete_pied` ; dans les flancs plexi :
+  fixations du N20 (M1,6), axe M3 de la poulie folle, rail MGN7 (M2). `chassis/dxf` et
+  `enveloppe/dxf` ne sont pas encore mis à jour.
+- **À vérifier au banc** : lacet et raideur de la mâchoire (biellettes PETG), effort de serrage réel
+  (≈ 15 N calculé), glissement de la pile sans levée.
+- **Logiciel non suivi** : `robot.yaml`, l'URDF, le HAL et le catalogue CAN décrivent toujours la
+  pince à ventouses ; passer à ce préhenseur demande une ADR (actionneurs, verrous, séquences).
+- Le N20 retenu doit tenir en 31 mm (réducteur court) : à mesurer à réception.

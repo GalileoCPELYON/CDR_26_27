@@ -4,8 +4,8 @@ Usage : py -I export_fab.py [nom ...]
   - pièces imprimées (PETG)            -> fab/stl/<pièce>.stl
   - plaques découpées (alu 4 et 3 mm)  -> fab/dxf/<pièce>.dxf (plus grande face plane, vraie grandeur)
                                           et fab/step/<pièce>.step
-  - pont inox plié                     -> fab/step/tete_pont.step (pas de DXF : pièce non tôlerie,
-                                          le développé se fait chez le sous-traitant)
+  - pont inox plié, doigt usiné        -> fab/step/<pièce>.step (pas de DXF : le pont n'est pas une tôlerie,
+                                          développé chez le sous-traitant ; le doigt est percé dans sa tranche)
 Les pièces se lisent sur disque ; rien n'est modifié.
 """
 import os
@@ -16,9 +16,9 @@ from swasm import app, typed, mod, OUT  # noqa: E402
 PETG = ["tete_pied", "tete_cale_montant", "tete_bride_courroie", "tete_oreille_pont", "tete_berceau_microservo",
         "tenaille_base_gauche", "tenaille_base_droite", "tenaille_chape_gauche", "tenaille_chape_droite",
         "tenaille_biellette"]
-PLATES = ["tete_cloison", "tete_platine", "tete_flasque", "tete_doigt", "tenaille_machoire_gauche",
+PLATES = ["tete_cloison", "tete_platine", "tete_flasque", "tenaille_machoire_gauche",
           "tenaille_machoire_droite"]
-STEP_ONLY = ["tete_pont"]
+STEP_ONLY = ["tete_pont", "tete_doigt"]   # pont plié ; doigt usiné (alésage de charnière dans la tranche)
 FAB = os.path.join(OUT, "fab")
 
 
@@ -71,7 +71,10 @@ if __name__ == "__main__":
         doc = open_part(sw, name)
         try:
             if name in PETG:
-                save_as(doc, os.path.join(FAB, "stl", name + ".stl"))
+                stl = os.path.join(FAB, "stl", name + ".stl")
+                save_as(doc, stl)
+                os.replace(stl, stl + ".tmp")      # SolidWorks écrit « .STL » : minuscules comme enveloppe/stl
+                os.replace(stl + ".tmp", stl)
                 print("STL ", name)
             else:
                 save_as(doc, os.path.join(FAB, "step", name + ".step"))
