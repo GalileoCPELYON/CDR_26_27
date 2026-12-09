@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Préhenseur mécanique Galileo</title>
+<meta name="claude:search" content="Maquette 3D interactive (Three.js) d'un préhenseur mécanique sans ventouse pour le robot principal Eurobot 2027 : une tenaille coulissante qui prend une pile de trois pierres pour faire un mur, et une tête de redressement qui fait les piliers et le linteau d'une porte. On rejoue les séquences animées mur et porte, on manipule chaque articulation et on lit en direct la hauteur, la garde au sol et le périmètre réglementaires. Vue CAO sur fond aluminium, accents orange, avec nomenclature et hypothèses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: atelier de mécanique, précis, sobre, chiffré.
+   IDEA: un banc d'essai : la pince tourne sur la table de jeu, les instruments lisent les cotes réglementaires en direct.
+   PICTURE: la scène Three.js (robot CAO épuré + nouvelles pinces + pierres) occupe le premier écran.
+   COLOUR and TYPE: aluminium #e9eaec, noir #141517, orange club #ff4f00 pour le neuf ; Geist.
+   LAYOUT: vue 3D + colonne d'instruments, frise de temps dessous, puis le dossier technique en colonnes de texte. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1c1d20);--ink:light-dark(#141517,#e9eaec);--mute:light-dark(#5b5f66,#9a9ea6);--line:light-dark(#cfd2d6,#2d2f34);--acc:#ff4f00;--ok:light-dark(#1d7a46,#4cc38a);--ko:light-dark(#c62828,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,46px)}h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:14px}h3{font-size:17px;margin:18px 0 6px}
+.band{padding:clamp(22px,3.4vw,48px) max(4vw,16px)}
+.top{padding-bottom:16px;display:flex;gap:24px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+.top p{margin:8px 0 0;max-width:68ch;color:var(--mute)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;border-block:1px solid var(--line);background:var(--panel)}
+#view{position:relative;min-height:min(72vh,720px);overflow:hidden;background:light-dark(#dfe2e6,#18191c)}
+#view canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.labels{position:absolute;inset:0;pointer-events:none}
+.tag{font:500 12px Geist,sans-serif;color:#fff;background:rgba(20,21,23,.55);padding:3px 8px;border-radius:4px;white-space:nowrap}
+#load{position:absolute;left:16px;top:14px;font-size:13px;background:var(--panel);border:1px solid var(--line);padding:6px 10px;border-radius:6px;z-index:3}
+#tip{position:absolute;z-index:4;pointer-events:none;background:#141517;color:#e9eaec;font-size:13px;padding:6px 9px;border-radius:6px;max-width:280px;display:none;line-height:1.35}
+#tip b{color:var(--acc);font-weight:600}
+.bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;align-items:center;padding:10px 14px;background:linear-gradient(transparent,rgba(0,0,0,.35));z-index:3;color:#fff}
+.bar input[type=range]{flex:1;accent-color:var(--acc);height:28px}
+.bar .t{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;min-width:110px;text-align:right}
+button,select{font:500 15px Geist,sans-serif;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar button{min-width:44px;background:#141517;color:#fff;border-color:#141517}
+.side{border-left:1px solid var(--line);display:flex;flex-direction:column;max-height:min(72vh,720px);overflow:auto}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:0;min-height:46px;background:transparent}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.sec{padding:12px 14px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:500}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:24px 1fr auto;gap:6px;padding:5px 6px;border-radius:5px;cursor:pointer;font-size:14px;line-height:1.3}
+ol.steps li::before{content:counter(s);color:var(--mute);font-variant-numeric:tabular-nums}
+ol.steps li span{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+ol.steps li.on{background:var(--acc);color:#fff}ol.steps li.on::before,ol.steps li.on span{color:#fff}
+.meter{margin:7px 0 10px}
+.meter .l{display:flex;justify-content:space-between;font-size:14px;gap:8px}
+.meter .v{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.meter .tr{height:6px;background:var(--line);border-radius:3px;margin-top:4px;position:relative}
+.meter .fi{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--ok)}
+.meter.ko .fi{background:var(--ko)}.meter.ko .v{color:var(--ko)}
+.meter small{color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.row button{font-size:14px;min-height:36px;padding:0 10px}
+label.ck{display:flex;gap:8px;align-items:center;font-size:14px;min-height:32px;cursor:pointer}
+label.ck input{accent-color:var(--acc);width:18px;height:18px}
+.sl{display:grid;grid-template-columns:1fr auto;font-size:14px;gap:2px 8px;margin-bottom:8px}
+.sl input{grid-column:1/3;accent-color:var(--acc);height:26px}
+.sl output{font-variant-numeric:tabular-nums;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:clamp(18px,3vw,40px)}
+.doc p,.doc li{max-width:70ch}
+.doc ul{padding-left:20px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.note{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:340px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:900px){.stage{grid-template-columns:1fr}.side{border-left:0;max-height:none}#view{min-height:62vh}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+  <div>
+    <h1>Murs et porte sans ventouse : tenaille et tête de redressement</h1>
+    <p>Le robot de la CAO, épuré de toute la pince à vide, reçoit deux préhenseurs mécaniques qui serrent le carton au lieu de l'aspirer. Rejouez les séquences ou manipulez chaque articulation : la hauteur, la garde au sol et le périmètre sont mesurés sur le modèle à chaque image.</p>
+  </div>
+  <div class="key" aria-label="Légende">
+    <span><i style="background:#c4c8cd"></i>aluminium</span><span><i style="background:#1d1d20"></i>PETG noir, servos</span><span><i style="background:#3f8a8f"></i>patins EVA</span><span><i style="background:#ff4f00"></i>pièce survolée</span>
+  </div>
+</header>
+
+<main class="stage">
+  <div id="view">
+    <div id="load">Chargement du robot de la CAO…</div>
+    <div id="tip"></div>
+    <div class="bar" id="bar">
+      <button id="play" aria-label="Lecture">▶</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position dans la séquence">
+      <select id="speed" aria-label="Vitesse de lecture"><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select>
+      <span class="t" id="clock">0,0 / 0,0 s</span>
+    </div>
+  </div>
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-wall" aria-selected="true">Mur</button>
+      <button role="tab" id="tab-door" aria-selected="false">Porte</button>
+      <button role="tab" id="tab-free" aria-selected="false">Manipuler</button>
+    </div>
+    <div class="sec" id="stepsec"><h3 id="seqtitle">Étapes</h3><ol class="steps" id="steps"></ol></div>
+    <div class="sec" id="freesec" hidden><h3>Articulations</h3><div id="sliders"></div></div>
+    <div class="sec">
+      <h3>Contrôles réglementaires, en direct</h3>
+      <div class="meter" id="m-top"></div>
+      <div class="meter" id="m-low"></div>
+      <div class="meter" id="m-stone"></div>
+      <div class="meter" id="m-per"></div>
+      <small class="note" id="per-start"></small>
+    </div>
+    <div class="sec">
+      <h3>Affichage</h3>
+      <label class="sl" for="pile">Hauteur d'une pile de carrière<select id="pile" style="grid-column:1/3;margin-top:4px">
+        <option value="330">330 mm, cote du règlement</option><option value="333">333 mm, cotes du fabricant</option><option value="340">340 mm, cartons bombés (+10)</option></select></label>
+      <label class="ck"><input type="checkbox" id="ck-shell" checked>Capot translucide</label>
+      <label class="ck"><input type="checkbox" id="ck-follow" checked>Suivre le robot</label>
+      <label class="ck"><input type="checkbox" id="ck-glow">Surligner les préhenseurs</label>
+      <div class="row" style="margin-top:6px">
+        <button data-cam="iso">3/4</button><button data-cam="front">Face</button><button data-cam="side">Côté</button><button data-cam="top">Dessus</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="band doc">
+  <div class="grid2">
+    <div>
+      <h2>Pourquoi ce principe</h2>
+      <p>Les pierres sont des boîtes postales en carton (RAJA BLFA01, 319 × 111 × 111 mm d'après le fabricant, 320 × 110 × 110 au règlement). Le carton est poreux et ses faces ne sont pas planes : une ventouse y fuit. Une prise par <b>serrage</b> ne dépend ni de l'étanchéité ni de l'état de surface, et sa réussite se lit : un servo arrêté par la pierre ne revient pas à la même position que s'il avait serré dans le vide.</p>
+      <p>Deux contraintes ont fixé le dessin. D'abord, <b>la pierre du haut d'une carrière pleine se prend avec 20 mm de marge</b> : son dessus est à 330 mm (333 avec les cotes du fabricant) et les actionneurs ne dépassent jamais 350 mm. Un doigt qui descendrait derrière la pierre en basculant passerait au-dessus. Le pont de la tête glisse donc <b>à plat</b> sur la pierre, son doigt couché dans son prolongement, et ce n'est qu'arrivé au contact que le doigt bascule derrière la face arrière. Les micro-servos sont sous le plan du pont : rien ne dépasse 348 mm, même sur une pile de 340 mm. Ensuite, <b>les cartons ne sont pas plats</b> : une pile peut mesurer 340 mm au lieu de 330. Aucune hauteur n'est donc prise sur la cote nominale. Un ToF placé juste sous le pont vise vers l'avant, et la tête monte jusqu'à ne plus voir la pierre : le pont arrive 2 mm au-dessus du dessus <i>mesuré</i>, puis s'y pose. Les patins EVA de 9 mm de la tenaille absorbent les écarts d'épaisseur. Le sélecteur « Hauteur d'une pile » rejoue les séquences à 330, 333 et 340 mm. Enfin, <b>une pierre serrée par ses deux bouts ne peut pas être redressée</b> : pendant la rotation, la pierre et les mâchoires occupent 361 mm de haut, sans compter le sol. La tête serre donc la pierre par ses grandes faces, près de son milieu, et reste dans l'ombre de la pierre pendant le roulis.</p>
+    </div>
+    <div>
+      <h2>Deux préhenseurs</h2>
+      <h3>Tenaille coulissante : le mur (8 points)</h3>
+      <p>Deux bras glissent le long des flancs sur un rail MGN7, rangés pendant les déplacements. Sortis de 120 mm, ils encadrent la pile. Dans les 20 derniers millimètres, une came fixe les rapproche de 8 mm, ce qui serre les bouts des trois pierres entre des patins EVA de 9 mm, un par pierre. La même came monte ensuite la pile de 4 mm, juste assez pour la porter sans frotter : 334 mm de haut, 344 sur une pile de 340. Elle pose la pile entière sur la table, soit en mur, soit dans la cour pour que la tête la défasse.</p>
+      <h3>Tête de redressement : la porte (23 points)</h3>
+      <p>Un ascenseur central (MGN12, courroie GT2, NEMA 17) porte un servo de roulis STS3215 d'axe longitudinal. Sur son flasque, un pont rabattable glisse à plat sur une pierre couchée. Un doigt articulé au bout du pont, tiré par une tringle, bascule alors derrière la pierre et la serre contre le flasque. Le roulis la met debout, de −90° ou +90°, pour faire un pilier, ou la retourne de 180°, pont dessous, pour faire le linteau. Les piliers sont posés à 50 mm l'un de l'autre, ce que la FAQ 229 permet, et le pont du linteau ressort par cette ouverture.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band doc" style="padding-top:0">
+  <div class="grid2">
+    <div>
+      <h2>Les séquences</h2>
+      <h3>Mur, en un voyage</h3>
+      <ol>
+        <li>Bras sortis, approche jusqu'au contact de la pile sur le flasque de la tête, qui sert de butée.</li>
+        <li>Fin de course : serrage des trois pierres, puis montée de 4 mm.</li>
+        <li>Transport, pose dans la zone de mur, desserrage, bras rentrés.</li>
+      </ol>
+      <h3>Porte, en un voyage : environ 30 s</h3>
+      <ol>
+        <li>À la carrière, les deux préhenseurs prennent ensemble : la tenaille serre S1 et S2, la tête serre S3. La pile monte de 4 mm.</li>
+        <li>Retour en marche arrière dans la cour. La tenaille pose S1 et S2 à 175 mm de l'axe de la porte, puis s'ouvre et se range.</li>
+        <li>La tête soulève S3 de 3 mm et recule, roulis +90°, pivot vers la zone de mur : pilier A posé.</li>
+        <li>Recul de 160 mm, pivot vers la pile en revenant à plat, prise de S2 sur S1, roulis −90° : pilier B, 50 mm à côté du premier.</li>
+        <li>Prise de S1 au sol, roulis 180°, pont dessous. Pendant le pivot vers la porte, le linteau monte : son dessous passe à 324 mm, 4 mm au-dessus des piliers. Ce n'est permis qu'au-dessus de la cour.</li>
+        <li>Linteau posé, doigt ouvert, tête descendue de 12 mm, recul : le pont ressort entre les piliers.</li>
+      </ol>
+      <p>La version précédente, en trois allers à la carrière, demandait 46 s. Tous les trajets se font maintenant dans la cour, en pivots sur place et en reculs de 160 mm au plus, et la pierre se redresse pendant le pivot.</p>
+      <p class="note">Les durées affichées sont des estimations, calculées depuis les vitesses suivantes : roulage 0,35 m/s + 0,5 s d'arrêt, rotation 2,5 rad/s + 0,4 s, ascenseur 120 mm/s, roulis 200°/s, bras 150 mm/s. Les axes indépendants bougent en même temps : par exemple, la pierre se redresse pendant que le robot pivote. Elles sont à remplacer par des mesures au banc et dans Gazebo.</p>
+    </div>
+    <div>
+      <h2>Cotes clés</h2>
+      <table class="stack">
+        <thead><tr><th>Grandeur</th><th>Valeur</th><th>D'où elle vient</th></tr></thead>
+        <tbody id="dims"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band doc" style="padding-top:0">
+  <h2>Nomenclature</h2>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Module</th><th>Pièce</th><th>Qté</th><th>Remarque</th></tr></thead>
+    <tbody id="bom"></tbody>
+  </table>
+  </div>
+  <p class="note">Retirés du robot : 6 pompes, 6 électrovannes, 6 ventouses, tubes et raccords, carte de la pince, 2 AX-12, tiroir et plaque basse. Sur le modèle, 74 pièces de la CAO ont été enlevées et 96 gardées (châssis, groupes moteur, odométrie, capot, mât, LiDAR).</p>
+</section>
+
+<section class="band doc" style="padding-top:0">
+  <div class="grid2">
+    <div>
+      <h2>Hypothèses à lever avant de figer</h2>
+      <table class="stack">
+        <thead><tr><th>Hypothèse</th><th>Si elle est fausse</th><th>Comment la lever</th></tr></thead>
+        <tbody id="hyp"></tbody>
+      </table>
+    </div>
+    <div>
+      <h2>Ce que ça change ailleurs</h2>
+      <ul>
+        <li><b>CAO</b> : supprimer l'ascenseur à ventouses, le tiroir, la tête du linteau et le bloc pompes de <code>ascenseur_module_ventouse</code>. Créer les sous-assemblages <code>tenaille</code> (×2, symétriques) et <code>tete_redressement</code>. Échancrer le toit plexi de 40 × 32 mm au-dessus du servo de roulis.</li>
+        <li><b>Recalage</b> : les fins de course arrière (ADR-065) restent inchangés. Les ToF de la pince (ADR-066) deviennent deux ToF de la tête : distance à la pile et hauteur du dessus de la pierre.</li>
+        <li><b>Logiciel</b> : nouveaux actionneurs dans <code>robot.yaml</code> : <code>arms</code> (rentré, ouvert, serré, levé), <code>low_pads</code>, <code>head_lift</code>, <code>head_roll</code>, <code>bridge</code>, <code>finger</code>. Les verrous suivent les règles de cette page : roulis seulement bras rentrés, linteau au-dessus de 350 mm seulement dans le château. Il faut une ADR qui remplace ADR-044, 060, 068 à 076 pour la prise, et le catalogue CAN de la carte actionneurs à revoir (bus Feetech au lieu des pompes).</li>
+        <li><b>Électricité</b> : plus de pompes. La pointe de courant tombe d'environ 3,6 A à moins de 2 A (3 STS3215 qui ne bougent jamais ensemble, et un NEMA 17).</li>
+      </ul>
+      <p class="note">Rien de ceci n'est encore dans le dépôt : cette page est une étude de conception à valider en équipe.</p>
+    </div>
+  </div>
+</section>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {CSS2DRenderer, CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+{
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 0) => v.toFixed(d).replace('.', ',');
+
+/* ---------- textes ---------- */
+const DIMS = [
+  ['Pierre', '320 × 110 × 110 mm', 'règlement G.2 ; 319 × 111 × 111 au fabricant'],
+  ['Pile de carrière', '330 mm, jusqu’à 340 supposés', '3 pierres couchées (D.4) ; cartons bombés'],
+  ['Face avant du robot', 'x = 110,7 mm', 'CAO, depuis base_footprint'],
+  ['Face de prise (pierre)', 'x = 120 mm', 'patin du flasque, 9 mm devant le capot'],
+  ['Course des bras', '120 mm + 20 de came', 'rentrés le long des flancs'],
+  ['Serrage des bras', '8 mm par côté', 'patins à 167,5 ouverts, 159,5 serrés'],
+  ['Levée de la tenaille', '4 mm', 'pile à 344 mm au pire, sous 350'],
+  ['Axe de roulis', '50 à 332 mm du sol', 'ascenseur central MGN12 ; 332 pour porter le linteau'],
+  ['Pont sur la pierre', '8 mm au-dessus de l’axe', 'fixe toutes les hauteurs de prise'],
+  ['Prise de S3 sur pile pleine', '348 mm au plus haut', 'axe au dessus mesuré − 6, puis − 8 ; micro-servos sous le pont'],
+  ['Écart des piliers', '50 mm', 'FAQ 229 : aucun écart imposé ; le pont passe dans 32 mm'],
+  ['Appui du linteau', '110 mm par pilier', 'bouts à ±160, piliers de 25 à 135'],
+  ['Actionneurs', '≤ 350 mm à tout instant', 'général F.3, FAQ 106'],
+  ['Périmètre', '≤ 1200 départ, ≤ 1400 déployé', 'général F.3, pierres exclues (FAQ 5)'],
+];
+const BOM = [
+  ['Tenaille', 'Rail MGN7 160 mm + chariot MGN7H', '2', 'un par flanc, à mi-hauteur (z 110)'],
+  ['Tenaille', 'Servo Feetech STS3215 12 V', '2', 'entraîne chaque bras par courroie GT2 6 mm, monté dans la caisse'],
+  ['Tenaille', 'Plaque de came, alu 4 mm', '2', 'serrage 8 mm puis levée 4 mm en fin de course'],
+  ['Tenaille', 'Mâchoire basse + haute, alu 2,5 mm', '4', 'ajourées, bord avant évasé à 20°'],
+  ['Tenaille', 'Dos de bras, alu 10 × 6', '2', 'relie les deux mâchoires et le galet de came'],
+  ['Tenaille', 'Patin EVA 9 mm', '6', 'un par pierre et par côté'],
+  ['Tête', 'Cloison alu 4 mm + rail MGN12 300 mm + chariot MGN12H', '1', 'derrière l’avant, entre les deux moteurs'],
+  ['Tête', 'NEMA 17 + courroie GT2 + fin de course', '1', 'transmission de l’ascenseur actuel, réutilisée'],
+  ['Tête', 'Servo Feetech STS3215 (roulis)', '1', 'axe x, ±180°, toit échancré au-dessus'],
+  ['Tête', 'Flasque alu 4 mm + patin EVA 4 mm', '1', 'butée de pile et appui arrière'],
+  ['Tête', 'Pont inox 2 mm + doigt + patin EVA 3 mm', '1', 'rabattu vertical au départ'],
+  ['Tête', 'ToF VL53L4CD ×2', '1', 'hauteur du dessus de la pierre, distance à la pile'],
+  ['Tête', 'Micro-servo Feetech SCS0009 (pont)', '1', 'rabat le pont : vertical au départ, à plat pour prendre'],
+  ['Tête', 'Doigt articulé + tringle + micro-servo SCS0009', '1', 'couché pour glisser sur la pierre, basculé pour serrer'],
+];
+const HYP = [
+  ['Une pierre pèse 150 g au plus (boîte vide)', 'serrage à revoir : la tête serre environ 6 N', 'peser une boîte BLFA01 montée'],
+  ['μ EVA/carton ≥ 0,6', 'pierre qui glisse dans la tête pendant le roulis', 'banc : incliner une pierre serrée'],
+  ['La came serre et lève sans coincer', 'bras bloqué en fin de course', 'imprimer la came, essai à la main'],
+  ['Robot aligné à ±7 mm de la pile', 'patin qui accroche le bout de la pierre', 'évasement à 20° ; ToF sous le flasque'],
+  ['Le pont glisse sur la pierre sans la pousser', 'pierre du haut déplacée avant la prise', 'pont 2 mm au-dessus du dessus mesuré, posé au contact'],
+  ['Une pile mesure 340 mm au plus', 'au-delà, S3 ne se prend plus sous 350 mm', 'mesurer 10 piles de boîtes montées'],
+  ['3 mm de levée suffisent pour tirer S3 de S2', 'pierre du dessous entraînée', 'banc ; sinon lever de 6 mm'],
+  ['Le ToF voit le bord d’un carton bombé', 'pont posé trop haut ou trop bas', 'banc : balayage vertical sur une boîte'],
+  ['Un pilier lâché tient debout (110 × 110 au sol)', 'porte ratée', 'banc avec de vraies boîtes'],
+  ['Linteau au-dessus de 350 mm permis dans le château', 'poser le linteau autrement', 'E.1.b et FAQ 281 : déjà écrit'],
+  ['SCS0009 suffit pour serrer (2,3 kg·cm)', 'passer à un servo 4 à 6 kg·cm', 'mesurer la force au doigt'],
+];
+$('#dims').innerHTML = DIMS.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+$('#bom').innerHTML = BOM.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+$('#hyp').innerHTML = HYP.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+/* ---------- scène ---------- */
+const view = $('#view');
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+view.prepend(renderer.domElement);
+const labels = new CSS2DRenderer(); labels.domElement.className = 'labels'; view.appendChild(labels.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 40);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495;
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(-1.4, 2.6, 1.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 0.5, far: 6});
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xffffff, 0x7d8a96, 0.55));
+function themeBg() {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  scene.background = new THREE.Color(dark ? 0x18191c : 0xdfe2e6);
+}
+themeBg();
+new MutationObserver(themeBg).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeBg);
+
+/* Repère table : z en haut, millimètres */
+const T = new THREE.Group(); T.rotation.x = -Math.PI / 2; T.scale.setScalar(0.001); scene.add(T);
+
+/* ---------- matériaux ---------- */
+const std = o => new THREE.MeshStandardMaterial(o);
+const MAT = {
+  alu: std({color: 0xc4c8cd, metalness: .85, roughness: .32}),
+  steel: std({color: 0x8f959d, metalness: .9, roughness: .28}),
+  petg: std({color: 0x1d1d20, roughness: .6}),
+  servo: std({color: 0x121316, roughness: .35, metalness: .2}),
+  foam: std({color: 0x3f8a8f, roughness: .95}),
+  belt: std({color: 0x0d0d0e, roughness: .85}),
+  brass: std({color: 0xb08d57, metalness: .8, roughness: .35}),
+};
+const GRIP_MATS = Object.values(MAT);
+const HOVER = std({color: 0xff4f00, roughness: .5, emissive: 0x501800});
+
+/* ---------- table ---------- */
+function tableTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d'); g.fillStyle = '#4e6a80'; g.fillRect(0, 0, 1024, 1024);
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2;
+  for (let i = 0; i <= 1024; i += 51.2) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 1024); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(1024, i); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), std({map: tableTex(), roughness: .9}));
+floor.position.set(-350, -150, 0); floor.receiveShadow = true; T.add(floor);
+function rectLine(cx, cy, w, h, color, dashed, z = 0.6) {
+  const p = [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2],[-w/2,-h/2]].map(([x, y]) => new THREE.Vector3(cx + x, cy + y, z));
+  const g = new THREE.BufferGeometry().setFromPoints(p);
+  const m = dashed ? new THREE.LineDashedMaterial({color, dashSize: 14, gapSize: 9}) : new THREE.LineBasicMaterial({color});
+  const l = new THREE.Line(g, m); if (dashed) l.computeLineDistances(); T.add(l); return l;
+}
+function fillRect(cx, cy, w, h, color, op) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color, transparent: true, opacity: op, depthWrite: false}));
+  m.position.set(cx, cy, 0.4); T.add(m);
+}
+function label(text, x, y, z) { const d = document.createElement('div'); d.className = 'tag'; d.textContent = text; const o = new CSS2DObject(d); o.position.set(x, y, z); T.add(o); }
+fillRect(-450, 0, 700, 900, 0xffffff, 0.05); rectLine(-450, 0, 700, 900, 0xdfe6ee, false);
+fillRect(0, 0, 200, 400, 0xffd84a, 0.28); rectLine(0, 0, 200, 400, 0xffd84a, false, 0.8);
+rectLine(-350, -800, 320, 110, 0xb48cff, true);
+label('Zone de mur 400 × 200', 0, -235, 10); label('Cour du château', -680, -420, 10);
+label('Carrière (hors château)', -350, -880, 10);
+
+/* ---------- robot ---------- */
+const R = new THREE.Group(); T.add(R);
+const CAD = new THREE.Group(); CAD.position.z = 36.5; CAD.scale.setScalar(1000); R.add(CAD);
+let shellMats = [], staticHull = [];
+const PARTS = [];
+function reg(m, name, info, parent) { m.castShadow = m.receiveShadow = true; m.userData = {name, info}; parent.add(m); PARTS.push(m); return m; }
+function box(parent, name, info, mat, x0, x1, y0, y1, z0, z1) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0), Math.abs(y1-y0), Math.abs(z1-z0)), mat);
+  m.position.set((x0+x1)/2, (y0+y1)/2, (z0+z1)/2); return reg(m, name, info, parent);
+}
+function cyl(parent, name, info, mat, r, len, axis, x, y, z, seg = 28) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), mat);
+  if (axis === 'x') m.rotation.z = Math.PI / 2; if (axis === 'z') m.rotation.x = Math.PI / 2;
+  m.position.set(x, y, z); return reg(m, name, info, parent);
+}
+/* plaque dans le plan (x,z), épaisseur selon y, avec ajours */
+function plateXZ(parent, name, info, mat, outline, holes, y0, y1) {
+  const sh = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, z)));
+  for (const h of holes) sh.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, z))));
+  const g = new THREE.ExtrudeGeometry(sh, {depth: y1 - y0, bevelEnabled: false, curveSegments: 6});
+  g.rotateX(Math.PI / 2); g.translate(0, y1, 0);
+  return reg(new THREE.Mesh(g, mat), name, info, parent);
+}
+const rr = (x0, z0, x1, z1, r) => { const p = []; const c = [[x1-r,z1-r,0],[x0+r,z1-r,90],[x0+r,z0+r,180],[x1-r,z0+r,270]];
+  for (const [cx, cz, a0] of c) for (let k = 0; k <= 4; k++) { const a = (a0 + k * 22.5) * Math.PI / 180; p.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]); } return p; };
+
+/* ===== Tête de redressement ===== */
+const headFix = new THREE.Group(); R.add(headFix);
+box(headFix, 'Cloison de l’ascenseur', 'alu 4 mm, vissée sur la plaque de châssis', MAT.alu, 57, 61, -55, 55, 8, 336);
+box(headFix, 'Rail MGN12, 300 mm', 'guidage vertical de la tête', MAT.steel, 61, 69, -6, 6, 14, 334);
+box(headFix, 'NEMA 17 de l’ascenseur', 'repris de l’ascenseur actuel', MAT.servo, 15, 55, 0, 42, 292, 334);
+cyl(headFix, 'Poulie motrice GT2 20 dents', '', MAT.alu, 6.4, 8, 'x', 65, 21, 313);
+cyl(headFix, 'Poulie de renvoi GT2', '', MAT.alu, 6.4, 8, 'x', 65, 21, 28);
+box(headFix, 'Courroie GT2 6 mm', 'brin fixe', MAT.belt, 62, 68, 14, 15.4, 28, 313);
+box(headFix, 'Courroie GT2 6 mm', 'brin pincé par le chariot', MAT.belt, 62, 68, 26.6, 28, 28, 313);
+box(headFix, 'Fin de course bas de la tête', 'référence de l’ascenseur', MAT.servo, 62, 70, -22, -12, 16, 26);
+const lift = new THREE.Group(); R.add(lift);
+box(lift, 'Chariot MGN12H', '', MAT.steel, 63, 76, -13.5, 13.5, -40, 5);
+box(lift, 'Platine du chariot', 'alu 4 mm, porte le servo de roulis', MAT.alu, 76, 80, -24, 24, -42, 3);
+box(lift, 'Servo de roulis STS3215', '30 kg·cm à 12 V, ±180°, axe x', MAT.servo, 80, 111, -12.4, 12.4, -34, 11);
+cyl(lift, 'Palonnier du roulis', '', MAT.alu, 11, 3, 'x', 112.5, 0, 0);
+const roll = new THREE.Group(); roll.position.x = 112; lift.add(roll);
+box(roll, 'Flasque de la tête', 'alu 4 mm, tourne avec le roulis ; s\u2019arrête au plan du pont', MAT.alu, 0, 4, -24, 24, -14, 10);
+box(roll, 'Patin arrière EVA 4 mm', 'appui sur la face proche ; butée de pile', MAT.foam, 4, 8, -24, 24, -12, 7);
+cyl(roll, 'Charnière du pont', 'axe Ø3 inox, dans le plan du pont', MAT.steel, 1.5, 34, 'y', 4, 0, 10);
+box(roll, 'ToF de hauteur VL53L4CD', 'vise vers l\u2019avant juste sous le pont : la tête monte jusqu\u2019à ne plus voir la pierre', MAT.petg, 0, 4, 17, 24, 2, 7);
+box(roll, 'ToF de distance VL53L4CD', 'distance à la pile, sous le flasque', MAT.petg, 1, 7, 6, 19, -14, -10);
+box(roll, 'Micro-servo du pont SCS0009', 'sous le plan du pont ; rabat le pont : vertical au départ, à plat pour prendre', MAT.servo, -30, -7, -51, -26, -14, -2);
+box(roll, 'Biellette du pont', '', MAT.alu, -7, 6, -26, -24, -4, 8);
+box(roll, 'Micro-servo du doigt SCS0009', 'sous le plan du pont ; tire la tringle du doigt', MAT.servo, -30, -7, 26, 51, -14, -2);
+box(roll, 'Renvoi de la tringle', '', MAT.alu, -7, 4, 24, 26, -4, 8);
+const pitch = new THREE.Group(); pitch.position.set(4, 0, 10); roll.add(pitch);
+{
+  const out = [[2,-16],[117,-16],[117,16],[2,16]];
+  const holes = [[[22,-9],[52,-9],[52,9],[22,9]], [[62,-9],[92,-9],[92,9],[62,9]]];
+  const sh = new THREE.Shape(out.map(p => new THREE.Vector2(...p)));
+  for (const h of holes) sh.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(...p))));
+  const g = new THREE.ExtrudeGeometry(sh, {depth: 2, bevelEnabled: false}); g.translate(0, 0, -2);
+  reg(new THREE.Mesh(g, MAT.steel), 'Pont', 'inox 2 mm, repose à plat sur la pierre', pitch);
+}
+box(pitch, 'Tringle du doigt', 'acier Ø1,5, noyée dans une rainure du pont', MAT.steel, 8, 114, 7, 9, -1.5, 0);
+const hook = new THREE.Group(); hook.position.set(117, 0, 0); pitch.add(hook);
+cyl(hook, 'Axe du doigt', 'Ø3 inox', MAT.steel, 1.5, 36, 'y', 1.5, 0, -1.5);
+box(hook, 'Doigt', 'alu 3 mm, serre la face arrière sur 20 mm', MAT.alu, 0, 3, -16, 16, -26, 0);
+box(hook, 'Patin du doigt EVA 3 mm', '', MAT.foam, -3, 0, -16, 16, -24, -5);
+
+/* ===== Tenaille ===== */
+const ten = new THREE.Group(); R.add(ten);
+const tenFrame = new THREE.Object3D(); R.add(tenFrame);
+const sides = [];
+for (const s of [1, -1]) {
+  const Y = (a, b) => [s * a, s * b];
+  const side = s > 0 ? 'gauche' : 'droit';
+  box(ten, `Rail MGN7 ${side}`, 'le long du flanc, x −40 à 118', MAT.steel, -40, 118, ...Y(165.5, 170.3), 106.5, 113.5);
+  box(ten, `Contre-plaque de rail ${side}`, 'PETG, à l’intérieur du flanc', MAT.petg, -40, 100, ...Y(155, 162), 100, 120);
+  box(ten, `Équerre avant ${side}`, 'reprend le bout du rail sur le coin avant', MAT.petg, 100, 118, ...Y(158, 165.5), 98, 122);
+  plateXZ(ten, `Came ${side}`, 'alu 4 mm : serrage 8 mm puis levée 4 mm', MAT.alu,
+    rr(60, 92, 118, 128, 4), [[[66,103],[98,103],[110,108],[110,118],[104,118],[98,109],[66,109]]], ...[s > 0 ? [182.5, 186.5] : [-186.5, -182.5]][0]);
+  box(ten, `Servo du bras STS3215 ${side}`, 'dans la caisse, courroie GT2 le long du rail', MAT.servo, -75, -40, ...Y(128, 152), 96, 128);
+  cyl(ten, 'Poulie GT2 du bras', '', MAT.alu, 6.4, 7, 'y', -48, s * 168.5, 122);
+  cyl(ten, 'Poulie de renvoi du bras', '', MAT.alu, 6.4, 7, 'y', 112, s * 168.5, 122);
+  box(ten, 'Courroie GT2 du bras', '', MAT.belt, -48, 112, ...Y(165.5, 171.5), 127.4, 128.8);
+  box(ten, 'Courroie GT2 du bras', '', MAT.belt, -48, 112, ...Y(165.5, 171.5), 115.2, 116.6);
+  const carr = new THREE.Group(); R.add(carr);
+  box(carr, `Chariot MGN7H ${side}`, '', MAT.steel, -30, 0, ...Y(170.3, 178.3), 101.5, 118.5);
+  box(carr, 'Coulisseau de came', 'porte le galet, glisse en y et z', MAT.petg, -26, -4, ...Y(176.3, 182), 103, 117);
+  cyl(carr, 'Galet de came', 'roulement 623', MAT.steel, 3, 6, 'y', -6, s * 184.5, 106);
+  const jaw = new THREE.Group(); carr.add(jaw);
+  box(jaw, `Dos du bras ${side}`, 'alu 10 × 6, relie les mâchoires', MAT.alu, 0, 10, ...Y(176.5, 182), 10, 326);
+  const holesLow = [rr(16, 22, 56, 88, 5), rr(62, 22, 100, 88, 5)];
+  const holesHi = [rr(16, 136, 56, 204, 5), rr(62, 136, 100, 204, 5), rr(16, 238, 56, 314, 5), rr(62, 238, 100, 314, 5)];
+  const yP = s > 0 ? [176.5, 179] : [-179, -176.5];
+  plateXZ(jaw, `Mâchoire basse ${side}`, 'alu 2,5 mm, cadre ajouré', MAT.alu, rr(2, 10, 108, 98, 4), holesLow, ...yP);
+  plateXZ(jaw, `Mâchoire haute ${side}`, 'alu 2,5 mm, S2 et S3', MAT.alu, rr(2, 128, 108, 326, 4), holesHi, ...yP);
+  for (const [z0, z1, nm] of [[128, 326, 'haute'], [10, 98, 'basse']]) {
+    const f = box(jaw, `Évasement ${nm}`, 'guide l’entrée de la pile', MAT.alu, 0, 8, -1.25, 1.25, z0 + 4, z1 - 4);
+    f.position.set(111.8, s * (177.75 + 1.2), (z0 + z1) / 2); f.rotation.z = s * 0.3;
+  }
+  box(jaw, 'Patin EVA de S2', '9 mm', MAT.foam, 14, 104, ...Y(167.5, 176.5), 134, 206);
+  box(jaw, 'Patin EVA de S3', '9 mm', MAT.foam, 14, 104, ...Y(167.5, 176.5), 236, 318);
+  box(jaw, 'Patin EVA de S1', '9 mm', MAT.foam, 14, 104, ...Y(167.5, 176.5), 16, 94);
+  sides.push({s, carr, jaw});
+}
+
+/* ---------- pierres ---------- */
+function stoneTex() {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 220;
+  const g = c.getContext('2d'); g.fillStyle = '#c9a571'; g.fillRect(0, 0, 640, 220);
+  g.fillStyle = 'rgba(90,60,20,.12)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * 640, 0, 1.5, 220);
+  g.fillStyle = '#fff'; g.fillRect(220, 10, 200, 200); g.fillStyle = '#111'; g.fillRect(230, 20, 180, 180);
+  const bits = [1,0,1,1, 0,1,0,0, 1,1,0,1, 0,0,1,0]; g.fillStyle = '#fff';
+  bits.forEach((b, i) => { if (b) g.fillRect(252.5 + (i % 4) * 33.75, 42.5 + Math.floor(i / 4) * 33.75, 33.75, 33.75); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const kraft = std({color: 0xc9a571, roughness: .9});
+const tagX = std({map: stoneTex(), roughness: .85});
+const tagZ = tagX.clone(); tagZ.map = stoneTex(); tagZ.map.rotation = 0;
+/* H : hauteur d'une pile de carrière (330 au règlement, plus avec des cartons bombés) ; h : une pierre */
+let H = 330, h = 110;
+const STONES = {};
+for (const id of ['S1', 'S2', 'S3']) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(110, 320, 110), [tagX, tagX, kraft, kraft, tagZ, tagZ]);
+  m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData = {name: `Pierre ${id}`};
+  T.add(m); STONES[id] = m;
+}
+function setPile(hp) {
+  H = hp; h = hp / 3;
+  for (const id in STONES) { const m = STONES[id]; m.geometry.dispose(); m.geometry = new THREE.BoxGeometry(110, 320, h);
+    m.userData.info = `boîte carton 320 × 110 × ${fmt(h, 1)} mm`; }
+}
+
+/* ---------- état et cinématique ---------- */
+const D2R = Math.PI / 180;
+const INIT = {rx: -350, ry: -450, yaw: -Math.PI / 2, Lz: 110, roll: 0, pitch: 90 * D2R, hook: 90 * D2R, xc: -2, c: 0, lift: 0};
+function apply(s) {
+  R.position.set(s.rx, s.ry, 0); R.rotation.z = s.yaw;
+  lift.position.z = s.Lz; roll.rotation.x = s.roll; pitch.rotation.y = -s.pitch; hook.rotation.y = -s.hook;
+  for (const d of sides) { d.carr.position.x = s.xc; d.jaw.position.set(0, -d.s * s.c, s.lift); }
+  tenFrame.position.z = s.lift;
+  T.updateMatrixWorld(true);
+}
+const TINV = new THREE.Matrix4();
+const tLocal = (o, out = new THREE.Matrix4()) => out.multiplyMatrices(TINV, o.matrixWorld);
+const PART_OF = {ten: tenFrame, head: roll};
+
+/* étendue verticale de la pierre tenue par la tête, depuis l'axe : coins (y ±160, z de 8 − h à 8) */
+const ext = r => { const v = [[-160, 8 - h], [160, 8 - h], [-160, 8], [160, 8]].map(([y, z]) => y * Math.sin(r) + z * Math.cos(r)); return [Math.min(...v), Math.max(...v)]; };
+/* vitesses supposées : [unité par seconde, temps mort] */
+const RATE = {xc: [150, .15], Lz: [120, .2], pitch: [4, .25], hook: [5, .2], roll: [200 * D2R, .25], yaw: [2.5, .4], c: [25, .05], lift: [15, .05]};
+const LIFT = 4;
+
+class Seq {
+  constructor(name, init, stones) { this.name = name; this.init = {...init}; this.cur = {...init}; this.segs = []; this.ev = []; this.steps = []; this.t = 0; this.stones = stones; }
+  step(l) { this.steps.push({l, t: this.t}); return this; }
+  to(tg, dur, fn) { const s0 = {...this.cur}, s1 = {...this.cur, ...tg}; this.segs.push({t0: this.t, t1: this.t + dur, s0, s1, fn}); this.cur = s1; this.t += dur; return this; }
+  on(ev) { this.ev.push({t: this.t, ...ev}); return this; }
+  /* plusieurs axes en même temps : la durée est celle du plus long */
+  par(tg) {
+    const o = {...tg}; let d = 0;
+    if ('yaw' in o) { let dy = o.yaw - this.cur.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); o.yaw = this.cur.yaw + dy; }
+    for (const k in o) { const r = RATE[k], delta = Math.abs(o[k] - this.cur[k]); if (r && delta > 1e-6) d = Math.max(d, delta / r[0] + r[1]); }
+    const dd = Math.hypot((o.rx ?? this.cur.rx) - this.cur.rx, (o.ry ?? this.cur.ry) - this.cur.ry);
+    if (dd > .5) d = Math.max(d, dd / 350 + .5);
+    return d ? this.to(o, d) : this;
+  }
+  drive(x, y, extra = {}) { return this.par({rx: x, ry: y, ...extra}); }
+  rev(x, y) { this.turn(Math.atan2(y - this.cur.ry, x - this.cur.rx) + Math.PI); return this.drive(x, y); }
+  turn(a) { let d = a - this.cur.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) < 1e-3 ? this : this.to({yaw: this.cur.yaw + d}, Math.abs(d) / 2.5 + .4); }
+  go(x, y, a) { this.turn(Math.atan2(y - this.cur.ry, x - this.cur.rx)).drive(x, y); return this.turn(a); }
+  head(Lz) { return this.par({Lz}); }
+  arms(xc) { return this.par({xc}); }
+  bridge(deg) { return this.par({pitch: deg * D2R}); }
+  finger(deg) { return this.par({hook: deg * D2R}); }
+  rollTo(deg, Lz1, loaded) {
+    const r0 = this.cur.roll, r1 = deg * D2R, L0 = this.cur.Lz;
+    return this.to({roll: r1, Lz: Lz1}, Math.abs(r1 - r0) / (200 * D2R) + .25, loaded ? (u, a, b) => {
+      const r = r0 + (r1 - r0) * u, [lo, hi] = ext(r); return {roll: r, Lz: Math.min(348 - hi, Math.max(4 - lo, L0 + (Lz1 - L0) * u))};
+    } : null);
+  }
+  ease(u) { return u * u * (3 - 2 * u); }
+  at(t) {
+    const segs = this.segs; if (!segs.length) return {...this.init};
+    let i = segs.findIndex(g => t < g.t1); if (i < 0) return {...segs[segs.length - 1].s1};
+    const g = segs[i]; if (t < g.t0) return {...g.s0};
+    const u = this.ease(Math.min(1, Math.max(0, (t - g.t0) / (g.t1 - g.t0)))), o = {};
+    for (const k in g.s1) o[k] = g.s0[k] + (g.s1[k] - g.s0[k]) * u;
+    return g.fn ? Object.assign(o, g.fn(u, g.s0, g.s1)) : o;
+  }
+  build() {
+    this.ev.sort((a, b) => a.t - b.t);
+    const pose = {}; for (const id in this.stones) pose[id] = this.stones[id].clone();
+    for (const e of this.ev) {
+      apply(this.at(e.t));
+      if (e.grab) { const P = tLocal(PART_OF[e.grab]); for (const id of e.ids) { e.rel = e.rel || {}; e.rel[id] = P.clone().invert().multiply(pose[id]); } }
+      else { const prev = [...this.ev].filter(p => p.t <= e.t && p !== e && p.grab && p.ids.some(i => e.ids.includes(i))).pop();
+        e.fixed = {}; for (const id of e.ids) { const g = [...this.ev].filter(p => p.t <= e.t && p.grab && p.ids.includes(id) && p !== e).pop();
+          pose[id] = tLocal(PART_OF[g.grab]).multiply(g.rel[id]); e.fixed[id] = pose[id].clone(); } }
+    }
+    this.dur = this.t; return this;
+  }
+  stonePose(id, t) {
+    const evs = this.ev.filter(e => e.t <= t && e.ids.includes(id)); const e = evs.pop();
+    if (!e) return this.stones[id];
+    return e.grab ? tLocal(PART_OF[e.grab]).multiply(e.rel[id]) : e.fixed[id];
+  }
+}
+const M4 = (x, y, z, yaw) => new THREE.Matrix4().makeRotationZ(yaw).setPosition(x, y, z);
+const quarry = () => ({S1: M4(-350, -800, h / 2, -Math.PI / 2), S2: M4(-350, -800, 1.5 * h, -Math.PI / 2), S3: M4(-350, -800, 2.5 * h, -Math.PI / 2)});
+
+function wallSeq() {
+  const q = new Seq('Mur', INIT, quarry());
+  q.step('Sortir les bras le long des flancs').arms(98);
+  q.step('Approcher la carrière, pile en butée sur le flasque').drive(-350, -625);
+  q.step('Fin de course : la came serre les trois pierres').arms(118).par({c: 8});
+  q.on({grab: 'ten', ids: ['S1', 'S2', 'S3']});
+  q.step(`Lever la pile de ${LIFT} mm`).par({lift: LIFT});
+  q.step('Rejoindre la zone de mur').drive(-350, -450).go(-325, 0, 0).drive(-175, 0);
+  q.step('Poser la pile : mur de 3 pierres').par({lift: 0}).on({ids: ['S1', 'S2', 'S3']}).par({c: 0});
+  q.step('Rentrer les bras en reculant').drive(-330, 0, {xc: -2});
+  return q.build();
+}
+/* Porte en un voyage. Robot face à la zone de mur (cap 0) : piliers posés depuis y = ±33 (roulis ±90°,
+   pierre décalée de 47 mm de l'axe), linteau depuis y = 0. La pile attend dans la cour, au sud (cap −90°). */
+function doorSeq() {
+  const q = new Seq('Porte', INIT, quarry());
+  const XD = -175, SX = XD - 160, YS = -175, top = k => k * h, south = -Math.PI / 2;
+  q.step('Sortir les bras, déplier le pont ; la tête monte au ras de S3 (ToF)').par({xc: 98, pitch: 0, Lz: top(3) - 6});
+  q.step('Approcher : le pont glisse 2 mm au-dessus de S3').drive(-350, -625);
+  q.step('Serrer : la came serre la pile, le pont se pose, le doigt bascule').par({xc: 118, Lz: top(3) - 8}).par({c: 8, hook: 0});
+  q.on({grab: 'ten', ids: ['S1', 'S2']}).on({grab: 'head', ids: ['S3']});
+  q.step(`Lever la pile de ${LIFT} mm`).par({lift: LIFT, Lz: top(3) - 8 + LIFT});
+  q.step('Rentrer dans la cour en marche arrière').rev(SX, YS).turn(south);
+  q.step('Poser S1 et S2, ouvrir la tenaille').par({lift: 0, Lz: top(3) - 8}).on({ids: ['S1', 'S2']}).par({c: 0});
+  q.step('Soulever S3 de 3 mm, reculer en rentrant les bras').head(top(3) - 5).drive(SX, 33, {xc: -2});
+  q.step('Roulis +90° : S3 debout').rollTo(90, 168, true);
+  q.step('Pivoter vers la zone de mur, avancer').turn(0).drive(XD, 33);
+  q.step('Poser le pilier A, ouvrir le doigt').head(160).on({ids: ['S3']}).finger(100);
+  q.step('Reculer ; revenir à plat en pivotant vers la pile').drive(SX, 33).par({yaw: south, roll: 0, Lz: top(2) - 6});
+  q.step('Avancer : le pont glisse sur S2').drive(SX, YS);
+  q.step('Serrer S2, la soulever de 3 mm, reculer').par({Lz: top(2) - 8, hook: 0}).on({grab: 'head', ids: ['S2']}).head(top(2) - 5).drive(SX, -33);
+  q.step('Roulis −90° : S2 debout').rollTo(-90, 168, true);
+  q.step('Pivoter, avancer, poser le pilier B (50 mm d\u2019écart)').turn(0).drive(XD, -33).head(160).on({ids: ['S2']}).finger(100);
+  q.step('Reculer ; revenir à plat en pivotant vers S1').drive(SX, -33).par({yaw: south, roll: 0, Lz: top(1) - 6});
+  q.step('Prendre S1, reculer').drive(SX, YS).par({Lz: top(1) - 8, hook: 0}).on({grab: 'head', ids: ['S1']}).head(top(1) - 5).drive(SX, 0);
+  q.step('Roulis 180° : S1 devient le linteau, pont dessous').rollTo(180, 356 - h, true);
+  q.step('Pivoter vers la porte en montant le linteau 4 mm au-dessus des piliers').par({yaw: 0, Lz: 332});
+  q.step('Avancer : le linteau passe au-dessus des piliers').drive(XD - 5, 0);
+  q.step('Poser le linteau, ouvrir le doigt, dégager le pont').head(328).on({ids: ['S1']}).finger(100).head(316);
+  q.step('Reculer : le pont ressort entre les piliers').drive(XD - 200, 0);
+  return q.build();
+}
+
+/* ---------- mesures ---------- */
+const corners = []; for (let i = 0; i < 8; i++) corners.push(new THREE.Vector3());
+const tmpM = new THREE.Matrix4();
+function partPoints(meshes, cb) {
+  for (const m of meshes) {
+    const bb = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+    tLocal(m, tmpM);
+    for (let i = 0; i < 8; i++) { corners[i].set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(tmpM); cb(corners[i]); }
+  }
+}
+function hull(pts) {
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+const perim = h => h.reduce((s, p, i) => s + Math.hypot(p[0] - h[(i + 1) % h.length][0], p[1] - h[(i + 1) % h.length][1]), 0);
+function perimeter() {
+  const pts = []; const c = Math.cos(R.rotation.z), s = Math.sin(R.rotation.z);
+  for (const [x, y] of staticHull) pts.push([R.position.x + c * x - s * y, R.position.y + s * x + c * y]);
+  partPoints(PARTS, v => pts.push([v.x, v.y]));
+  return perim(hull(pts));
+}
+const inCastle = (x, y) => (x >= -800 && x <= -100 && Math.abs(y) <= 450) || (Math.abs(x) <= 100 && Math.abs(y) <= 200);
+function meter(id, label, val, lim, ok, note, scale) {
+  const el = $(id); el.className = 'meter' + (ok ? '' : ' ko');
+  el.innerHTML = `<div class="l"><span>${label}</span><span class="v">${fmt(val)} mm</span></div><div class="tr"><div class="fi" style="width:${Math.max(2, Math.min(100, val / scale * 100))}%"></div></div><small>${note}</small>`;
+}
+let startPer = 0;
+function measure() {
+  let top = -1e9, low = 1e9; partPoints(PARTS, v => { if (v.z > top) top = v.z; if (v.z < low) low = v.z; });
+  let sTop = 0, sIn = true;
+  if (mode !== 'free') for (const id in STONES) { const m = STONES[id]; m.geometry.computeBoundingBox(); let zt = -1e9;
+    partPoints([m], v => { if (v.z > zt) zt = v.z; }); if (zt > sTop) { sTop = zt; const p = new THREE.Vector3().setFromMatrixPosition(m.matrix); sIn = inCastle(p.x, p.y); } }
+  const per = perimeter();
+  meter('#m-top', 'Actionneur le plus haut', top, 350, top <= 350, 'limite 350 mm (général F.3, FAQ 106)', 400);
+  meter('#m-low', 'Actionneur le plus bas', low, 3, low >= 3, 'garde au sol 3 mm au moins (ADR-063)', 60);
+  if (mode === 'free') meter('#m-stone', 'Pierre la plus haute', 0, 350, true, 'pas de pierre en mode manipulation', 450);
+  else meter('#m-stone', 'Pierre la plus haute', sTop, 350, sTop <= 350 || sIn, sIn ? 'dans le château : au-dessus de 350 permis (E.1.b)' : 'hors château : 350 mm au plus', 450);
+  meter('#m-per', 'Périmètre, enveloppe convexe', per, 1400, per <= 1400, 'déployé : 1400 mm au plus, pierres exclues', 1500);
+}
+
+/* ---------- interface ---------- */
+let seqs = {}, mode = 'wall', seq = null, t = 0, playing = false;
+const steps = $('#steps'), scrub = $('#scrub');
+function setMode(m) {
+  mode = m; playing = false; $('#play').textContent = '▶';
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.id === 'tab-' + m);
+  const free = m === 'free';
+  $('#freesec').hidden = !free; $('#stepsec').hidden = free; $('#bar').style.display = free ? 'none' : '';
+  for (const id in STONES) STONES[id].visible = !free;
+  if (free) { freeState = {...INIT, rx: -450, ry: 0, yaw: 0, pitch: 0, hook: 0, Lz: 160, xc: 118}; syncSliders(); apply(freeState); }
+  else {
+    seq = seqs[m]; t = 0; $('#seqtitle').textContent = `${seq.name} : ${seq.steps.length} étapes, environ ${fmt(seq.dur, 0)} s`;
+    steps.innerHTML = seq.steps.map((s, i) => { const e = i + 1 < seq.steps.length ? seq.steps[i + 1].t : seq.dur; return `<li data-i="${i}">${s.l}<span>${fmt(e - s.t, 1)} s</span></li>`; }).join('');
+    frame(0);
+  }
+}
+steps.addEventListener('click', e => { const li = e.target.closest('li'); if (li) { t = seq.steps[+li.dataset.i].t + 1e-3; frame(0); } });
+for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => setMode(b.id.slice(4)));
+$('#play').addEventListener('click', () => { if (t >= seq.dur) t = 0; playing = !playing; $('#play').textContent = playing ? '❚❚' : '▶'; });
+scrub.addEventListener('input', () => { t = scrub.value / 1000 * seq.dur; playing = false; $('#play').textContent = '▶'; frame(0); });
+
+const SL = [
+  ['xc', 'Bras (position du chariot)', -2, 118, 1, 'mm'], ['c', 'Serrage de la came', 0, 8, .1, 'mm'], ['lift', 'Levée de la tenaille', 0, 4, .1, 'mm'],
+  ['Lz', 'Axe de roulis (hauteur)', 50, 332, 1, 'mm'], ['roll', 'Roulis', -180, 180, 1, '°'], ['pitch', 'Pont (0 = à plat)', 0, 90, 1, '°'], ['hook', 'Doigt (0 = serré)', 0, 100, 1, '°'],
+];
+let freeState = {...INIT};
+$('#sliders').innerHTML = SL.map(([k, l, a, b, st, u]) => `<label class="sl" for="sl-${k}">${l}<output id="o-${k}"></output><input type="range" id="sl-${k}" min="${a}" max="${b}" step="${st}"></label>`).join('');
+function syncSliders() { for (const [k, , , , , u] of SL) { const deg = ['roll', 'pitch', 'hook'].includes(k); const v = deg ? freeState[k] / D2R : freeState[k]; $('#sl-' + k).value = v; $('#o-' + k).textContent = fmt(+v, k === 'c' || k === 'lift' ? 1 : 0) + ' ' + u; } }
+for (const [k] of SL) $('#sl-' + k).addEventListener('input', e => { const v = +e.target.value; freeState[k] = ['roll', 'pitch', 'hook'].includes(k) ? v * D2R : v; syncSliders(); apply(freeState); measure(); });
+
+$('#ck-shell').addEventListener('change', e => setShell(e.target.checked));
+function setShell(on) { for (const m of shellMats) { m.transparent = on; m.opacity = on ? .22 : 1; m.depthWrite = !on; m.needsUpdate = true; } }
+$('#ck-glow').addEventListener('change', e => { for (const m of GRIP_MATS) { m.emissive = new THREE.Color(e.target.checked ? 0x8a2a00 : 0x000000); } });
+
+const CAMS = {iso: [-1, .75, .9], front: [1, .3, 0], side: [0, .4, 1.25], top: [0.001, 1.6, 0]};
+let camGoal = null;
+function cam(k) { const tg = controls.target; const [x, y, z] = CAMS[k]; const rp = R.getWorldPosition(new THREE.Vector3());
+  const yaw = R.rotation.z; const c = Math.cos(yaw), s = Math.sin(yaw);
+  const off = new THREE.Vector3(c * x + s * z, y, -s * x + c * z);
+  if (k === 'iso' || k === 'top') off.set(x, y, z);
+  camGoal = {pos: rp.clone().add(new THREE.Vector3(0, .15, 0)).add(off), tgt: rp.clone().add(new THREE.Vector3(0, .15, 0))}; }
+for (const b of document.querySelectorAll('[data-cam]')) b.addEventListener('click', () => cam(b.dataset.cam));
+
+/* survol */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = $('#tip');
+let hovered = null, hoverMat = null;
+renderer.domElement.addEventListener('pointermove', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects([...PARTS, ...Object.values(STONES)].filter(o => o.visible), false)[0];
+  const o = hit && hit.object;
+  if (o !== hovered) { if (hovered && hoverMat) hovered.material = hoverMat; hovered = o; hoverMat = null;
+    if (o && PARTS.includes(o)) { hoverMat = o.material; o.material = HOVER; } }
+  if (o) { tip.style.display = 'block'; tip.innerHTML = `<b>${o.userData.name}</b>${o.userData.info ? '<br>' + o.userData.info : ''}`;
+    tip.style.left = Math.min(e.clientX - r.left + 14, r.width - 290) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px'; }
+  else tip.style.display = 'none';
+});
+renderer.domElement.addEventListener('pointerleave', () => { tip.style.display = 'none'; if (hovered && hoverMat) hovered.material = hoverMat; hovered = null; });
+
+/* ---------- boucle ---------- */
+function frame(dt) {
+  if (mode === 'free') return;
+  if (playing) { t += dt * +$('#speed').value; if (t >= seq.dur) { t = seq.dur; playing = false; $('#play').textContent = '▶'; } }
+  apply(seq.at(t));
+  for (const id in STONES) { STONES[id].matrix.copy(seq.stonePose(id, t)); STONES[id].updateMatrixWorld(true); }
+  scrub.value = Math.round(t / seq.dur * 1000);
+  $('#clock').textContent = `${fmt(t, 1)} / ${fmt(seq.dur, 1)} s`;
+  let cur = 0; seq.steps.forEach((s, i) => { if (s.t <= t + 1e-4) cur = i; });
+  steps.querySelectorAll('li').forEach((li, i) => li.classList.toggle('on', i === cur));
+}
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view);
+let last = performance.now(), mClock = 0;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  frame(dt);
+  if ($('#ck-follow').checked && !camGoal) { const rp = R.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, .15, 0)); const d = rp.sub(controls.target).multiplyScalar(.06); controls.target.add(d); camera.position.add(d); }
+  if (camGoal) { camera.position.lerp(camGoal.pos, .12); controls.target.lerp(camGoal.tgt, .12); if (camera.position.distanceTo(camGoal.pos) < .003) camGoal = null; }
+  controls.update();
+  if ((mClock += dt) > .1) { mClock = 0; measure(); }
+  renderer.render(scene, camera); labels.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- démarrage ---------- */
+T.updateMatrixWorld(true); TINV.copy(T.matrixWorld).invert();
+function rebuild() { seqs = {wall: wallSeq(), door: doorSeq()}; }
+setPile(330); rebuild();
+$('#pile').addEventListener('change', e => { const keep = t; setPile(+e.target.value); rebuild(); if (mode !== 'free') { setMode(mode); t = Math.min(keep, seq.dur); frame(0); } });
+apply(INIT); startPer = perimeter();
+$('#per-start').textContent = `Au départ (bras rentrés, pont rabattu) : ${fmt(startPer)} mm pour 1200 permis, avant chargement de la CAO.`;
+setMode('wall');
+camera.position.set(-1.05, .62, .55); controls.target.set(-.35, .12, .5); cam('iso');
+requestAnimationFrame(loop);
+
+(async () => {
+  const load = $('#load');
+  try {
+    const res = await fetch('robot_epure.glb'); const total = +res.headers.get('content-length') || 0;
+    const rd = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; chunks.push(value); got += value.length;
+      load.textContent = `Robot de la CAO : ${fmt(got / 1048576, 1)}${total ? ' / ' + fmt(total / 1048576, 1) : ''} Mo`; }
+    const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+    new GLTFLoader().parse(buf.buffer, '', g => {
+      const pts = []; shellMats = [];
+      g.scene.traverse(n => { if (!n.isMesh) return;
+        const shell = /^enveloppe/.test(n.name) || /^enveloppe/.test(n.parent?.name || '');
+        n.castShadow = !shell; n.receiveShadow = true;
+        if (shell) { n.material = n.material.clone(); shellMats.push(n.material); }
+        const p = n.geometry.attributes.position; for (let i = 0; i < p.count; i++) pts.push([p.getX(i) * 1000, p.getY(i) * 1000]); });
+      staticHull = hull(pts);
+      CAD.add(g.scene); setShell($('#ck-shell').checked);
+      const s = seqs.wall; apply(s.init); startPer = perimeter();
+      $('#per-start').textContent = `Au départ (bras rentrés le long des flancs, pont rabattu) : ${fmt(startPer)} mm pour 1200 permis.`;
+      if (startPer > 1200) $('#per-start').style.color = 'var(--ko)';
+      load.remove(); if (mode === 'free') apply(freeState); else frame(0);
+    }, err => { load.textContent = 'Le modèle de la CAO n’a pas pu être lu : les pinces restent affichées seules.'; console.error(err); });
+  } catch (e) { load.textContent = 'Le modèle de la CAO n’a pas pu être chargé : les pinces restent affichées seules.'; }
+})();
+}
+</script>
+</body>
+</html>
