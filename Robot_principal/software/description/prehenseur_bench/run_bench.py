@@ -1,6 +1,6 @@
 """Essais du préhenseur mécanique dans Gazebo, sans rendu (dans le conteneur galileo-ci).
 
-    python3 run_bench.py [prise|mur|porte|page_mur|page_porte|prise_mur|tout]
+    python3 run_bench.py [prise|mur|porte|page_mur|page_porte|porte_rapide|prise_mur|tout]
     python3 run_bench.py balayage [page_porte|prise_mur|...]
 
 Pour chaque scénario : écrit un monde (table, une pile de carrière de trois pierres, le robot
@@ -34,6 +34,7 @@ import os
 import subprocess
 import sys
 import threading
+import traceback
 import time
 
 import numpy as np
@@ -205,6 +206,7 @@ class Bench(Node):
             self.create_subscription(TFMessage, f'/bench/pose/{name}', self._on_poses, 1)
         self.rows: list[list] = []
         self.snaps: dict[str, dict] = {}
+        self.timeline: list[dict] = []
         self.checks: list[dict] = []
         self.create_timer(0.01, self._on_tick)          # 100 Hz : suiveurs et journal
 
@@ -322,7 +324,19 @@ class Bench(Node):
                 del self.held[st]
 
     # ------------------------------------------------------------------ séquence
+    PRIMITIVES = {'wait', 'move', 'follow', 'forward', 'par', 'drive', 'turn', 'go', 'rev', 'back',
+                  'head', 'roll_to', '_log'}
+
+    def _log(self, kind: str, dt: float, joints) -> None:
+        """Chronologie : chaque geste avec sa durée, ses articulations et la ligne de la séquence
+        qui l'a demandé (le premier appelant qui n'est pas une primitive)."""
+        where = next((f'{f.name}:{f.lineno}' for f in reversed(traceback.extract_stack())
+                      if f.name not in self.PRIMITIVES), '?')
+        self.timeline.append({'t': round(self.sim, 3), 'dt': round(dt, 3), 'geste': kind,
+                              'articulations': sorted(joints), 'ligne': where})
+
     def wait(self, dt: float) -> None:
+        self._log('attente', dt, ())
         end = self.sim + dt
         while self.sim < end:
             time.sleep(0.002)
@@ -335,6 +349,7 @@ class Bench(Node):
 
     def follow(self, dt: float, fn) -> None:
         """Consignes fn(g) pendant dt secondes simulées, g de 0 à 1 en cosinus."""
+        self._log('mouvement', dt, fn(1.0))
         t0 = self.sim
         while True:
             f = min(1.0, (self.sim - t0) / dt) if dt > 0 else 1.0
@@ -664,10 +679,12 @@ class Page:
     def head(self, mm: float) -> None:
         self.par(head_lift=lz(mm))
 
-    def roll_to(self, deg: float, mm: float, stone: str) -> None:
+    def roll_to(self, deg: float, mm: float, stone: str, **extra: float) -> None:
         """rollTo de la page : roulis et ascenseur ensemble, la hauteur bornée pour que la pierre
-        tenue reste entre 4 et 348 mm du sol (extension calculée depuis sa pose soudée)."""
+        tenue reste entre 4 et 348 mm du sol (extension calculée depuis sa pose soudée). extra :
+        consignes d'autres articulations menées dans le même temps (le plus long des deux)."""
         b = self.b
+        start = {j: b.cmd[j] for j in extra}
         parent, rel = b.held[stone]
         r1 = max(-math.pi + 0.002, min(math.pi - 0.002, math.radians(deg)))
         r0, l0, l1 = b.cmd['head_roll'], b.cmd['head_lift'], lz(mm)
@@ -687,9 +704,11 @@ class Page:
             lo = table[i][0] + (table[i + 1][0] - table[i][0]) * f
             hi = table[i][1] + (table[i + 1][1] - table[i][1]) * f
             lift = l0 + (l1 - l0) * g
-            return {'head_roll': r0 + (r1 - r0) * g, 'head_lift': min(0.348 - hi, max(0.004 - lo, lift))}
+            tg = {j: start[j] + (v - start[j]) * g for j, v in extra.items()}
+            tg.update(head_roll=r0 + (r1 - r0) * g, head_lift=min(0.348 - hi, max(0.004 - lo, lift)))
+            return tg
         span = max(abs(l0 - l1), max(abs(a[0] - table[0][0]) for a in table))
-        b.follow(max(abs(r1 - r0) / math.radians(200) + 0.25, math.pi / 2 * span / 0.135), fn)
+        b.follow(max(abs(r1 - r0) / math.radians(200) + 0.25, math.pi / 2 * span / 0.135, self.dur(extra)), fn)
 
 
 def head_grip(b: Bench, stone: str) -> None:
@@ -728,22 +747,34 @@ def upright(p) -> tuple[float, float]:
     return math.degrees(math.acos(min(1.0, abs(r[2][1])))), p[2]
 
 
-def page_door(b: Bench) -> None:
+def page_door(b: Bench, fast: bool = False) -> None:
     """Porte en un voyage de la page : pile prise (tenaille sur S1-S2, tête sur S3), S1 et S2
-    posées dans la cour, S3 et S2 dressées en piliers, S1 retournée en linteau."""
+    posées dans la cour, S3 et S2 dressées en piliers, S1 retournée en linteau.
+
+    fast (porte_rapide) : mêmes gestes, mêmes vitesses, mais menés ensemble quand ils ne se
+    gênent pas ; jamais une rotation et une translation de la base à la fois (différentiel)."""
     pg = Page(b)
     initial(b, lift=False)
+    # en match, ce geste se fait pendant le trajet vers la carrière ; pas pendant l'approche : la
+    # tête monte moins vite que le robot n'avance et arriverait sous le haut de la pile
     pg.par(left_carriage=0.098, right_carriage=0.098, bridge=0.0, finger=math.radians(100),
            head_lift=lz(top(3) - 8 + HIGH))
     b.start = {k: b.stone(k) for k in ('S1', 'S2', 'S3')}
     approach(b, push=0.0005)
     b.wait(0.3)
     pg.par(left_carriage=0.118, right_carriage=0.118)
-    close(b)
+    if fast:
+        # la tête descend sur S3 pendant que la tenaille serre S1-S2, le doigt se ferme pendant
+        # que les servos de la tenaille finissent de caler
+        b.move(0.4, left_clamp=clamp(22), right_clamp=clamp(22), head_lift=lz(top(3) - 8))
+        pg.par(finger=-0.1)
+    else:
+        close(b)
     angles = [phi(b.q['left_clamp']), phi(b.q['right_clamp'])]
     b.check('tenaille calée sur la pile avant 22°', all(10 < a < 21.5 for a in angles), [round(a, 2) for a in angles])
-    pg.head(top(3) - 8)
-    pg.par(finger=-0.1)
+    if not fast:
+        pg.head(top(3) - 8)
+        pg.par(finger=-0.1)
     head_grip(b, 'S3')
     # soudée là où DART la laisse (0,5 mm dans S2), S3 appuierait la pile sur la table de toute la
     # raideur de la soudure : 1 mm plus haut, elle ne pèse plus sur S2, comme le pont qui repose
@@ -753,20 +784,30 @@ def page_door(b: Bench) -> None:
     pg.rev(SX, YS)
     pg.turn(SOUTH)
     b.unweld(['S1', 'S2'])
-    b.move(0.4, left_clamp=0.0, right_clamp=0.0)
-    b.wait(0.4)
-    b.snap('dans la cour, tenaille ouverte')
-    pg.head(top(3) - 5)
+    if fast:
+        b.move(0.4, left_clamp=0.0, right_clamp=0.0, head_lift=lz(top(3) - 5))
+        b.wait(0.4)
+        b.snap('dans la cour, tenaille ouverte')
+    else:
+        b.move(0.4, left_clamp=0.0, right_clamp=0.0)
+        b.wait(0.4)
+        b.snap('dans la cour, tenaille ouverte')
+        pg.head(top(3) - 5)
     pg.drive(SX, 33, left_carriage=-0.001, right_carriage=-0.001)
     s1, s2 = b.stone('S1'), b.stone('S2')
     b.check('S1 et S2 posées l\'une sur l\'autre dans la cour (écart < 5 mm)',
             math.dist(s1[:2], s2[:2]) < 0.005 and abs(s2[2] - s1[2] - STONE[2]) < 0.003,
             [round(math.dist(s1[:2], s2[:2]) * 1000, 1), round((s2[2] - s1[2]) * 1000, 1)])
     for stone, y, roll, k in (('S3', 33.0, 90, 2), ('S2', -33.0, -90, 1)):
-        pg.roll_to(roll, 168, stone)
-        pg.turn(0.0)
-        pg.drive(XD, y)
-        pg.head(160)
+        if fast:
+            # la pierre se dresse pendant que le robot pivote sur place, et se pose en arrivant
+            pg.roll_to(roll, 168, stone, drive_yaw=math.pi / 2)
+            pg.drive(XD, y, head_lift=lz(160))
+        else:
+            pg.roll_to(roll, 168, stone)
+            pg.turn(0.0)
+            pg.drive(XD, y)
+            pg.head(160)
         head_release(b, stone)
         pg.par(finger=math.radians(100))
         b.snap(f'pilier {stone} posé')
@@ -791,8 +832,15 @@ def page_door(b: Bench) -> None:
         nxt = 'S2' if stone == 'S3' else 'S1'
         head_grip(b, nxt)
         pg.head(top(k) - 5)
-        pg.drive(SX, -33.0 if nxt == 'S2' else 0.0)
-    pg.roll_to(180, 356 - 110, 'S1')
+        if nxt == 'S2':
+            pg.drive(SX, -33.0)
+    if fast:
+        # S1 se retourne pendant que le robot va se placer face à la porte
+        x, y = pg.xy(SX, 0.0)
+        pg.roll_to(180, 356 - 110, 'S1', drive_x=x, drive_y=y)
+    else:
+        pg.drive(SX, 0.0)
+        pg.roll_to(180, 356 - 110, 'S1')
     if PILLAR_CLEAR:
         # Écart à la page : pivoter en montant balaie le pilier A avec le linteau encore sous 320 mm
         # (pile prise à 2° de travers) ; monter d'abord, puis pivoter
@@ -801,9 +849,14 @@ def page_door(b: Bench) -> None:
     pg.drive(XD - 5, 0)
     pg.head(328)
     head_release(b, 'S1')
-    pg.par(finger=math.radians(100))
-    pg.head(316)
+    if fast:
+        # la tête descend sous le linteau pendant que le doigt s'ouvre
+        pg.par(finger=math.radians(100), head_lift=lz(316))
+    else:
+        pg.par(finger=math.radians(100))
+        pg.head(316)
     pg.drive(XD - 200, 0)
+    done = b.sim
     b.wait(1.0)
     b.snap('porte posée, robot reculé')
     a, bb, li = b.stone('S3'), b.stone('S2'), b.stone('S1')
@@ -825,7 +878,9 @@ def page_door(b: Bench) -> None:
             abs(li[2] - 0.375) < 0.006 and tilt < 3 and abs(along) < (STONE[1] - span - STONE[0]) / 2,
             {'hauteur_mm': round(li[2] * 1000, 1), 'inclinaison_deg': round(tilt, 2),
              'decalage_long_mm': round(along * 1000, 1), 'decalage_profondeur_mm': round(across * 1000, 1)})
-    b.metric('duree_s', round(b.sim - b.snaps['départ']['t'], 1))
+    # de la position de départ au robot reculé, sans l'attente qui laisse la porte se poser avant
+    # la mesure
+    b.metric('duree_s', round(done - b.snaps['départ']['t'], 1))
 
 
 def tenaille_grip(b: Bench, stones, weld: bool = True) -> None:
@@ -888,8 +943,9 @@ def grab_wall(b: Bench) -> None:
 
 
 SCENARIOS = {'prise': grip, 'mur': wall, 'porte': door, 'page_mur': page_wall, 'page_porte': page_door,
+             'porte_rapide': lambda b: page_door(b, fast=True),
              'prise_mur': grab_wall}
-WELDS = {'page_mur': ('head_roll',), 'page_porte': ('head_roll',)}
+WELDS = {'page_mur': ('head_roll',), 'page_porte': ('head_roll',), 'porte_rapide': ('head_roll',)}
 
 
 def run(name: str, offset=(0.0, 0.0, 0.0), out: str = OUT, tag: str = '') -> dict:
@@ -938,7 +994,8 @@ def run(name: str, offset=(0.0, 0.0, 0.0), out: str = OUT, tag: str = '') -> dic
         watch = {k: {'bas_mm': round(v[0] * 1000, 1), 'haut_mm': round(v[1] * 1000, 1),
                      'dans_le_chassis_mm': round(v[2] * 1000, 1)} for k, v in b.watch.items()}
         result = {'scenario': name, 'decalage_pile': {'dx_mm': offset[0], 'dy_mm': offset[1], 'dlacet_deg': offset[2]},
-                  'snaps': b.snaps, 'checks': b.checks, 'metrics': b.metrics, 'pierres_tenues': watch}
+                  'snaps': b.snaps, 'checks': b.checks, 'metrics': b.metrics, 'pierres_tenues': watch,
+                  'chronologie': b.timeline}
         with open(os.path.join(out, f'{tag}.json'), 'w', encoding='utf-8') as f:
             json.dump(result, f, ensure_ascii=False, indent=1)
         with open(os.path.join(out, f'{tag}.csv'), 'w', encoding='utf-8') as f:

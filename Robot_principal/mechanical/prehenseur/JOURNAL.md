@@ -309,6 +309,15 @@ détail et les commandes sont dans le README du banc.
     à +10 mm sans.
 
   C'est trop juste pour une arrivée à l'odométrie seule.
+- **Porte plus rapide (`porte_rapide`) : 35,9 s au lieu de 40,9.** Ce sont les mêmes gestes et
+  les mêmes vitesses, mais menés ensemble quand ils ne se gênent pas :
+  - chaque pilier se dresse pendant que le robot pivote ;
+  - le linteau se retourne pendant le trajet face à la porte ;
+  - la tête descend sur S3 pendant le serrage de la tenaille.
+
+  La tolérance d'arrivée ne change pas. Il reste environ 10,6 s de temps morts entre les 23
+  mouvements de la base (valeurs de la page), à mesurer sur le vrai robot. En match, la
+  préparation de la pince (1,5 s) se fait pendant le trajet vers la carrière.
 
 ## Problèmes ouverts
 

@@ -33,7 +33,7 @@ Passer le logiciel à ce préhenseur demandera une ADR.
    docker run --rm -v "${PWD}/Robot_principal:/workspace" -w /workspace/software/description/prehenseur_bench galileo-ci bash -lc 'source /opt/ros/lyrical/setup.bash && python3 run_bench.py tout'
    ```
 
-   `prise`, `mur`, `porte`, `page_mur`, `page_porte`, `prise_mur` ou `tout` (tous sauf `page_mur`). Ajouter
+   `prise`, `mur`, `porte`, `page_mur`, `page_porte`, `porte_rapide`, `prise_mur` ou `tout` (tous sauf `page_mur`). Ajouter
    `-e BENCH_MODEL=model_butees -e BENCH_OUT=out_butees` pour essayer les butées proposées, et
    `-e BENCH_OFFSET=0,10,3` pour décaler la pile (dx et dy en mm, lacet en degrés ; x vers l'avant
    du robot, y à sa gauche). `python3 run_bench.py balayage page_porte prise_mur` rejoue chaque
@@ -163,13 +163,17 @@ Le linteau, lui, se dégage comme dans la page : la tête descend de 12 mm sous 
 
 | | Mur | Porte |
 |---|---|---|
-| Durée | 15,4 s | 41,8 s |
+| Durée | 15,4 s | 40,9 s (35,9 s en `porte_rapide`) |
 | Pose | mur debout, 2 mm de la cible | piliers debout à 160 mm, écart 50,0 mm (cible 50) |
 | Linteau | — | à plat à 375 mm, centré à 0,1 mm, 5 mm en profondeur |
 | Châssis | aucune pierre tenue n'y entre | idem |
 
-**Hauteurs.** S3 touche 350,7 mm pendant son roulis et le linteau 434 mm avant d'atteindre la
-porte. Les deux restent dans la cour : les éléments de jeu peuvent y dépasser 350 mm, puisqu'elle
+La durée court du départ, pince prête, au robot reculé de la porte. Elle ne compte pas l'attente
+d'une seconde qui laisse la porte se poser avant la mesure.
+
+**Hauteurs.** S3 touche 352 mm pendant son roulis (354 mm en `porte_rapide`). La tête suit sa
+consigne, bornée à 348 mm, avec un temps de retard. Le linteau monte à 434 mm  avant d'atteindre la porte. Les deux
+restent dans la cour : les éléments de jeu peuvent y dépasser 350 mm, puisqu'elle
 est à l'intérieur du château (E.1.b). Le linteau dépasse de 4 mm les 430 mm que l'arbitre conseille
 (FAQ 360). C'est inévitable avec des piliers de 320 mm et 4 mm de garde.
 
@@ -184,6 +188,40 @@ au démarrage. Après les avoir lâchées, la tête ne tient plus L 200 : elle r
 n'est pas touchée. Le mur complet (`page_mur`) en dépend : il est passé une fois quand la tête
 tenait, et le contrôle de départ l'arrête désormais. `prise_mur` juge la même prise sans liaison
 détachable.
+
+## Porte plus rapide (`porte_rapide`)
+
+Ce sont les mêmes gestes, aux mêmes vitesses, avec les mêmes écarts à la page. Mais des gestes qui
+ne se gênent pas sont menés ensemble, et la base ne tourne et n'avance jamais à la fois
+(différentiel). Le JSON garde la chronologie de chaque geste (`chronologie`) : durée,
+articulations, ligne de la séquence.
+
+| Gestes menés ensemble | Gain |
+|---|---|
+| La tête descend sur S3 pendant que la tenaille serre S1-S2 ; le doigt se ferme pendant que ses servos calent | 0,9 s |
+| La tête se dégage de 3 mm pendant que la tenaille lâche S1-S2 dans la cour | 0,2 s |
+| Chaque pilier se dresse pendant que le robot pivote vers la porte | 2 × 1,0 s |
+| Chaque pilier descend se poser pendant le dernier trajet | 2 × 0,3 s |
+| Le linteau se retourne pendant le trajet face à la porte | 0,9 s |
+| La tête descend sous le linteau pendant que le doigt s'ouvre | 0,3 s |
+
+Résultat : la porte passe en **35,9 s au lieu de 40,9**, et le linteau est lâché à 34,1 s. Les
+contrôles sont les mêmes que pour `page_porte`.
+
+La tolérance d'arrivée n'a pas changé : dy ±5 mm, lacet ±2°, dx +5 mm et (dy 10 mm, lacet 3°)
+passent ; dy 10 mm échoue à la prise, comme pour `page_porte`. Pour la jouer :
+`python3 run_bench.py porte_rapide`, ou avec `BENCH_GUI=1` pour la voir.
+
+Ce qui a été essayé et écarté :
+- **Préparer la pince pendant l'approche.** La tête monte moins vite que le robot n'avance : à
+  mi-course, elle est encore sous le haut de la pile et fait tomber S3. En match, ce geste
+  (1,5 s) se fait pendant le trajet vers la carrière, ce qui donne 34,4 s depuis l'arrivée.
+- **Monter le linteau pendant son retournement.** Le roulis borne la pierre tenue sous 348 mm ;
+  monter et pivoter ensemble renverse le pilier A (voir plus haut).
+
+Ce qui reste : 23 mouvements de la base après l'approche, dont 9 pivots, avec 0,4 à 0,5 s de
+temps mort chacun, soit environ 10,6 s. Ce sont les temps morts de la page. Si la carte moteurs enchaîne ses mouvements plus
+vite, le gain se mesurera sur le vrai robot.
 
 ## Tolérance à l'arrivée (balayage du 10 déc. 2026)
 
