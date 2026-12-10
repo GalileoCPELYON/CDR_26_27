@@ -33,8 +33,12 @@ Passer le logiciel à ce préhenseur demandera une ADR.
    docker run --rm -v "${PWD}/Robot_principal:/workspace" -w /workspace/software/description/prehenseur_bench galileo-ci bash -lc 'source /opt/ros/lyrical/setup.bash && python3 run_bench.py tout'
    ```
 
-   `prise`, `mur`, `porte` ou `tout`. Ajouter `-e BENCH_MODEL=model_butees -e BENCH_OUT=out_butees`
-   pour essayer les butées proposées. Résultats dans `out/` : `<scénario>.csv` (articulations et
+   `prise`, `mur`, `porte`, `page_mur`, `page_porte`, `prise_mur` ou `tout` (tous sauf `page_mur`). Ajouter
+   `-e BENCH_MODEL=model_butees -e BENCH_OUT=out_butees` pour essayer les butées proposées, et
+   `-e BENCH_OFFSET=0,10,3` pour décaler la pile (dx et dy en mm, lacet en degrés ; x vers l'avant
+   du robot, y à sa gauche). `python3 run_bench.py balayage page_porte prise_mur` rejoue chaque
+   scénario pour les 17 décalages de `SWEEP` (environ 20 min pour la porte) et résume dans
+   `out/balayage_<scénario>.md` ; `-e BENCH_SWEEP="0,0,0;0,5,0"` n'en joue qu'une partie. Résultats dans `out/` : `<scénario>.csv` (articulations et
    pierres pas à pas), `<scénario>.json` (instantanés et verdicts). La commande sort en erreur si
    un contrôle échoue.
    **Vue Gazebo en direct** (Windows avec Docker Desktop et WSL2, affichage par WSLg) :
@@ -103,3 +107,127 @@ frottement simulé.
   poussent à leur calage, à efforts égaux, donc la pile ne résiste à un effort latéral que par le
   frottement interne des servos. Commander la consigne juste au-delà du contact mesuré, au lieu
   de 22°, garderait de la réserve de couple de chaque côté.
+
+## Séquences de la page 3D (10 déc. 2026)
+
+`page_mur` et `page_porte` rejouent `wallSeq` et `doorSeq` de
+`mechanical/prehenseur_mecanique/index.html`, aux positions et vitesses de la page (une durée
+n'est allongée que si le profil dépassait la vitesse d'une articulation). La porte se fait en un
+voyage, depuis une seule pile :
+1. tenaille sur S1 et S2, tête sur S3 ;
+2. recul de 450 mm jusque dans la cour, où S1 et S2 sont posées ;
+3. S3 dressée par un roulis de +90°, posée en pilier A ;
+4. S2 reprise, roulis de −90°, posée en pilier B ;
+5. S1 reprise, roulis de 180°, posée en linteau.
+
+**Pierres soudées.** Une pierre prise est soudée à la tête par la liaison détachable de Gazebo, à
+sa pose du moment. Elle n'est soudée que si la prise mesurée est valide, et lâchée à l'ouverture :
+- par la tête : doigt calé avant sa butée, pierre à moins de 3 mm du patin et du pont, moins de 3°
+  de travers ;
+- par la tenaille : biellettes calées avant 22°, pierres alignées à 3 mm près.
+
+Une prise ratée arrête la séquence. DART ne sait pas tenir une pierre par frottement sur un long
+trajet : S1 glissait de 55 mm dans la tenaille sur le recul de 450 mm, alors que le serrage en
+tient 8 fois plus. Le banc juge donc la géométrie de la séquence, pas la tenue :
+- les prises ;
+- les collisions avec les pierres posées ;
+- les hauteurs et les poses.
+
+Trois limites de la soudure :
+- **Soudure à la tête.** La pile tenue par la tenaille est aussi soudée à la tête, immobile pendant
+  ce transport. Soudée au châssis, qui n'a aucun jeu vertical, elle rendait le contact avec la
+  table insoluble et DART divergeait.
+- **Pas de contact avec le robot.** Une pierre soudée ne touche plus le robot : le banc vérifie à
+  part qu'elle n'entre pas dans le bloc du châssis (`pierres_tenues` du JSON).
+- **S3 décollée de 1 mm.** Soudée là où DART la laissait, 0,5 mm dans S2, S3 plaquait la pile sur
+  la table. Elle est relevée de 1 mm après la prise.
+
+**Écarts à la page.** Trois des quatre viennent du doigt qui, ouvert, reste 8 mm sous le plan de
+contact. Chacun est désactivé par `BENCH_PAGE_STRICTE=1`, sauf l'approche haute :
+- **Approche de la tête.** Elle arrive 12 mm au-dessus de la pierre, au lieu de 2 mm, puis
+  descend (séquence retenue plus haut).
+- **Départ d'un pilier.** Sur un pilier, le plan de contact est vertical, et le doigt est derrière
+  la pierre. Reculer tout droit, comme la page, l'accroche et traîne le pilier : 77 mm au banc.
+  Le banc recule de 6 mm (11 mm de jeu derrière la face), pivote de 3° pour écarter le doigt du
+  pilier, puis recule.
+- **Approche du mur.** Pont relevé, le doigt ouvert dépasse encore de 6 à 8 mm la face de prise et
+  passe 1 mm au-dessus de S3 : il en accroche l'arête et la pousse de 8 mm. La tête est montée de
+  5 mm (`WALL_LIFT`) : le patin reste sur S2 et le doigt passe 6 mm au-dessus de S3.
+- **Pivot vers la porte.** La page pivote en montant le linteau. Avec une pile prise à 2° de
+  travers, le linteau, encore sous 320 mm, balaie le pilier A et le renverse. Le banc monte
+  d'abord, puis pivote.
+
+Le linteau, lui, se dégage comme dans la page : la tête descend de 12 mm sous lui avant de reculer.
+
+**Résultat, pile à sa place : les deux séquences passent.**
+
+| | Mur | Porte |
+|---|---|---|
+| Durée | 15,4 s | 41,8 s |
+| Pose | mur debout, 2 mm de la cible | piliers debout à 160 mm, écart 50,0 mm (cible 50) |
+| Linteau | — | à plat à 375 mm, centré à 0,1 mm, 5 mm en profondeur |
+| Châssis | aucune pierre tenue n'y entre | idem |
+
+**Hauteurs.** S3 touche 350,7 mm pendant son roulis et le linteau 434 mm avant d'atteindre la
+porte. Les deux restent dans la cour : les éléments de jeu peuvent y dépasser 350 mm, puisqu'elle
+est à l'intérieur du château (E.1.b). Le linteau dépasse de 4 mm les 430 mm que l'arbitre conseille
+(FAQ 360). C'est inévitable avec des piliers de 320 mm et 4 mm de garde.
+
+**Garde du linteau : 4 mm seulement.** L'ascenseur s'arrête à L 334, soit 2 mm de plus. Le doigt,
+tête retournée, atteint alors les 350 mm permis aux actionneurs (FAQ 106). Une prise de S1 basse
+de 2,3 mm et de travers de 2,3° suffit pour que le linteau accroche le haut des piliers : c'est
+arrivé une fois au balayage, avant la correction du pivot.
+
+**Artefact au démarrage.** Avec des liaisons détachables dans le monde, Gazebo soude les pierres
+au démarrage. Après les avoir lâchées, la tête ne tient plus L 200 : elle redescend en butée basse
+à pleine vitesse, alors qu'elle suit une consigne haute. La porte monte sa tête tout de suite et
+n'est pas touchée. Le mur complet (`page_mur`) en dépend : il est passé une fois quand la tête
+tenait, et le contrôle de départ l'arrête désormais. `prise_mur` juge la même prise sans liaison
+détachable.
+
+## Tolérance à l'arrivée (balayage du 10 déc. 2026)
+
+La pile est décalée par rapport à la pose que le robot croit, ce que l'odométrie peut laisser en
+arrivant sur une carrière. Le robot joue la séquence sans le savoir : dx est compté vers l'avant
+du robot (pile plus loin), dy à sa gauche. 17 décalages par scénario ; les tableaux complets sont
+dans `out*/balayage_*.md`.
+
+| Décalage | Porte (`page_porte`) | Prise du mur (`prise_mur`) | Prise du mur avec butées |
+|---|---|---|---|
+| dy ±5 mm | OK | OK | OK |
+| dy ±10, ±15, +20 mm | échec | échec | échec |
+| lacet ±2° | OK | OK | OK |
+| lacet ±5° | échec | échec | échec |
+| dy +10 mm et lacet +3° | OK | OK | OK |
+| dx −5 mm (le robot pousse la pile) | échec | échec | OK |
+| dx −10 mm | échec | échec | OK |
+| dx +5 mm (le robot s'arrête court) | OK | OK | OK |
+| dx +10 mm | échec | OK | OK |
+
+Avec les butées, la porte donne les mêmes verdicts que sans.
+
+Ce qui limite :
+- **Côté : ±5 mm.** Ouvertes, les mâchoires n'ont que 7,5 mm de jeu de chaque côté de la pile
+  (patins à 167,5 mm de l'axe, pile de 320). À 10 mm, une mâchoire arrive sur le bout de la pile
+  et la fait tourner de 20° : les biellettes vont à 22° sans toucher.
+  Le décalage combiné de 10 mm et 3° passe, parce que la pile entre en biais.
+- **Lacet : ±2°.** Rien ne remet la pile d'équerre : le patin de la tête ne fait que 30 mm de
+  large. À 5°, les mâchoires calent sur les coins à 7° et la pile reste de travers de 4,8°.
+- **Distance, porte : de 0 à +5 mm.** Trop près, le patin ne touche que S3 et la fait glisser
+  sur S2 : la pile est désalignée. Trop loin (10 mm), S3 n'arrive pas au patin.
+- **Distance, mur :** trop loin passe jusqu'à 10 mm, la pile n'a pas besoin d'être en butée. Trop
+  près, il faut les butées : sans elles, S1, que rien ne pousse, reste 7 à 12 mm en arrière.
+
+**Pour que ce soit fiable :**
+1. **Élargir la capture latérale.** Chanfreiner l'entrée des mâchoires (un entonnoir de 15 à
+   20 mm) pour qu'une mâchoire arrivant sur le bout de la pile la ramène au centre, ou les ouvrir
+   davantage, dans la limite du périmètre.
+2. **Remettre la pile d'équerre.** Une face d'appui large sur toute la hauteur de la pile, contre
+   laquelle le robot pousse avant de serrer.
+3. **Arrêter l'approche sur la pile, pas sur l'odométrie.** C'est indispensable pour la porte, dont
+   la fenêtre n'est que de 0 à +5 mm : ToF ou contact, comme le repère sur une pile de l'ADR-066.
+4. **Monter l'axe du doigt d'environ 10 mm,** ou l'ouvrir davantage, pour que le doigt ouvert
+   passe au-dessus du plan de contact. Trois des quatre écarts à la page disparaissent.
+5. **Dessiner les butées** de la pierre du bas.
+
+Le banc mesure des poses de prise. La tenue par frottement ne se juge que sur des pierres en carton.

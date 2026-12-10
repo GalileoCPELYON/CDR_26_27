@@ -286,7 +286,37 @@ scénarios sont la prise d'un mur et le pilier de porte. Détail et commandes da
   contact par patin, pas de frottement de torsion ; la pile décroche même sur une table sans
   frottement). À essayer sur des pierres en carton.
 
+## Séquences de la page 3D dans Gazebo, tolérance à l'arrivée (10 déc. 2026)
+
+Le banc rejoue le mur et la porte en un voyage de `prehenseur_mecanique/index.html`. Les pierres
+prises y sont soudées par une liaison détachable, seulement si la prise mesurée est valide. Le
+détail et les commandes sont dans le README du banc.
+- **Pile à sa place, les deux passent.** Mur posé à 2 mm de la cible en 15,4 s. Porte en 41,8 s :
+  piliers debout, écart de 50,0 mm, linteau à plat à 375 mm.
+- **Le doigt ouvert sous le plan de contact coûte trois écarts à la page :**
+  - approche de la tête 12 mm plus haut ;
+  - au départ d'un pilier, recul de 6 mm puis pivot de 3°, sinon le doigt traîne le pilier
+    (77 mm au banc) ;
+  - tête montée de 5 mm à l'approche du mur, sinon le doigt pousse S3 de 8 mm.
+- **Un écart de séquence :** monter le linteau avant de pivoter vers la porte. Pivoter en montant
+  renverse le pilier A dès que la pile a été prise à 2° de travers.
+- **Garde du linteau au-dessus des piliers : 4 mm.** Ce n'est que 2 mm de plus à L_MAX, où le
+  doigt touche les 350 mm des actionneurs.
+- **Tolérance mesurée à l'arrivée sur la pile :**
+  - ±5 mm de côté (les mâchoires n'ont que 7,5 mm de jeu par côté) ;
+  - ±2° de lacet (rien ne remet la pile d'équerre) ;
+  - en distance, de 0 à +5 mm pour la porte ; pour le mur, de −10 à +10 mm avec les butées, de 0
+    à +10 mm sans.
+
+  C'est trop juste pour une arrivée à l'odométrie seule.
+
 ## Problèmes ouverts
+
+- **Capture latérale de ±5 mm et de ±2° seulement** (banc du 10 déc.) : chanfreiner l'entrée des
+  mâchoires ou les ouvrir davantage ; prévoir une face d'appui large qui remette la pile
+  d'équerre ; arrêter l'approche sur la pile (ToF ou contact), indispensable pour la porte.
+- **Axe du doigt trop bas** : ouvert, le doigt reste 8 mm sous le plan de contact. Le monter
+  d'environ 10 mm, ou l'ouvrir davantage, supprime trois contournements de séquence.
 
 - **Alimentation des servos** : les STS3032 (6 V au plus) et les ST3215 (12 V) partagent la ligne
   de données mais pas l'alimentation : abaisseur 12 → 6 V prévu dans `achats.md`, à câbler.
