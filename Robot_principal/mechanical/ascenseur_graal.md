@@ -895,3 +895,35 @@ proximités sont relevées à environ 2 mm près.
    fente du dos élargie à ±73 jusqu'à Y 172.
 4. Logiciel : séquence en deux passes (recalage ouest, avancer, descendre la fourche,
    recalage ouest, monter), Graal remis dans `robot.yaml`, départ sans pivot près du Graal.
+
+## 14. Variante C retenue : tablette unique, Graal ouvert en C (décembre 2026, en cours)
+
+État au 18 décembre 2026, branche `cao/graal-tablette` ; la rédaction complète (comparaison A à F
+sur 13 étapes, protocole de banc, question aux arbitres) reste à faire.
+
+- **CAO** : `graal/monte_graal_c.SLDASM` (12 pièces, scripts `graal/source/monte_graal_c.py`,
+  cotes uniques dans `cotes_graal_c.py`) inséré dans `ROBOT` (fixe, rigide) ; `monte_graal-1`
+  **supprimé, conservé**. Colonne 2020 à (X 98 ; Z −95), rail MGN9 250, MGN9H, tablette X ±20
+  à Y 104–112, ST3215 en bas (multitours, course 198 mm), GT2 6 mm, renvoi sur 2 MR105ZZ.
+- **Intégration** (`graal/source/integration_graal_c.py`) : trous fraisés de la colonne dans
+  `chassis_base` (−98 ; −95 au DXF) et `enveloppe_toit` ; dos ouvert à ±73 jusqu'à Y 172 (R6) ;
+  **tirette déplacée de X +90 à X −90** (la colonne masque l'ancienne) ; trois DXF à jour,
+  contours fermés [mesuré].
+- **Contrôles [mesuré]** : `ROBOT` et `monte_graal_c` sans erreur de reconstruction, avertissement
+  d'ouverture 32 seulement ; aucune interférence du monte-Graal dans `ROBOT` en bas et en haut
+  (tablette Y 270–310, Graal levé de 195) ; tiroir et ascenseur principal (qui ne vont que vers
+  l'avant et le haut depuis l'état enregistré) à **2,0 mm** au plus près (semelle du
+  porte-tablette contre le rail du tiroir) ; batterie Einhell et son extraction (+X) à ≥ 34 mm.
+- **Capture [calculé]** (`graal/source/capture_graal_c.py`, plan, quasi statique) : 145 cas sur
+  153 centrés à ±2 mm pour e −40…+40 et cap −5…+5° ; échecs seulement à e = ±40 (coincement ou
+  socle contre le bord du dos). μ admissible 0,36 à 0,41 → ruban PTFE sur le dos et les flancs du
+  pied ; ne pas en mettre sous le plafond de la fenêtre (le frottement PETG retient le Graal à
+  ≈ 2,9 m/s², accélération maximale 0,8).
+- **FAQ relue le 18 décembre** : n° 377 (le support doit être à 30 cm au moins), n° 397 (le
+  Graal peut dépasser du toit s'il ne repose que sur lui), n° 412 (dedans ou dehors du
+  périmètre tant qu'il est sur le robot) ; 318 (rebord passif) toujours sans réponse. Le
+  brouillon `mail_arbitres_graal.md` décrit encore la fourche : à refaire, **ne pas l'envoyer**.
+- **Reste** : doc complète ici et dans `README.md`, `achats.md`, `audit_pince_v2.md` (non suivi
+  par Git, laissé intact) ; vues ; maintien du ST3215 hors tension au banc ; conséquences
+  logicielles (`robot.yaml`, `field.yaml`, levée sur verdict de recalage, couple limité à 10 %,
+  homing en butée basse, faisceau de la tirette à X −90).
