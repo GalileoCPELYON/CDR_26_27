@@ -1044,7 +1044,7 @@ cap \ e    -40  -30  -25  -20  -15  -10   -5   -2    0    2    5   10   15   20 
 |---|---|---|
 | Colonne | profilé 2020 de 330 mm (X 88 à 108, Z −105 à −85), M5 fraisée dans la plaque et dans le toit | hors du volume balayé par le Graal (X 72 à 108 libre, § 13.2) ; tenue aux deux bouts (audit G07) |
 | Guidage | rail MGN9 250 mm (Y 66 à 316) sur la face gauche de la colonne, patin MGN9H | patin à 5,7 mm de chaque bout de rail aux butées : jamais sur les embouts (G08) |
-| Porte-tablette | PETG, semelle sur le MGN9H (4 × M3 × 6 DIN 7984), bras, tablette, oreille de courroie | une pièce, imprimée tablette sur le plateau |
+| Porte-tablette | PETG, semelle sur le MGN9H (4 × M3 × 6 DIN 7984, les deux basses par une plaquette d'appui acier 24 × 6 × 1 logée à fleur), bras, tablette, oreille de courroie | une pièce, imprimée tablette sur le plateau ; la plaquette reprend les têtes au bord de la semelle (0,8 mm de matière, audit G15) |
 | Courroie | GT2 6 mm ouverte, bouts serrés dans l'oreille par une mâchoire à 8 rainures (2 × M3 × 14 ISO 10642 + écrous) | serrage réel des deux bouts (G05) |
 | Poulie motrice | imprimée, 28 dents (primitif 17,83, 56 mm par tour), sur le palonnier du ST3215 : **4 tétons Ø2,3** dans les trous du palonnier (couple) et M3 × 10 à la place de sa vis | interférence de 43,81 mm³ supprimée (MESURÉ : 0) ; couple transmis par formes (G04) |
 | Renvoi | poulie folle imprimée sur **2 MR105ZZ**, vis-axe M5 × 20 DIN 7984, cale acier 5 × 8 × 1, rondelle ; appui imprimé de la bague intérieure | rotation sur roulements, flasque libre (G06) |
@@ -1105,7 +1105,7 @@ Contrôles (MESURÉ, `ROBOT` en lecture seule, jamais enregistré pendant les co
   6 MPa < 15) ; moment sur le MGN9H ≈ 0,1 N·m.
 
 Montage (AVIS, non essayé) : 1. tarauder M5 les bouts de la colonne, la visser sous la plaque ;
-2. rail MGN9 sur la colonne, patin, porte-tablette (4 × M3 × 6) ; 3. ST3215 sur son support
+2. rail MGN9 sur la colonne, patin, porte-tablette (4 × M3 × 6 à 0,3 N·m, plaquette d'appui sous les deux basses, percée à travers la semelle) ; 3. ST3215 sur son support
 (4 × ST2,2 × 9,5) **avant** la courroie (les vis sont derrière les brins), poulie motrice sur le
 palonnier ; 4. support du servo sur la colonne (2 × M5 × 12 + écrous marteau) ; 5. renvoi
 (roulements chassés, cale, rondelle, M5 × 20 à 0,5 N·m) sur le support haut, serré sur la
@@ -1117,7 +1117,7 @@ servo : mâchoire, support du servo (clé courte, à côté de la roue), servo.
 | Exigence | État |
 |---|---|
 | Capture ±25 mm / ±5° | CALCULÉ (145/153 sur ±40) ; ESSAYÉ : non |
-| Pièces, assemblage, intégration | MESURÉ : 12 pièces, volumes vérifiés à chaque fonction, reconstruites à l'identique par le script, aucune interférence |
+| Pièces, assemblage, intégration | MESURÉ : 13 pièces (plaquette d'appui comprise), volumes vérifiés à chaque fonction, reconstruites à l'identique par le script, aucune interférence |
 | Interférence servo/poulie (43,81 mm³) | MESURÉ : 0 |
 | Butées réelles, homing, haut | dessinées ; logique AVIS |
 | Tenue hors tension | SUPPOSÉ : banc |
@@ -1130,8 +1130,9 @@ servo : mâchoire, support du servo (clé courte, à côté de la roue), servo.
 2. Tenue hors tension du ST3215 et vitesse réelle en charge.
 3. Frottement réel pied/plaque et dos/bordure (PTFE).
 4. Masse réelle du Graal imprimé.
-5. Vis basses du patin sous le porte-tablette : 0,8 mm de matière entre le trou et le bord de la
-   semelle (audit G15) ; contre-plaque acier de 1 mm ou semelle prolongée jusqu'à Z −106.
+5. ~~Vis basses du patin sous le porte-tablette~~ (audit G15) : **plaquette d'appui acier**
+   24 × 6 × 1 logée à fleur dans la semelle, faite le 19 décembre 2026 (README, « Monte-Graal,
+   variante C »).
 
 ### 14.11 Banc d'essai (dans l'ordre, avant toute fabrication définitive)
 

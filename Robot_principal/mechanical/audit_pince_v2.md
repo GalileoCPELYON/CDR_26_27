@@ -4,9 +4,9 @@
 > remplacée dans `ROBOT` par une tablette sous un Graal ouvert en C (la proposition du § 2.4),
 > conception et calculs dans [`ascenseur_graal.md`](ascenseur_graal.md) § 14 et le README,
 > « Monte-Graal, variante C ». Suivant la règle de ce document, les constats traités et prouvés
-> dans la CAO sont retirés : **G02–G08, G11, G14, S03** (le § 2.2 et les §§ 3.1–3.2, propres
-> à la fourche, aussi) ; G01, G09, G10, G12, G13, G15, S05, M01 et M04 sont réécrits pour ce qui
-> reste. Leurs identifiants restent cités dans les §§ 10 à 14, qui sont l'historique de l'audit.
+> dans la CAO sont retirés : **G02–G08, G11, G14, S03**, puis **G15** (plaquette d'appui acier,
+> le même jour) ; le § 2.2 et les §§ 3.1–3.2, propres à la fourche, aussi ; G01, G09, G10, G12,
+> G13, S05, M01 et M04 sont réécrits pour ce qui reste. Leurs identifiants restent cités dans les §§ 10 à 14, qui sont l'historique de l'audit.
 > Texte remis par Codex : commit `51a8225`.
 
 **Avis de lancement — maquette de prise oui, fabrication définitive de l’arrière non.** La pince du Graal est ici la fourche `graal/monte_graal`. La pince à tiroir avant sert aux pierres. Elle intervient dans les contrôles de passage, de stabilité, de puissance et d’homologation.
@@ -14,7 +14,7 @@
 | Rang | Décision proposée et raison |
 |---:|---|
 | 1 | **G01** — Garder la plaque alu en attente. Variante C : capture calculée sur ±40 mm et ±5° (145 cas sur 153), sans essai ; la maquette de capture tranche. |
-| 2 | **G15** — Transmission, renvoi, guidage et butées redessinés (variante C, interférences nulles). Reste le ligament de 0,8 mm sous les vis basses du porte-tablette. |
+| 2 | *Traité le 19 décembre 2026* — transmission, renvoi, guidage et butées redessinés (variante C, interférences nulles), plaquette d'appui sous les vis basses du porte-tablette (G15) : README, « Monte-Graal, variante C ». |
 | 3 | **G09–G10** — Origine par calage contrôlée par l'angle du codeur, haut par position et calage ; maintien à 100 s hors tension inconnu. |
 | 4 | **G12–G13** — Obtenir une réponse sur la niche : tablette à 310, bas du Graal à 195. Avancer de 80 mm après la levée, sinon le mur interdit le retrait. Peser le Graal. |
 | 5 | **S01–S05** — Traiter la prise arrière avec le départ. Remettre l’ancienne pose logicielle ferait chevaucher les empreintes du robot et du Graal. |
@@ -48,7 +48,6 @@
 | G10 | Tenue après coupure | non vérifié | Variante C : tablette à 310, seulement 10 au-dessus de 300 ; aucun arrêt antiretour. Couple de maintien ≈ 0,015 N·m au palonnier. | Une descente après extinction invalide le niveau. | CALCULÉ + SUPPOSÉ | risque en match | 2 h banc, puis 1 j si besoin | Essai hors tension (§ 14.11, point 3). Si dérive, cran passif sous le porte-tablette, libérable à la main. |
 | G12 | Décompte | règlement | Variante C : appui à 310, bas du Graal à 195, haut à 365 ; Graal pendu dans une niche, jeux de 7 à 10 mm. **Robot à la bordure, le mur empêche de sortir le Graal par l'arrière** (il se soulève de 7,5 avant que le chapiteau ne bute sous le toit, bouge de 7 de côté et de 8 vers l'avant ; il faut 61 de glissement vers l'arrière pour le lever). FAQ 377, 397, 412 favorables à l'appui seul ; niche (318) sans réponse. | Si l'arbitre juge le Graal captif ou hors toit, les 20 points additionnels sont perdus. | CALCULÉ + SUPPOSÉ | risque en match | 1 h + réponse externe | Fin de séquence : lever puis **avancer de 80 mm** (robot encore dans la salle du trône, 19,8 mm de marge sur le retrait) ; soumettre coupe, vidéo du retrait et question ([brouillon](mail_arbitres_graal.md)). |
 | G13 | Objet de jeu | non vérifié | Graal C défini : socle PETG 3 périmètres, 10 % gyroïde, ≈ 105 g calculés ; coupe Ø36 PLA vissée ; contient le cube de 60 ; 170 de haut. | Masse et centre de gravité réels inconnus ; paroi arrière de 40 × 6 seule entre bas et chapiteau. | CALCULÉ | risque en match | ½ j, 1 impression | Imprimer, peser, tirer la paroi au dynamomètre, essai de stabilité sur la tablette. |
-| G15 | Porte-tablette | difficile à fabriquer | Même défaut que la patte de la fourche, sur la semelle de `porte_tablette_graal` (Z −105 à −81, bord au ras du patin) : les deux vis basses du MGN9H à Z −102,5, à 2,5 du bord ; passage Ø3,4 = **0,8 de ligament**, tête DIN 7984 (Ø5,5) débordant de 0,25. Le dos (face intérieure Z −106,35) ne laisse pas élargir de plus de 1 mm. | Fissure au serrage, vis basses qui ne tiennent plus. | MESURÉ + CALCULÉ | bloque la fabrication | 2 h après réception | Contre-plaque acier 1 mm sous les 4 têtes, ou semelle prolongée jusqu'à Z −106 (ligament 1,8) ; serrer au couple faible ; essai de serrage sur un coupon. |
 | S01 | Départ et retour | écart logiciel | `field.yaml` laisse le Graal à (250,830) et le départ à (250,1000), côté jaune. `robot.yaml` v7 ne le déclare plus. | L’ancienne position chevauche l’enveloppe de départ de 25,6 en projection. L’objet n’est plus un obstacle du jeu chargé. | CALCULÉ | risque en match | 1–2 j, carte + BT | Choisir le point de pose avec gabarit et trajectoire des deux camps, essai départ complet. |
 | S02 | Recalage arrière | mal pensé | Galets à Z −111,13 et −110,13, plus courts que les boîtes de 1,86. 29 volumes de recouvrement corps/support côté X négatif. | Déclenchements dissymétriques, cap biaisé. Le recalage ne corrige pas la position tangentielle. | MESURÉ + CALCULÉ | risque en match | ½ j, 1 support | Réaligner l’opposé, ajouter butées dures et relever chaque position de bascule sur une règle. |
 | S04 | Modèle et pilotage | écart logiciel | 1 axe arrière et 3 ST3215 réels dans le dessin. Aucun axe Graal actif dans YAML, URDF ou catalogue. | Aucun cycle exécutable de bout en bout, simulation aveugle au volume de prise. | MESURÉ + CALCULÉ | bloque la fabrication | 5–10 j logiciel, hors PCB | Définir les états et défauts, simuler le contact puis porter au G0B1, avec garde temps et repli. |
@@ -177,7 +176,7 @@ Données documentaires [Waveshare ST3215 12 V](https://docs.waveshare.com/ST3215
 
 *Mis à jour le 19 décembre 2026* : colonne et rail de la fourche retirés (G07, S03). Variante C : colonne 2020 de 330 mm (Y 7,5 à 337,5, appui franc sur la plaque) vissée aux deux bouts, M5 fraisée dans la plaque en (98 ; −95) et dans le toit ; rotation autour de la colonne tenue par le serrage (couple d'environ 0,013 N·m à 0,8 m/s², CALCULÉ) ; passage du jack déplacé à X −90 (la colonne est à X 88 à 108). Rail fixé par écrous marteau M3 dans la rainure : le pas irrégulier du rail ne gêne pas.
 
-Le ligament des vis basses du patin subsiste sur le porte-tablette : voir G15.
+Le ligament des vis basses du patin (0,8 mm sur le porte-tablette) est repris par une plaquette d'appui acier logée dans la semelle (G15, retiré ; README).
 
 | Pièce | Procédé et contrôle proposés, AVIS | Risque de réalisation |
 |---|---|---|

@@ -104,7 +104,8 @@ Le servo est compté dans « Servomoteurs » ; la vis et le taraudage du bas de 
 | Rail MGN9 | **250 mm** ; trous M3 au pas de 20, position du premier trou à relever à réception | 1 | vendeur qui coupe à la longueur |
 | Patin MGN9H | patin long, 4 × M3 | 1 | souvent vendu avec le rail |
 | Vis M3 × 8 + écrou marteau M3 pour 2020 (fente 6) | rail → colonne, un trou sur deux | 6 + 6 | — |
-| Vis M3 × 6 tête basse | DIN 7984, porte-tablette → patin (pas plus long : pointe à 1,5 mm du rail) | 4 | — |
+| Vis M3 × 6 tête basse | DIN 7984, porte-tablette → patin (pas plus long : pointe à 1,5 mm du rail), 0,3 N·m | 4 | — |
+| Tôle ou feuillard inox 1 mm | plaquette d'appui des deux vis basses (`plaquette_appui_graal`), débit 24 × 6 | 1 chute | fablab ou chute d'atelier |
 | Courroie GT2 ouverte | 6 mm ; ≈ 0,6 m (568 mm au primitif + serrage), coupée au montage | 1 m | — |
 | Roulement MR105ZZ | 5 × 10 × 4, poulie folle | 2 | — |
 | Cale 5 × 8 × 1 | acier, contre la bague intérieure du roulement haut | 1 | lot de cales de modélisme |

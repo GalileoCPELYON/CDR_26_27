@@ -41,6 +41,9 @@ OREILLE = (80.0, 87.96, 81.0, 112.0, -85.0, -72.5)     # bloc de serrage, brin i
 BRAS = (20.0, 74.0, 104.0, 112.0, -95.0, -83.0)
 TABLETTE = (-20.0, 20.0, 104.0, 112.0, -95.0, -62.0)
 TROUS_CHARIOT = [(y, z) for y in (YC_BAS - 8.0, YC_BAS + 8.0) for z in (COL_Z + 7.5, COL_Z - 7.5)]
+# plaquette d'appui acier sous les deux vis basses du chariot (audit G15) : la semelle n'a que
+# 0,8 mm entre ces trous (Z -102,5) et son bord (Z -105), le dos (Z -106,35) interdit de l'élargir
+PLAQUETTE = (74.0, 75.0, 80.0, 104.0, -105.0, -99.0)  # logée de 1 mm dans la semelle, à fleur
 TROUS_SERRAGE = [(92.5, -77.5), (100.5, -77.5)]        # (Y, Z), M3 x 14 fraisées + écrous
 MACHOIRE = (89.34, 94.34, 81.0, 112.0, -84.0, -72.5)
 RAINURES_Y = (82.0, 84.0, 86.0, 88.0, 105.0, 107.0, 109.0, 111.0)   # GT2 : pas 2, 1,2 x 0,8

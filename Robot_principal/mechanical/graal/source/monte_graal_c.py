@@ -333,6 +333,12 @@ def porte_tablette_graal(sw):
     for y, z in TROUS_CHARIOT:
         sk.circle((74.0, y, z), D3)
     cut(p, sk.end("Esquisse Trous du chariot"), "Trous du chariot", 4.0, 4 * math.pi * (D3 / 2) ** 2 * 4.0)
+    x0, x1, y0, y1, z0, z1 = PLAQUETTE
+    sk = rect_sk(p, "Plan face des vis du chariot", 0, x0, (y0, z0), (y1, z1), "Esquisse Logement de la plaquette")
+    bas = [(y, z) for y, z in TROUS_CHARIOT if y0 < y < y1 and z0 < z < z1]
+    assert len(bas) == 2, bas
+    cut(p, sk, "Logement de la plaquette", x1 - x0,
+        (x1 - x0) * ((y1 - y0) * (z1 - z0) - len(bas) * math.pi * (D3 / 2) ** 2))
     w = OREILLE[1] - OREILLE[0]
     sk = Sketch(p, "Plan face des vis de serrage")
     for y, z in TROUS_SERRAGE:
@@ -347,7 +353,9 @@ def porte_tablette_graal(sw):
         "Procédé": "Impression 3D à l'envers, dessus de la tablette (Y 112) sur le plateau, sans support ; "
                    "100 % ou 6 périmètres",
         "Description": "Porte-tablette du Graal (position basse) : semelle sur le MGN9H (4 x M3 x 6 DIN 7984 à tête "
-                       "basse, pointe à 1,5 mm du rail ; une fraisure déborderait du bord Z -105), "
+                       "basse, pointe à 1,5 mm du rail, serrées à 0,3 N·m ; une fraisure déborderait du bord Z -105) ; "
+                       "les deux vis basses passent par la plaquette d'appui acier logée de 1 mm dans la semelle "
+                       "(0,8 mm de matière entre ces trous et le bord) ; "
                        "bras, tablette X ±20 x Z -95 à -62 x 8, oreille de la courroie ; butées sur l'aile et l'oreille",
     })
     return p
@@ -379,6 +387,31 @@ def machoire_graal(sw):
         "Description": "Mâchoire de la courroie du monte-Graal : serre les deux bouts contre l'oreille "
                        "(2 x M3 x 14 ISO 10642 + écrous M3), 8 rainures GT2",
     })
+    return p
+
+
+def plaquette_appui_graal(sw):
+    p = new_part(sw)
+    x0, x1, y0, y1, z0, z1 = PLAQUETTE
+    pl = p.plane(0, x0, "Plan face des tetes de vis")
+    sk = rect_sk(p, pl, 0, x0, (y0, z0), (y1, z1), "Esquisse Plaquette")
+    boss(p, sk, "Plaquette", x1 - x0, (x1 - x0) * (y1 - y0) * (z1 - z0), check=box_is([x0, y0, z0, x1, y1, z1]))
+    bas = [(y, z) for y, z in TROUS_CHARIOT if y0 < y < y1 and z0 < z < z1]
+    sk = Sketch(p, pl)
+    for y, z in bas:
+        sk.circle((x0, y, z), D3)
+    cut(p, sk.end("Esquisse Trous des vis basses"), "Trous des vis basses", x1 - x0,
+        len(bas) * math.pi * (D3 / 2) ** 2 * (x1 - x0))
+    finish(p, ACIER, {
+        "Matériau": "Acier inoxydable, tôle ou feuillard de 1 mm",
+        "Procédé": "Débit 24 x 6 à la cisaille ou à la scie, ébavurer ; percer Ø3,4 à travers les trous de la "
+                   "semelle imprimée, plaquette serrée dans son logement (gabarit de perçage)",
+        "Référence fournisseur": "à faire (pas de pièce du commerce)",
+        "Description": "Plaquette d'appui des deux vis basses du MGN9H sous le porte-tablette du Graal (audit G15) : "
+                       "logée de 1 mm dans la semelle, à fleur, elle reprend la tête des deux M3 x 6 ; la semelle "
+                       "n'a que 0,8 mm de matière entre ces trous et son bord (le dos empêche de l'élargir) ; "
+                       "position basse, repère ROBOT",
+    }, METAL)
     return p
 
 
@@ -653,6 +686,7 @@ def cale_m5_5x8x1(sw):
 PARTS = [
     ("graal_c_socle", graal_c_socle), ("graal_c_coupe", graal_c_coupe),
     ("porte_tablette_graal", porte_tablette_graal), ("machoire_graal", machoire_graal),
+    ("plaquette_appui_graal", plaquette_appui_graal),
     ("poulie_motrice_graal", poulie_motrice_graal), ("poulie_folle_graal", poulie_folle_graal),
     ("courroie_graal_c", courroie_graal_c), ("support_moteur_graal", support_moteur_graal),
     ("support_poulie_haute_graal", support_poulie_haute_graal),
@@ -866,6 +900,7 @@ ATTENDU = {
     "mgn9_rail-1": (81.5, 66.0, -99.5, 88.0, 316.0, -90.5),
     "mgn9h_chariot-1": (78.0, 71.68, -105.0, 86.0, 112.32, -85.0),
     "porte_tablette_graal-1": (-20.0, 72.0, -105.0, 87.96, 112.0, -62.0),
+    "plaquette_appui_graal-1": PLAQUETTE[0::2] + PLAQUETTE[1::2],
     "graal_c_socle-1": (-32.0, 0.0, Z_DOS, 32.0, 135.0, Z_DOS + SOCLE_B),
     "roulement_mr105zz-1": (93.0, 319.0, -80.4, 103.0, 329.0, -76.4),
     "roulement_mr105zz-2": (93.0, 319.0, -76.4, 103.0, 329.0, -72.4),
@@ -878,7 +913,8 @@ def monte_graal_c(sw):
     A = Asm(doc)
     for nm, base, d in PLANS:
         asm_plane(doc, base, d, nm)
-    for n in EN_PLACE + ["porte_tablette_graal", "machoire_graal", "graal_c_socle", "graal_c_coupe"]:
+    for n in EN_PLACE + ["porte_tablette_graal", "machoire_graal", "plaquette_appui_graal", "graal_c_socle",
+                         "graal_c_coupe"]:
         add(sw, doc, os.path.join(G, n + ".SLDPRT"))
     add(sw, doc, os.path.join("chassis", "profile_2020_330.SLDPRT"), IDENT, (X_AX, Y_PLAQUE, COL_Z))
     add(sw, doc, os.path.join("ascenseur", "mgn9_rail.SLDPRT"), ROT_RAIL, (RAIL_X, RAIL_Y, COL_Z), "250 mm")
@@ -908,6 +944,10 @@ def monte_graal_c(sw):
     A.place3("machoire_graal-1", (("Right Plane", A.ref("porte_tablette_graal-1", "Right Plane")),
                                   ("Top Plane", A.ref("porte_tablette_graal-1", "Top Plane")),
                                   ("Front Plane", A.ref("porte_tablette_graal-1", "Front Plane"))), "Machoire")
+    A.place3("plaquette_appui_graal-1", (("Right Plane", A.ref("porte_tablette_graal-1", "Right Plane")),
+                                         ("Top Plane", A.ref("porte_tablette_graal-1", "Top Plane")),
+                                         ("Front Plane", A.ref("porte_tablette_graal-1", "Front Plane"))),
+             "Plaquette")
     # servo : z pièce -> -X, y pièce -> -Z, x pièce -> +Y
     A.place3("feetech_sts3215-1", (("Front Plane", "Plan X 98 axes"), ("Right Plane", "Plan Y 68 poulie motrice"),
                                    ("Top Plane", "Plan Z -51,33 servo")), "Servo")

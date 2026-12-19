@@ -167,7 +167,7 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/plaque_basse_structure` | 1 | PETG | 106,7 cm³, 204 × 136 mm ; face avant à plat, sans support |
 | `ascenseur/tete_linteau_structure` | 1 | PETG | 32,0 cm³, 244 × 30 mm ; face avant à plat ; + 4 inserts M3 |
 | `ascenseur/tete_linteau_montant` (`droite`, `gauche`) | 1 + 1 | PETG | 19,8 / 19,0 cm³ ; couchés sur le flanc |
-| `graal/porte_tablette_graal` | 1 | PETG | 22,6 cm³ ; **à l'envers, dessus de la tablette sur le plateau**, sans support ; 100 % ou 6 périmètres (voir « Monte-Graal, variante C ») |
+| `graal/porte_tablette_graal` | 1 | PETG | 22,5 cm³ ; **à l'envers, dessus de la tablette sur le plateau**, sans support ; 100 % ou 6 périmètres (voir « Monte-Graal, variante C ») |
 | `graal/machoire_graal` | 1 | PETG | 1,5 cm³ ; sur la face des écrous, rainures GT2 vers le haut |
 | `graal/support_moteur_graal` | 1 | PETG | 16,5 cm³ ; sur la face d'appui du servo, tenon et bloc vers le haut ; 100 % ou 6 périmètres |
 | `graal/support_poulie_haute_graal` | 1 | PETG | 5,2 cm³ ; couché sur la face X 76 ; 100 % ou 6 périmètres |
@@ -1578,7 +1578,8 @@ Plaque, toit, dos et DXF : `graal/source/integration_graal_c.py`.
 
 | Pièce | Qté | Matière, procédé | Rôle |
 |---|---|---|---|
-| `porte_tablette_graal` | 1 | PETG, imprimé | semelle sur le MGN9H, bras, tablette X ±20 × Z −95 à −62 × 8, oreille de courroie, butées |
+| `porte_tablette_graal` | 1 | PETG, imprimé | semelle sur le MGN9H, bras, tablette X ±20 × Z −95 à −62 × 8, oreille de courroie, butées ; logement de 1 mm de la plaquette d'appui |
+| `plaquette_appui_graal` | 1 | acier inox 1 mm, débité et percé à la main | 24 × 6 × 1 (X 74 à 75, Y 80 à 104, Z −105 à −99), 2 trous Ø3,4 à 16 mm d'entraxe : appui des deux vis basses du patin, à fleur dans la semelle ; percée à travers la semelle imprimée |
 | `machoire_graal` | 1 | PETG, imprimé | serre les deux bouts de la courroie contre l'oreille, 8 rainures GT2 |
 | `poulie_motrice_graal` | 1 | PETG, imprimé | GT2 28 dents (primitif 17,83 mm, 56 mm par tour) sur le palonnier du ST3215 : 4 tétons Ø2,3, vis M3 × 10 au centre |
 | `poulie_folle_graal` | 1 | PETG, imprimé | GT2 28 dents sur 2 × MR105ZZ |
@@ -1594,14 +1595,14 @@ patin) et le Graal. `Course de la tablette` : 0 à 198 mm ; `Hauteur du Graal` :
 
 Visserie (achats : [`achats.md`](achats.md), « Monte-Graal ») : colonne par 2 × M5 × 16 DIN 7991
 (plaque et toit) ; rail MGN9 sur la colonne (M3 + écrous marteau M3 de 2020, au pas du rail) ;
-porte-tablette 4 × M3 × 6 DIN 7984 (les deux vis basses à 2,5 mm du bord de la semelle :
-0,8 mm de matière, voir l'audit, G15) ; mâchoire 2 × M3 × 14 ISO 10642 + écrous ; support du servo
+porte-tablette 4 × M3 × 6 DIN 7984 à 0,3 N·m (les deux basses à travers la plaquette
+d'appui : la semelle n'a que 0,8 mm de matière entre ces trous et son bord) ; mâchoire 2 × M3 × 14 ISO 10642 + écrous ; support du servo
 2 × M5 × 12 DIN 912 + écrous marteau ; servo 4 × ST2,2 × 9,5 DIN 7982 ; renvoi M5 × 20 DIN 7984,
 cale 5 × 8 × 1, rondelle M5 ; poulie motrice M3 × 10 DIN 912 ; coupe M3 × 18 DIN 912 dans un insert
 M3 × 4.
 
 **Montage** (non essayé) : 1. tarauder M5 les deux bouts de la colonne, la visser sous la plaque ;
-2. rail sur la colonne, patin, porte-tablette ; 3. ST3215 sur son support **avant** la courroie,
+2. rail sur la colonne, patin, porte-tablette (plaquette d'appui posée dans son logement et percée à travers la semelle, 4 vis à 0,3 N·m) ; 3. ST3215 sur son support **avant** la courroie,
 poulie motrice sur le palonnier ; 4. support du servo sur la colonne, à mi-réglage ; 5. renvoi
 (roulements chassés, cale, rondelle, vis-axe à 0,5 N·m) sur le support haut, serré contre le haut
 de la colonne ; 6. courroie dans la mâchoire, à la dent ; 7. **tension** : faire glisser le
@@ -1619,12 +1620,12 @@ jamais enregistré ainsi) :
 | Contrôle | Résultat |
 |---|---|
 | Reconstruction de `ROBOT` et de `monte_graal_c` | 0 erreur ; à l'ouverture, seul l'avertissement « à reconstruire » |
-| Interférences du monte-Graal, tablette en bas (Graal au sol) | aucune |
-| Interférences, tablette en haut (198), Graal levé (195) | aucune |
+| Interférences du monte-Graal, tablette en bas (Graal au sol) | aucune (refait le 19 décembre avec la plaquette d'appui) |
+| Interférences, tablette en haut (198), Graal levé (195) | aucune (idem) |
 | Interférence vis du palonnier ↔ poulie (43,8 mm³ avec l'ancien) | 0 |
-| Ascenseur principal et tiroir (triangles, X −40 à 120, Z −115 à −20) | plus près : rail du tiroir ↔ semelle du porte-tablette, 2,0 mm ; chariot du tiroir à 69 mm au-dessus du servo |
+| Ascenseur principal et tiroir (triangles, X −40 à 120, Z −115 à −20) | plus près : rail du tiroir ↔ semelle du porte-tablette, 2,0 mm ; chariot du tiroir à 69 mm au-dessus du servo ; la plaquette d'appui, à fleur, reste dans l'enveloppe de la semelle |
 | Batterie Einhell et sa sortie vers +X | ≥ 34 mm |
-| Reconstruction des 12 pièces par le script, sans enregistrer | volumes et boîtes identiques à ceux enregistrés |
+| Reconstruction des 12 pièces par le script, sans enregistrer (18 décembre) | volumes et boîtes identiques à ceux enregistrés ; le 19, porte-tablette (logement) et plaquette d'appui reconstruites et enregistrées : 22 469,7 et 125,8 mm³, la plaquette remplit exactement son logement |
 
 Les 112 autres interférences de `ROBOT` sont antérieures et hors du mécanisme (microrupteurs,
 servo42, encodeurs, poutre du support Einhell : voir `audit_pince_v2.md`, P07).
@@ -1648,9 +1649,16 @@ Constats d'`audit_pince_v2.md` traités par cette variante et retirés de l'audi
   d'environ 0,013 N·m, très en dessous de ce que tient le serrage d'une M5 (CALCULÉ).
 - **G08** : butées imprimées sur les supports, patin à 5,7 mm des bouts du rail (MESURÉ), couple
   du servo limité à 10 % (≤ 33 N, CALCULÉ).
+- **G15** : les deux vis basses du patin sont à 2,5 mm du bord de la semelle (0,8 mm de matière
+  autour du trou Ø3,4), que le dos empêche d'élargir. Une **plaquette d'appui** en acier de
+  24 × 6 × 1, logée à fleur dans la semelle (`Logement de la plaquette`, −125,84 mm³, MESURÉ),
+  reprend leurs têtes. À 0,3 N·m, une M3 serre ≈ 500 N (K 0,2, SUPPOSÉ) : 34 MPa sous une tête
+  posée sur le PETG, dont une partie sur les 0,8 mm du bord ; sous la plaquette, 8 MPa en moyenne
+  sur 126 mm², 12 à 13 au plus sous la tête (poutre acier sur 3 mm de PETG élastique, module de
+  1 500 à 2 500 MPa, SUPPOSÉ) (CALCULÉ). Les vis restent des M3 × 6 (1 mm d'acier + 3 de PETG).
 
 Restent dans l'audit : capture à essayer (G01), commande et tenue (G09, G10), arbitrage (G12),
-Graal à peser (G13), ligament des vis basses du porte-tablette (G15), S05, M01, M04.
+Graal à peser (G13), S05, M01, M04.
 
 À faire : banc d'essai (`ascenseur_graal.md` § 14.11 : capture, 100 cycles, tenue hors tension,
 retrait, robot) ; réponse des arbitres sur la niche ; peser le Graal ; reprise du logiciel
