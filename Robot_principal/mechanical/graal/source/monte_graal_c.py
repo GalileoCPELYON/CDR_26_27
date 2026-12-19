@@ -549,7 +549,8 @@ def support_moteur_graal(sw):
         "Description": "Support du ST3215 du monte-Graal : plaque sur les deux bandes d'appui du servo (4 x vis "
                    "autotaraudeuses ST2,2 x 9,5 DIN 7982 fraisées, dégagement du plateau central et du palonnier), "
                    "bloc sur la face avant de la colonne (2 x M5 x 12 DIN 912 + écrous marteau, tenon dans la "
-                   "rainure), butée basse de l'aile",
+                   "rainure), butée basse de l'aile ; tension de la courroie : faire glisser le support vers le bas "
+                   "(0 à 5 mm : au-delà, le MGN9H quitte le rail en bas) puis serrer les deux M5",
     })
     return p
 
@@ -582,8 +583,9 @@ def support_poulie_haute_graal(sw):
         "Matériau": "PETG noir",
         "Procédé": "Impression 3D couchée sur la face X 76 (retour et butée), sans support ; 100 % ou 6 périmètres",
         "Description": "Support de la poulie haute du monte-Graal : serré sur la face avant de la colonne par la "
-                       "vis-axe M5 x 20 DIN 7984 et un écrou marteau, tenon dans la rainure, butée haute ; tension : "
-                       "tirer le support vers le haut, serrer à 0,5 N·m (appui imprimé de la bague intérieure)",
+                       "vis-axe M5 x 20 DIN 7984 et un écrou marteau, tenon dans la rainure, butée haute ; contre le toit "
+                       "(Y 337 pour 337,5) : la tension se règle au support du servo ; vis-axe à 0,5 N·m "
+                       "(appui imprimé de la bague intérieure)",
     })
     return p
 

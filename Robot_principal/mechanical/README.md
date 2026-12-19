@@ -167,6 +167,12 @@ imprimées en PETG noir (voir « Couleurs »), 100 % de remplissage ou 6 périm�
 | `ascenseur/plaque_basse_structure` | 1 | PETG | 106,7 cm³, 204 × 136 mm ; face avant à plat, sans support |
 | `ascenseur/tete_linteau_structure` | 1 | PETG | 32,0 cm³, 244 × 30 mm ; face avant à plat ; + 4 inserts M3 |
 | `ascenseur/tete_linteau_montant` (`droite`, `gauche`) | 1 + 1 | PETG | 19,8 / 19,0 cm³ ; couchés sur le flanc |
+| `graal/porte_tablette_graal` | 1 | PETG | 22,6 cm³ ; **à l'envers, dessus de la tablette sur le plateau**, sans support ; 100 % ou 6 périmètres (voir « Monte-Graal, variante C ») |
+| `graal/machoire_graal` | 1 | PETG | 1,5 cm³ ; sur la face des écrous, rainures GT2 vers le haut |
+| `graal/support_moteur_graal` | 1 | PETG | 16,5 cm³ ; sur la face d'appui du servo, tenon et bloc vers le haut ; 100 % ou 6 périmètres |
+| `graal/support_poulie_haute_graal` | 1 | PETG | 5,2 cm³ ; couché sur la face X 76 ; 100 % ou 6 périmètres |
+| `graal/poulie_motrice_graal`, `poulie_folle_graal` | 1 + 1 | PETG | 2,2 + 1,5 cm³ ; 100 %, buse 0,4, couches 0,12 ; 2 MR105ZZ chassés dans la folle |
+| `graal/graal_c_socle` + `graal_c_coupe` | 1 + 1 | PETG noir + PLA soie or | le Graal (élément de jeu, hors nomenclature) ; socle couché sur le dos, 3 périmètres, 10 % gyroïde (≈ 105 g) ; coupe à l'envers, insert M3 |
 | `chassis/chassis_base` | 1 | **aluminium EN AW-5754 (ou 6082), découpe à commander** | 330 × 220 × 5 mm, seule pièce non imprimable ; DXF de découpe `chassis/dxf/chassis_base.dxf` ; encoche arrière du Graal (`Encoche du Graal`, X ±34 sur 50 mm, coins R2) ouverte en entonnoir (`Entonnoir du Graal`, bouche ±73, 45°) ; fixations des montants (voir « Plaque du châssis ») |
 
 La plaque reste en aluminium : en PETG, il faudrait 16 mm d'épaisseur pour la même
@@ -181,6 +187,7 @@ z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
 | Trous | Position (`ROBOT`, X ; Z) | Usage | Dans le DXF | À la main |
 |---|---|---|---|---|
 | 4 × Ø5,5 fraisés | ±120 ; −96,33 et +97,67 | un montant 2020 par trou, **M5 × 16 DIN 7991** par le dessous dans le bout taraudé du profilé | Ø5,5 | fraisure 90° Ø10,4 par le dessous ; tarauder M5 le bout bas des 4 montants |
+| 1 × Ø5,5 fraisé | 98 ; −95 | colonne du monte-Graal (`Fixation colonne du Graal`, `Fraisure colonne du Graal`, décembre 2026), même vis | Ø5,5 en (−98 ; −95) | fraisure Ø10,4 × 90° par le dessous ; tarauder M5 les deux bouts de la colonne |
 | 8 × M5 | ±69,8 et ±25,8 ; ±47 | berceaux des moteurs (M5 × 10 + rondelle, voir « Groupe moteur ») | Ø4,2 (perçage du taraudage) | tarauder M5 |
 | 10 × M4 | portiques (8), support du moteur d'ascenseur (2) | — | Ø3,3 | tarauder M4 |
 | 2 × Ø24 | ±142,5 ; 95 | passage de la collerette des billes porteuses avant (`Passages billes avant`) ; les fenêtres de 20 × 20 des anciens patins avant sont retirées de `Esquisse4`, seules les arrière restent | cercle Ø24 | — |
@@ -219,10 +226,10 @@ z = 7,5 − Y `ROBOT` (face z = 0 dessus, z = 5 dessous, côté table).
 - Contrôle de l'entonnoir (`ROBOT` rouvert en lecture seule, reconstruit) : aucune erreur, ni
   dans les fonctions ni dans les contraintes. Le DXF régénéré ne diffère de l'ancien que par les
   deux flancs du V et le cercle Ø5,5 de la colonne ; contour fermé.
-- Restent hors de la plaque : la colonne du monte-Graal (X 49 à 69, Z −105 à −85), qui n'a plus
-  de trou et se trouve pour moitié au-dessus du V ; elle sera replacée avec le guide redessiné
-  (`ascenseur_graal.md` § 13.2, point 2). Le modèle `ascenseur/profile_2020` a un alésage
-  central de Ø5,5, un vrai profilé a Ø4,2 à tarauder.
+- **Colonne du monte-Graal** (décembre 2026, variante C) : replacée hors du V, à X 88 à 108,
+  Z −105 à −85, et vissée par un cinquième trou fraisé (98 ; −95), même vis et même fraisure
+  que les montants (−118,8 et −67,3 mm³, mesuré) ; DXF : cercle Ø5,5 en (−98 ; −95). Le modèle
+  `ascenseur/profile_2020` a un alésage central de Ø5,5, un vrai profilé a Ø4,2 à tarauder.
 
 Calculs SolidWorks Simulation sur la pièce seule, réactions contrôlées à chaque fois.
 Matière supposée pleine : ne pas descendre sous le remplissage indiqué. Repères pour le
@@ -1372,9 +1379,9 @@ réimporte (3D Interconnect désactivé, voir « Réglages SolidWorks par poste 
 | `trappe_volet` | 1 | plexi fumé 3, laser | volet de la trappe batterie, au ras du flanc gauche, dans la chute de la plaque (`dxf/enveloppe_trappe_volet.dxf`) ; dans `volet_trappe.SLDASM` / `trappe_batterie.SLDASM` (liaisons : voir « Volet de la trappe ») |
 | `trappe_charniere` | 1 | PETG | charnière du volet, collée à l'époxy derrière le panneau ; imprimée **face collée sur le plateau** ; percer les nœuds à Ø2,2 ; 2 trous Ø8,2 des aimants du volet |
 | `trappe_montant` | 1 | PETG | montant de charnière du volet avec sa butée aimantée, pièce native ; imprimé **semelle sur le plateau** ; percer les nœuds à Ø2 ; 2 inserts M3 × 5,7, 2 aimants Ø8 × 3 collés ; voir « Volet de la trappe » |
-| `enveloppe_dos` | 1 (2 demi-panneaux) | plexi fumé 3, laser | 310 × 330 ; fente du Graal x −40 à +42 **ouverte jusqu'en haut** (`Fente du Graal jusqu'en haut` sur l'import) : deux demi-panneaux de 113 et 115 mm, chacun tenu par ses 2 vis M5 ; trou Ø6,2 de la tirette ; encoches des patins |
+| `enveloppe_dos` | 1 (2 demi-panneaux) | plexi fumé 3, laser | 310 × 330 ; fente du Graal x −40 à +42 **ouverte jusqu'en haut** (`Fente du Graal jusqu'en haut` sur l'import) : deux demi-panneaux de 113 et 115 mm, chacun tenu par ses 2 vis M5 ; **passage du Graal** x ±73 du bas jusqu'à y 172, coins R6 (`Passage du Graal`, décembre 2026 : le Graal décalé de ±40 mm entre avant d'être centré par le V) ; **trou Ø6,2 de la tirette à x −90**, y 300 (l'ancien, à x +90, est derrière la colonne du monte-Graal : comblé, `Comblement de l'ancien trou de la tirette`) ; encoches des patins |
 | `enveloppe_joue_avant` | 2 | plexi fumé 3, laser | 43 × 330, devant les profilés avant (x 112 à 155, z 107,7 → 110,7), 2 × M5 dans la rainure avant ; encoche pour le levier du microswitch de patin. Même pièce retournée à droite. Le pont de la plaque ventouses reste à \|x\| ≤ 103 sur −10 à 93° : 10,4 mm de jeu mini (rotation simulée tous les 3°, axe 169 à 181) |
-| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **encoche arrière du Graal** x ±25, de l'arrière à z −57,5, coins R3 (`Encoche du Graal` sur l'import, `GRAAL_TOIT_*` dans le script, DXF retouché) ; **fraiser à la main** les 4 trous M5 et les 3 trous M3 du puits BAU |
+| `enveloppe_toit` | 1 | plexi fumé 3, laser | 330 × 220, posé sur les 4 profilés (y 337,5 → 340,5) ; **plein à l'avant** : l'ancienne découpe x ±88, z > 58 du bloc pompes est refermée depuis que le bloc est sur le châssis (novembre 2026), de même que les 8 trous des créneaux ; **encoche arrière du Graal** x ±25, de l'arrière à z −57,5, coins R3 (`Encoche du Graal` sur l'import, `GRAAL_TOIT_*` dans le script, DXF retouché) ; trou Ø5,5 fraisé Ø10,5 de la colonne du monte-Graal en x 98, z −95 (`Fixation colonne du Graal`, décembre 2026) ; **fraiser à la main** les 5 trous M5 et les 3 trous M3 du puits BAU |
 | `entretoise_flanc` | 8 | PETG | 32 mm, tenon dans la rainure ; M5 noyée vers le profilé, insert M3 pour le flanc (12,7 mm en dedans de l'axe) ; angle extérieur R7 |
 | `coin_arriere_gauche`, `_droit`, `coin_avant_gauche`, `_droit` | 4 | PETG | quart de tube R7-R10 sur l'arrondi de la plaque, toute la hauteur (330 mm : imprimé couché en diagonale du plateau), collé VHB |
 | `anneau_led` | 1 | PETG naturel (translucide) | Ø112 × 6,5 ; lèvre prise sous le pied du mât ; ruban WS2812 5 mm (≈ 33 cm) collé sur la paroi intérieure, fils par le trou Ø4 du toit |
@@ -1483,11 +1490,18 @@ réelle) : aucune pour le vinyle, BAU compris.
   génériques, à relever ; le BAU doit couper la puissance (moteurs, pompes), le Pi peut rester.
 - `slamtec_rplidar_c1` est simplifié d'après la datasheet : remplacer par le STEP officiel Slamtec.
 - La fente du dos est ouverte jusqu'en haut pour que le Graal posé ressorte par l'arrière
-  (voir « Ascenseur du Graal ») : les deux demi-panneaux ne se tiennent plus entre eux.
+  (voir « Monte-Graal, variante C ») : les deux demi-panneaux ne se tiennent plus entre eux.
+- Décembre 2026 : `enveloppe_dos`, `enveloppe_toit` et leurs DXF retouchés directement (passage
+  du Graal, tirette à x −90, trou de la colonne) ; **`enveloppe.py` ne les porte pas encore** :
+  reporter ces trois changements dans le script avant de le relancer, sinon il les efface.
 - Aucun calcul de résistance ; le plexi 3 mm casse au choc net sur un angle : percer à 3,4 / 5,5
   sans forcer, pas de serrage fort.
 
-## Ascenseur du Graal (novembre 2026, première CAO)
+## Ascenseur du Graal (novembre 2026, première CAO, remplacé)
+
+> **Remplacé en décembre 2026** par le monte-Graal de la variante C (section suivante) :
+> `monte_graal-1` est **supprimé dans `ROBOT`, pas effacé** (ses fichiers restent dans
+> `graal/`, à retirer avec l'accord de l'équipe). Le texte ci-dessous décrit cet état ancien.
 
 Concept E d'`ascenseur_graal.md` : une fourche sur un axe vertical, qui monte le Graal à 310 mm
 et reste sous lui ; le Graal tient entièrement dans le robot. `graal/monte_graal.SLDASM` est
@@ -1547,6 +1561,101 @@ tracé figé en bas).
   (≤ 100 g), chanfreins d'entrée sur la fente du dos.
 - Balayer tiroir sorti et ascenseur principal en haut dans `ROBOT`.
 
+## Monte-Graal, variante C (décembre 2026)
+
+Étude, comparaison et calculs : [`ascenseur_graal.md`](ascenseur_graal.md) § 14. Le Graal,
+ouvert en C (fenêtre h 85 à 115 ouverte devant et sur les côtés), est posé dos à la bordure ;
+le robot recule contre la bordure sur ses leviers (ADR-065), le V de la plaque le centre, une
+tablette entre dans sa fenêtre, puis monte de 198 mm : Graal posé sur la tablette à 310, de
+195 à 365. Un axe, un servo.
+
+`graal/monte_graal_c.SLDASM` est **inséré dans `ROBOT`** (`monte_graal_c-1`, fixe, rigide, à
+l'origine) ; il se reconstruit entièrement par `graal/source/monte_graal_c.py` (cotes dans
+`cotes_graal_c.py`, source unique ; `--only=<pièce>`, `--resave`, `--no-save`). Toutes les pièces
+neuves sont dans le repère de `ROBOT` (position basse), esquisses entièrement contraintes,
+fonctions nommées en français, propriétés remplies (matière, procédé, référence, description).
+Plaque, toit, dos et DXF : `graal/source/integration_graal_c.py`.
+
+| Pièce | Qté | Matière, procédé | Rôle |
+|---|---|---|---|
+| `porte_tablette_graal` | 1 | PETG, imprimé | semelle sur le MGN9H, bras, tablette X ±20 × Z −95 à −62 × 8, oreille de courroie, butées |
+| `machoire_graal` | 1 | PETG, imprimé | serre les deux bouts de la courroie contre l'oreille, 8 rainures GT2 |
+| `poulie_motrice_graal` | 1 | PETG, imprimé | GT2 28 dents (primitif 17,83 mm, 56 mm par tour) sur le palonnier du ST3215 : 4 tétons Ø2,3, vis M3 × 10 au centre |
+| `poulie_folle_graal` | 1 | PETG, imprimé | GT2 28 dents sur 2 × MR105ZZ |
+| `support_moteur_graal` | 1 | PETG, imprimé | ST3215 (4 × ST2,2 × 9,5) sur la face avant de la colonne (2 × M5 × 12 + écrous marteau, tenon dans la rainure) ; butée basse ; réglage de la tension |
+| `support_poulie_haute_graal` | 1 | PETG, imprimé | renvoi (vis-axe M5 × 20 DIN 7984 + écrou marteau, cale 5 × 8 × 1, rondelle), butée haute |
+| `courroie_graal_c` | 1 | GT2 6 mm ouverte | ≈ 568 mm au primitif, coupée à la dent |
+| `roulement_mr105zz`, `vis_m5x20_din7984`, `cale_m5_5x8x1` | 2 + 1 + 1 | commerce | modèles simplifiés |
+| `chassis/profile_2020_330`, `ascenseur/mgn9_rail` (250), `mgn9h_chariot`, `actionneurs/feetech_sts3215`, `ascenseur/rondelle_m5_iso7089` | 1 de chaque | commerce | colonne X 88 à 108 × Z −105 à −85 (Y 7,5 à 337,5) ; rail Y 66 à 316 sur sa face gauche ; servo axe X 98, Y 68 |
+| `graal_c_socle`, `graal_c_coupe` | 1 + 1 | PETG noir, PLA soie or | le Graal (élément de jeu, exclu de la nomenclature du robot) |
+
+Contraintes de `monte_graal_c` : tout est fixe sauf le porte-tablette (avec la mâchoire et le
+patin) et le Graal. `Course de la tablette` : 0 à 198 mm ; `Hauteur du Graal` : 0 à 195 mm.
+
+Visserie (achats : [`achats.md`](achats.md), « Monte-Graal ») : colonne par 2 × M5 × 16 DIN 7991
+(plaque et toit) ; rail MGN9 sur la colonne (M3 + écrous marteau M3 de 2020, au pas du rail) ;
+porte-tablette 4 × M3 × 6 DIN 7984 (les deux vis basses à 2,5 mm du bord de la semelle :
+0,8 mm de matière, voir l'audit, G15) ; mâchoire 2 × M3 × 14 ISO 10642 + écrous ; support du servo
+2 × M5 × 12 DIN 912 + écrous marteau ; servo 4 × ST2,2 × 9,5 DIN 7982 ; renvoi M5 × 20 DIN 7984,
+cale 5 × 8 × 1, rondelle M5 ; poulie motrice M3 × 10 DIN 912 ; coupe M3 × 18 DIN 912 dans un insert
+M3 × 4.
+
+**Montage** (non essayé) : 1. tarauder M5 les deux bouts de la colonne, la visser sous la plaque ;
+2. rail sur la colonne, patin, porte-tablette ; 3. ST3215 sur son support **avant** la courroie,
+poulie motrice sur le palonnier ; 4. support du servo sur la colonne, à mi-réglage ; 5. renvoi
+(roulements chassés, cale, rondelle, vis-axe à 0,5 N·m) sur le support haut, serré contre le haut
+de la colonne ; 6. courroie dans la mâchoire, à la dent ; 7. **tension** : faire glisser le
+support du servo vers le bas (0 à 5 mm de réglage) puis serrer ses 2 M5 ; 8. toit (M5 fraisée
+dans la colonne). Le servo se démonte par la mâchoire puis le support du servo, sans toucher au
+reste.
+
+**Butées** : basse sur le support du servo (sous l'aile du porte-tablette, Y 81) ; haute sur le
+support du renvoi (Y 310) ; le patin reste à 5,7 mm de chaque bout du rail. Origine prise au
+démarrage par calage lent sur la butée basse à 10 % de couple (≤ 33 N sur les butées).
+
+Contrôles (MESURÉ, `ROBOT` rouvert en lecture seule, sous-assemblage rendu souple en mémoire,
+jamais enregistré ainsi) :
+
+| Contrôle | Résultat |
+|---|---|
+| Reconstruction de `ROBOT` et de `monte_graal_c` | 0 erreur ; à l'ouverture, seul l'avertissement « à reconstruire » |
+| Interférences du monte-Graal, tablette en bas (Graal au sol) | aucune |
+| Interférences, tablette en haut (198), Graal levé (195) | aucune |
+| Interférence vis du palonnier ↔ poulie (43,8 mm³ avec l'ancien) | 0 |
+| Ascenseur principal et tiroir (triangles, X −40 à 120, Z −115 à −20) | plus près : rail du tiroir ↔ semelle du porte-tablette, 2,0 mm ; chariot du tiroir à 69 mm au-dessus du servo |
+| Batterie Einhell et sa sortie vers +X | ≥ 34 mm |
+| Reconstruction des 12 pièces par le script, sans enregistrer | volumes et boîtes identiques à ceux enregistrés |
+
+Les 112 autres interférences de `ROBOT` sont antérieures et hors du mécanisme (microrupteurs,
+servo42, encodeurs, poutre du support Einhell : voir `audit_pince_v2.md`, P07).
+
+Vues : `graal/vues/` (`robot_arriere_bas.png`, `robot_arriere_haut.png`, `robot_dos_bas.png`,
+`robot_dos_haut.png`, `monte_graal_c_bas.png`, et en SVG la coupe de prise et la carte de
+capture, régénérées par `graal/source/vues_graal_c.py`).
+
+Constats d'`audit_pince_v2.md` traités par cette variante et retirés de l'audit (19 décembre 2026) :
+
+- **G02, G11, G14** : la fourche et ses deux contacts simultanés disparaissent ; la tablette ne
+  touche rien pendant le centrage, qui se fait en bas par le V (contact à 2,5–7,5 mm du sol) ;
+  bras de la tablette à 0,6 MPa sous le Graal (CALCULÉ). La variante à pion est abandonnée.
+- **G03** : coupe ronde Ø36 dans l'encoche ±25 du toit : 7 mm de jeu de chaque côté au centrage
+  final (MESURÉ), au lieu de 0,06 mm au coin de la coupe carrée.
+- **G04** : vis du palonnier ↔ poulie : 0 mm³ (MESURÉ) ; couple par 4 tétons dans le palonnier.
+- **G05, G06** : mâchoire à 8 rainures sur les deux bouts ; renvoi sur 2 MR105ZZ et vis-axe,
+  cale sur la bague intérieure ; tension au support du servo (le support haut est contre le toit).
+- **G07, S03** : colonne de 330 mm vissée aux deux bouts, hors du V, trou (98 ; −95) dans la
+  plaque et le toit ; pas d'antirotation : le couple autour de la colonne à 0,8 m/s² est
+  d'environ 0,013 N·m, très en dessous de ce que tient le serrage d'une M5 (CALCULÉ).
+- **G08** : butées imprimées sur les supports, patin à 5,7 mm des bouts du rail (MESURÉ), couple
+  du servo limité à 10 % (≤ 33 N, CALCULÉ).
+
+Restent dans l'audit : capture à essayer (G01), commande et tenue (G09, G10), arbitrage (G12),
+Graal à peser (G13), ligament des vis basses du porte-tablette (G15), S05, M01, M04.
+
+À faire : banc d'essai (`ascenseur_graal.md` § 14.11 : capture, 100 cycles, tenue hors tension,
+retrait, robot) ; réponse des arbitres sur la niche ; peser le Graal ; reprise du logiciel
+(§ 14.13) ; reporter dos et toit dans `enveloppe.py`.
+
 ## Servomoteurs ST3215 (novembre 2026)
 
 Les trois servos de la CAO (plaque basse, tiroir, monte-Graal) sont des **ST3215 12 V**
@@ -1578,7 +1687,8 @@ bougé.
 |---|---|---|---|---|
 | plaque basse | `tiroir`, `feetech_sts3215-1` | axe Z, palonnier sur la plaque à Z 30,3 | blocage sur `tiroir_chariot` (suit le tiroir) | chariot : `Cale ST3215` 2,5 mm sur le dos (Z −10 → −7,5, X ±12,4, Y 6,74 à 51,94, dégagement Ø8 sur l'axe pour la vis du palonnier fou), `Trous M2 ST3215` (X ±10,2, Y 25,14 et 49,64) ; plaque basse : `Trous palonnier ST3215` (4 × Ø3,4 à r 7 sur les axes, Ø7 au centre, traversants) |
 | tiroir | `tiroir`, `feetech_sts3215-2` | axe X, palonnier sur le pignon à X 66,1 | blocage sur `tiroir_berceau` | berceau : `Cale ST3215` 2,5 mm sur la paroi (X 25,8 → 28,3), `Trous M2 ST3215` (Y 20,1 et 44,6, Z −0,97 et −21,37) ; pignon : `Trous palonnier ST3215` (mêmes trous que la plaque) |
-| monte-Graal | `monte_graal`, `feetech_sts3215-1` | axe −X, palonnier à X 44,0 contre la poulie, dos à X 81,8 | fixe, comme l'ancien | `support_ax12_graal` : `Paroi ST3215` (X 81,8 à 85, Y 278 à 310, Z −85 à −53,6) et `Trous M2 ST3215` (Y 282,2 et 306,7, Z −76,2 et −55,8) |
+| monte-Graal (ancien, remplacé) | `monte_graal`, `feetech_sts3215-1` | axe −X, palonnier à X 44,0 contre la poulie, dos à X 81,8 | fixe, comme l'ancien | `support_ax12_graal` : `Paroi ST3215` (X 81,8 à 85, Y 278 à 310, Z −85 à −53,6) et `Trous M2 ST3215` (Y 282,2 et 306,7, Z −76,2 et −55,8) |
+| monte-Graal C | `monte_graal_c`, `feetech_sts3215-1` | axe X 98, Y 68, Z −51,33 (palonnier vers −Z) | 4 × ST2,2 × 9,5 dans `support_moteur_graal` | poulie motrice à tétons sur le palonnier (voir « Monte-Graal, variante C ») |
 
 Les anciens trous de l'AX-12 (`Trous M2 AX-12`, `Trous M2 servo`, `Trous palonnier`) sont
 supprimés ; chaque fonction neuve est vérifiée par le volume qu'elle ajoute ou enlève. Le palonnier
@@ -1599,9 +1709,10 @@ brochage du connecteur. `ascenseur/ax12` n'est plus utilisé par `ROBOT`.
 
 ## À faire
 
-- **Servomoteurs** : ST3215 en place (voir « Servomoteurs ST3215 ») ; restent l'adaptateur poulie
-  du monte-Graal, une limite de couple au monte-Graal (calage à 2,7 A sinon), l'URDF (`export_ros.py`),
-  `robot.yaml`, le firmware et la carte actionneurs côté logiciel.
+- **Servomoteurs** : ST3215 en place (voir « Servomoteurs ST3215 ») ; adaptateur poulie du
+  monte-Graal fait (variante C) ; restent la limite de couple à 10 % et le mode multitours du
+  monte-Graal (firmware), l'URDF (`export_ros.py`), `robot.yaml` et la carte actionneurs côté logiciel.
+- **Monte-Graal C** : banc, arbitres, logiciel (voir « Monte-Graal, variante C », À faire).
 - **Revue de la CAO de novembre 2026** : trappe de la batterie, écran, Graal, Raspberry Pi,
   moteurs. Un chantier par point dans [`revue_cao.md`](revue_cao.md).
 
