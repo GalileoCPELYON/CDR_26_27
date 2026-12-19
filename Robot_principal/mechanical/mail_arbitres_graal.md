@@ -1,45 +1,55 @@
 # Brouillon de mail aux arbitres
 
+> **Brouillon, rien n'est envoyé.** Réécrit le 19 décembre 2026 pour la variante C
+> ([`ascenseur_graal.md`](ascenseur_graal.md) § 14) ; l'ancienne version, pour la fourche,
+> est dans Git. À relire et à envoyer par l'équipe, avec les pièces jointes listées en bas,
+> après les FAQ relues sur le site (n° 306, 318, 339, 377, 397, 412).
+
 À : referee@planete-sciences.org
-Objet : Eurobot 2027 — Graal déposé dans une niche arrière, action E.2, niveau 4
+Objet : Eurobot 2027 — Graal porté dans une niche arrière, action E.2, niveau 4
 
 Bonjour,
 
-Nous sommes l’équipe Galileo de CPE Lyon et préparons le robot principal pour la Coupe de
-France de Robotique 2027. Pourriez-vous nous préciser comment vous jugeriez la dépose suivante
-en fin de match, robot arrêté dans la salle du trône ?
+Nous sommes l'équipe Galileo de CPE Lyon et préparons le robot principal pour la Coupe de
+France de Robotique 2027. Pourriez-vous nous dire comment vous jugeriez la dépose suivante
+en fin de match, robot arrêté entièrement dans la salle du trône ?
 
-Notre robot recule sur un Graal inerte de 170 mm posé au sol. Deux dents horizontales
-s’engagent dans des gorges latérales ouvertes, puis soulèvent le Graal. En position finale,
-la fourche est immobile et porte le Graal par gravité. Toutes les cotes suivantes sont
-mesurées depuis la table.
+Notre Graal est inerte, haut de 170 mm. Son bas (64 × 61 mm) contient un cube de 60 mm ;
+au-dessus, entre 85 et 115 mm, une fenêtre est ouverte sur l'avant et les côtés, seule une
+paroi arrière relie le bas au haut. Le robot recule contre la bordure, une tablette
+horizontale entre dans cette fenêtre et monte. En fin de match, la tablette est immobile, le
+Graal repose sur elle par gravité et ne touche rien d'autre. Le robot avance ensuite de
+80 mm pour s'écarter de la bordure. Cotes depuis la table :
 
 | Élément | Hauteur |
 |---|---:|
-| Bas du Graal, dans la niche arrière | 195 mm |
-| Face supérieure des dents portant le Graal | 310 mm |
+| Bas du Graal, dans une niche à l'arrière du robot | 195 mm |
+| Face supérieure de la tablette, seul appui du Graal | 310 mm |
 | Face supérieure du toit en plexi | 340,5 mm |
-| Sommet du Graal | 365 mm |
+| Sommet du Graal (il dépasse du toit par une encoche) | 365 mm |
 
-La coupe dépasse du plexi de 24,5 mm. Les gorges laissent environ 1 mm de jeu de chaque
-côté et guident le Graal latéralement. L’arbitre peut le soulever d’environ 7 mm, puis le
-toit limite ce mouvement. Il peut aussi le sortir horizontalement par l’arrière, en le
-faisant glisser sur les dents. Ce retrait ne demande aucune commande du robot.
+Autour du Graal, le robot laisse 7 à 10 mm de jeu de chaque côté ; aucune pièce ne le serre
+ni ne le retient. Sans aucune commande du robot, l'arbitre peut le soulever de 7 mm et le
+déplacer de 7 mm de côté ; pour le retirer, il le fait glisser vers l'arrière : à 47 mm il a
+quitté la tablette, à 61 mm il est sorti de sous le toit et se lève librement.
 
-1. Au vu des FAQ 306 et 318, cet appui à 310 mm dans une niche avec retrait libre vers
-   l’arrière compte-t-il comme une dépose sur le toit, libre de tout moyen de fixation,
-   au niveau 4 ?
-2. Nous étudions aussi un Graal de 64 mm de large, 61 mm de profondeur et 85 mm de haut,
-   dont la forme contient un cube de 60 mm. D’après E.2.b et votre réponse à la FAQ 300,
-   nous comprenons que cette géométrie respecte le minimum dimensionnel du Graal.
-   Confirmez-vous cette lecture pour cet exemple ?
+1. Au vu des FAQ 318, 377 et 397, cet appui unique à 310 mm compte-t-il comme une dépose
+   sur le toit du robot au niveau 4, bien que le bas du Graal soit à 195 mm ?
+2. Au vu de la FAQ 339, ce Graal posé sur une tablette arrêtée, sans contact latéral et
+   retirable à la main comme décrit, est-il libre de tout moyen de fixation ?
+3. Un Graal de cette forme (fenêtre ouverte sur trois côtés, cube de 60 mm contenu dans le
+   bas, 170 mm de haut) est-il conforme aux exigences du Graal ?
 
 Merci pour votre aide,
 
-L’équipe Galileo — CPE Lyon
+L'équipe Galileo — CPE Lyon
 
 ---
 
-**À joindre par l’équipe avant envoi** : une coupe de côté cotée en position finale,
-avec les deux faces du toit (337,5 et 340,5 mm), les dents, le pied et le sommet du Graal,
-et une flèche indiquant le retrait vers l’arrière. Ajouter une vue arrière des gorges.
+**À joindre par l'équipe avant envoi** :
+
+- la coupe cotée de la prise, Graal en bas et levé, avec les deux faces du toit :
+  [`graal/vues/coupe_prise.svg`](graal/vues/coupe_prise.svg) (à exporter en PNG ou PDF) ;
+- la vue arrière du robot, Graal levé : [`graal/vues/robot_dos_haut.png`](graal/vues/robot_dos_haut.png) ;
+- une courte vidéo du retrait à la main, robot avancé de 80 mm, une fois le banc fait
+  (`ascenseur_graal.md` § 14.11, point 4).

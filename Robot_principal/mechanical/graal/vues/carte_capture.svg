@@ -1,0 +1,338 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="410" viewBox="0 0 736 410" font-family="sans-serif">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="70" y="24" font-size="14" fill="#222">Capture du Graal C contre la bordure (capture_graal_c.py, CALCULÉ)</text>
+<text x="62" y="69" font-size="12" text-anchor="end" fill="#222">+5°</text>
+<rect x="70" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="89" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="108" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="50" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="355" y="69" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="374" y="50" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="69" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="431" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="450" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="50" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="69" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="50" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="697" y="69" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<text x="62" y="99" font-size="12" text-anchor="end" fill="#222">+3°</text>
+<rect x="70" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="89" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="108" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="80" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="355" y="99" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="374" y="80" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="99" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="431" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="450" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="80" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="99" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="80" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="697" y="99" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<text x="62" y="129" font-size="12" text-anchor="end" fill="#222">+2°</text>
+<rect x="70" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="89" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="108" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="110" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="355" y="129" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="374" y="110" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="129" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="431" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="450" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="110" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="129" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="110" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="697" y="129" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<text x="62" y="159" font-size="12" text-anchor="end" fill="#222">+1°</text>
+<rect x="70" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="89" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="108" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="140" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="355" y="159" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="374" y="140" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="159" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="431" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="450" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="140" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="159" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="140" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="697" y="159" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<text x="62" y="189" font-size="12" text-anchor="end" fill="#222">+0°</text>
+<rect x="70" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="89" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="108" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="170" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="355" y="189" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="374" y="170" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="189" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="170" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="431" y="189" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="450" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="170" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="697" y="189" font-size="12" text-anchor="middle" fill="#222">F</text>
+<text x="62" y="219" font-size="12" text-anchor="end" fill="#222">-1°</text>
+<rect x="70" y="200" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="89" y="219" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<rect x="108" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="355" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="374" y="200" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="219" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="200" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="431" y="219" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="450" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="200" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="697" y="219" font-size="12" text-anchor="middle" fill="#222">F</text>
+<text x="62" y="249" font-size="12" text-anchor="end" fill="#222">-2°</text>
+<rect x="70" y="230" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="89" y="249" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<rect x="108" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="355" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="374" y="230" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="249" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="230" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="431" y="249" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="450" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="230" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="697" y="249" font-size="12" text-anchor="middle" fill="#222">F</text>
+<text x="62" y="279" font-size="12" text-anchor="end" fill="#222">-3°</text>
+<rect x="70" y="260" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="89" y="279" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<rect x="108" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="355" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="374" y="260" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="279" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="260" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="431" y="279" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="450" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="260" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="697" y="279" font-size="12" text-anchor="middle" fill="#222">F</text>
+<text x="62" y="309" font-size="12" text-anchor="end" fill="#222">-5°</text>
+<rect x="70" y="290" width="38" height="30" fill="#c62828" stroke="#fff"/>
+<text x="89" y="309" font-size="12" text-anchor="middle" fill="#fff">X</text>
+<rect x="108" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="127" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="146" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="165" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="184" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="203" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="222" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="241" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="260" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="279" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="298" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="317" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="336" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="355" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="374" y="290" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="393" y="309" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="412" y="290" width="38" height="30" fill="#2e7d32" stroke="#fff"/>
+<text x="431" y="309" font-size="12" text-anchor="middle" fill="#fff">G</text>
+<rect x="450" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="469" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="488" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="507" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="526" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="545" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="564" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="583" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="602" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="621" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="640" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="659" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<rect x="678" y="290" width="38" height="30" fill="#f2a900" stroke="#fff"/>
+<text x="697" y="309" font-size="12" text-anchor="middle" fill="#222">F</text>
+<text x="89" y="338" font-size="12" text-anchor="middle" fill="#222">-40</text>
+<text x="127" y="338" font-size="12" text-anchor="middle" fill="#222">-30</text>
+<text x="165" y="338" font-size="12" text-anchor="middle" fill="#222">-25</text>
+<text x="203" y="338" font-size="12" text-anchor="middle" fill="#222">-20</text>
+<text x="241" y="338" font-size="12" text-anchor="middle" fill="#222">-15</text>
+<text x="279" y="338" font-size="12" text-anchor="middle" fill="#222">-10</text>
+<text x="317" y="338" font-size="12" text-anchor="middle" fill="#222">-5</text>
+<text x="355" y="338" font-size="12" text-anchor="middle" fill="#222">-2</text>
+<text x="393" y="338" font-size="12" text-anchor="middle" fill="#222">0</text>
+<text x="431" y="338" font-size="12" text-anchor="middle" fill="#222">2</text>
+<text x="469" y="338" font-size="12" text-anchor="middle" fill="#222">5</text>
+<text x="507" y="338" font-size="12" text-anchor="middle" fill="#222">10</text>
+<text x="545" y="338" font-size="12" text-anchor="middle" fill="#222">15</text>
+<text x="583" y="338" font-size="12" text-anchor="middle" fill="#222">20</text>
+<text x="621" y="338" font-size="12" text-anchor="middle" fill="#222">25</text>
+<text x="659" y="338" font-size="12" text-anchor="middle" fill="#222">30</text>
+<text x="697" y="338" font-size="12" text-anchor="middle" fill="#222">40</text>
+<text x="70" y="360" font-size="12" fill="#222">décalage e du Graal le long du mur (mm) ; en ordonnée, cap du robot au départ du recul</text>
+<text x="70" y="380" font-size="12" fill="#222">G : centré quel que soit le frottement (≤ 0,5) · F : centré si μ pied/plaque &lt; 0,36 à 0,41 · X : coincé ou heurt</text>
+</svg>

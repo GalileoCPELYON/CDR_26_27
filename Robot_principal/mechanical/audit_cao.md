@@ -78,7 +78,7 @@ Gravité : **fab** = bloque la fabrication ; **match** = risque en match (homolo
 |---|---|---|---|---|---|---|---|
 | CH-2 | mal pensé | Un montant tenu par une vis centrale en bas et une en haut (toit) ne tient en rotation autour de son axe que par frottement, alors que les rails MGN9 de l'ascenseur sont vissés sur les faces intérieures des montants avant. | Un montant qui tourne fait vriller le rail ; les deux chariots sont liés rigidement (AS-1) : ascenseur dur, pas perdus non vus jusqu'au prochain référencement. | AVIS | match | ½ j, après la découpe | **Reporté** (README « Plaque du châssis ») : les panneaux tiennent les montants en rotation ; si l'essai 10 montre le contraire, trou de pion ou équerre percé à la main. |
 | CH-3 | difficile à monter | Traverses 2020 de 174 mm (bloc pompes et poutre batterie) entre des faces distantes de 174,00 mm ; la poutre batterie touche le montant avant (2 × 1,39 mm³). Leur **hauteur** se règle à la main dans les rainures (assemblage caché, tête M5 dans la rainure). | Coupe à ± 0,3 mm : soit elle ne rentre pas, soit elle flotte ; la hauteur de la poutre batterie conditionne un jeu de 2,6 mm (AL-1). | MESURÉ (interférence) | dette | < 1 h | Coter 173,5 ± 0,2 ; une cale imprimée sous chaque bout fixe la hauteur par construction. |
-| CH-4 | non vérifié | Plaque de 5 mm encochée de partout (Graal 68 × 50 à l'arrière, deux encoches d'odométrie de 72 mm sur l'axe, fentes de roues, fenêtres des patins). Raideur non vérifiée (déjà noté dans `ascenseur_graal.md`). | Faible : la plaque est surtout raidie par les montants et le plexi. | AVIS | confort | — | Un calcul de flexion sur la section Z = 0 suffira. |
+| CH-4 | non vérifié | Plaque de 5 mm encochée de partout (Graal 68 × 50 à l'arrière, ouvert en V à ±73 depuis le 8 décembre 2026, tenue de ce V calculée au README, deux encoches d'odométrie de 72 mm sur l'axe, fentes de roues, fenêtres des patins). Raideur non vérifiée (déjà noté dans `ascenseur_graal.md`). | Faible : la plaque est surtout raidie par les montants et le plexi. | AVIS | confort | — | Un calcul de flexion sur la section Z = 0 suffira. |
 | CH-5 | modèle CAO | `squelette.SLDPRT` périmé (repère et cotes faux), non inséré. | Un squelette faux est pire qu'aucun. | MESURÉ (README) | dette | < 1 h | Le supprimer. |
 
 ### Groupe moteur et contact au sol
@@ -324,6 +324,8 @@ n'y a rien à dire.
 4. Charge ≈ 1,4 N ; seul effort notable, le calage en butée (GR-2).
 5. Pièces simples ; orientation de la fourche à donner (GR-1).
 6. Colonne vissée sur la plaque par une M5 fraisée ; elle flotte à 0,2 mm au-dessus dans la CAO.
+   Depuis le 8 décembre 2026, son trou est retiré (entonnoir du Graal, `ascenseur_graal.md` § 13) :
+   la colonne est à replacer avec le guide.
 7. Dent cassée au recul ; chariot abîmé par le calage.
 8. Bien dimensionné.
 9. MD-7.

@@ -93,6 +93,33 @@ ventouse et raccord et corriger `ascenseur/pompe_12v_generique`, `actionneurs/el
 CAO déjà ajustée à ces cotes (plaque, bloc pompes, capot arrière) ; `robot.yaml`
 (`gripper`, 3 circuits et ventouses Ø 20 aujourd'hui) reste à reprendre.
 
+## Monte-Graal, variante C (`graal/monte_graal_c`, voir README « Monte-Graal, variante C »)
+
+Le servo est compté dans « Servomoteurs » ; la vis et le taraudage du bas de la colonne dans
+« Plaque ». Les pièces imprimées (PETG noir, ≈ 50 g) sortent de la bobine de l'enveloppe.
+
+| Pièce | Spécification | Qté | Où chercher |
+|---|---|---|---|
+| Profilé 2020 | **330 mm**, les deux bouts taraudés M5 (colonne, Y 7,5 à 337,5) | 1 | vendeur qui coupe à la longueur |
+| Rail MGN9 | **250 mm** ; trous M3 au pas de 20, position du premier trou à relever à réception | 1 | vendeur qui coupe à la longueur |
+| Patin MGN9H | patin long, 4 × M3 | 1 | souvent vendu avec le rail |
+| Vis M3 × 8 + écrou marteau M3 pour 2020 (fente 6) | rail → colonne, un trou sur deux | 6 + 6 | — |
+| Vis M3 × 6 tête basse | DIN 7984, porte-tablette → patin (pas plus long : pointe à 1,5 mm du rail), 0,3 N·m | 4 | — |
+| Tôle ou feuillard inox 1 mm | plaquette d'appui des deux vis basses (`plaquette_appui_graal`), débit 24 × 6 | 1 chute | fablab ou chute d'atelier |
+| Courroie GT2 ouverte | 6 mm ; ≈ 0,6 m (568 mm au primitif + serrage), coupée au montage | 1 m | — |
+| Roulement MR105ZZ | 5 × 10 × 4, poulie folle | 2 | — |
+| Cale 5 × 8 × 1 | acier, contre la bague intérieure du roulement haut | 1 | lot de cales de modélisme |
+| Rondelle M5 | ISO 7089 | 1 | — |
+| Vis M5 × 20 tête basse + écrou marteau 2020 | DIN 7984 : vis-axe du renvoi, à 0,5 N·m | 1 + 1 | — |
+| Vis M5 × 12 + écrou marteau 2020 | DIN 912 : support du servo → colonne (glisse pour tendre la courroie) | 2 + 2 | — |
+| Vis M5 × 10 tête fraisée | DIN 7991 : toit → haut de la colonne | 1 | — |
+| Vis ST2,2 × 9,5 | DIN 7982, autotaraudeuse fraisée : ST3215 → support | 4 | — |
+| Vis M3 × 10 | DIN 912 : poulie motrice → palonnier, à la place de sa vis | 1 | — |
+| Vis M3 × 14 tête fraisée + écrou M3 | ISO 10642 : mâchoire de la courroie | 2 + 2 | — |
+| Vis M3 × 18 + insert M3 × 4 à chaud | DIN 912 : coupe → socle du Graal | 1 + 1 | — |
+| Ruban PTFE adhésif | dos et flancs du pied du Graal (centrage par le V) ; pas sous le plafond de la fenêtre | 1 | **à choisir** (ruban PTFE 0,13 mm, 20 mm de large) |
+| PLA soie or | coupe du Graal, ≈ 10 g | 1 échantillon | **à choisir** |
+
 ## Pince à tiroir (`ascenseur/pince_tiroir`, voir README « Pince à tiroir »)
 
 En plus de la pince ventouses v2 ci-dessus, dont elle reprend les 6 ventouses (2 B20-2 et
