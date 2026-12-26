@@ -4,8 +4,8 @@
  * rotate to the final heading. Also the single rotation and the straight
  * translation that keeps its initial heading.
  *
- * Proportional speed bounded by v_max / w_max and by the
- * braking speed sqrt(2 a d) towards the target itself, a minimum speed,
+ * Proportional speed bounded by v_max / w_max and by the braking speed that
+ * stops on the target itself, one control period at a time, a minimum speed,
  * variations bounded by the acceleration limits, and BLOCKED when the
  * remaining distance or angle has not shrunk by a minimum progress within a
  * window. A terminal step always commands zero: safety never depends on a

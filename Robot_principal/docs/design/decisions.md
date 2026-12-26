@@ -2318,6 +2318,15 @@ au bord, seulement plus près, et une tolérance trop fine se lit en `BLOCKED`.
 Viser la cible et conclure dès la tolérance : l'arrêt reste au bord. Un seuil
 d'arrivée configurable : une constante de plus, que la vitesse donne déjà.
 
+*Amendement (26 décembre 2026).* La vitesse de freinage tient compte de la période :
+`√((a·dt/2)² + 2·a·d) − a·dt/2`, la plus grande dont on s'arrête sur la cible en baissant
+de `a·dt` par période. `√(2·a·d)` suppose un temps continu ; freiné à la limite `a`, le
+robot arrivait sur sa cible encore à 0,1 m/s (0,5 rad/s en rotation). Cela ne se voyait
+pas tant que le terme `k_lin · d` finissait le freinage ; avec `k_lin` = 3 (ADR-061) et
+`v_max` = 1 m/s, le freinage reste à la limite jusqu'au bout. Un `goto` roulait alors
+pendant sa rotation finale : 7 mm après 0,63 m, 10 mm après 1,2 m ; 0,4 mm au plus
+désormais, pour 0,1 s de plus par mouvement, le temps de finir de freiner.
+
 ## ADR-053 — Le recalage sur le catalogue CAN : la carte juge le contact
 
 **Contexte.** Le catalogue v0 (ADR-048) n'avait pas de trames de recalage :
@@ -3791,6 +3800,14 @@ mur, et le cap n'est que supposé aligné. La mécanique pose deux fins de cours
 vérifier sur la mécanique. La position des leviers, leur course et leurs
 broches sont à relever ; la précision du cap mesuré (≈ 15 mrad pour 2 mm sur
 0,26 m) aussi.
+
+*Amendement (26 décembre 2026).* Le pivot décollait le levier appuyé. À son départ, le PI
+de vitesse comparait la mesure d'avant l'arrêt (−0,12 m/s) à une consigne remise à zéro
+et poussait le robot vers l'avant ; et quand l'appui tombait sur la milliseconde d'un pas
+de contrôle, la première consigne, nulle, remplaçait l'arrêt immédiat par une rampe. Avec
+la géométrie d'ADR-067, le levier restait relâché plus de 100 ms : `CONTACT_UNCONFIRMED`.
+La première mesure après une remise à zéro n'est plus une erreur de vitesse, et un
+mouvement né dans la milliseconde attend la période suivante pour commander.
 
 **On reviendrait dessus si** les leviers se montraient peu fiables au banc
 (repli permanent), ou si un recalage par l'avant devenait nécessaire.

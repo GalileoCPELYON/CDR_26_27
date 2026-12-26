@@ -663,6 +663,19 @@ TEST(PiLink, OneSwitchFirstPivotsUntilTheOtherPresses)
     EXPECT_NEAR(pose.x, d.t.r.x, 0.003);
 }
 
+TEST(PiLink, ThePivotHoldsThePressedSwitchFromAnyHeading)
+{
+    // The first switch presses anywhere in the control period: at 0.12 rad on
+    // the very millisecond of a control step. The wheels stop at once and the
+    // pivot keeps the switch on the edge, never thrown off it.
+    for (const double theta : {-0.12, -0.06, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12}) {
+        Docked d(0.3f, 1.7f, true, theta);
+        ASSERT_EQ(d.end, CC_MOTION_STATE_CONCLUDED) << theta << d.t.r.uart;
+        EXPECT_EQ(d.verdict(), CC_DOCK_VERDICT_CONFIRMED) << theta << d.t.r.uart;
+        EXPECT_NEAR(std::remainder(d.t.r.theta, 2 * kPi), 0.0, 0.01) << theta;
+    }
+}
+
 TEST(PiLink, SilentSwitchesFallBackOnTheStall)
 {
     Docked d(0.3f, 1.7f, true, 0.0, Fault::Dead, Fault::Dead);

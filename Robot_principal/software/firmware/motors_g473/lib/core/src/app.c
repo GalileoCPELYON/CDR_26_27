@@ -475,6 +475,11 @@ static void control(app_t *app, uint32_t now_ms)
     if (!motion_active(&app->motion)) {
         return;
     }
+    if (app->motion.last_command_ms == now_ms) {
+        /* Started this very millisecond, a pivot on a switch: its first
+         * command, still zero, would turn the immediate stop into a ramp. */
+        return;
+    }
     const bool pi = app_link_drives(app);
     if (!app_motors_online(app)) {
         app_end_motion(app, 0);

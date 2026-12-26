@@ -105,6 +105,24 @@ TEST(Drive, ZeroCommandIsAStopAndClearsTheIntegrators)
     EXPECT_EQ(d.i_v, 0.0f);
 }
 
+TEST(Drive, TheSpeedFromBeforeAResetIsNoError)
+{
+    // Stopped on the move and sent another way at once: the first measure is
+    // still the old speed, which answers no command.
+    auto d = make();
+    for (int i = 0; i < 10; i++) {
+        drive_step(&d, -0.12f, 0.0f, -0.12f, 0.0f, 0.02f);
+    }
+    drive_reset(&d);
+    const drive_output_t o = drive_step(&d, -0.01f, -0.08f, -0.12f, 0.0f, 0.02f);
+    float l, r;
+    drive_kinematics(&d.cfg, -0.01f, -0.08f, &l, &r);
+    EXPECT_EQ(o.left_rpm, std::lround(l));
+    EXPECT_EQ(o.right_rpm, std::lround(r));
+    EXPECT_EQ(d.i_v, 0.0f);
+    EXPECT_EQ(d.i_w, 0.0f);
+}
+
 TEST(Drive, SaturationKeepsTheCurvatureAndFreezesTheIntegrators)
 {
     auto d = make();

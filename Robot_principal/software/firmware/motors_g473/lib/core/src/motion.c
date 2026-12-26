@@ -144,6 +144,16 @@ static bool stalled(motion_t *m, uint32_t now_ms, float remaining, float require
     return now_ms - m->progress_anchor_ms >= m->cfg.stall_window_ms;
 }
 
+/* The fastest speed that still stops on the target, one period at a time:
+ * held for a period, then lowered by a dt. v, v - a dt, ... 0 cover
+ * v^2 / 2a + v dt / 2. The continuous sqrt(2 a d) forgets the second term: a
+ * robot braking at the limit reached its target still rolling. */
+static float braking_speed(float accel_max, float remaining, float elapsed_s)
+{
+    const float half_step = 0.5f * accel_max * elapsed_s;
+    return sqrtf(half_step * half_step + 2.0f * accel_max * remaining) - half_step;
+}
+
 void motion_start_rotate(motion_t *m, pose2d_t pose, float relative_angle, uint32_t now_ms)
 {
     reset_command(m, now_ms);
@@ -219,7 +229,7 @@ static motion_step_t step_rotation(motion_t *m, pose2d_t pose, uint32_t now_ms)
     if (stall) {
         return terminal(m, MOTION_BLOCKED, 0.0f, error);
     }
-    const float braking = sqrtf(2.0f * c->angular_accel_max * remaining);
+    const float braking = braking_speed(c->angular_accel_max, remaining, elapsed);
     /* The minimum speed also bounds the braking: under it the SERVO42D (1 rpm
      * steps) no longer turn and the stall window would read the last few
      * thousandths of a radian as a blocked robot. */
@@ -290,7 +300,7 @@ static motion_step_t step_translation(motion_t *m, pose2d_t pose, uint32_t now_m
     if (stall) {
         return terminal(m, MOTION_BLOCKED, reported, heading_error);
     }
-    const float braking = sqrtf(2.0f * c->linear_accel_max * remaining);
+    const float braking = braking_speed(c->linear_accel_max, remaining, elapsed);
     const float magnitude = fmaxf(fminf(clampf(c->k_lin * remaining, c->v_min, c->v_max), braking), c->v_min);
     motion_step_t s = {
         .state = MOTION_RUNNING,

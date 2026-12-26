@@ -13,6 +13,7 @@
 #ifndef CORE_DRIVE_H
 #define CORE_DRIVE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -39,6 +40,7 @@ typedef struct {
     float i_w;
     float last_v;                /* command of the period just measured */
     float last_w;
+    bool answered;               /* false from a reset to the first command */
 } drive_t;
 
 drive_config_t drive_default_config(float wheel_radius_m, float wheel_separation_m);

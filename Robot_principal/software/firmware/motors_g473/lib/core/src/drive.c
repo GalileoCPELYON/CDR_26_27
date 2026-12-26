@@ -34,6 +34,7 @@ void drive_reset(drive_t *d)
     d->i_w = 0.0f;
     d->last_v = 0.0f;
     d->last_w = 0.0f;
+    d->answered = false;
 }
 
 void drive_kinematics(const drive_config_t *cfg, float v, float w, float *left_rpm, float *right_rpm)
@@ -62,8 +63,11 @@ drive_output_t drive_step(drive_t *d, float v_cmd, float w_cmd, float v_meas, fl
      * period before: compared with the new one, a ramp would read as a gain
      * error, wind the integrators up and carry the robot past the profile's
      * speed, and past its caps, when the ramp ends. */
-    const float e_v = d->last_v - v_meas;
-    const float e_w = d->last_w - w_meas;
+    /* The first measure after a reset answers no command: taken on a robot
+     * stopped on the move, it would throw it the other way. */
+    const float e_v = d->answered ? d->last_v - v_meas : 0.0f;
+    const float e_w = d->answered ? d->last_w - w_meas : 0.0f;
+    d->answered = true;
     d->last_v = v_cmd;
     d->last_w = w_cmd;
     out.v_ref = v_cmd + c->kp_v * e_v + d->i_v;

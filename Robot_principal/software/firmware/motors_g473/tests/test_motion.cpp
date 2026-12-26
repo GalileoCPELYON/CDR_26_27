@@ -191,6 +191,53 @@ TEST(Motion, GotoEndsOnItsTarget)
     EXPECT_NEAR(odometry_wrap_angle(pose.theta - target.theta), 0.0f, 0.002f);
 }
 
+TEST(Motion, GotoEndsOnItsTargetFromAnyDistance)
+{
+    // Still rolling at the end of its translation, the robot coasted through
+    // the final rotation: the farther, the faster, up to 10 mm past.
+    for (const float distance : {0.1f, 0.3f, 0.6f, 1.2f, 2.0f}) {
+        auto m = make();
+        pose2d_t pose = P(0, 0, 0);
+        const pose2d_t target = P(0.8f * distance, 0.6f * distance, 2.0f);
+        uint32_t now = 0;
+        motion_start_goto(&m, pose, target, now);
+        EXPECT_EQ(run(m, pose, now, 1000).state, MOTION_SUCCEEDED) << distance;
+        EXPECT_LE(std::hypot(target.x - pose.x, target.y - pose.y), 0.002f) << distance;
+        EXPECT_NEAR(odometry_wrap_angle(pose.theta - target.theta), 0.0f, 0.002f) << distance;
+    }
+}
+
+TEST(Motion, BrakingEndsAtRestOnTheTarget)
+{
+    // Whatever the speed reached, the last command is a creep that two
+    // periods of braking stop, not a speed left for the motors to absorb.
+    const motion_config_t c = motion_default_config();
+    for (const float distance : {0.36f, 1.0f, 2.0f}) {
+        auto m = make(c);
+        pose2d_t pose = P(0, 0, 0);
+        motion_start_translate(&m, pose, distance, 0);
+        float last = 0.0f;
+        uint32_t now = 0;
+        for (motion_step_t s = run(m, pose, now, 1); s.state == MOTION_RUNNING; s = run(m, pose, now, 1)) {
+            last = s.linear;
+        }
+        EXPECT_LE(last, c.v_min + 2 * c.linear_accel_max * 0.02f) << distance;
+        EXPECT_NEAR(pose.x, distance, 0.001f);
+    }
+    for (const float angle : {1.0f, 2.0f, 3.0f}) {
+        auto m = make(c);
+        pose2d_t pose = P(0, 0, 0);
+        motion_start_rotate(&m, pose, angle, 0);
+        float last = 0.0f;
+        uint32_t now = 0;
+        for (motion_step_t s = run(m, pose, now, 1); s.state == MOTION_RUNNING; s = run(m, pose, now, 1)) {
+            last = s.angular;
+        }
+        EXPECT_LE(last, c.w_min + 2 * c.angular_accel_max * 0.02f) << angle;
+        EXPECT_NEAR(pose.theta, angle, 0.002f);
+    }
+}
+
 TEST(Motion, PassingTheTargetWithinTheToleranceIsAnArrival)
 {
     // A robot slower to stop than commanded overshoots: it never swings back.

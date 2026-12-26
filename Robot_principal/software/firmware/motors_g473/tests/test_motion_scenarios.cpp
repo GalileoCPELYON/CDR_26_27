@@ -142,7 +142,7 @@ TEST(MotionScenario, AliveKeepsALongMotionGoingAndNeverStartsOne)
     t.r.command("lease 500");
     t.r.command("alive");  // nothing running: no lease, nothing moves
     EXPECT_FALSE(t.r.app.lease.active);
-    t.r.command("tr 2.0");  // about 5.5 s at 0.4 m/s
+    t.r.command("tr 3.0");  // the longest the console takes: over 4 s at 1 m/s
     const size_t before = t.r.uart.size();
     for (int i = 0; i < 12; i++) {  // 3 s of motion, renewed every 250 ms
         t.r.run_ms(250);
