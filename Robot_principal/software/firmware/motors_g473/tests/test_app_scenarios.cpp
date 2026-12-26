@@ -3,6 +3,7 @@
 // the ground truth.
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 
 #include "sim_robot.h"
@@ -265,6 +266,29 @@ TEST(Scenario, LowBatteryIsAWarningOnly)
     EXPECT_EQ(r.app.selftest.verdict[ST_VBAT], ST_WARN);
     EXPECT_EQ(selftest_fail_mask(&r.app.selftest), 0u);
     EXPECT_EQ(r.app.led_mode, LED_IDLE);
+}
+
+TEST(Scenario, InputAboveTheTvsThresholdFailsTheSelfTest)
+{
+    SimRobot r;
+    r.vbat_v = 28.0;
+    r.boot();
+    EXPECT_EQ(r.app.selftest.verdict[ST_VBAT], ST_FAIL);
+}
+
+// Whatever the axis, |a| stays 1 g: only the yaw axis tells the mounting.
+TEST(Scenario, ImuNotFlatFailsAndLeavesTheHeadingToTheEncoders)
+{
+    for (const std::array<double, 3> &g :
+         {std::array<double, 3>{1.0, 0.0, 0.0}, {0.0, -1.0, 0.0}, {0.0, 0.0, -1.0}}) {
+        SimRobot r;
+        r.mpu.accel_g = g;
+        r.boot();
+        r.run_ms(700);
+        EXPECT_EQ(r.app.selftest.verdict[ST_IMU_ID], ST_PASS) << r.uart;
+        EXPECT_EQ(r.app.selftest.verdict[ST_IMU_DATA], ST_FAIL) << r.uart;
+        EXPECT_FALSE(r.app.imu_ok);
+    }
 }
 
 TEST(Scenario, CloneImuIdentityFailsWithItsId)

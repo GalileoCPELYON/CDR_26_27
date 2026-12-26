@@ -3,8 +3,8 @@
 | Fichier | Contenu |
 |---|---|
 | `gerbers_JLCPCB.zip` (= `gerbers/`) | PCB 4 couches, 79,1 × 53,1 mm, 1,6 mm |
-| `BOM_JLCPCB_complet.csv`, `CPL_JLCPCB_complet.csv` | **version A** : JLCPCB pose tout (76 composants) |
-| `BOM_JLCPCB_CMS.csv`, `CPL_JLCPCB_CMS.csv` | **version B** : JLCPCB pose les CMS + J3 (63 composants) |
+| `BOM_JLCPCB_complet.csv`, `CPL_JLCPCB_complet.csv` | **version A** : JLCPCB pose tout (80 composants) |
+| `BOM_JLCPCB_CMS.csv`, `CPL_JLCPCB_CMS.csv` | **version B** : JLCPCB pose les CMS + J3 (67 composants) |
 | `BOM_LCSC_a_souder.csv` | version B : connecteurs traversants à commander sur LCSC et souder à la main |
 
 Envoyer à JLCPCB les gerbers + **une** paire BOM/CPL de la même version.

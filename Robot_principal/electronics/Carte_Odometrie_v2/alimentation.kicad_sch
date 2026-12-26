@@ -6,8 +6,8 @@
 	(paper "A3")
 	(title_block
 		(title "Alimentation : batterie, 5 V, 3,3 V")
-		(date "2026-10-06")
-		(rev "3.0")
+		(date "2026-12-26")
+		(rev "3.1")
 		(company "Galileo - CPE Lyon - CDR 2027")
 		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)
@@ -3386,7 +3386,7 @@
 		)
 		(uuid "25ba822e-372e-5db6-bc91-79ba865e05a5")
 	)
-	(text "Q1 : P-MOS en tete, coupe si batterie inversee.\nD1 limite Vgs a -15 V. C44 (G-S) empeche la mise en conduction\nde Q1 par couplage Miller lors d'un branchement inverse (cf. simulation).\nEntree : 24 V regule en amont (buck), = tension nominale des MKS SERVO42D (24 V max).\nCarte seule : 28 V max (TVS D2). VBAT_SENSE detecte la coupure par l'arret d'urgence.\n+BATT alimente aussi les MKS SERVO42D (feuille CAN).\nL'arret d'urgence coupe +BATT en amont de J1."
+	(text "Q1 : P-MOS en tete, coupe si batterie inversee.\nD1 limite Vgs a -15 V. C44 (G-S) empeche la mise en conduction\nde Q1 par couplage Miller lors d'un branchement inverse (cf. simulation).\nEntree : 24 V regule en amont (buck), = tension nominale des MKS SERVO42D (24 V max).\nD2 (SMBJ24CA) conduit des 26,7 V : 26 V max en continu, jamais de batterie 6S+ ni d'alim 28 V. D2 garde l'entree d'U1 sous 32 V.\nFusible en ligne 5 A retarde a mettre en amont de J1 (aucun fusible sur la carte).\n+BATT alimente aussi les MKS SERVO42D (feuille CAN).\nL'arret d'urgence coupe +BATT en amont de J1 : la carte s'eteint avec les moteurs (odometrie perdue, a relocaliser).\nVBAT_SENSE ne voit l'arret d'urgence que si la carte reste alimentee par l'USB."
 		(exclude_from_sim no)
 		(at 20 90 0)
 		(effects
@@ -9114,7 +9114,7 @@
 				)
 			)
 		)
-		(property "Value" "SMBJ28CA"
+		(property "Value" "SMBJ24CA"
 			(at 100.58 72.39 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9157,7 +9157,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C19077583"
+		(property "LCSC" "C113995"
 			(at 93.98 71.12 0)
 			(hide yes)
 			(show_name no)
@@ -14468,7 +14468,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "e3b77bf1-d7e0-47e6-8688-524d30cd830e")
-		(property "Reference" "#PWR2046"
+		(property "Reference" "#PWR2060"
 			(at 115.57 242.57 0)
 			(hide yes)
 			(show_name no)
@@ -14528,7 +14528,7 @@
 		(instances
 			(project "Carte_Odometrie"
 				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2046")
+					(reference "#PWR2060")
 					(unit 1)
 				)
 			)
@@ -14545,7 +14545,7 @@
 		(in_pos_files yes)
 		(dnp no)
 		(uuid "63221110-d1b5-4d44-9e3f-145787f1963c")
-		(property "Reference" "#PWR2047"
+		(property "Reference" "#PWR2061"
 			(at 120.65 242.57 0)
 			(hide yes)
 			(show_name no)
@@ -14605,7 +14605,7 @@
 		(instances
 			(project "Carte_Odometrie"
 				(path "/2fc3a039-905e-426d-8a13-8c266403a21f/edb40ce1-f243-5c21-ae64-e5155a03acf8"
-					(reference "#PWR2047")
+					(reference "#PWR2061")
 					(unit 1)
 				)
 			)

@@ -50,7 +50,7 @@ app_config_t app_default_config(void)
         .drive_acc = 240, /* 1 rpm per 0.8 ms: smooths the 20 ms steps, never limits the profile */
         .default_lease_ms = 2000,
         .vbat_low_v = 20.0f,
-        .vbat_high_v = 30.0f,
+        .vbat_high_v = 26.5f, /* the input TVS conducts from 26.7 V, the MKS take 24 V */
     };
     c.motion = motion_default_config();
     c.dock = dock_default_config();
@@ -150,9 +150,12 @@ static void check_imu(app_t *app)
     }
     const float g = sqrtf(s.accel_g[0] * s.accel_g[0] + s.accel_g[1] * s.accel_g[1] +
                           s.accel_g[2] * s.accel_g[2]);
-    const bool plausible = g > 0.85f && g < 1.15f && s.temp_c > -20.0f && s.temp_c < 85.0f;
-    selftest_set(&app->selftest, ST_IMU_DATA, plausible ? ST_PASS : ST_FAIL, "|a|=%.2fg %.0fC",
-                 (double)g, (double)s.temp_c);
+    /* The yaw is the chip's z rate times gyro_sign: a module standing up, or
+     * face down for that sign, would give a silent or inverted heading. */
+    const float up = app->cfg.gyro_sign * s.accel_g[2];
+    const bool plausible = up > 0.85f && g < 1.15f && s.temp_c > -20.0f && s.temp_c < 85.0f;
+    selftest_set(&app->selftest, ST_IMU_DATA, plausible ? ST_PASS : ST_FAIL, "|a|=%.2fg z=%.2fg %.0fC",
+                 (double)g, (double)s.accel_g[2], (double)s.temp_c);
     st = mpu6050_calibrate_gyro(&app->imu, 200, 2, 1.0f);
     if (st == MPU6050_OK) {
         selftest_set(&app->selftest, ST_IMU_GYRO_BIAS, ST_PASS, "z=%.2f dps",

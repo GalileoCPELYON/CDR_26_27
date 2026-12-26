@@ -6,8 +6,8 @@
 	(paper "A3")
 	(title_block
 		(title "MCU STM32G473RCT6, programmation, USB")
-		(date "2026-10-06")
-		(rev "3.0")
+		(date "2026-12-26")
+		(rev "3.1")
 		(company "Galileo - CPE Lyon - CDR 2027")
 		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)
@@ -10024,7 +10024,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2886897"
+		(property "LCSC" "C2886894"
 			(at 149.86 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -14478,7 +14478,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2886897"
+		(property "LCSC" "C2886894"
 			(at 114.3 236.22 0)
 			(hide yes)
 			(show_name no)

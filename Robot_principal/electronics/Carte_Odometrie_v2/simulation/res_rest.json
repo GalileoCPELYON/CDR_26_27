@@ -112,101 +112,101 @@
    "amont": "buck amont (n'absorbe pas)",
    "I_frein": 0.5,
    "duree_ms": 20.0,
-   "Vmax_batt": 33.6031298,
-   "Vmax_buckvin": 33.1658418,
-   "Ipk_TVS": 0.16783988,
-   "E_TVS_mJ": 34.331080938715516,
-   "P_TVS_moy_W": 1.7165540469357756
+   "Vmax_batt": 28.5277011,
+   "Vmax_buckvin": 28.1010499,
+   "Ipk_TVS": 0.218593961,
+   "E_TVS_mJ": 88.62454009029652,
+   "P_TVS_moy_W": 4.431227004514826
   },
   {
    "amont": "buck amont (n'absorbe pas)",
    "I_frein": 1,
    "duree_ms": 20.0,
-   "Vmax_batt": 34.556682,
-   "Vmax_buckvin": 34.1174911,
-   "Ipk_TVS": 0.658314543,
-   "E_TVS_mJ": 355.78871338716186,
-   "P_TVS_moy_W": 17.78943566935809
+   "Vmax_batt": 28.936111,
+   "Vmax_buckvin": 28.5085681,
+   "Ipk_TVS": 0.714511,
+   "E_TVS_mJ": 373.06907958605603,
+   "P_TVS_moy_W": 18.6534539793028
   },
   {
    "amont": "buck amont (n'absorbe pas)",
    "I_frein": 2,
    "duree_ms": 20.0,
-   "Vmax_batt": 36.3712442,
-   "Vmax_buckvin": 35.9285032,
-   "Ipk_TVS": 1.6401698,
-   "E_TVS_mJ": 1078.4609416320034,
-   "P_TVS_moy_W": 53.923047081600174
+   "Vmax_batt": 29.6759878,
+   "Vmax_buckvin": 29.246847,
+   "Ipk_TVS": 1.70711409,
+   "E_TVS_mJ": 969.4864262993163,
+   "P_TVS_moy_W": 48.47432131496582
   },
   {
    "amont": "buck amont (n'absorbe pas)",
    "I_frein": 4,
    "duree_ms": 20.0,
-   "Vmax_batt": 39.9475984,
-   "Vmax_buckvin": 39.4981029,
-   "Ipk_TVS": 3.60440557,
-   "E_TVS_mJ": 2738.494505736909,
-   "P_TVS_moy_W": 136.92472528684544
+   "Vmax_batt": 31.1058946,
+   "Vmax_buckvin": 30.6737252,
+   "Ipk_TVS": 3.69281803,
+   "E_TVS_mJ": 2248.6832216289035,
+   "P_TVS_moy_W": 112.43416108144517
   },
   {
    "amont": "buck amont (n'absorbe pas)",
    "I_frein": 2,
    "duree_ms": 100.0,
-   "Vmax_batt": 36.3712442,
-   "Vmax_buckvin": 35.9285032,
-   "Ipk_TVS": 1.6401698,
-   "E_TVS_mJ": 5850.862228152663,
-   "P_TVS_moy_W": 58.50862228152663
+   "Vmax_batt": 29.6759878,
+   "Vmax_buckvin": 29.246847,
+   "Ipk_TVS": 1.70711409,
+   "E_TVS_mJ": 5022.310152161463,
+   "P_TVS_moy_W": 50.22310152161463
   },
   {
    "amont": "batterie directe (absorbe)",
    "I_frein": 0.5,
    "duree_ms": 20.0,
-   "Vmax_batt": 24.0239986,
-   "Vmax_buckvin": 23.6071539,
-   "Ipk_TVS": 0.000226466424,
-   "E_TVS_mJ": 4.155026027252504e-06,
-   "P_TVS_moy_W": 2.0775130136262515e-07
+   "Vmax_batt": 24.0239955,
+   "Vmax_buckvin": 23.6071896,
+   "Ipk_TVS": 0.00023988183,
+   "E_TVS_mJ": 1.375477813904128e-05,
+   "P_TVS_moy_W": 6.87738906952064e-07
   },
   {
    "amont": "batterie directe (absorbe)",
    "I_frein": 1,
    "duree_ms": 20.0,
-   "Vmax_batt": 24.0648443,
-   "Vmax_buckvin": 23.6474601,
-   "Ipk_TVS": 0.000226466424,
-   "E_TVS_mJ": 5.131134293594956e-06,
-   "P_TVS_moy_W": 2.5655671467974776e-07
+   "Vmax_batt": 24.0648353,
+   "Vmax_buckvin": 23.6474193,
+   "Ipk_TVS": 0.00023988183,
+   "E_TVS_mJ": 1.5136237024892264e-05,
+   "P_TVS_moy_W": 7.568118512446132e-07
   },
   {
    "amont": "batterie directe (absorbe)",
    "I_frein": 2,
    "duree_ms": 20.0,
-   "Vmax_batt": 24.1465929,
-   "Vmax_buckvin": 23.7280041,
-   "Ipk_TVS": 0.000226466424,
-   "E_TVS_mJ": 6.4871046267631764e-06,
-   "P_TVS_moy_W": 3.2435523133815883e-07
+   "Vmax_batt": 24.1465738,
+   "Vmax_buckvin": 23.7279495,
+   "Ipk_TVS": 0.00023988183,
+   "E_TVS_mJ": 1.589351430608414e-05,
+   "P_TVS_moy_W": 7.946757153042069e-07
   },
   {
    "amont": "batterie directe (absorbe)",
    "I_frein": 4,
    "duree_ms": 20.0,
-   "Vmax_batt": 24.3103034,
-   "Vmax_buckvin": 23.8896659,
-   "Ipk_TVS": 0.000226466424,
-   "E_TVS_mJ": 9.01347866087032e-06,
-   "P_TVS_moy_W": 4.50673933043516e-07
+   "Vmax_batt": 24.3102429,
+   "Vmax_buckvin": 23.8895588,
+   "Ipk_TVS": 0.00023988183,
+   "E_TVS_mJ": 1.947585832244672e-05,
+   "P_TVS_moy_W": 9.73792916122336e-07
   },
   {
    "amont": "batterie directe (absorbe)",
    "I_frein": 2,
    "duree_ms": 100.0,
-   "Vmax_batt": 24.1465929,
-   "Vmax_buckvin": 23.7280041,
-   "Ipk_TVS": 0.000226466424,
-   "E_TVS_mJ": 6.33719753964016e-06,
-   "P_TVS_moy_W": 6.33719753964016e-08
+   "Vmax_batt": 24.1465738,
+   "Vmax_buckvin": 23.7279495,
+   "Ipk_TVS": 0.00023988183,
+   "E_TVS_mJ": 1.588095640172024e-05,
+   "P_TVS_moy_W": 1.588095640172024e-07
   }
  ],
  "buck": [

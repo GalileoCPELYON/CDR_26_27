@@ -5,7 +5,7 @@
       "Application": "Pcbnew",
       "Version": "10.0.6"
     },
-    "CreationDate": "2026-10-28T16:33:39+01:00"
+    "CreationDate": "2026-12-26T15:21:09+01:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
@@ -43,57 +43,57 @@
   ],
   "FilesAttributes": [
     {
-      "Path": "Carte_Odometrie-F_Cu.gbr",
+      "Path": "Carte_Odometrie-F_Cu.gtl",
       "FileFunction": "Copper,L1,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-In1_Cu.gbr",
+      "Path": "Carte_Odometrie-In1_Cu.g1",
       "FileFunction": "Copper,L2,Inr",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-In2_Cu.gbr",
+      "Path": "Carte_Odometrie-In2_Cu.g2",
       "FileFunction": "Copper,L3,Inr",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-B_Cu.gbr",
+      "Path": "Carte_Odometrie-B_Cu.gbl",
       "FileFunction": "Copper,L4,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-F_Paste.gbr",
+      "Path": "Carte_Odometrie-F_Paste.gtp",
       "FileFunction": "SolderPaste,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-B_Paste.gbr",
+      "Path": "Carte_Odometrie-B_Paste.gbp",
       "FileFunction": "SolderPaste,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-F_Silkscreen.gbr",
+      "Path": "Carte_Odometrie-F_Silkscreen.gto",
       "FileFunction": "Legend,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-B_Silkscreen.gbr",
+      "Path": "Carte_Odometrie-B_Silkscreen.gbo",
       "FileFunction": "Legend,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "Carte_Odometrie-F_Mask.gbr",
+      "Path": "Carte_Odometrie-F_Mask.gts",
       "FileFunction": "SolderMask,Top",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "Carte_Odometrie-B_Mask.gbr",
+      "Path": "Carte_Odometrie-B_Mask.gbs",
       "FileFunction": "SolderMask,Bot",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "Carte_Odometrie-Edge_Cuts.gbr",
+      "Path": "Carte_Odometrie-Edge_Cuts.gm1",
       "FileFunction": "Profile",
       "FilePolarity": "Positive"
     }

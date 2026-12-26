@@ -11,8 +11,8 @@ C2 bp n2 4.5u IC=0
 R2e n2 n2b 5m
 L2e n2b 0 1n
 Vtvs bp bpt 0
-Dt1 bpt t TVS28
-Dt2 0 t TVS28
+Dt1 bpt t TVS24
+Dt2 0 t TVS24
 R2 bp vs 100k
 R3 vs 0 10k
 C3 vs 0 100n

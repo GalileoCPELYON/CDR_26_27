@@ -22,8 +22,9 @@
  *             |          | ground, internal pull-up: high when pressed or cut
  *  J11        | PC6/PC7 | I2C4 SCL/SDA, the gripper's three VL53L4CD (ADR-066)
  *  J10, J11   | PC15/PB10/PB14 | their XSHUT, low row first (high: running)
- * HYPOTHESIS: J11's I2C4 on PC6/PC7 (AF8) and the other pins free, read from
- * hardware.md; to confirm on the schematic and the wiring.
+ * J11's I2C4 on PC6/PC7 (AF8) and the other pins free: checked on the
+ * schematic of Carte_Odometrie_v2, which pulls PC6/PC7 up to 3.3 V (4.7 k).
+ * HYPOTHESIS: the harness itself, to confirm on the wiring.
  */
 #ifndef BSP_BOARD_H
 #define BSP_BOARD_H

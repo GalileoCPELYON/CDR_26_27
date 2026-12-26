@@ -6,8 +6,8 @@
 	(paper "A3")
 	(title_block
 		(title "Encodeurs E6B2-CWZ1X (line driver 5 V)")
-		(date "2026-10-06")
-		(rev "3.0")
+		(date "2026-12-26")
+		(rev "3.1")
 		(company "Galileo - CPE Lyon - CDR 2027")
 		(comment 1 "Carte moteurs/odometrie : STM32G473RCT6, 2x E6B2-CWZ1X, 2x MKS SERVO42D (CAN)")
 	)

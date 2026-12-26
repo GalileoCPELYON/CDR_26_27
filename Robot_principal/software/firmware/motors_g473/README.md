@@ -239,7 +239,7 @@ Commandes console :
 
 Codes LED : allumée fixe = self-test en cours ; flash 1 s = OK au repos ; 4 Hz = lease actif ;
 N clignotements puis pause = premier item du self-test en échec, dans l'ordre du rapport
-console (1 = CLOCK_HSE, 2 = VDDA, 3 = VBAT, 4 = IMU_ID, 5 = IMU_DATA, 6 = IMU_GYRO_BIAS,
+console (1 = CLOCK_HSE, 2 = VDDA, 3 = VBAT, 4 = IMU_ID, 5 = IMU_DATA (1 g sur l'axe de lacet : module à plat, composants vers le haut), 6 = IMU_GYRO_BIAS,
 7 = ENC_LEFT, 8 = ENC_RIGHT, 9 = CAN_MOT_LOOP, 10 = CAN_SYS_LOOP, 11 = MKS_LEFT, 12 = MKS_RIGHT).
 
 ## Bus robot : le protocole Pi

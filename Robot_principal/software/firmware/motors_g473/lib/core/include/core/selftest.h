@@ -14,7 +14,7 @@ typedef enum {
     ST_VDDA,           /* VDDA from VREFINT within 3.3 V +/- 5 % */
     ST_VBAT,           /* +BATT present and in range (or absent on USB) */
     ST_IMU_ID,         /* MPU6050 answers WHO_AM_I = 0x68 */
-    ST_IMU_DATA,       /* accelerometer norm close to 1 g at rest */
+    ST_IMU_DATA,       /* 1 g at rest along the yaw axis: module flat, right way up */
     ST_IMU_GYRO_BIAS,  /* gyro bias calibrated at rest */
     ST_ENC_LEFT,       /* counter alive (no index required at power-on) */
     ST_ENC_RIGHT,
